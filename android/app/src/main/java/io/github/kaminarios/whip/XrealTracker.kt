@@ -21,12 +21,29 @@ import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeoutException
 
-/** Main-thread lifecycle. Only an explicit user action can launch the system USB dialog. */
+// The USB dialog can pause the activity. Remember the request across stop/start
+// so cancelling it never causes a second prompt on resume.
+internal class XrealPermission {
+  private var prompted: String? = null
+
+  fun shouldRequest(name: String, manual: Boolean): Boolean {
+    if (!manual && prompted == name) return false
+    prompted = name
+    return true
+  }
+
+  fun reset() { prompted = null }
+}
+
+/** Only started for an opted-in Air 2 Pro presentation. */
 internal class XrealTracker(activity: Activity, private val onStatus: (String) -> Unit) {
   private val app = activity.applicationContext
   private val usb = app.getSystemService(UsbManager::class.java)
   private val main = Handler(Looper.getMainLooper())
   private val permissionAction = "${app.packageName}.XREAL_PERMISSION"
+  private val permission = XrealPermission()
+  private val checkAttachment = Runnable { if (listening) refresh(false, false) }
+  private var remainingChecks = 0
   private var listening = false
   private var deviceName: String? = null
   private var status = "stopped"
@@ -49,10 +66,12 @@ internal class XrealTracker(activity: Activity, private val onStatus: (String) -
       ContextCompat.registerReceiver(app, receiver, actions, ContextCompat.RECEIVER_NOT_EXPORTED)
       listening = true
     }
+    remainingChecks = 20
     refresh(requestPermission, false)
   }
 
   fun stop() {
+    main.removeCallbacks(checkAttachment)
     sensor = null
     deviceName = null
     if (listening) {
@@ -71,6 +90,7 @@ internal class XrealTracker(activity: Activity, private val onStatus: (String) -
   }
 
   private fun refresh(requestPermission: Boolean, permissionResult: Boolean) {
+    main.removeCallbacks(checkAttachment)
     try {
       val device = usb?.deviceList?.values?.singleOrNull {
         it.vendorId == 0x3318 && it.productId == 0x0432
@@ -80,13 +100,21 @@ internal class XrealTracker(activity: Activity, private val onStatus: (String) -
         sensor = null
         deviceName = device?.deviceName
       }
-      if (device == null) return publish("disconnected")
+      if (device == null) {
+        permission.reset()
+        // DisplayPort can appear before Android finishes enumerating USB.
+        if (remainingChecks > 0) {
+          remainingChecks--
+          main.postDelayed(checkAttachment, 500)
+        }
+        return publish("disconnected")
+      }
       // Interrupt requests with bounded waits are available from Android 8.
       if (Build.VERSION.SDK_INT < 26) return publish("error")
       if (!usb.hasPermission(device)) {
         sensor = null
         if (sameDevice && status == "requesting" && !permissionResult) return
-        if (requestPermission) {
+        if (!permissionResult && permission.shouldRequest(device.deviceName, requestPermission)) {
           val callback = PendingIntent.getBroadcast(
             app, device.deviceId, Intent(permissionAction).setPackage(app.packageName),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT,
@@ -98,6 +126,7 @@ internal class XrealTracker(activity: Activity, private val onStatus: (String) -
         }
         return
       }
+      permission.reset()
       if (sensor != null) return
       val next = XrealImu()
       sensor = next

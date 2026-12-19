@@ -15,6 +15,17 @@ import org.junit.Test
 class XrealImuTest {
   private val imu = XrealImu()
 
+  @Test fun `USB permission prompts once per attachment and permits a manual retry`() {
+    val permission = XrealPermission()
+    assertTrue(permission.shouldRequest("usb1", false))
+    assertFalse(permission.shouldRequest("usb1", false))
+    assertTrue(permission.shouldRequest("usb1", true))
+    assertFalse(permission.shouldRequest("usb1", false))
+    assertTrue(permission.shouldRequest("usb2", false))
+    permission.reset()
+    assertTrue(permission.shouldRequest("usb2", false))
+  }
+
   @Test fun `commands cover length message and enable flag with little endian CRC`() {
     assertArrayEquals(byteArrayOf(0xaa.toByte(), 0x53, 0xe1.toByte(), 0x26, 0x35, 4, 0, 0x19, 0),
       XrealImu.streamCommand(false))
