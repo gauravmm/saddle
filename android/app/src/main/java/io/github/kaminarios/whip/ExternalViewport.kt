@@ -1,6 +1,7 @@
 package io.github.kaminarios.whip
 
 import android.app.Activity
+import kotlin.math.roundToInt
 import android.hardware.display.DisplayManager
 import android.util.Log
 import android.view.Display
@@ -22,6 +23,7 @@ internal class ExternalViewport(private val activity: Activity) :
   private val preferences = activity.getSharedPreferences("xr-display", Activity.MODE_PRIVATE)
   private var enabled = preferences.getBoolean("tracking", false)
   private var sensitivity = preferences.getInt("sensitivity", 100)
+  private var bottomAngle = preferences.getInt("bottomAngle", 0)
   private var status = "stopped"
   private val streaming get() = enabled && status == "streaming"
   private val tracker = XrealTracker(activity) { next ->
@@ -29,22 +31,20 @@ internal class ExternalViewport(private val activity: Activity) :
     status = next
     if (wasStreaming != streaming) publishSize()
   }
-  private val crop = {
-    // One vertical field of view spans the extra screen at 100% gain.
-    (0.5f - tracker.pitchDegrees() * (sensitivity / 100f) / 22.58f).coerceIn(0f, 1f)
-  }
+  private val crop = { bottomAnchoredCrop(tracker.pitchDegrees(), bottomAngle.toFloat(), sensitivity) }
 
   private fun isAir() = presentation?.display?.name?.contains("Air 2 Pro", ignoreCase = true) == true
 
   fun motionState() = Arguments.createMap().apply {
     putBoolean("enabled", enabled)
     putInt("sensitivity", sensitivity)
+    putInt("bottomAngle", bottomAngle)
     putString("status", when {
       !enabled -> "stopped"
       !isAir() -> "disconnected"
       else -> status
     })
-    if (streaming) putDouble("pitch", tracker.pitchDegrees().toDouble())
+    if (streaming) tracker.pitchDegrees()?.let { putDouble("pitch", it.toDouble()) }
   }
 
   fun configureMotion(enable: Boolean, gain: Int, requestPermission: Boolean) {
@@ -59,7 +59,11 @@ internal class ExternalViewport(private val activity: Activity) :
     }
   }
 
-  fun recenter() = tracker.recenter()
+  fun setBottom(angle: Int?) {
+    val degrees = angle ?: tracker.pitchDegrees()?.roundToInt() ?: return
+    bottomAngle = degrees.coerceIn(-90, 90)
+    preferences.edit().putInt("bottomAngle", bottomAngle).apply()
+  }
 
   private val mounted = ReactFindViewUtil.OnMultipleViewsFoundListener { _, _ -> dirty = true }
   private val layout = ViewTreeObserver.OnGlobalLayoutListener {

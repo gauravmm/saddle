@@ -6,7 +6,14 @@ import java.util.zip.CRC32
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
-import kotlin.math.sign
+
+/** Crop fraction from the top. After the first degree held at the bottom,
+ * one vertical field of view spans the whole range at 100% sensitivity. */
+internal fun bottomAnchoredCrop(pitch: Float?, bottom: Float, sensitivity: Int): Float {
+  if (pitch == null || !pitch.isFinite() || !bottom.isFinite() || sensitivity <= 0) return 1f
+  val effectivePitch = (pitch - bottom - 1f).coerceAtLeast(0f)
+  return (1f - effectivePitch * (sensitivity / 100f) / 22.58f).coerceIn(0f, 1f)
+}
 
 /** XREAL Air 2 Pro, IMU interface only. Wire format and worn axes from
  * https://halone.dev/hardware/xreal-hid. Sensor reports have no usable checksum. */
@@ -14,7 +21,6 @@ internal class XrealImu {
   companion object {
     const val REPORT_BYTES = 64
     const val STALE_MS = 250L
-    private const val DEAD_ZONE = 1.0
 
     fun streamCommand(enable: Boolean): ByteArray {
       val bytes = byteArrayOf(0xaa.toByte(), 0, 0, 0, 0, 4, 0, 0x19, if (enable) 1 else 0)
@@ -27,7 +33,6 @@ internal class XrealImu {
   private var timestampNs = -1L
   private var lastSampleMs = -1L
   private var pitch = 0.0
-  private var center = 0.0
 
   // The high byte must be sign-extended. Each i24 field has a preceding byte.
   private fun ByteBuffer.i24(offset: Int) = getInt(offset - 1) shr 8
@@ -64,7 +69,6 @@ internal class XrealImu {
     if (timestampNs < 0 || dt > STALE_MS / 1000.0 || nowMs - lastSampleMs > STALE_MS) {
       if (gravity !in 0.8..1.2) return false
       pitch = measured
-      center = measured
     } else {
       // Integrate the fast gyro in device time, correcting bias toward gravity
       // over 400 ms. Ignore large linear accelerations and missed gyro intervals.
@@ -77,16 +81,10 @@ internal class XrealImu {
     return true
   }
 
+  /** Degrees above the horizon. Missing samples are distinct from level. */
   @Synchronized
-  fun recenter() {
-    center = pitch
-  }
-
-  @Synchronized
-  fun pitchDegrees(nowMs: Long): Float {
-    if (lastSampleMs < 0 || nowMs - lastSampleMs > STALE_MS) return 0f
-    val relative = pitch - center
-    if (abs(relative) <= DEAD_ZONE) return 0f
-    return (relative - sign(relative) * DEAD_ZONE).toFloat()
+  fun pitchDegrees(nowMs: Long): Float? {
+    if (lastSampleMs < 0 || nowMs - lastSampleMs > STALE_MS) return null
+    return pitch.toFloat()
   }
 }

@@ -9,6 +9,7 @@ class ExpoWhipTerminalInputModule : Module() {
 
     View(ExpoWhipTerminalInputView::class) {
       Events("onTerminalInput")
+      Prop("exitOnBack") { view, enabled: Boolean -> view.input.exitOnBack = enabled }
       Prop("binding") { view, binding: String -> view.input.binding = binding }
 
       // Expo view functions execute on the UI thread, alongside IME mutations.

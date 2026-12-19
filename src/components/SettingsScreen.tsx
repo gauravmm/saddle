@@ -216,13 +216,14 @@ function useBackgroundImageActions({
 type MotionState = {
   enabled: boolean;
   sensitivity: number;
+  bottomAngle: number;
   status: string;
   pitch?: number;
 };
 type MotionDevice = {
   motionState(): Promise<MotionState | null>;
   configureMotion(enabled: boolean, sensitivity: number, requestPermission: boolean): void;
-  recenterMotion(): void;
+  setMotionBottom(angle: number | null): void;
 };
 const motionDevice = NativeModules?.WhipDevice as MotionDevice | undefined;
 const Storybook = process.env.EXPO_PUBLIC_WHIP_XR_STORYBOOK === 'true'
@@ -269,11 +270,18 @@ function XrSettings({ device }: { device: MotionDevice }) {
         <SettingRow title="Head tracking" copy="Use the Air 2 Pro motion sensor to pan a double-height shell. Look up for earlier lines and down for the prompt."
           value={state.enabled} onChange={enabled => configure(enabled, state.sensitivity, enabled)} />
         {state.enabled && <>
-          <ActionRow title={tracking ? 'Recenter glasses' : motionLabels[state.status] ?? 'Head tracking'}
-            copy={tracking ? 'Face forward and tap to set the center of the terminal.' : 'The regular terminal stays visible until the glasses send motion data.'}
-            value={tracking ? `${(state.pitch ?? 0).toFixed(1)}°` : undefined} icon={Monitor} divided
+          <ActionRow title={tracking ? 'Set bottom here' : motionLabels[state.status] ?? 'Head tracking'}
+            copy={tracking ? 'Look where you want to see the prompt and tap to save that angle.' : 'The regular terminal stays visible until the glasses send motion data.'}
+            value={tracking && state.pitch != null ? `${state.pitch.toFixed(1)}°` : undefined} icon={Monitor} divided
             disabled={['disconnected', 'connecting', 'requesting'].includes(state.status)}
-            onPress={() => tracking ? device.recenterMotion() : configure(true, state.sensitivity, true)} />
+            onPress={() => tracking ? device.setMotionBottom(null) : configure(true, state.sensitivity, true)} />
+          <SliderRow title="Bottom angle" minimumValue={-90} maximumValue={90} step={1}
+            copy="The prompt stays in view at or below this angle. Positive angles look up from level."
+            value={state.bottomAngle} formatValue={value => `${value}°`} divided
+            onChange={bottomAngle => {
+              device.setMotionBottom(bottomAngle);
+              setState(current => current && { ...current, bottomAngle });
+            }} />
           <SliderRow title="Pan sensitivity" minimumValue={50} maximumValue={200} step={10}
             value={state.sensitivity} formatValue={value => `${value}%`} divided
             onChange={value => configure(true, value)} />

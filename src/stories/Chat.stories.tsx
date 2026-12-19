@@ -44,7 +44,7 @@ const assistant: TranscriptMessage = {
       state: {
         status: 'completed',
         input: { cmd: 'npm test -- viewport' },
-        output: 'PASS  viewport geometry\nPASS  keyboard inset\nPASS  recenter',
+        output: 'PASS  viewport geometry\nPASS  keyboard inset\nPASS  bottom angle',
         files: [],
         diagnostics: [],
         loaded: [],
@@ -53,7 +53,7 @@ const assistant: TranscriptMessage = {
     {
       type: 'text',
       id: 'response-text',
-      text: 'The viewport checks passed. The phone preview stays visible above the keyboard, and **Recenter** brings the glasses view back to the middle of the canvas.',
+      text: 'The viewport checks passed. The phone preview stays visible above the keyboard, and **Set bottom here** saves the angle where the prompt stays visible.',
     },
   ],
   diffs: [],

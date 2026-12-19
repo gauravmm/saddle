@@ -54,8 +54,8 @@ class WhipDeviceModule(private val context: ReactApplicationContext) : ReactCont
     handler.post { (reactApplicationContext.currentActivity as? MainActivity)?.externalViewport?.configureMotion(enabled, sensitivity, requestPermission) }
   }
 
-  @ReactMethod fun recenterMotion() {
-    handler.post { (reactApplicationContext.currentActivity as? MainActivity)?.externalViewport?.recenter() }
+  @ReactMethod fun setMotionBottom(angle: Double?) {
+    handler.post { (reactApplicationContext.currentActivity as? MainActivity)?.externalViewport?.setBottom(angle?.toInt()) }
   }
 
   @ReactMethod fun network(requestId: String, promise: Promise) { tools.network(promise) }

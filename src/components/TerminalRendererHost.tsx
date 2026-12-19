@@ -239,6 +239,7 @@ interface Props {
   deferPrewarm?: boolean;
   preferences: TerminalPreferences;
   xrActive?: boolean;
+  onXrBack?: () => void;
   visualViewport?: TerminalVisualViewport;
   offlineTranscript?: string;
   offlineScroll?: PaneScrollInfo;
@@ -288,6 +289,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   deferPrewarm = false,
   preferences,
   xrActive = false,
+  onXrBack,
   visualViewport = DEFAULT_TERMINAL_VISUAL_VIEWPORT,
   offlineTranscript = '',
   offlineScroll,
@@ -1009,8 +1011,12 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     }
   }, [activeCall, renderingEnabled, visible]);
 
-  const handleNativeInput = ({ binding, data, commandId }: NativeTerminalInputEvent) => {
+  const handleNativeInput = ({ binding, data, commandId, exitOnBack }: NativeTerminalInputEvent) => {
     if (binding !== nativeBinding) return;
+    if (exitOnBack) {
+      if (visible && renderingEnabled && xrActive && appState.current === 'active') onXrBack?.();
+      return;
+    }
     if (typeof commandId === 'number') {
       const command = nativeCommands.current.get(commandId);
       nativeCommands.current.delete(commandId);
@@ -2047,6 +2053,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     <View style={style}>
       {terminalWebView}
       <NativeTerminalInput ref={nativeInput} binding={nativeBinding}
+        exitOnBack={Platform.OS === 'android' ? !!onXrBack : undefined}
         onCommandError={error => {
           if (nativeBindingRef.current !== nativeBinding) return;
           const commands = [...nativeCommands.current.values()];

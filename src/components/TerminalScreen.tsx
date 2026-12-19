@@ -238,6 +238,7 @@ interface Props {
   onOpenLink?: (link: string) => void;
   onLinksScanned?: (links: string[]) => void;
   onInteraction?: (target: TerminalRenderTarget) => void;
+  onXrExit?: () => void;
   onXrFontSizeChange?: (size: number) => void;
   onFontSizeChange: (target: TerminalRenderTarget, fontSize: number) => void;
   onClose: () => void;
@@ -456,6 +457,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       onOpenLink,
       onLinksScanned,
       onInteraction,
+      onXrExit,
       onXrFontSizeChange,
       onFontSizeChange,
       onClose,
@@ -2091,6 +2093,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               deferPrewarm={deferPrewarm}
               preferences={preferences}
               xrActive={!!xr}
+              onXrBack={pinInput && keyboardVisible && onXrExit ? () => {
+                dismissKeyboard();
+                onXrExit();
+              } : undefined}
               onXrFontSizeChange={onXrFontSizeChange}
               visualViewport={terminalVisualViewport}
               offlineTranscript={offlineSnapshot.transcript}
@@ -2385,9 +2391,9 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           >
             {xr?.tracking && (
               <TerminalKey
-                label="Center"
-                accessibilityLabel="Recenter glasses"
-                onPress={() => (NativeModules.WhipDevice as { recenterMotion(): void }).recenterMotion()}
+                label="Set bottom"
+                accessibilityLabel="Set bottom here"
+                onPress={() => (NativeModules.WhipDevice as { setMotionBottom(angle: number | null): void }).setMotionBottom(null)}
               />
             )}
             {controlOrder

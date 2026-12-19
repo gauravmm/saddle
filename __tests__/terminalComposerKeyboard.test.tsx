@@ -1335,19 +1335,45 @@ afterEach(() => {
 let mockXrSize: { width: number; height: number; tracking?: boolean } | null = null;
 jest.mock('../src/hooks/usePresentationSize', () => ({ usePresentationSize: () => mockXrSize }));
 
-test('motion mode crops the shell only and offers recentering', () => {
+test('motion mode crops the shell only and offers bottom calibration', () => {
   const original = Platform.OS;
   Platform.OS = 'android';
   mockXrSize = { width: 640, height: 720, tracking: true };
   try {
     mount();
     expect(ui('TerminalRendererHost').parent!.props.nativeID).toBe('whip-panning-viewport');
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Recenter glasses' }).length).toBeGreaterThan(0);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Set bottom here' }).length).toBeGreaterThan(0);
     act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled />));
     expect(renderer.root.findAllByProps({ nativeID: 'whip-panning-viewport' })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ nativeID: 'whip-external-viewport' })).toHaveLength(1);
   } finally {
     Platform.OS = original;
+    mockXrSize = null;
+  }
+});
+
+test('XR Back dismisses the IME and exits to Herd without closing the terminal', () => {
+  const onXrExit = jest.fn();
+  const onClose = jest.fn();
+  mockXrSize = { width: 640, height: 360 };
+  try {
+    mount({ onXrExit, onClose });
+    const back = () => ui('TerminalRendererHost').props.onXrBack as (() => void) | undefined;
+    expect(back()).toBeUndefined();
+    emitKeyboard(true);
+    terminalHandle.blur.mockClear();
+    jest.mocked(Keyboard.dismiss).mockClear();
+    act(() => back()?.());
+    expect(terminalHandle.blur).toHaveBeenCalled();
+    expect(Keyboard.dismiss).toHaveBeenCalled();
+    expect(onXrExit).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => renderer.update(<TerminalScreen {...props} onXrExit={onXrExit} chatViewEnabled />));
+    expect(back()).toBeUndefined();
+    mockXrSize = null;
+    act(() => renderer.update(<TerminalScreen {...props} onXrExit={onXrExit} />));
+    expect(back()).toBeUndefined();
+  } finally {
     mockXrSize = null;
   }
 });

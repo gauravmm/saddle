@@ -145,7 +145,49 @@ internal class WhipTerminalInputView(context: Context) : View(context) {
     else if (inputEnabled && isFocused) resetEditor()
   }
 
+  // The system keyboard normally consumes Back before React navigation sees it.
+  // Intercept the committed gesture only while a visible XR shell owns the IME.
+  var exitOnBack = false
+    set(value) {
+      if (field == value) return
+      field = value
+      syncBackHandler()
+    }
+  private var unregisterBack: (() -> Unit)? = null
+
+  private fun exitShell() {
+    if (exitOnBack && hasWindowFocus() && binding.isNotEmpty()) {
+      onTerminalInput?.invoke(mapOf("binding" to binding, "exitOnBack" to true))
+    }
+  }
+
+  private fun syncBackHandler() {
+    unregisterBack?.invoke()
+    unregisterBack = null
+    if (exitOnBack && isAttachedToWindow && Build.VERSION.SDK_INT >= 33) {
+      val dispatcher = findOnBackInvokedDispatcher() ?: return
+      val callback = android.window.OnBackInvokedCallback { exitShell() }
+      dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
+      unregisterBack = { dispatcher.unregisterOnBackInvokedCallback(callback) }
+    }
+  }
+
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    syncBackHandler()
+  }
+
+  override fun onKeyPreIme(keyCode: Int, event: KeyEvent): Boolean {
+    if (exitOnBack && keyCode == KeyEvent.KEYCODE_BACK && acceptsInput) {
+      if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) exitShell()
+      return true
+    }
+    return super.onKeyPreIme(keyCode, event)
+  }
+
   override fun onDetachedFromWindow() {
+    unregisterBack?.invoke()
+    unregisterBack = null
     blurInput()
     super.onDetachedFromWindow()
   }

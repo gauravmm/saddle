@@ -13,9 +13,9 @@ import { VoiceOrb } from '../components/VoiceOrb';
 import { VoiceTranscript } from '../components/VoiceTranscript';
 import type { VoiceConversationView } from '../services/voiceConversation';
 
-const request = 'How do I return to the center of the viewport?';
+const request = 'How do I set the bottom of the glasses viewport?';
 const response =
-  'Tap Recenter while looking straight ahead. The viewport will use that angle as its new center.';
+  'Look where you want to see the bottom of the canvas, then tap Set bottom here. Tilt up from that angle to pan toward the top.';
 const words = response.split(' ');
 const sampleWordDuration = 240;
 

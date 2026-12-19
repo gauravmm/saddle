@@ -10,10 +10,12 @@ export interface NativeTerminalInputEvent {
   binding: string;
   data?: string;
   commandId?: number;
+  exitOnBack?: boolean;
 }
 
 export interface NativeTerminalInputProps extends ViewProps {
   binding: string;
+  exitOnBack?: boolean;
   onTerminalInput: (event: NativeSyntheticEvent<NativeTerminalInputEvent>) => void;
   onCommandError?: (error: Error) => void;
 }

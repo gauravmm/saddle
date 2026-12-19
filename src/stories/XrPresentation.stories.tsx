@@ -11,7 +11,7 @@ import { Button } from '../components/ui/button';
 import { Text } from '../components/ui/text';
 import { terminalColors, useTheme } from '../theme';
 
-const maxPitch = 30;
+const maxPitch = 90;
 const pitchDeadZone = 1;
 const verticalPitchTravel = 22.58;
 const sections = [
@@ -27,7 +27,7 @@ const sections = [
     output: [
       'PASS  viewport geometry',
       'PASS  keyboard inset',
-      'PASS  recenter behavior',
+      'PASS  bottom angle behavior',
     ],
   },
   {
@@ -46,15 +46,12 @@ function XrPresentation({
   const { colors } = useTheme();
   const [layout, setLayout] = useState(initialLayout);
   const [pitch, setPitch] = useState(0);
-  const [centerPitch, setCenterPitch] = useState(0);
+  const [bottomAngle, setBottomAngle] = useState(0);
   const [sensitivity, setSensitivity] = useState(100);
   const [viewportHeight, setViewportHeight] = useState(0);
-  const relativePitch = pitch - centerPitch;
-  const effectivePitch =
-    Math.sign(relativePitch) *
-    Math.max(0, Math.abs(relativePitch) - pitchDeadZone);
+  const effectivePitch = Math.max(0, pitch - bottomAngle - pitchDeadZone);
   const viewportOffset =
-    0.5 - (effectivePitch * (sensitivity / 100)) / verticalPitchTravel;
+    1 - (effectivePitch * (sensitivity / 100)) / verticalPitchTravel;
   const travel = Math.max(0, Math.min(1, viewportOffset));
   const fullHeight = viewportHeight * 2;
   // The phone fits the entire source; glasses reveal one half at a time.
@@ -148,9 +145,22 @@ function XrPresentation({
             accessibilityLabel="Simulated head pitch"
             minimumValue={-maxPitch}
             maximumValue={maxPitch}
-            step={0.5}
+            step={1}
             value={pitch}
             onValueChange={setPitch}
+            minimumTrackTintColor={colors.primary}
+          />
+          <View className="flex-row justify-between">
+            <Text className="text-sm font-semibold">Bottom angle</Text>
+            <Text className="font-mono text-sm">{bottomAngle}°</Text>
+          </View>
+          <Slider
+            accessibilityLabel="Bottom angle"
+            minimumValue={-maxPitch}
+            maximumValue={maxPitch}
+            step={1}
+            value={bottomAngle}
+            onValueChange={setBottomAngle}
             minimumTrackTintColor={colors.primary}
           />
           <View className="flex-row justify-between">
@@ -166,9 +176,9 @@ function XrPresentation({
             onValueChange={setSensitivity}
             minimumTrackTintColor={colors.primary}
           />
-          <Button variant="secondary" onPress={() => setCenterPitch(pitch)}>
+          <Button variant="secondary" onPress={() => setBottomAngle(pitch)}>
             <ScanLine size={18} color={colors.text} />
-            <Text>Recenter</Text>
+            <Text>Set bottom here</Text>
           </Button>
           <Text
             accessibilityLiveRegion="polite"
@@ -176,7 +186,7 @@ function XrPresentation({
           >
             {layout === 'phone'
               ? 'Switch to Glasses to see pitch panning.'
-              : `Center ${centerPitch}° · ${Math.round(travel * 100)}% of vertical travel`}
+              : `Bottom angle ${bottomAngle}° · ${Math.round(travel * 100)}% of vertical travel`}
           </Text>
         </View>
       </ScrollView>

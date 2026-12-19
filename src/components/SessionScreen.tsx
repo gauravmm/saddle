@@ -665,8 +665,9 @@ function SessionContent({
   const pendingChatOpenTerminalId = chatOpen.pendingTerminalId;
   const visibleAppAlert = appAlert || (chatOpen.notice?.type === 'error' ? chatOpen.notice : null);
   const viewedNative = activeTarget?.client.activeNative ?? undefined;
-  const viewedTerminal = attentionVisible && visible && appActive && !browserUrl && !savedChatOpen && !attachmentsOpen &&
-    !linksOpen && editorMode === null && !chatOpen.notice && !visibleAppAlert &&
+  const shellForeground = attentionVisible && visible && appActive && !browserUrl && !savedChatOpen && !attachmentsOpen &&
+    !linksOpen && editorMode === null && !chatOpen.notice && !visibleAppAlert;
+  const viewedTerminal = shellForeground &&
     activeTarget?.session.kind === 'herdr' && activeTarget.session.status === 'connected' &&
     (!activeTarget.session.chatSelected || chatPresentationVisible(activeChatView?.presentation))
     ? activeTarget.session.terminalId : undefined;
@@ -1980,6 +1981,7 @@ function SessionContent({
             deferPrewarm={deferRefresh}
             preferences={terminalPreferences}
             onXrFontSizeChange={onXrFontSizeChange}
+            onXrExit={shellForeground ? onExit : undefined}
             controlUsage={terminalControlUsage}
             historyEntries={terminalHistory}
             composerStore={composerStore}

@@ -62,8 +62,7 @@ internal class XrealTracker(activity: Activity, private val onStatus: (String) -
     publish("stopped")
   }
 
-  fun recenter() { sensor?.recenter() }
-  fun pitchDegrees() = sensor?.pitchDegrees(SystemClock.elapsedRealtime()) ?: 0f
+  fun pitchDegrees(): Float? = sensor?.pitchDegrees(SystemClock.elapsedRealtime())
 
   private fun publish(next: String) {
     if (status == next) return
