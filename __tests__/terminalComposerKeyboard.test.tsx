@@ -1332,6 +1332,26 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+test.each(['android', 'ios'] as const)('only the active Android viewport is presented on %s', async platform => {
+  const previous = Platform.OS;
+  try {
+    Platform.OS = platform;
+    mount();
+    const marked = () => renderer.root.findAllByProps({ nativeID: 'whip-external-viewport' });
+    const canvas = ui('TerminalRendererHost').parent!;
+    expect(marked()).toEqual(platform === 'android' ? [canvas] : []);
+    await press('compose');
+    expect(marked()).toEqual(platform === 'android' ? [canvas] : []);
+    act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled />));
+    expect(marked()).toEqual(platform === 'android' ? [canvas.parent] : []);
+    expect(ui('TerminalRendererHost').parent).toBe(canvas);
+    act(() => renderer.update(<TerminalScreen {...props} visible={false} />));
+    expect(marked()).toHaveLength(0);
+  } finally {
+    Platform.OS = previous;
+  }
+});
+
 test('Chat mode covers the terminal while the evicted transcript has no viewport yet', () => {
   mount();
   const onResidencyEnd = jest.fn();

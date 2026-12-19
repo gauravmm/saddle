@@ -101,6 +101,7 @@ def uploadKeystorePropertiesFile = uploadKeystorePropertiesPath
     : new File(System.getProperty('user.home'), '.config/whip/upload-keystore.properties')
 def hasUploadSigning = uploadKeystorePropertiesFile.isFile()
 def usePreviewSigning = (findProperty('whip.previewSigning') ?: 'false').toBoolean()
+def xrPreview = (findProperty('whip.xrPreview') ?: 'false').toBoolean()
 def skipR8 = (findProperty('whip.skipR8') ?: 'false').toBoolean()
 def enableProfiling = (findProperty('whip.profileable') ?: 'false').toBoolean()
 // AI conversation eligibility is not explicitly established by Play's phoneCall policy.
@@ -153,6 +154,12 @@ android {
     testBuildType = findProperty('whip.testBuildType') ?: 'debug'
     defaultConfig {
         applicationId = "io.github.kaminarios.whip"
+        if (xrPreview) {
+            applicationIdSuffix = ".xr"
+            manifestPlaceholders.whipLauncherLabel = "Whip XR"
+        } else {
+            manifestPlaceholders.whipLauncherLabel = "@string/app_name"
+        }
         minSdkVersion = rootProject.ext.minSdkVersion
         targetSdkVersion = rootProject.ext.targetSdkVersion
         versionCode = 259
@@ -166,7 +173,10 @@ android {
     }
     signingConfigs {
         debug {
-            storeFile = file('debug.keystore')
+            // Keep preview signing keys private to this workstation.
+            storeFile = xrPreview
+                ? new File(System.getProperty("user.home"), ".android/whip-xr.keystore")
+                : file('debug.keystore')
             storePassword = 'android'
             keyAlias = 'androiddebugkey'
             keyPassword = 'android'

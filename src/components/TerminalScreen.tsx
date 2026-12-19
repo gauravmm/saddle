@@ -2026,13 +2026,20 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             </View>}
           />
         )}
-        <View className="relative flex-1 overflow-hidden">
+        <View
+          className="relative flex-1 overflow-hidden"
+          nativeID={Platform.OS === 'android' && visible && session && chatViewEnabled
+            ? 'whip-external-viewport' : undefined}
+        >
           {/* Move the full-size canvas; fitting it to the IME reflows the PTY. */}
           <Animated.View
             // Keep this native parent mounted when translation starts or ends;
             // reparenting the WebView drops IME focus and can blank its surface.
             collapsable={false}
             className="flex-1"
+            // Draw the canvas without the phone-only keyboard translation.
+            nativeID={Platform.OS === 'android' && terminalViewVisible && session
+              ? 'whip-external-viewport' : undefined}
             style={terminalCanvasStyle}
             onTouchStart={() => {
               if (composeOpenRef.current) dismissKeyboard();

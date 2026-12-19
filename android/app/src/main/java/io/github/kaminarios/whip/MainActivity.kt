@@ -19,6 +19,18 @@ import com.facebook.hermes.instrumentation.HermesSamplingProfiler
 import java.io.File
 
 class MainActivity : ReactActivity() {
+  private val externalViewport by lazy { ExternalViewport(this) }
+
+  override fun onResume() {
+    super.onResume()
+    externalViewport.start()
+  }
+
+  override fun onPause() {
+    externalViewport.stop()
+    super.onPause()
+  }
+
   private val handledVolumeKeys = mutableSetOf<Int>()
   private val touchDiagnostics = TouchDiagnostics()
   private var launchScreenReady = false
