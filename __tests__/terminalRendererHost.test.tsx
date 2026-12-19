@@ -150,6 +150,7 @@ describe('TerminalRendererHost lifecycle', () => {
     onScrollActivity: jest.fn(),
     onProtocolStateChange: jest.fn(),
     onTitleChange: jest.fn(),
+    onXrFontSizeChange: jest.fn(),
     onFontSizeChange: jest.fn(),
     onStatus: jest.fn(),
     onError: jest.fn(),
@@ -345,12 +346,14 @@ describe('TerminalRendererHost lifecycle', () => {
       renderingEnabled = true,
       visible = true,
       fontSize = preferences.fontSize,
+      xrActive = false,
     ) => (
       <TerminalRendererHost
         ref={handle}
         {...eventCallbacks}
         activeTarget={target}
-        preferences={{ ...preferences, fontSize, afkMode, xtermCacheCapacity }}
+        xrActive={xrActive}
+        preferences={{ ...preferences, fontSize, xrFontSize: 18, afkMode, xtermCacheCapacity }}
         targets={targets}
         visible={visible}
         renderingEnabled={renderingEnabled}
@@ -406,6 +409,9 @@ describe('TerminalRendererHost lifecycle', () => {
       });
     };
     return {
+      setXr: async (enabled: boolean) => {
+        await act(async () => { renderer.update(renderHost(activeTarget, true, true, preferences.fontSize, enabled)); });
+      },
       setAfkMode: async (value: boolean) => {
         afkMode = value;
         await activateTarget(activeTarget);
@@ -1055,6 +1061,23 @@ describe('TerminalRendererHost lifecycle', () => {
     injected.length = 0;
     await activateTarget(first);
     expect(injected).toContain(`window.herdrActivate(${JSON.stringify(first.key)}); true;`);
+  });
+
+  test('XR zoom preserves the pane zoom even when the gesture message arrives after unplug', async () => {
+    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 100, viewport_rows: 24 };
+    const client = createClient({ 'term-1': scroll });
+    const target = createTarget('term-1', client, scroll);
+    const { eventCallbacks, setXr, injected, webView } = await mountReadyHost(target);
+    await sendRendererMessage(webView, { type: 'font-size-change', key: target.key, fontSize: 13 });
+    eventCallbacks.onFontSizeChange.mockClear();
+    await setXr(true);
+    const latest = () => injected.filter(script => script.includes('window.herdrConfigure(')).at(-1);
+    expect(latest()).toContain('"fontSize":18');
+    await setXr(false);
+    expect(latest()).toContain('"fontSize":13');
+    await sendRendererMessage(webView, { type: 'font-size-change', key: target.key, fontSize: 21, xrActive: true });
+    expect(eventCallbacks.onXrFontSizeChange).toHaveBeenCalledWith(21);
+    expect(eventCallbacks.onFontSizeChange).not.toHaveBeenCalled();
   });
 
   test('a global font preference change resets every persisted pane zoom', async () => {

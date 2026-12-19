@@ -524,6 +524,20 @@ export function SettingsSection(props: SettingsSectionProps) {
           fontPreview
           divided
         />
+        {Platform.OS === 'android' && (
+          <SliderRow
+            title={`XR · ${t('settings.fontSize')}`}
+            icon={CaseSensitive}
+            value={props.terminalPreferences.xrFontSize ?? 8}
+            minimumValue={8}
+            maximumValue={24}
+            step={1}
+            formatValue={value => `${value}px`}
+            onChange={xrFontSize => props.onTerminalPreferencesChange({ ...props.terminalPreferences, xrFontSize })}
+            fontPreview
+            divided
+          />
+        )}
         <ValueRow title={t('settings.scrollback')} value={t('settings.lines', { count: props.terminalPreferences.scrollback })} onDecrease={() => props.onTerminalPreferencesChange({ ...props.terminalPreferences, scrollback: Math.max(1000, props.terminalPreferences.scrollback - 1000) })} onIncrease={() => props.onTerminalPreferencesChange({ ...props.terminalPreferences, scrollback: Math.min(20000, props.terminalPreferences.scrollback + 1000) })} divided />
         <XtermCacheCapacityRow value={props.terminalPreferences.xtermCacheCapacity} onChange={value => props.onTerminalPreferencesChange({ ...props.terminalPreferences, xtermCacheCapacity: value })} />
         <SettingRow title={t('settings.blinkingCursor')} copy={t('settings.blinkingCursorCopy')} value={props.terminalPreferences.cursorBlink} onChange={value => props.onTerminalPreferencesChange({ ...props.terminalPreferences, cursorBlink: value })} divided />

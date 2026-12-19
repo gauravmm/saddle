@@ -159,6 +159,15 @@ test('applies native fullscreen capability and preserves disabled choices', () =
   expect(rancher.terminal.fullscreen).toBe(false);
 });
 
+test('XR font zoom persists independently of the phone font', async () => {
+  await saveDevicePreferences({
+    ...defaultDevicePreferences,
+    terminal: { ...defaultDevicePreferences.terminal, fontSize: 11, xrFontSize: 17 },
+  });
+  mockGetItem.mockResolvedValueOnce(mockSetItem.mock.calls.at(-1)![1]);
+  expect((await loadDevicePreferences()).terminal).toMatchObject({ fontSize: 11, xrFontSize: 17 });
+});
+
 test('terminal preference defaults match the mobile renderer', () => {
   expect(defaultDevicePreferences.terminal).toEqual({
     fullscreen: true,
@@ -166,6 +175,7 @@ test('terminal preference defaults match the mobile renderer', () => {
     volumeUpAction: 'none',
     volumeDownAction: 'none',
     fontSize: 8,
+    xrFontSize: 8,
     scrollback: 5000,
     xtermCacheCapacity: 20,
     cursorBlink: true,
@@ -255,6 +265,7 @@ test('migrates the old 11px mobile default to the usable 8px geometry', async ()
       volumeUpAction: 'none',
       volumeDownAction: 'none',
       fontSize: 8,
+      xrFontSize: 8,
       scrollback: 9000,
       xtermCacheCapacity: 20,
       cursorBlink: false,

@@ -1,6 +1,7 @@
 package io.github.kaminarios.whip
 
 import android.app.Activity
+import com.facebook.react.bridge.Arguments
 import android.hardware.display.DisplayManager
 import android.util.Log
 import android.view.Display
@@ -20,6 +21,18 @@ internal class ExternalViewport(private val activity: Activity) :
   private val mounted = ReactFindViewUtil.OnMultipleViewsFoundListener { _, _ -> dirty = true }
   private val layout = ViewTreeObserver.OnGlobalLayoutListener {
     if (source == null) dirty = true
+  }
+
+  fun size() = presentation?.window?.decorView?.takeIf { it.width > 0 && it.height > 0 }?.let {
+    Arguments.createMap().apply {
+      putInt("width", it.width)
+      putInt("height", it.height)
+    }
+  }
+
+  private fun publishSize() {
+    val context = (activity.application as MainApplication).reactHost.currentReactContext ?: return
+    if (context.hasActiveReactInstance()) context.emitDeviceEvent("whipPresentationSize", size())
   }
 
   fun start() {
@@ -58,6 +71,10 @@ internal class ExternalViewport(private val activity: Activity) :
       }
       next.show()
       presentation = next
+      next.window?.decorView?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        if (presentation === next) publishSize()
+      }
+      publishSize()
       dirty = true
       ReactFindViewUtil.addViewsListener(mounted, setOf(VIEWPORT))
       root.viewTreeObserver.addOnGlobalLayoutListener(layout)
@@ -88,6 +105,7 @@ internal class ExternalViewport(private val activity: Activity) :
   private fun close() {
     val old = presentation ?: return
     presentation = null
+    publishSize()
     ReactFindViewUtil.removeViewsListener(mounted)
     root.viewTreeObserver.removeOnPreDrawListener(this)
     root.viewTreeObserver.removeOnGlobalLayoutListener(layout)

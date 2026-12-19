@@ -42,6 +42,10 @@ class WhipDeviceModule(private val context: ReactApplicationContext) : ReactCont
 
   override fun getName(): String = "WhipDevice"
 
+  @ReactMethod fun presentationSize(promise: Promise) {
+    handler.post { promise.resolve((reactApplicationContext.currentActivity as? MainActivity)?.presentationSize()) }
+  }
+
   @ReactMethod fun network(requestId: String, promise: Promise) { tools.network(promise) }
   @ReactMethod fun speak(sessionId: String, requestId: String, text: String, language: String?, rate: Double, promise: Promise) { tools.speak(sessionId, requestId, text, language, rate, promise) }
   @ReactMethod fun stopSpeaking(sessionId: String, promise: Promise) { tools.stopSpeaking(sessionId, promise) }

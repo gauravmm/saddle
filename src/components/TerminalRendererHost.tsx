@@ -238,6 +238,7 @@ interface Props {
   retainCanvas?: boolean;
   deferPrewarm?: boolean;
   preferences: TerminalPreferences;
+  xrActive?: boolean;
   visualViewport?: TerminalVisualViewport;
   offlineTranscript?: string;
   offlineScroll?: PaneScrollInfo;
@@ -266,6 +267,7 @@ interface Props {
   ) => void;
   onProtocolStateChange: (target: TerminalRenderTarget, state: TerminalProtocolState) => void;
   onTitleChange: (target: TerminalRenderTarget, title: string) => void;
+  onXrFontSizeChange?: (size: number) => void;
   onFontSizeChange: (target: TerminalRenderTarget, fontSize: number) => void;
   onStatus: (
     target: TerminalRenderTarget,
@@ -285,6 +287,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   retainCanvas = false,
   deferPrewarm = false,
   preferences,
+  xrActive = false,
   visualViewport = DEFAULT_TERMINAL_VISUAL_VIEWPORT,
   offlineTranscript = '',
   offlineScroll,
@@ -306,6 +309,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   onCursorGeometry,
   onProtocolStateChange,
   onTitleChange,
+  onXrFontSizeChange,
   onFontSizeChange,
   onStatus,
   onError,
@@ -484,7 +488,8 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     inject(`window.herdrConfigure(${JSON.stringify(entry.target.key)}, ${JSON.stringify({
       ...preferences,
       selectionComposerLabel: addToComposerLabel,
-      fontSize: entry.fontSize,
+      xrActive,
+      fontSize: xrActive ? preferences.xrFontSize ?? 8 : entry.fontSize,
       backgroundImageUri: null,
       ...scrollbackMode,
       offlineCache: entry.target.session.kind !== 'ssh',
@@ -499,7 +504,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       scrollOffsetFromBottom: visualScroll?.offset_from_bottom,
       maxScrollOffsetFromBottom: visualScroll?.max_offset_from_bottom,
     })}); window.herdrSetApplicationMouseCapture(${JSON.stringify(entry.target.key)}, ${entry.applicationMouseCapture}); window.herdrSetRenderDrop(${JSON.stringify(entry.target.key)}, ${TERMINAL_RENDER_DROP_ENABLED});`);
-  }, [addToComposerLabel, inject, preferences]);
+  }, [addToComposerLabel, inject, preferences, xrActive]);
 
   const syncOfflineTranscript = useCallback((
     entry: RendererEntry,
@@ -1894,7 +1899,13 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     } else if (message.type === 'font-size-change') {
       const fontSize = Number(message.fontSize);
       if (Number.isFinite(fontSize)) {
-        entry.fontSize = Math.max(8, Math.min(24, Math.round(fontSize)));
+        const size = Math.max(8, Math.min(24, Math.round(fontSize)));
+        // The WebView tags the gesture at its origin, even during hot unplug.
+        if (message.xrActive === true) {
+          onXrFontSizeChange?.(size);
+          return;
+        }
+        entry.fontSize = size;
         reportFontSize(entry.target, entry.fontSize);
       }
     } else if (message.type === 'buffer-mode') {

@@ -1332,6 +1332,34 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+let mockXrSize: { width: number; height: number } | null = null;
+jest.mock('../src/hooks/usePresentationSize', () => ({ usePresentationSize: () => mockXrSize }));
+
+test('XR fits the actual display, refocuses after IME dismissal and restores phone controls', () => {
+  mockXrSize = { width: 640, height: 360 };
+  try {
+    mount();
+    const host = () => ui('TerminalRendererHost');
+    expect(host().props.xrActive).toBe(true);
+    expect(host().props.visualViewport.insets).toEqual({ top: 0, bottom: 0 });
+    expect(host().parent!.props.style[1]).toMatchObject(mockXrSize);
+    expect(button('disableKeyboard').props.disabled).toBe(true);
+    act(() => jest.advanceTimersByTime(200));
+    expect(terminalHandle.focus).toHaveBeenCalled();
+    emitKeyboard(true);
+    terminalHandle.focus.mockClear();
+    emitKeyboard(false);
+    act(() => jest.advanceTimersByTime(200));
+    expect(terminalHandle.focus).toHaveBeenCalled();
+    mockXrSize = null;
+    act(() => renderer.update(<TerminalScreen {...props} visible />));
+    expect(host().props.xrActive).toBe(false);
+    expect(button('enableKeyboard').props.disabled).toBe(false);
+  } finally {
+    mockXrSize = null;
+  }
+});
+
 test.each(['android', 'ios'] as const)('only the active Android viewport is presented on %s', async platform => {
   const previous = Platform.OS;
   try {

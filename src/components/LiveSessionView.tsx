@@ -62,6 +62,7 @@ interface Props {
     error?: string,
     reconnectAttempt?: number,
   ) => void;
+  onXrFontSizeChange?: (size: number) => void;
   onTerminalFontSizeChange: (
     sessionId: string,
     terminalId: string,
@@ -105,6 +106,7 @@ export function LiveSessionView({
   onRenameSshShell,
   onCloseTerminal,
   onTerminalStatus,
+  onXrFontSizeChange,
   onTerminalFontSizeChange,
   onTerminalChatSelect,
 }: Props) {
@@ -170,6 +172,7 @@ export function LiveSessionView({
       onRenameSshShell={renameSshShell}
       onCloseTerminal={closeTerminal}
       onTerminalStatus={onTerminalStatus}
+      onXrFontSizeChange={onXrFontSizeChange}
       onTerminalFontSizeChange={onTerminalFontSizeChange}
       onTerminalChatSelect={onTerminalChatSelect}
       terminalPreferences={terminalPreferences}

@@ -21,6 +21,8 @@ import java.io.File
 class MainActivity : ReactActivity() {
   private val externalViewport by lazy { ExternalViewport(this) }
 
+  fun presentationSize() = externalViewport.size()
+
   override fun onResume() {
     super.onResume()
     externalViewport.start()

@@ -68,6 +68,7 @@ export interface TerminalPreferences {
   volumeUpAction: TerminalVolumeKeyAction;
   volumeDownAction: TerminalVolumeKeyAction;
   fontSize: number;
+  xrFontSize?: number;
   scrollback: number;
   xtermCacheCapacity: number;
   cursorBlink: boolean;
@@ -144,6 +145,7 @@ export const defaultDevicePreferences: DevicePreferences = {
     volumeUpAction: 'none',
     volumeDownAction: 'none',
     fontSize: 8,
+    xrFontSize: 8,
     scrollback: 5000,
     xtermCacheCapacity: DEFAULT_XTERM_CACHE_CAPACITY,
     cursorBlink: true,
@@ -338,6 +340,7 @@ function parseDevicePreferences(
           defaultDevicePreferences.terminal.volumeDownAction,
         ),
         fontSize,
+        xrFontSize: clampNumber(terminal.xrFontSize, 8, 24, 8),
         scrollback: clampNumber(terminal.scrollback, 1000, 20000, defaultDevicePreferences.terminal.scrollback),
         xtermCacheCapacity: parseXtermCacheCapacity(terminal.xtermCacheCapacity),
         cursorBlink: terminal.cursorBlink ?? defaultDevicePreferences.terminal.cursorBlink,

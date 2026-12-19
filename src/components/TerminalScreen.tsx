@@ -1,3 +1,4 @@
+import { usePresentationSize } from '../hooks/usePresentationSize';
 import { ChatSearchBar } from './ChatSearchBar';
 import { prepareTerminalPaste } from '../lib/terminalPaste';
 import { recordDiagnostic } from '../services/diagnosticFormatting';
@@ -236,6 +237,7 @@ interface Props {
   onOpenLink?: (link: string) => void;
   onLinksScanned?: (links: string[]) => void;
   onInteraction?: (target: TerminalRenderTarget) => void;
+  onXrFontSizeChange?: (size: number) => void;
   onFontSizeChange: (target: TerminalRenderTarget, fontSize: number) => void;
   onClose: () => void;
   onStatus: (
@@ -453,6 +455,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       onOpenLink,
       onLinksScanned,
       onInteraction,
+      onXrFontSizeChange,
       onFontSizeChange,
       onClose,
       onStatus,
@@ -582,7 +585,11 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const composeTransitionRef = useRef(0);
     const imagePastePending = composer.imagePastes.size > 0;
     const [historyOpen, setHistoryOpen] = useState(false);
-    const keyboardEnabled = composer.keyboardEnabled;
+    const presentation = usePresentationSize();
+    const xr = terminalViewVisible && session ? presentation : null;
+    const [preview, setPreview] = useState({ width: 0, height: 0 });
+    const keyboardPinned = !!xr && status === 'connected';
+    const keyboardEnabled = keyboardPinned || composer.keyboardEnabled;
     const [keyboardRequest, setKeyboardRequest] = useState({ context: composerContext, enabled: false });
     const keyboardFocusRequested = keyboardRequest.enabled && visible && keyboardRequest.context === composerContext;
     const composerKeyboardEnabled = chatViewEnabled || keyboardEnabled;
@@ -595,9 +602,9 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const setKeyboardEnabled = useCallback((enabled: boolean) => {
       const context = composerContextRef.current;
       requestKeyboardFocus(enabled);
-      if (context.targetKey && !context.chatViewEnabled)
+      if (!keyboardPinned && context.targetKey && !context.chatViewEnabled)
         composerStore.setKeyboardEnabled(context.targetKey, enabled);
-    }, [composerStore, requestKeyboardFocus]);
+    }, [composerStore, keyboardPinned, requestKeyboardFocus]);
     const dismissKeyboard = useCallback(() => {
       requestKeyboardFocus(false);
       renderer.current?.blur();
@@ -639,8 +646,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       keyboardEnabled && terminalViewVisible,
       composeOpen,
     );
-    const keyboardControlDisabled = status !== 'connected' && !composeOpen && !keyboardEnabled;
-    const keyboardControlSelected = keyboardEnabled && !keyboardControlDisabled;
+    const keyboardControlDisabled = keyboardPinned || status !== 'connected' && !composeOpen && !keyboardEnabled;
+    const keyboardControlSelected = keyboardEnabled;
     // Discrete visibility is only for content spacing; visual chrome uses native frames.
     const sessionChromeVisible = !keyboardVisible;
     const keyboardOffset = terminalKeyboardOffset(keyboardInset, bottomSafeAreaInset);
@@ -698,7 +705,12 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       paddingTop: topSafeAreaInset,
       paddingBottom: Math.max(bottomSafeAreaInset, animatedHeight.value),
     }));
-    const terminalCanvasStyle = useAnimatedStyle(() => ({
+    const previewHeight = preview.height - controlBarHeight - keyboardOffset
+      - (anyComposerVisible ? composerHeight : 0);
+    const previewScale = xr ? Math.max(0.01, Math.min(preview.width / xr.width, previewHeight / xr.height)) : 1;
+    const terminalCanvasStyle = useAnimatedStyle(() => xr ? {
+      transform: [{ scale: previewScale }],
+    } : ({
       transform: [{ translateY: terminalViewportLayout({
         composerExpanded: composeExpanded, composerHeight, composerVisible: anyComposerVisible,
         controlBarHeight, keyboardInset: terminalKeyboardOffset(animatedKeyboardInset.value, bottomSafeAreaInset), topInset: 0,
@@ -741,14 +753,14 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       () => ({
         // Keep the renderer pullable below the top edge at the beginning of
         // scrollback without adding false occlusion to chat or the scrollbar.
-        insets: terminalVisualInsets,
+        insets: xr ? { top: 0, bottom: 0 } : terminalVisualInsets,
         // Floating controls overlay a genuinely full-screen xterm. Their measured
         // height is only a visual boundary allowance and never fitted geometry.
         geometryBottomInset: 0,
         alternateScreen,
         scroll: scrollPosition,
       }),
-      [alternateScreen, scrollPosition, terminalVisualInsets],
+      [alternateScreen, scrollPosition, terminalVisualInsets, xr],
     );
     const viewportLatestButtonBottom = terminalLatestButtonBottom({
       sessionChromeInset,
@@ -1091,6 +1103,19 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     useEffect(() => {
       if (ready) renderer.current?.setKeyboardEnabled(directKeyboardEnabled);
     }, [activeTarget?.key, directKeyboardEnabled, ready]);
+
+    // Hold the IME only while a shell owns input. Let search, voice, and
+    // modal editors take focus, and never write the temporary phone override.
+    const pinInput = keyboardPinned && ready && !searchOpen && !historyOpen && !voiceChatActive && !composeExpanded;
+    useEffect(() => {
+      if (!pinInput || keyboardVisible) return;
+      const timer = setTimeout(() => {
+        if (AppState.currentState !== 'active') return;
+        if (composeOpen) composeInputRef.current?.focus();
+        else renderer.current?.focus();
+      }, 120);
+      return () => clearTimeout(timer);
+    }, [activeTarget?.key, composeOpen, keyboardVisible, pinInput]);
 
     const keyboardWasVisible = useRef(keyboardVisible);
     useEffect(() => {
@@ -2028,6 +2053,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         )}
         <View
           className="relative flex-1 overflow-hidden"
+          onLayout={Platform.OS === 'android' ? event => {
+            const { width, height } = event.nativeEvent.layout;
+            setPreview({ width, height });
+          } : undefined}
           nativeID={Platform.OS === 'android' && visible && session && chatViewEnabled
             ? 'whip-external-viewport' : undefined}
         >
@@ -2036,11 +2065,14 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             // Keep this native parent mounted when translation starts or ends;
             // reparenting the WebView drops IME focus and can blank its surface.
             collapsable={false}
-            className="flex-1"
+            className={xr ? undefined : "flex-1"}
             // Draw the canvas without the phone-only keyboard translation.
             nativeID={Platform.OS === 'android' && terminalViewVisible && session
               ? 'whip-external-viewport' : undefined}
-            style={terminalCanvasStyle}
+            style={xr ? [terminalCanvasStyle, {
+              position: 'absolute', width: xr.width, height: xr.height,
+              transformOrigin: 'top left', left: (preview.width - xr.width * previewScale) / 2,
+            }] : terminalCanvasStyle}
             onTouchStart={() => {
               if (composeOpenRef.current) dismissKeyboard();
             }}
@@ -2057,6 +2089,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               retainCanvas={retainCanvas && !screenVisible && !browserVisible && !chatViewEnabled}
               deferPrewarm={deferPrewarm}
               preferences={preferences}
+              xrActive={!!xr}
+              onXrFontSizeChange={onXrFontSizeChange}
               visualViewport={terminalVisualViewport}
               offlineTranscript={offlineSnapshot.transcript}
               offlineScroll={offlineSnapshot.scroll}

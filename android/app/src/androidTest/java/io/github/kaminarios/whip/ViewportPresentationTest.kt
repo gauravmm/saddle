@@ -87,6 +87,15 @@ class ViewportPresentationTest {
             )
           }
           awaitFrame(reader, Color.YELLOW, "The mounted WebView should keep drawing live content")
+          // XR sets the actual display geometry and scales only the handset preview.
+          onMain {
+            webViewport.layoutParams = FrameLayout.LayoutParams(WIDTH, HEIGHT)
+            webViewport.pivotX = 0f
+            webViewport.pivotY = 0f
+            webViewport.scaleX = 0.5f
+            webViewport.scaleY = 0.5f
+          }
+          awaitFrame(reader, Color.YELLOW, "The scaled handset preview should fill the external display", full = true)
           onMain {
             assertSame(root, first.parent)
             assertSame(root, webViewport.parent)
@@ -109,7 +118,7 @@ class ViewportPresentationTest {
     }
   }
 
-  private fun awaitFrame(reader: ImageReader, expected: Int, message: String) {
+  private fun awaitFrame(reader: ImageReader, expected: Int, message: String, full: Boolean = false) {
     await(message) {
       reader.acquireLatestImage()?.use { image ->
         val plane = image.planes.single()
@@ -121,7 +130,9 @@ class ViewportPresentationTest {
             kotlin.math.abs(channel(2) - Color.blue(color)) <= 8
         }
         val middle = HEIGHT / 2
-        matches(50, middle, Color.BLACK) && matches(WIDTH - 50, middle, Color.BLACK) &&
+        val edge = if (full) expected else Color.BLACK
+        matches(4, 4, edge) && matches(WIDTH - 5, HEIGHT - 5, edge) &&
+          matches(50, middle, edge) && matches(WIDTH - 50, middle, edge) &&
           matches(110, middle, expected) && matches(WIDTH - 110, middle, expected) &&
           matches(WIDTH / 2, 50, expected) && matches(WIDTH / 2, HEIGHT - 50, expected)
       } == true

@@ -802,6 +802,9 @@ export function AppShell({
                         if (viewportSession.connectionStatus === 'ready') sessions.closeTerminal(sessionId, terminalId);
                       }}
                       onTerminalStatus={terminals.updateStatus}
+                      onXrFontSizeChange={xrFontSize =>
+                        preferences.setTerminalPreferences(current => ({ ...current, xrFontSize }))
+                      }
                       onTerminalFontSizeChange={terminals.updateFontSize}
                       onTerminalChatSelect={terminals.selectChat}
                     />

@@ -1,16 +1,32 @@
 # Whip XR for Android
 
-This ARM64 preview adds a second, read-only view of the active Whip terminal or chat. You can still see and operate Whip on the phone. The glasses show the whole current viewport at the phone's aspect ratio, with black space as needed. Scroll on the phone to read earlier output. A portrait session will occupy only part of wide glasses. The preview keeps the same terminal rows and columns when you attach glasses.
+Whip XR uses one SSH session and one terminal grid. In shell mode the grid fits the presentation display. The phone shows a scaled preview and keeps the keyboard available. Attaching and disconnecting the glasses resizes the PTY, so programs can reflow. Chat keeps the phone aspect ratio. The phone controls input, speech and scrolling.
+
+In **More → Settings → Terminal**, **Font size** controls the phone and **XR · Font size** controls the glasses. XR starts at 8 px and supports 8–24 px. Pinching the connected terminal changes the shared XR preference. Phone pane zoom is preserved. Search, history and voice controls can take focus from the shell.
+
+## Interface map
+
+| UI or behavior | Start here | Useful states to preview |
+| --- | --- | --- |
+| Navigation, appearance and preferences | `src/components/AppShell.tsx`, `SettingsScreen.tsx`, `src/services/devicePreferences.ts` | Phone, foldable, font extremes |
+| Session, shell and chat selection | `LiveSessionView.tsx`, `SessionScreen.tsx`, `AgentChatView.tsx` | Streaming output, switch pane, switch to chat |
+| Phone preview, keyboard, toolbar, composer | `TerminalScreen.tsx`, `src/hooks/usePresentationSize.ts` | IME hidden, visible, dismissed, unplugged |
+| WebView, PTY and zoom | `TerminalRendererHost.tsx`, `scripts/sync-terminal-assets.ts` | 80-column text, full-screen editor, long scrollback |
+| Android window and routing | `ExternalViewport.kt`, `ViewportPresentation.kt`, `WhipDeviceModule.kt` | No output, one 1920 × 1080 display, multiple displays |
+
+Component names above are relative to `src/components`. Kotlin files live under `android/app/src/main/java/io/github/kaminarios/whip`. Edit the asset generator to change the terminal HTML.
+
+For an interactive component catalog, use [on-device Storybook for React Native](https://github.com/storybookjs/react-native) with fixture sessions in a development build. Stories would cover toolbar, composer and layout variants. Storybook is not bundled here. For live view geometry use [Layout Inspector](https://developer.android.com/studio/debug/layout-inspector) in a debuggable build. For dual-screen checks use an ARM64 Android device with [Simulate secondary displays](https://developer.android.com/studio/debug/dev-options) or the virtual display test below. The preview APK is ARM64 only.
 
 ## Preview handoff
 
-The first verified build is Whip XR 2.9.1 (259). The local copies below are in the ignored `artifacts/` directory. Rebuilding writes to the Gradle output directories and leaves these copies alone.
+The full-screen revision retains Whip XR 2.9.1 (259) and the same local signing certificate. The original APKs remain available without the fullscreen suffix. The local copies below are in the ignored `artifacts/` directory. Rebuilding writes to the Gradle output directories and leaves these copies alone.
 
-- Install `artifacts/Whip-XR-2.9.1-arm64.apk` for normal use.
-- `artifacts/Whip-XR-2.9.1-arm64-androidTest.apk` is the optional instrumentation package.
-- Verify both copies with `(cd artifacts && sha256sum -c Whip-XR-2.9.1.sha256)`.
+- Install `artifacts/Whip-XR-2.9.1-fullscreen-arm64.apk` for normal use.
+- `artifacts/Whip-XR-2.9.1-fullscreen-arm64-androidTest.apk` is the optional instrumentation package.
+- Verify both copies with `(cd artifacts && sha256sum -c Whip-XR-2.9.1-fullscreen.sha256)`.
 
-Both APKs compiled and passed Android signature verification with the same local certificate. The application contains the ARM64 SSH library, terminal HTML and bundled JavaScript. All 4,284 Jest tests passed across 307 suites. TypeScript and lint checks passed. No phone was connected during this build, so installation, the Android instrumentation test and the physical glasses checks remain open.
+The original preview at `05fdab22` passed the virtual display test and ran on an OPPO CPH2671 with Android 17 and XREAL Air 2 Pro at 1920 × 1080. Repeat the checks below on the full-screen revision before relying on it.
 
 ## What I need from Gaurav
 
@@ -26,8 +42,8 @@ Both APKs compiled and passed Android signature verification with the same local
 | As a phone user, I want to… | Check on device |
 | --- | --- |
 | Use Whip normally without glasses | Open SSH, scroll, type, switch tabs, open a chat and dictate. Check the usual layout and controls, with no extra prompts. |
-| Connect during a running command | Attach glasses while text streams. Verify all four edges, first and last rows, and the live cursor. The session and scrollback should survive. |
-| Keep typing without covering output | Show and hide the IME. Type and use terminal shortcuts. Watch the full terminal on the glasses while the keyboard and composer stay on the phone. |
+| Connect during a running command | Attach glasses while text streams. Verify all four edges, first and last rows, and the live cursor. Confirm the PTY fits the glasses, pinch to zoom, unplug and verify the original phone font returns. Reconnect and verify the XR size persists. |
+| Keep typing without covering output | Dismiss the IME and confirm it reopens in the connected shell. Try search and the composer. Type and use terminal shortcuts. Watch the full terminal on the glasses while the keyboard and composer stay on the phone. |
 | Read and control a conversation | Switch into chat, scroll back, follow a streaming reply, and return to the terminal. Check that the old view disappears. |
 | Use speech hands-free | Test dictation into an unsent draft and the existing read-aloud control on a reply. Verify microphone permission, input focus and the desired Android audio route. |
 | Disconnect or leave safely | Unplug while editing, reconnect, rotate, switch apps, lock and resume. Check the draft and focus. Leave the session and confirm no previous session remains in Whip's presentation. |
@@ -69,6 +85,12 @@ Look for a separate display marked `FLAG_PRESENTATION` with the glasses attached
 - `MainActivity` starts and stops `ExternalViewport` on resume and pause. It tracks display changes, skips the default, activity and private displays, and uses React Native's native ID notifications to resolve the mounted view before drawing. When no session is active the presentation clears to black.
 - `ViewportPresentation` draws the selected Android view into a non-focusable, non-touchable hardware canvas on the second display. It refreshes from phone draw events. It creates no second SSH connection or transcript, never reparents the WebView, and does not change speech or audio routing. No screen-recording permission is needed.
 - The rendering path depends on Android hardware acceleration. A real WebView, keyboard, and glasses are necessary to verify device-specific behavior. This is a flat second screen without head tracking or spatial anchoring.
+
+## Pitch tracking feasibility
+
+The display rotation flag describes screen orientation. Head motion requires a separate sensor stream. The [Air-series Android HID notes](https://halone.dev/hardware/xreal-hid) describe an Air 2 Pro IMU on USB interface 3, VID/PID `3318:0432`. [ar-drivers-rs](https://github.com/badicsalex/ar-drivers-rs) is an open-source reference. Verify the actual descriptors and request [USB permission](https://developer.android.com/reference/android/hardware/usb/UsbManager) for the device before reading motion. This build does not request USB access.
+
+A first experiment could fuse gyro pitch with gravity, recenter on demand, and clamp the offset to a taller canvas. Pan the presentation crop at display cadence. Keep the PTY dimensions constant during motion, and return to a fixed viewport if samples stop. Test with real glasses for drift, lag and direction.
 
 ## Repeatable checks
 

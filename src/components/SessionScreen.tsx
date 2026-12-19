@@ -188,6 +188,7 @@ interface Props {
     error?: string,
     reconnectAttempt?: number,
   ) => void;
+  onXrFontSizeChange?: (size: number) => void;
   onTerminalFontSizeChange: (
     hostSessionId: string,
     terminalId: string,
@@ -323,6 +324,7 @@ function SessionContent({
   onRenameSshShell,
   onCloseTerminal,
   onTerminalStatus,
+  onXrFontSizeChange,
   onTerminalFontSizeChange,
   onTerminalChatSelect,
   terminalPreferences,
@@ -1977,6 +1979,7 @@ function SessionContent({
             retainCanvas={retainCanvas}
             deferPrewarm={deferRefresh}
             preferences={terminalPreferences}
+            onXrFontSizeChange={onXrFontSizeChange}
             controlUsage={terminalControlUsage}
             historyEntries={terminalHistory}
             composerStore={composerStore}

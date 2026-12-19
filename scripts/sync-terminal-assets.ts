@@ -1021,7 +1021,9 @@ const terminalSessionHtml = `<!doctype html>
       terminal.write('\u001bc');
     };
     window.herdrOfflineInput = data => handleOfflineInput(data);
+    let xrActive = false;
     window.herdrConfigure = options => {
+      xrActive = options.xrActive === true;
       if (typeof options.selectionComposerLabel === 'string') composerButton.textContent = options.selectionComposerLabel;
       terminal.options.fontSize = Math.max(8, Math.min(24, Number(options.fontSize) || 8));
       terminal.options.scrollback = Math.max(1000, Math.min(20000, Number(options.scrollback) || 5000));
@@ -1053,7 +1055,7 @@ const terminalSessionHtml = `<!doctype html>
       if (fontSize === terminal.options.fontSize) return;
       terminal.options.fontSize = fontSize;
       resize();
-      send({ type: 'font-size-change', fontSize });
+      send({ type: 'font-size-change', fontSize, xrActive });
     };
     const terminalMouseCaptured = () => applicationMouseCapture || terminal.modes.mouseTrackingMode !== 'none';
     const terminalMouseCell = point => {
@@ -1822,7 +1824,7 @@ const terminalSessionHtml = `<!doctype html>
           pinch = null;
           terminal.options.fontSize = fontSize;
           resize();
-          send({ type: 'font-size-change', fontSize });
+          send({ type: 'font-size-change', fontSize, xrActive });
         }
         return;
       }
