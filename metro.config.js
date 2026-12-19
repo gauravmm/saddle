@@ -25,8 +25,10 @@ if (storybookEnabled) {
   );
   const resolveRequest = config.resolver.resolveRequest;
   config.resolver.resolveRequest = (context, moduleName, platform) => {
-    // Lite UI uses React Native inputs and does not need the full UI's bottom sheet.
-    if (moduleName === '@gorhom/bottom-sheet' && context.originModulePath === storybookOptionalBottomSheet) {
+    // Stub Storybook's optional peer wrapper. Stubbing the dependency itself
+    // produces { module: {} }, which makes text controls call a missing hook.
+    if (moduleName === './optional-peers/bottom-sheet.js' &&
+        path.resolve(path.dirname(context.originModulePath), moduleName) === storybookOptionalBottomSheet) {
       return { type: 'empty' };
     }
     return (resolveRequest ?? context.resolveRequest)(context, moduleName, platform);
