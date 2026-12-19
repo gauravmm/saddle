@@ -1332,8 +1332,25 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-let mockXrSize: { width: number; height: number } | null = null;
+let mockXrSize: { width: number; height: number; tracking?: boolean } | null = null;
 jest.mock('../src/hooks/usePresentationSize', () => ({ usePresentationSize: () => mockXrSize }));
+
+test('motion mode crops the shell only and offers recentering', () => {
+  const original = Platform.OS;
+  Platform.OS = 'android';
+  mockXrSize = { width: 640, height: 720, tracking: true };
+  try {
+    mount();
+    expect(ui('TerminalRendererHost').parent!.props.nativeID).toBe('whip-panning-viewport');
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Recenter glasses' }).length).toBeGreaterThan(0);
+    act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled />));
+    expect(renderer.root.findAllByProps({ nativeID: 'whip-panning-viewport' })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ nativeID: 'whip-external-viewport' })).toHaveLength(1);
+  } finally {
+    Platform.OS = original;
+    mockXrSize = null;
+  }
+});
 
 test('XR fits the actual display, refocuses after IME dismissal and restores phone controls', () => {
   mockXrSize = { width: 640, height: 360 };

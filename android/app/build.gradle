@@ -228,6 +228,13 @@ android {
 
 // Track the generator's inputs and both output directories so clean builds,
 // dependency updates, and missing generated files all trigger regeneration.
+// Metro reads this switch outside the normal JS input graph. Never reuse a
+// catalog-enabled preview bundle for a stock release (or vice versa).
+tasks.matching { it.name.startsWith('createBundle') && it.name.endsWith('JsAndAssets') }.configureEach {
+    inputs.property('xrStorybook', providers.environmentVariable('EXPO_PUBLIC_WHIP_XR_STORYBOOK').orElse('false'))
+    inputs.files(fileTree("${projectRoot}/.rnstorybook") { exclude 'storybook.requires.ts' })
+}
+
 def syncTerminalAssets = tasks.register('syncTerminalAssets', Exec) {
     workingDir projectRoot
     commandLine 'node', 'scripts/sync-terminal-assets.ts'

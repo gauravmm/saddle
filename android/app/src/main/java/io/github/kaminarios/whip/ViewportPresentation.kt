@@ -21,8 +21,8 @@ internal class ViewportPresentation(activity: Activity, display: Display) :
   Presentation(activity, display) {
   private val viewport = ViewportView(context)
 
-  fun setViewport(source: View?) {
-    viewport.setSource(source)
+  fun setViewport(source: View?, crop: (() -> Float)? = null) {
+    viewport.setSource(source, crop)
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +51,21 @@ internal class ViewportPresentation(activity: Activity, display: Display) :
   private class ViewportView(context: Context) : View(context), View.OnAttachStateChangeListener {
     private var source: View? = null
     private var sourceObserver: ViewTreeObserver? = null
+    private var crop: (() -> Float)? = null
+    private var position = 0.5f
+    // Sample on the presentation display clock. No React renders or terminal
+    // resizes per sample. Avoid redrawing a stationary terminal for sensor noise.
+    private val pan = object : Runnable {
+      override fun run() {
+        val next = crop?.invoke() ?: return
+        if (!isAttachedToWindow) return
+        if (kotlin.math.abs(next - position) * height >= 0.5f) {
+          position = next
+          invalidate()
+        }
+        postOnAnimation(this)
+      }
+    }
     private var framePending = false
     private var drawFailureLogged = false
     private val sourceDrawListener = ViewTreeObserver.OnDrawListener { scheduleFrame() }
@@ -62,8 +77,10 @@ internal class ViewportPresentation(activity: Activity, display: Display) :
       importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun setSource(next: View?) {
-      if (source === next) return
+    fun setSource(next: View?, nextCrop: (() -> Float)?) {
+      if (source === next && crop === nextCrop) return
+      crop = nextCrop
+      position = crop?.invoke() ?: 0.5f
       stopWatchingSource()
       source = next
       drawFailureLogged = false
@@ -107,11 +124,12 @@ internal class ViewportPresentation(activity: Activity, display: Display) :
       val sourceHeight = view.height
       if (sourceWidth <= 0 || sourceHeight <= 0 || width <= 0 || height <= 0) return
 
-      val scale = minOf(width.toFloat() / sourceWidth, height.toFloat() / sourceHeight)
+      val widthScale = width.toFloat() / sourceWidth
+      val scale = if (crop != null) widthScale else minOf(widthScale, height.toFloat() / sourceHeight)
       val checkpoint = canvas.save()
       var failed = false
       try {
-        canvas.translate((width - sourceWidth * scale) / 2f, (height - sourceHeight * scale) / 2f)
+        canvas.translate((width - sourceWidth * scale) / 2f, (height - sourceHeight * scale) * position)
         canvas.scale(scale, scale)
         canvas.clipRect(0, 0, sourceWidth, sourceHeight)
         view.draw(canvas)
@@ -129,12 +147,14 @@ internal class ViewportPresentation(activity: Activity, display: Display) :
 
     private fun watchSource() {
       val view = source ?: return
+      if (crop != null) postOnAnimation(pan)
       view.addOnAttachStateChangeListener(this)
       view.addOnLayoutChangeListener(sourceLayoutListener)
       if (view.isAttachedToWindow) watchSourceDraws(view)
     }
 
     private fun stopWatchingSource() {
+      removeCallbacks(pan)
       stopWatchingSourceDraws()
       source?.removeOnLayoutChangeListener(sourceLayoutListener)
       source?.removeOnAttachStateChangeListener(this)

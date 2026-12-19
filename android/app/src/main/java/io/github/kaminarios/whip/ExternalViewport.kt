@@ -1,13 +1,13 @@
 package io.github.kaminarios.whip
 
 import android.app.Activity
-import com.facebook.react.bridge.Arguments
 import android.hardware.display.DisplayManager
 import android.util.Log
 import android.view.Display
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowManager
+import com.facebook.react.bridge.Arguments
 import com.facebook.react.uimanager.util.ReactFindViewUtil
 
 /** Activity-scoped routing. Both windows stay on the UI thread and share one session. */
@@ -17,7 +17,50 @@ internal class ExternalViewport(private val activity: Activity) :
   private val root get() = activity.window.decorView
   private var presentation: ViewportPresentation? = null
   private var source: View? = null
+  private var sourceId = VIEWPORT
   private var dirty = false
+  private val preferences = activity.getSharedPreferences("xr-display", Activity.MODE_PRIVATE)
+  private var enabled = preferences.getBoolean("tracking", false)
+  private var sensitivity = preferences.getInt("sensitivity", 100)
+  private var status = "stopped"
+  private val streaming get() = enabled && status == "streaming"
+  private val tracker = XrealTracker(activity) { next ->
+    val wasStreaming = streaming
+    status = next
+    if (wasStreaming != streaming) publishSize()
+  }
+  private val crop = {
+    // One vertical field of view spans the extra screen at 100% gain.
+    (0.5f - tracker.pitchDegrees() * (sensitivity / 100f) / 22.58f).coerceIn(0f, 1f)
+  }
+
+  private fun isAir() = presentation?.display?.name?.contains("Air 2 Pro", ignoreCase = true) == true
+
+  fun motionState() = Arguments.createMap().apply {
+    putBoolean("enabled", enabled)
+    putInt("sensitivity", sensitivity)
+    putString("status", when {
+      !enabled -> "stopped"
+      !isAir() -> "disconnected"
+      else -> status
+    })
+    if (streaming) putDouble("pitch", tracker.pitchDegrees().toDouble())
+  }
+
+  fun configureMotion(enable: Boolean, gain: Int, requestPermission: Boolean) {
+    enabled = enable
+    sensitivity = gain.coerceIn(50, 200)
+    preferences.edit().putBoolean("tracking", enabled).putInt("sensitivity", sensitivity).apply()
+    if (!enabled) {
+      tracker.stop()
+      publishSize()
+    } else if (isAir() && requestPermission && !streaming) {
+      tracker.start(requestPermission = true)
+    }
+  }
+
+  fun recenter() = tracker.recenter()
+
   private val mounted = ReactFindViewUtil.OnMultipleViewsFoundListener { _, _ -> dirty = true }
   private val layout = ViewTreeObserver.OnGlobalLayoutListener {
     if (source == null) dirty = true
@@ -27,6 +70,7 @@ internal class ExternalViewport(private val activity: Activity) :
     Arguments.createMap().apply {
       putInt("width", it.width)
       putInt("height", it.height)
+      putBoolean("tracking", streaming)
     }
   }
 
@@ -71,12 +115,13 @@ internal class ExternalViewport(private val activity: Activity) :
       }
       next.show()
       presentation = next
+      if (enabled && isAir()) tracker.start(requestPermission = false)
       next.window?.decorView?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
         if (presentation === next) publishSize()
       }
       publishSize()
       dirty = true
-      ReactFindViewUtil.addViewsListener(mounted, setOf(VIEWPORT))
+      ReactFindViewUtil.addViewsListener(mounted, setOf(VIEWPORT, TALL_VIEWPORT))
       root.viewTreeObserver.addOnGlobalLayoutListener(layout)
       root.viewTreeObserver.addOnPreDrawListener(this)
       root.postInvalidateOnAnimation()
@@ -94,10 +139,12 @@ internal class ExternalViewport(private val activity: Activity) :
     // after mounting, and avoid walking the transcript on every animation frame.
     val current = source
     if (dirty || (current != null && (!current.isAttachedToWindow ||
-        current.getTag(com.facebook.react.R.id.view_tag_native_id) != VIEWPORT))) {
+        current.getTag(com.facebook.react.R.id.view_tag_native_id) != sourceId))) {
       dirty = false
-      source = ReactFindViewUtil.findView(root, VIEWPORT)
-      presentation?.setViewport(source)
+      val tall = ReactFindViewUtil.findView(root, TALL_VIEWPORT)
+      sourceId = if (tall != null) TALL_VIEWPORT else VIEWPORT
+      source = tall ?: ReactFindViewUtil.findView(root, VIEWPORT)
+      presentation?.setViewport(source, if (tall != null) crop else null)
     }
     return true
   }
@@ -105,6 +152,8 @@ internal class ExternalViewport(private val activity: Activity) :
   private fun close() {
     val old = presentation ?: return
     presentation = null
+    tracker.stop()
+    status = "stopped"
     publishSize()
     ReactFindViewUtil.removeViewsListener(mounted)
     root.viewTreeObserver.removeOnPreDrawListener(this)
@@ -115,6 +164,7 @@ internal class ExternalViewport(private val activity: Activity) :
   }
 
   private companion object {
+    const val TALL_VIEWPORT = "whip-panning-viewport"
     const val VIEWPORT = "whip-external-viewport"
   }
 }

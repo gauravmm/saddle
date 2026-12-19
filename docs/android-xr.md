@@ -4,6 +4,13 @@ Whip XR uses one SSH session and one terminal grid. In shell mode the grid fits 
 
 In **More → Settings → Terminal**, **Font size** controls the phone and **XR · Font size** controls the glasses. XR starts at 8 px and supports 8–24 px. Pinching the connected terminal changes the shared XR preference. Phone pane zoom is preserved. Search, history and voice controls can take focus from the shell.
 
+## Try head tracking
+
+1. Connect the Air 2 Pro directly. Open **More → Settings → Whip XR → Head tracking** and approve Android’s USB prompt. On reconnect, use **Allow USB access** if Android needs a new grant.
+2. Look straight ahead. When **Recenter glasses** appears, the number beside it shows relative pitch in degrees. Tap to set neutral. Open a shell and use **Center** on the phone toolbar to reset the view at any time.
+3. Look up for earlier lines or down toward the shell prompt. The glasses show half of a double-height terminal. The phone shows the whole canvas. Adjust **Pan sensitivity** from 50% to 200%. At 100%, tilting roughly 12° in either direction reaches an edge. A 1° dead zone filters small movements.
+4. Turn off **Head tracking** to return to the ordinary full-screen terminal. A missing grant, unsupported device or stale sensor also restores the fixed view. Chat remains fixed throughout.
+
 ## Interface map
 
 | UI or behavior | Start here | Useful states to preview |
@@ -16,15 +23,23 @@ In **More → Settings → Terminal**, **Font size** controls the phone and **XR
 
 Component names above are relative to `src/components`. Kotlin files live under `android/app/src/main/java/io/github/kaminarios/whip`. Edit the asset generator to change the terminal HTML.
 
-For an interactive component catalog, use [on-device Storybook for React Native](https://github.com/storybookjs/react-native) with fixture sessions in a development build. Stories would cover toolbar, composer and layout variants. Storybook is not bundled here. For live view geometry use [Layout Inspector](https://developer.android.com/studio/debug/layout-inspector) in a debuggable build. For dual-screen checks use an ARM64 Android device with [Simulate secondary displays](https://developer.android.com/studio/debug/dev-options) or the virtual display test below. The preview APK is ARM64 only.
+### On-device Storybook
+
+Open **More → Settings → Whip XR → Interface catalog**. The preview includes [React Native Storybook](https://github.com/storybookjs/react-native) with its Lite UI. The stories use local fixtures. You can exercise the host list, composer, chat, keyboard toolbar, mock shell, voice controls and phone/glasses viewport without connecting to a server or opening the microphone. In **XR → Presentation** drag the pitch slider, change sensitivity and recenter. The simulator uses the same crop and dead zone as the native display.
+
+Edit `src/stories/*.stories.tsx` and rebuild with `scripts/build-android-xr.sh`. For Metro development set `EXPO_PUBLIC_WHIP_XR_STORYBOOK=true` before starting the server. `.rnstorybook/main.ts` sets discovery. Metro regenerates `storybook.requires.ts`. Leave the switch unset for stock bundles. Use [Layout Inspector](https://developer.android.com/studio/debug/layout-inspector) on debuggable builds for native geometry.
+
+### Emulator
+
+The APK uses ARM64. Use an ARM64 device or emulator that advertises `arm64-v8a` in `adb shell getprop ro.product.cpu.abilist`. On Windows, enable [Windows Hypervisor Platform](https://developer.android.com/studio/run/emulator-acceleration), install Android Emulator and SDK Platform-Tools in Android Studio, and create a Pixel 5 with the Android 11 Google APIs x86_64 image. Google [documents ARM64 translation on this image](https://developer.android.com/studio/releases/emulator). Verify that the app starts on your image. Use [Simulate secondary displays](https://developer.android.com/studio/debug/dev-options) for a second display. Physical USB and motion tests require the glasses.
 
 ## Preview handoff
 
-The full-screen revision retains Whip XR 2.9.1 (259) and the same local signing certificate. The original APKs remain available without the fullscreen suffix. The local copies below are in the ignored `artifacts/` directory. Rebuilding writes to the Gradle output directories and leaves these copies alone.
+The motion preview retains Whip XR 2.9.1 (259) and the same local signing certificate. The original APKs remain available alongside the motion preview. The local copies below are in the ignored `artifacts/` directory. Rebuilding writes to the Gradle output directories and leaves these copies alone.
 
-- Install `artifacts/Whip-XR-2.9.1-fullscreen-arm64.apk` for normal use.
-- `artifacts/Whip-XR-2.9.1-fullscreen-arm64-androidTest.apk` is the optional instrumentation package.
-- Verify both copies with `(cd artifacts && sha256sum -c Whip-XR-2.9.1-fullscreen.sha256)`.
+- Install `artifacts/Whip-XR-2.9.1-motion-arm64.apk` for normal use.
+- `artifacts/Whip-XR-2.9.1-motion-arm64-androidTest.apk` is the optional instrumentation package.
+- Verify both copies with `(cd artifacts && sha256sum -c Whip-XR-2.9.1-motion.sha256)`.
 
 The original preview at `05fdab22` passed the virtual display test and ran on an OPPO CPH2671 with Android 17 and XREAL Air 2 Pro at 1920 × 1080. Repeat the checks below on the full-screen revision before relying on it.
 
@@ -81,16 +96,16 @@ Look for a separate display marked `FLAG_PRESENTATION` with the glasses attached
 
 ## How it works
 
-- `TerminalScreen.tsx` marks one visible Android view with `whip-external-viewport`. Terminal mode marks the full-size canvas so the phone's keyboard translation does not crop it. Chat marks the containing viewport to include the overlay and its background. The phone composer, system IME and controls outside that subtree stay local.
+- `TerminalScreen.tsx` marks one visible Android view with `whip-external-viewport` or `whip-panning-viewport`. Terminal mode marks the full-size canvas so the phone's keyboard translation does not crop it. Chat marks the containing viewport to include the overlay and its background. The phone composer, system IME and controls outside that subtree stay local.
 - `MainActivity` starts and stops `ExternalViewport` on resume and pause. It tracks display changes, skips the default, activity and private displays, and uses React Native's native ID notifications to resolve the mounted view before drawing. When no session is active the presentation clears to black.
 - `ViewportPresentation` draws the selected Android view into a non-focusable, non-touchable hardware canvas on the second display. It refreshes from phone draw events. It creates no second SSH connection or transcript, never reparents the WebView, and does not change speech or audio routing. No screen-recording permission is needed.
-- The rendering path depends on Android hardware acceleration. A real WebView, keyboard, and glasses are necessary to verify device-specific behavior. This is a flat second screen without head tracking or spatial anchoring.
+- The rendering path depends on Android hardware acceleration. A real WebView, keyboard, and glasses are necessary to verify device-specific behavior.
 
-## Pitch tracking feasibility
+## Motion implementation
 
-The display rotation flag describes screen orientation. Head motion requires a separate sensor stream. The [Air-series Android HID notes](https://halone.dev/hardware/xreal-hid) describe an Air 2 Pro IMU on USB interface 3, VID/PID `3318:0432`. [ar-drivers-rs](https://github.com/badicsalex/ar-drivers-rs) is an open-source reference. Verify the actual descriptors and request [USB permission](https://developer.android.com/reference/android/hardware/usb/UsbManager) for the device before reading motion. This build does not request USB access.
+`XrealTracker.kt` checks the USB vendor and product IDs (`3318:0432`) and claims only HID interface 3. The app requests [USB permission](https://developer.android.com/reference/android/hardware/usb/UsbManager) after an explicit UI action. Bounded USB reads require Android 8 or later. Acquisition runs while tracking is enabled and the activity has an Air 2 Pro presentation. Pausing or detaching stops the reader. Sensor samples stay in memory.
 
-A first experiment could fuse gyro pitch with gravity, recenter on demand, and clamp the offset to a taller canvas. Pan the presentation crop at display cadence. Keep the PTY dimensions constant during motion, and return to a fixed viewport if samples stop. Test with real glasses for drift, lag and direction.
+`XrealImu.kt` decodes signed 24-bit readings, integrates the gyro with device timestamps and corrects toward gravity. The presentation samples pitch on the display clock. Motion changes the crop without repeatedly resizing the PTY. Enabling and disabling the tall canvas can reflow terminal contents. The protocol reference is the [Air-series Android HID documentation](https://halone.dev/hardware/xreal-hid). No calibration, brightness, firmware or display-mode commands are issued.
 
 ## Repeatable checks
 

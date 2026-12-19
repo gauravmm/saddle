@@ -55,6 +55,7 @@ import {
   Image,
   Keyboard,
   Modal,
+  NativeModules,
   Platform,
   Pressable,
   ScrollView,
@@ -2068,7 +2069,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             className={xr ? undefined : "flex-1"}
             // Draw the canvas without the phone-only keyboard translation.
             nativeID={Platform.OS === 'android' && terminalViewVisible && session
-              ? 'whip-external-viewport' : undefined}
+              ? (xr?.tracking ? 'whip-panning-viewport' : 'whip-external-viewport') : undefined}
             style={xr ? [terminalCanvasStyle, {
               position: 'absolute', width: xr.width, height: xr.height,
               transformOrigin: 'top left', left: (preview.width - xr.width * previewScale) / 2,
@@ -2382,6 +2383,13 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             contentContainerClassName="items-center gap-[5px] px-1.5 pt-[7px]"
             contentContainerStyle={{ paddingBottom: 7 + bottomSafeAreaInset }}
           >
+            {xr?.tracking && (
+              <TerminalKey
+                label="Center"
+                accessibilityLabel="Recenter glasses"
+                onPress={() => (NativeModules.WhipDevice as { recenterMotion(): void }).recenterMotion()}
+              />
+            )}
             {controlOrder
               .filter(control =>
                 terminalControlIsVisible(

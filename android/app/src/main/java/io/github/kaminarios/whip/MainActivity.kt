@@ -19,9 +19,7 @@ import com.facebook.hermes.instrumentation.HermesSamplingProfiler
 import java.io.File
 
 class MainActivity : ReactActivity() {
-  private val externalViewport by lazy { ExternalViewport(this) }
-
-  fun presentationSize() = externalViewport.size()
+  internal val externalViewport by lazy { ExternalViewport(this) }
 
   override fun onResume() {
     super.onResume()

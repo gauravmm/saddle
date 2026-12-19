@@ -1,7 +1,9 @@
 package io.github.kaminarios.whip
 
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
@@ -96,7 +98,25 @@ class ViewportPresentationTest {
             webViewport.scaleY = 0.5f
           }
           awaitFrame(reader, Color.YELLOW, "The scaled handset preview should fill the external display", full = true)
+          // Move only the crop, without a new layout or redraw on the phone.
+          var offset = 0f
+          val tall = onMain {
+            object : View(activity) {
+              val ink = Paint().apply { color = Color.MAGENTA }
+              override fun onDraw(canvas: Canvas) {
+                canvas.drawColor(Color.CYAN)
+                canvas.drawRect(0f, HEIGHT.toFloat(), WIDTH.toFloat(), 2f * HEIGHT, ink)
+              }
+            }.also {
+              root.addView(it, FrameLayout.LayoutParams(WIDTH, HEIGHT * 2))
+              presentation.setViewport(it) { offset }
+            }
+          }
+          awaitFrame(reader, Color.CYAN, "Look up to see the upper half", full = true)
+          onMain { offset = 1f }
+          awaitFrame(reader, Color.MAGENTA, "Look down to see the lower half", full = true)
           onMain {
+            assertTrue(tall.height == 2 * HEIGHT)
             assertSame(root, first.parent)
             assertSame(root, webViewport.parent)
             assertSame(webViewport, web.parent)

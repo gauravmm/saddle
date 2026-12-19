@@ -43,7 +43,19 @@ class WhipDeviceModule(private val context: ReactApplicationContext) : ReactCont
   override fun getName(): String = "WhipDevice"
 
   @ReactMethod fun presentationSize(promise: Promise) {
-    handler.post { promise.resolve((reactApplicationContext.currentActivity as? MainActivity)?.presentationSize()) }
+    handler.post { promise.resolve((reactApplicationContext.currentActivity as? MainActivity)?.externalViewport?.size()) }
+  }
+
+  @ReactMethod fun motionState(promise: Promise) {
+    handler.post { promise.resolve((reactApplicationContext.currentActivity as? MainActivity)?.externalViewport?.motionState()) }
+  }
+
+  @ReactMethod fun configureMotion(enabled: Boolean, sensitivity: Int, requestPermission: Boolean) {
+    handler.post { (reactApplicationContext.currentActivity as? MainActivity)?.externalViewport?.configureMotion(enabled, sensitivity, requestPermission) }
+  }
+
+  @ReactMethod fun recenterMotion() {
+    handler.post { (reactApplicationContext.currentActivity as? MainActivity)?.externalViewport?.recenter() }
   }
 
   @ReactMethod fun network(requestId: String, promise: Promise) { tools.network(promise) }

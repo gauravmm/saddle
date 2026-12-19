@@ -28,7 +28,7 @@ import Volume1 from 'lucide-react-native/icons/volume-1';
 import Volume2 from 'lucide-react-native/icons/volume-2';
 import X from 'lucide-react-native/icons/x';
 import type { LucideIcon } from 'lucide-react-native';
-import { useContext, useEffect, useRef, useState, type Ref } from 'react';
+import { lazy, Suspense, useContext, useEffect, useRef, useState, type Ref } from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { Alert, Image, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, {
@@ -213,6 +213,89 @@ function useBackgroundImageActions({
   };
 }
 
+type MotionState = {
+  enabled: boolean;
+  sensitivity: number;
+  status: string;
+  pitch?: number;
+};
+type MotionDevice = {
+  motionState(): Promise<MotionState | null>;
+  configureMotion(enabled: boolean, sensitivity: number, requestPermission: boolean): void;
+  recenterMotion(): void;
+};
+const motionDevice = NativeModules?.WhipDevice as MotionDevice | undefined;
+const Storybook = process.env.EXPO_PUBLIC_WHIP_XR_STORYBOOK === 'true'
+  ? lazy(() => import('../../.rnstorybook')) : null;
+
+const motionLabels: Record<string, string> = {
+  disconnected: 'Connect your Air 2 Pro',
+  permission: 'Allow USB access',
+  requesting: 'Waiting for Android',
+  connecting: 'Starting sensors',
+  denied: 'USB access denied · Retry',
+  stale: 'Signal lost · Retry',
+  error: 'Sensor unavailable · Retry',
+  stopped: 'Tracking off',
+};
+
+function XrSettings({ device }: { device: MotionDevice }) {
+  const [expanded, setExpanded] = useState(true);
+  const [catalog, setCatalog] = useState(false);
+  const [state, setState] = useState<MotionState | null>(null);
+  const { top, bottom } = useSafeAreaInsets();
+  useEffect(() => {
+    if (!expanded || catalog) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const read = async () => {
+      const next = await device.motionState().catch(() => null);
+      if (!alive) return;
+      setState(next);
+      if (!next || next.enabled) timer = setTimeout(() => { void read(); }, next?.status === 'streaming' ? 250 : 1000);
+    };
+    void read();
+    return () => { alive = false; clearTimeout(timer); };
+  }, [device, expanded, catalog, state?.enabled]);
+
+  const configure = (enabled: boolean, sensitivity: number, requestPermission = false) => {
+    device.configureMotion(enabled, sensitivity, requestPermission);
+    setState(current => current && { ...current, enabled, sensitivity });
+  };
+  const tracking = state?.status === 'streaming';
+  return (
+    <CollapsibleSectionCard title="Whip XR" icon={Monitor} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
+      {state && <>
+        <SettingRow title="Head tracking" copy="Use the Air 2 Pro motion sensor to pan a double-height shell. Look up for earlier lines and down for the prompt."
+          value={state.enabled} onChange={enabled => configure(enabled, state.sensitivity, enabled)} />
+        {state.enabled && <>
+          <ActionRow title={tracking ? 'Recenter glasses' : motionLabels[state.status] ?? 'Head tracking'}
+            copy={tracking ? 'Face forward and tap to set the center of the terminal.' : 'The regular terminal stays visible until the glasses send motion data.'}
+            value={tracking ? `${(state.pitch ?? 0).toFixed(1)}°` : undefined} icon={Monitor} divided
+            disabled={['disconnected', 'connecting', 'requesting'].includes(state.status)}
+            onPress={() => tracking ? device.recenterMotion() : configure(true, state.sensitivity, true)} />
+          <SliderRow title="Pan sensitivity" minimumValue={50} maximumValue={200} step={10}
+            value={state.sensitivity} formatValue={value => `${value}%`} divided
+            onChange={value => configure(true, value)} />
+        </>}
+      </>}
+      {Storybook && <ActionRow title="Interface catalog" copy="Explore phone and glasses layouts with sample data." icon={Palette}
+        value="Storybook" divided onPress={() => setCatalog(true)} />}
+      {catalog && Storybook && (
+        <Modal visible animationType="slide" onRequestClose={() => setCatalog(false)}>
+          <View className="flex-1 bg-background" style={{ paddingTop: top, paddingBottom: bottom }}>
+            <View className="flex-row items-center justify-between px-4">
+              <Text className="text-lg font-semibold">Interface catalog</Text>
+              <IconButton icon={X} accessibilityLabel="Close catalog" onPress={() => setCatalog(false)} />
+            </View>
+            <Suspense fallback={<Text className="p-4">Opening Storybook…</Text>}><Storybook /></Suspense>
+          </View>
+        </Modal>
+      )}
+    </CollapsibleSectionCard>
+  );
+}
+
 export function SettingsSection(props: SettingsSectionProps) {
   const supportsLocalAlerts = Platform.OS === 'android' || Platform.OS === 'ios';
   const { expanded: notificationsExpanded, toggleExpanded: toggleNotifications } = useSectionExpansion('notifications', true);
@@ -254,6 +337,7 @@ export function SettingsSection(props: SettingsSectionProps) {
     <View className="px-4 py-5">
       <Text accessibilityRole="header" className="mb-4 px-1 text-[22px] font-semibold leading-7">{t('settings.title')}</Text>
       <View className="gap-3">
+      {Platform.OS === 'android' && motionDevice?.motionState && <XrSettings device={motionDevice} />}
       <CollapsibleSectionCard
         title={t('settings.notifications')}
         icon={BellRing}
