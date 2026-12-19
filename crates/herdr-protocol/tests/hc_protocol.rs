@@ -847,3 +847,43 @@ fn stream_metadata_and_rpc_queues_have_aggregate_memory_bounds() {
         Err(Error::Limit("terminal snapshot bytes"))
     ));
 }
+
+#[test]
+fn desktop_auto_names_do_not_expose_projection_ids() {
+    use herdr_protocol::hc::projection::{self, View};
+    let state = snapshot(1, vec![terminal("t1"), terminal("t2")]);
+    let mut documents = Documents::default();
+    documents
+        .apply(
+            DocumentKey {
+                machine: None,
+                name: "herdr-app".into(),
+            },
+            Document {
+                version: 1,
+                value: json!({"spaces":[
+                    {"id":"sp1","name":"","folder":"/projects/Image Processing/","tabs":[
+                        {"id":"a","name":" ","root":{"content":{"terminal":"t1"}}}
+                    ]},
+                    {"id":"sp2","name":"Manual","folder":"/projects/other","tabs":[
+                        {"id":"b","name":"Review"}
+                    ]},
+                    {"id":"sp3","tabs":[{"id":"c","root":{"content":{"terminal":"t2"}}}]},
+                    {"id":"sp4","tabs":[]}
+                ]}),
+            },
+        )
+        .unwrap();
+    let result = projection::project("0.1.19", &state, &documents, &View::default())
+        .unwrap()
+        .snapshot;
+    assert_eq!(result.workspaces[0].label, "Image Processing");
+    assert_eq!(result.tabs[0].label, "Image Processing");
+    assert_eq!(result.tabs[0].label_is_custom, Some(false));
+    assert!(result.tabs[0].tab_id.starts_with("hc:t:"));
+    assert_eq!(result.workspaces[1].label, "Manual");
+    assert_eq!(result.tabs[1].label, "Review");
+    assert_eq!(result.tabs[1].label_is_custom, Some(true));
+    assert_eq!(result.workspaces[2].label, "tmp");
+    assert_eq!(result.workspaces[3].label, "Space 4");
+}

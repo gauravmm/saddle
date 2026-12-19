@@ -95,6 +95,18 @@ pub(crate) fn terminal_node(address: &str) -> String {
     format!("terminal:{address}")
 }
 
+fn display_name(value: &Value, field: &str) -> Option<String> {
+    nonempty(value.get(field).and_then(Value::as_str).map(str::trim))
+}
+
+fn folder_name(path: &str) -> Option<String> {
+    nonempty(
+        path.trim()
+            .rsplit(['/', '\\'])
+            .find(|part| !part.is_empty()),
+    )
+}
+
 pub fn project(
     version: &str,
     state: &Snapshot,
@@ -151,10 +163,13 @@ pub fn project(
                 space: raw_id,
                 virtual_space: false,
             };
-            builder.add_space(
-                location.clone(),
-                space.get("name").and_then(Value::as_str).unwrap_or("Space"),
-            );
+            let space_name = display_name(space, "name").or_else(|| {
+                space
+                    .get("folder")
+                    .and_then(Value::as_str)
+                    .and_then(folder_name)
+            });
+            builder.add_space(location.clone(), space_name.as_deref().unwrap_or(""));
             if let Some(tabs) = space.get("tabs").and_then(Value::as_array) {
                 for (tab_index, tab) in tabs.iter().enumerate() {
                     let raw_tab = tab
@@ -171,11 +186,25 @@ pub fn project(
                     if let Some(root) = tab.get("root") {
                         builder.walk(root, &location, unit_rect(), 0, &mut entries)?;
                     }
-                    builder.add_tab(
-                        location,
-                        tab.get("name").and_then(Value::as_str).unwrap_or("Tab"),
-                        entries,
-                    );
+                    // Desktop layouts leave auto-named tabs and spaces blank.
+                    // Resolve display text here without writing it back to the document.
+                    let name = display_name(tab, "name");
+                    let custom = name.is_some();
+                    let label = name
+                        .or_else(|| {
+                            let pane = entries.first().map(|(pane, _)| pane);
+                            let terminal = pane.and_then(|p| state.terminal(&p.terminal));
+                            pane.and_then(|p| builder.titles.get(&pane_id(p)))
+                                .and_then(|title| nonempty(Some(title.trim())))
+                                .or_else(|| nonempty(terminal?.name.as_deref().map(str::trim)))
+                                .or_else(|| {
+                                    space_name.as_ref().filter(|_| tabs.len() == 1).cloned()
+                                })
+                                .or_else(|| nonempty(terminal?.title.as_deref().map(str::trim)))
+                                .or_else(|| folder_name(&terminal?.cwd))
+                        })
+                        .unwrap_or_else(|| format!("Tab {}", tab_index + 1));
+                    builder.add_tab(location, &label, custom, entries);
                 }
             }
         }
@@ -218,6 +247,7 @@ pub fn project(
         builder.add_tab(
             location,
             terminal.name.as_deref().unwrap_or(&terminal.address),
+            true,
             vec![(entry, unit_rect())],
         );
     }
@@ -375,6 +405,7 @@ impl Builder<'_> {
         &mut self,
         location: TabLocation,
         label: &str,
+        custom: bool,
         entries: Vec<(PaneLocation, HerdrPaneLayoutRect)>,
     ) {
         let key = tab_id(&location);
@@ -455,7 +486,7 @@ impl Builder<'_> {
             workspace_id: workspace,
             number,
             label: label.into(),
-            label_is_custom: Some(true),
+            label_is_custom: Some(custom),
             focused: self.view.tab.as_deref() == Some(&key),
             pane_count: count(layout.panes.len()),
             agent_status: status,
@@ -475,6 +506,12 @@ impl Builder<'_> {
                 .iter()
                 .filter(|t| t.workspace_id == workspace.workspace_id)
                 .collect();
+            if workspace.label.is_empty() {
+                workspace.label = tabs.first().map_or_else(
+                    || format!("Space {}", workspace.number),
+                    |tab| tab.label.clone(),
+                );
+            }
             workspace.tab_count = count(tabs.len());
             workspace.pane_count = tabs.iter().map(|t| t.pane_count).sum();
             workspace.agent_status = tabs
