@@ -3,16 +3,11 @@ import {
   CredentialResult_Tags,
   CredentialTransactionError,
   type CredentialResult,
-  type HostActionPermitLike,
-  type HostActionProfilePatch,
 } from 'react-native-whip-ssh/src/credentialTransactions';
 import type { ConnectionProfile, HostProfile } from '../types';
-import { toNativeHostAuthMode } from 'react-native-whip-ssh/src/hostAuthMode';
-import {toNativeHerdrBackend} from 'react-native-whip-ssh/src/herdrBackend';
 import { CredentialTransactions, credentialTransactions, hostProfile, material, nativeHost } from './credentialTransactions';
 import { reportBackgroundFailure } from './backgroundOperations';
 
-export type HostMetadataPatch = Partial<Omit<HostProfile, 'jumpHostId'>> & { jumpHostId?: string | null };
 export const CREDENTIAL_BACKUP_MIGRATION_KEY = 'herdr.credentials.backup-migration';
 export const CREDENTIAL_BACKUP_MIGRATION_VERSION = '1';
 
@@ -44,8 +39,8 @@ export class HostProfileRepository {
     if (view.loaded) listener(view.hosts.map(hostProfile));
     return unsubscribe;
   }
-  private async run(command: Parameters<CredentialTransactions['run']>[0], guard?: HostActionPermitLike) {
-    try { return await this.transactions.run(command, guard); }
+  private async run(command: Parameters<CredentialTransactions['run']>[0]) {
+    try { return await this.transactions.run(command); }
     catch (error) {
       if (error instanceof CredentialTransactionError.ProfilesUnavailable) throw new HostProfilesUnavailableError();
       throw error;
@@ -64,29 +59,11 @@ export class HostProfileRepository {
     if (result.tag !== CredentialResult_Tags.Saved) throw new Error('Invalid native host save result');
     return { hosts: result.inner.hosts.map(hostProfile), host: hostProfile(result.inner.host) };
   }
-  async ensureTailcatIdentity(profile: ConnectionProfile): Promise<ConnectionProfile> {
-    const result = await this.run(new CredentialCommand.EnsureIdentity({ host: nativeHost(profile), credential: material(profile) }));
-    if (result.tag !== CredentialResult_Tags.Material) throw new Error('Invalid native credential result');
-    return { ...profile, ...result.inner.credential };
-  }
-  async saveHostMetadata(id: string, patch: HostMetadataPatch, source?: string, guard?: HostActionPermitLike): Promise<{ host: HostProfile }> {
-    const nativePatch: HostActionProfilePatch = {
-      name: patch.name, host: patch.host, port: patch.port, username: patch.username,
-      authMode: patch.authMode === undefined ? undefined : toNativeHostAuthMode(patch.authMode),
-      herdrCommand: patch.herdrCommand, herdrSocketPath: patch.herdrSocketPath,
-      herdrBackend: patch.herdrBackend === undefined ? undefined : toNativeHerdrBackend(patch.herdrBackend),
-      sessionName: patch.sessionName, forwardAgent: patch.forwardAgent,
-      jumpHostId: patch.jumpHostId ?? undefined, jumpHostChanged: patch.jumpHostId !== undefined,
-    };
-    const result = await this.run(new CredentialCommand.SaveMetadata({ id, patch: nativePatch, source }), guard);
-    if (result.tag !== CredentialResult_Tags.Host) throw new Error('Invalid native metadata result');
-    return { host: hostProfile(result.inner.host) };
-  }
   async markHostDisconnected(id: string): Promise<HostProfile[]> {
     return hosts(await this.run(new CredentialCommand.MarkDisconnected({ id })));
   }
-  async deleteHostProfile(id: string, guard?: HostActionPermitLike): Promise<HostProfile[]> {
-    return hosts(await this.run(new CredentialCommand.DeleteHost({ id }), guard));
+  async deleteHostProfile(id: string): Promise<HostProfile[]> {
+    return hosts(await this.run(new CredentialCommand.DeleteHost({ id })));
   }
 }
 
@@ -94,8 +71,6 @@ const repository = new HostProfileRepository();
 export const loadHostProfiles = repository.loadHostProfiles.bind(repository);
 export const loadHostProfilesFromStorage = repository.loadHostProfilesFromStorage.bind(repository);
 export const saveConnectionProfile = repository.saveConnectionProfile.bind(repository);
-export const ensureTailcatIdentity = repository.ensureTailcatIdentity.bind(repository);
-export const saveHostMetadata = repository.saveHostMetadata.bind(repository);
 export const markHostDisconnected = repository.markHostDisconnected.bind(repository);
 export const deleteHostProfile = repository.deleteHostProfile.bind(repository);
 export const subscribeToHostProfiles = repository.subscribe.bind(repository);
@@ -106,9 +81,9 @@ export function scheduleCredentialBackupMigration(_hosts: readonly HostProfile[]
 export async function migrateCredentialBackupsIfNeeded(_hosts: readonly HostProfile[]): Promise<void> {
   await credentialTransactions.run(new CredentialCommand.MigrateBackups());
 }
-export async function loadConnectionProfile(host: HostProfile, guard?: HostActionPermitLike): Promise<ConnectionProfile> {
+export async function loadConnectionProfile(host: HostProfile): Promise<ConnectionProfile> {
   // A failed or malformed primary read must not look like an absent credential.
-  const result = await credentialTransactions.run(new CredentialCommand.ReadHost({ host: nativeHost(host), strict: true }), guard);
+  const result = await credentialTransactions.run(new CredentialCommand.ReadHost({ host: nativeHost(host), strict: true }));
   if (result.tag !== CredentialResult_Tags.Material) throw new Error('Invalid native credential result');
   return { ...host, ...result.inner.credential };
 }

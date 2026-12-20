@@ -4,8 +4,7 @@ use super::{
     CredentialMaterial, CredentialResult, CredentialSlot, CredentialStorageKey,
     CredentialTransactionError, Result, Workflow,
 };
-use crate::host_profiles::{DEFAULT_HERDR_COMMAND, DEFAULT_SSH_PORT};
-use crate::{HostActionProfilePatch, HostProfileRecord, HostProfileStore};
+use crate::{HostProfileRecord, HostProfileStore};
 use std::sync::Arc;
 
 impl Workflow {
@@ -143,8 +142,6 @@ impl Workflow {
             .map_err(|_| CredentialTransactionError::InvalidProfile)?;
         // A new explicit save can repair an interrupted save of this same ID.
         self.journal.hosts.remove(&host.id);
-        let saved = self.read_host(&host, true).await?;
-        let credential = Self::prepare_identity(&host, credential, &saved)?;
         next.upsert(host.clone(), host.updated_at.clone())
             .map_err(|_| CredentialTransactionError::InvalidProfile)?;
         let host = next
@@ -171,118 +168,6 @@ impl Workflow {
         self.publish_repairs();
         result.map_err(|_| CredentialTransactionError::PartialCommit)?;
         Ok(CredentialResult::Saved { hosts, host })
-    }
-
-    pub(super) async fn save_metadata(
-        &mut self,
-        id: String,
-        patch: HostActionProfilePatch,
-        source: Option<String>,
-    ) -> Result<CredentialResult> {
-        let next = self.draft().await?;
-        if self.journal.deleted.contains(&id) {
-            return Err(CredentialTransactionError::StaleProfile);
-        }
-        let previous = next
-            .view()
-            .map_err(|_| CredentialTransactionError::MalformedMetadata)?
-            .hosts
-            .into_iter()
-            .find(|host| host.id == id);
-        let timestamp = next_timestamp(&next)?;
-        let mut host = previous.clone().unwrap_or(HostProfileRecord {
-            id: id.clone(),
-            name: String::new(),
-            host: String::new(),
-            port: DEFAULT_SSH_PORT.into(),
-            username: String::new(),
-            jump_host_id: None,
-            forward_agent: false,
-            tailcat_enabled: false,
-            tailcat_ssh_server: false,
-            auth_mode: crate::HostAuthMode::Password,
-            herdr_enabled: true,
-            herdr_backend: crate::HostHerdrBackend::Legacy,
-            herdr_command: DEFAULT_HERDR_COMMAND.into(),
-            herdr_socket_path: String::new(),
-            session_name: String::new(),
-            agent_instructions: String::new(),
-            created_at: timestamp.clone(),
-            updated_at: timestamp.clone(),
-            last_connected_at: None,
-        });
-        macro_rules! apply { ($($field:ident),*) => { $(if let Some(value) = patch.$field { host.$field = value; })* }; }
-        apply!(
-            name,
-            host,
-            port,
-            username,
-            auth_mode,
-            herdr_command,
-            herdr_backend,
-            herdr_socket_path,
-            session_name,
-            forward_agent
-        );
-        if patch.jump_host_changed {
-            host.jump_host_id = patch.jump_host_id;
-        }
-        let host = next
-            .normalize_profile(
-                host,
-                previous.as_ref().map(|host| host.created_at.clone()),
-                timestamp.clone(),
-            )
-            .map_err(|_| CredentialTransactionError::InvalidProfile)?;
-        let material = if let Some(source) = source {
-            let source = next
-                .view()
-                .map_err(|_| CredentialTransactionError::MalformedMetadata)?
-                .hosts
-                .into_iter()
-                .find(|host| host.id == source)
-                .ok_or(CredentialTransactionError::InvalidProfile)?;
-            if source.auth_mode != host.auth_mode {
-                return Err(CredentialTransactionError::InvalidProfile);
-            }
-            let mut credential = self.read_host(&source, true).await?;
-            if credential.secret.is_empty() {
-                return Err(CredentialTransactionError::MalformedCredential);
-            }
-            let target = if let Some(previous) = &previous {
-                self.read_host(previous, true).await?
-            } else {
-                CredentialMaterial::default()
-            };
-            credential.tailcat_address = target.tailcat_address;
-            credential.tailcat_private_key = target.tailcat_private_key;
-            credential.tailcat_public_key = target.tailcat_public_key;
-            Some(credential)
-        } else {
-            if previous
-                .as_ref()
-                .is_some_and(|previous| previous.auth_mode != host.auth_mode)
-            {
-                return Err(CredentialTransactionError::InvalidProfile);
-            }
-            None
-        };
-        next.upsert(host.clone(), timestamp)
-            .map_err(|_| CredentialTransactionError::InvalidProfile)?;
-        let staged = material.map(|material| {
-            self.journal.deleted.remove(&id);
-            let receipt = self.stage_host_write(&id, &host.username, false);
-            (material, receipt)
-        });
-        self.commit_profiles(next, staged.is_some()).await?;
-        let result = if let Some((material, receipt)) = staged {
-            self.finish_host_write(&host, material, receipt).await
-        } else {
-            Ok(())
-        };
-        self.publish_repairs();
-        result.map_err(|_| CredentialTransactionError::PartialCommit)?;
-        Ok(CredentialResult::Host { host })
     }
 
     pub(super) async fn delete_host(&mut self, id: String) -> Result<CredentialResult> {
@@ -386,9 +271,6 @@ impl Workflow {
         if let Some(recovered) = self.recover_host(host).await? {
             return Ok(recovered);
         }
-        if strict && host.tailcat_enabled && self.backups().await?.contains_key(&host.id) {
-            return Err(CredentialTransactionError::RecoveryRequired);
-        }
         if strict && invalid {
             return Err(CredentialTransactionError::MalformedCredential);
         }
@@ -413,70 +295,18 @@ impl Workflow {
             || current.auth_mode != host.auth_mode
             || current.jump_host_id != host.jump_host_id
             || current.forward_agent != host.forward_agent
-            || current.tailcat_enabled != host.tailcat_enabled
-            || current.tailcat_ssh_server != host.tailcat_ssh_server
         {
             return Err(CredentialTransactionError::StaleProfile);
         }
         self.read_host(host, strict).await
     }
 
-    fn prepare_identity(
-        host: &HostProfileRecord,
-        mut credential: CredentialMaterial,
-        saved: &CredentialMaterial,
-    ) -> Result<CredentialMaterial> {
-        let existing = if saved.tailcat_private_key.is_some() || saved.tailcat_public_key.is_some()
-        {
-            saved
-        } else {
-            &credential
-        };
-        match (&existing.tailcat_private_key, &existing.tailcat_public_key) {
-            (Some(private), Some(public)) if !private.is_empty() && !public.is_empty() => {
-                let (private, public) = (private.clone(), public.clone());
-                credential.tailcat_private_key = Some(private);
-                credential.tailcat_public_key = Some(public);
-            }
-            (None, None) if host.tailcat_enabled => {
-                let identity = crate::generate_tailcat_identity()
-                    .map_err(|_| CredentialTransactionError::SecureStorage)?;
-                credential.tailcat_private_key = Some(identity.private_key);
-                credential.tailcat_public_key = Some(identity.public_key);
-            }
-            (None, None) => {}
-            _ => return Err(CredentialTransactionError::IncompleteIdentity),
-        }
-        Ok(credential)
-    }
-
     pub(super) async fn ensure_identity(
         &mut self,
-        host: HostProfileRecord,
+        _host: HostProfileRecord,
         credential: CredentialMaterial,
     ) -> Result<CredentialResult> {
-        if !host.tailcat_enabled {
-            return Ok(CredentialResult::Material { credential });
-        }
-        let saved = self.read_host(&host, true).await?;
-        let prepared = Self::prepare_identity(&host, credential, &saved)?;
-        if saved.tailcat_private_key != prepared.tailcat_private_key
-            || saved.tailcat_public_key != prepared.tailcat_public_key
-        {
-            let receipt = self.stage_host_write(&host.id, &host.username, false);
-            self.persist_journal(false).await?;
-            let material = CredentialMaterial {
-                tailcat_private_key: prepared.tailcat_private_key.clone(),
-                tailcat_public_key: prepared.tailcat_public_key.clone(),
-                ..saved
-            };
-            let result = self.finish_host_write(&host, material, receipt).await;
-            self.publish_repairs();
-            result.map_err(|_| CredentialTransactionError::PartialCommit)?;
-        }
-        Ok(CredentialResult::Material {
-            credential: prepared,
-        })
+        Ok(CredentialResult::Material { credential })
     }
 }
 

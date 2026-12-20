@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::{
     AgentIntegrationStatus, HostRuntime, HostRuntimeError, RuntimeInner,
-    authoritative_agent_chat_identity, control_request_inner, current_ssh,
+    authoritative_agent_chat_identity, control_request_inner,
 };
 use crate::agent_sessions::ids::TranscriptKey;
 use crate::agent_sessions::{
@@ -16,8 +16,8 @@ use crate::agent_sessions::{
 use crate::agent_transcript::AgentTranscriptState;
 use crate::herdr_api::{
     HerdrAgentKind, HerdrControlError, HerdrControlRequest, HerdrControlResult,
-    HerdrIntegrationInstallResult, HerdrIntegrationState, HerdrPaneInfo, HerdrTabInfo,
-    HerdrTabLaunch, HerdrTabLaunchResult, HerdrTabLaunchStage,
+    HerdrIntegrationInstallResult, HerdrIntegrationState, HerdrTabLaunch, HerdrTabLaunchResult,
+    HerdrTabLaunchStage,
 };
 use crate::host_state::{HostFreshness, HostSyncStatus};
 
@@ -351,52 +351,6 @@ where
     }
 }
 
-pub(super) async fn launch_reverse_control_in_created_tab<F>(
-    inner: &Arc<RuntimeInner>,
-    generation: u64,
-    tab: HerdrTabInfo,
-    root_pane: HerdrPaneInfo,
-    session_id: String,
-    prepare: F,
-) -> HerdrTabLaunchResult
-where
-    F: Future<Output = Result<HerdrTabLaunch, HerdrControlError>>,
-{
-    let mut stage = HerdrTabLaunchStage::AgentStart;
-    let result = async {
-        let launch = prepare.await?;
-        if inner.state.lock().generation != generation {
-            // Preserve existing launch authorizations for reconnect; the error
-            // cleanup below closes only this launch's session.
-            return Err(HerdrControlError::RequestCancelled(
-                "SSH changed during browser launch".to_owned(),
-            ));
-        }
-        let (launch_stage, request) =
-            launch_request(&tab, &root_pane, launch).ok_or_else(|| {
-                HerdrControlError::InvalidField("Browser agent launch missing".to_owned())
-            })?;
-        stage = launch_stage;
-        launch_when_shell_ready(request, AGENT_SHELL_READINESS_TIMEOUT, &mut |request| {
-            control_request_inner(inner.clone(), request)
-        })
-        .await
-    }
-    .await;
-    match result {
-        Ok(_) => HerdrTabLaunchResult::Created { tab, root_pane },
-        Err(error) => {
-            inner.reverse_control.close_session(&session_id);
-            HerdrTabLaunchResult::LaunchFailed {
-                tab,
-                root_pane,
-                stage,
-                failure: error.into(),
-            }
-        }
-    }
-}
-
 pub(super) fn pane_submission_requests(
     pane_id: String,
     parts: Vec<String>,
@@ -582,12 +536,10 @@ impl HostRuntime {
                 HerdrControlError::RequestCancelled(format!("host tab launch task failed: {error}"))
             })??;
         if let HerdrTabLaunchResult::Created { root_pane, .. } = &outcome {
-            self.inner.agent_preferences.lock().remember(
-                &root_pane.terminal_id,
-                &remembered_launch,
-                false,
-                false,
-            );
+            self.inner
+                .agent_preferences
+                .lock()
+                .remember(&root_pane.terminal_id, &remembered_launch);
         }
         Ok(outcome)
     }
@@ -624,73 +576,5 @@ impl HostRuntime {
         kind: HerdrAgentKind,
     ) -> Result<HerdrIntegrationInstallResult, HerdrControlError> {
         install_integration_with_request(kind, |request| self.control_request(request)).await
-    }
-}
-
-#[uniffi::export]
-impl HostRuntime {
-    /// The normal launch path stays untouched. Authorization is enforced in Rust.
-    pub async fn create_tab_with_reverse_control(
-        &self,
-        workspace_id: String,
-        label: String,
-        launch: HerdrTabLaunch,
-        shizuku_access: bool,
-    ) -> Result<HerdrTabLaunchResult, HerdrControlError> {
-        let remembered_launch = launch.clone();
-        let launch = crate::reverse_control::agent_launch(normalize_tab_launch(launch)?)
-            .map_err(HerdrControlError::InvalidField)?;
-        let inner = self.inner.clone();
-        let outcome = crate::runtime()
-            .map_err(HerdrControlError::TransportDisconnected)?
-            .spawn(async move {
-                let generation = inner.state.lock().generation;
-                let created = control_request_inner(
-                    inner.clone(),
-                    HerdrControlRequest::TabCreate {
-                        workspace_id,
-                        label: (!label.trim().is_empty()).then(|| label.trim().to_owned()),
-                    },
-                )
-                .await?;
-                let HerdrControlResult::TabCreated { tab, root_pane } = created else {
-                    return Err(HerdrControlError::UnsupportedResponse(
-                        "tab.create returned a non-tab result".to_owned(),
-                    ));
-                };
-                let mut info = crate::reverse_control::new_session(&inner.id, &root_pane)
-                    .map_err(HerdrControlError::InvalidField)?;
-                info.shizuku_access = shizuku_access;
-                let session_id = info.session_id.clone();
-                let prepare = async {
-                    let ssh = current_ssh(&inner).map_err(|error| {
-                        HerdrControlError::TransportDisconnected(error.to_string())
-                    })?;
-                    let launch = launch
-                        .for_host(&ssh)
-                        .await
-                        .map_err(HerdrControlError::InvalidField)?;
-                    inner
-                        .reverse_control
-                        .prepare(ssh, info, launch)
-                        .await
-                        .map_err(HerdrControlError::TransportDisconnected)
-                };
-                Ok(launch_reverse_control_in_created_tab(
-                    &inner, generation, tab, root_pane, session_id, prepare,
-                )
-                .await)
-            })
-            .await
-            .map_err(|error| HerdrControlError::RequestCancelled(error.to_string()))??;
-        if let HerdrTabLaunchResult::Created { root_pane, .. } = &outcome {
-            self.inner.agent_preferences.lock().remember(
-                &root_pane.terminal_id,
-                &remembered_launch,
-                true,
-                shizuku_access,
-            );
-        }
-        Ok(outcome)
     }
 }

@@ -1,10 +1,7 @@
 import { bestEffortCleanup } from '../services/backgroundOperations';
 import { browserRegistry } from '../browser/registry';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import {
-  subscribeReverseControlEvents,
-  type HostRuntimeConnection,
-} from 'react-native-whip-ssh';
+import type { HostRuntimeConnection } from 'react-native-whip-ssh';
 import type { TFunction } from 'i18next';
 
 import type { AppNavigationController } from './useAppNavigation';
@@ -47,17 +44,6 @@ export function useSessionTerminalLifecycle({
   const publishControls = useCallback(() => {
     commitAppCore(appCore.view());
   }, [appCore, commitAppCore]);
-
-  useEffect(
-    () =>
-      subscribeReverseControlEvents((event, runtime) => {
-        if (!['opened', 'closed', 'state-changed'].includes(event.kind)) return;
-        const live = runtimesRef.current.get(event.session.runtimeId)?.client
-          .activeNative;
-        if (live === runtime) publishControls();
-      }),
-    [publishControls, runtimesRef],
-  );
 
   useEffect(() => {
     let cancelled = false;
@@ -105,16 +91,6 @@ export function useSessionTerminalLifecycle({
       return { runtime: runtime.client.native, hostId: session.hostId };
     },
     [requireRuntime, getState, t],
-  );
-
-  const setAgentReverseControl = useCallback(
-    async (sessionId: string, terminalId: string, enabled: boolean, shizukuAccess = false) => {
-      const { runtime, hostId } = await prepareAgentPreferences(sessionId);
-      await runtime.setAgentReverseControl(terminalId, enabled, shizukuAccess);
-      publishControls();
-      await preferencesStorage.current.save(hostId, runtime);
-    },
-    [prepareAgentPreferences, publishControls],
   );
 
   const restartAgent = useCallback(
@@ -223,15 +199,6 @@ export function useSessionTerminalLifecycle({
   const closeTerminal = useCallback(
     (sessionId: string, terminalId: string) => {
       const client = runtimesRef.current.get(sessionId)?.client;
-      for (const entry of browserRegistry.entries.values()) {
-        if (
-          entry.identity.runtimeId === sessionId &&
-          entry.identity.terminalId === terminalId &&
-          entry.reverseControl
-        ) {
-          client?.native.closeReverseControlSession(entry.identity.sessionId);
-        }
-      }
       bestEffortCleanup(browserRegistry.closeTerminal(sessionId, terminalId));
       client?.terminal.closeTerminalBridge(terminalId);
       terminals.close(sessionId, terminalId);
@@ -392,7 +359,6 @@ export function useSessionTerminalLifecycle({
       closeWorkspace,
       closeTab,
       launchTab,
-      setAgentReverseControl,
       restartAgent,
       copyAgent,
       startServer,
@@ -406,7 +372,6 @@ export function useSessionTerminalLifecycle({
       exitTerminalToHerd,
       focusWorkspace,
       launchTab,
-      setAgentReverseControl,
       restartAgent,
       copyAgent,
       openAgentTerminal,

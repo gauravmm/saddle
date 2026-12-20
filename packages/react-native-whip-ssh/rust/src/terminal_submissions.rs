@@ -117,13 +117,6 @@ pub(crate) trait SubmissionTransport: Send + Sync {
 type TransportFactory =
     dyn Fn(&TerminalSubmissionTarget) -> Option<Arc<dyn SubmissionTransport>> + Send + Sync;
 
-#[derive(Clone)]
-pub(crate) struct VoiceSubmissionBinding {
-    pub agent: crate::AgentTranscriptKind,
-    pub session_id: String,
-    pub admission: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
-}
-
 #[derive(Default)]
 struct Target {
     binding: Option<TerminalSubmissionTarget>,
@@ -132,7 +125,6 @@ struct Target {
     completed: Vec<TerminalSubmissionMessage>,
     active: Option<Weak<TerminalSubmissionPermit>>,
     runner: Option<u64>,
-    voice_bindings: HashMap<String, VoiceSubmissionBinding>,
 }
 
 #[derive(Default)]
@@ -160,7 +152,6 @@ pub struct TerminalSubmissionPermit {
     platform_epoch: u64,
     transport: Arc<dyn SubmissionTransport>,
     destination: TerminalSubmissionTarget,
-    voice_binding: Option<VoiceSubmissionBinding>,
     cancelled: Notify,
     dispatched: AtomicBool,
     finished: AtomicBool,
@@ -205,10 +196,6 @@ impl TerminalSubmissionPermit {
             });
         drop(state);
         current
-            && self.voice_binding.as_ref().is_none_or(|binding| {
-                binding.admission.as_ref().is_none_or(|valid| valid())
-                    && crate::host_runtime::voice_submission_current(&self.destination, binding)
-            })
     }
 }
 
@@ -277,23 +264,12 @@ impl Default for TerminalSubmissionQueue {
 }
 
 impl TerminalSubmissionQueue {
-    pub(crate) fn enqueue_voice(
-        self: Arc<Self>,
-        key: String,
-        text: String,
-        expected: &TerminalSubmissionTarget,
-        binding: VoiceSubmissionBinding,
-    ) -> Option<TerminalSubmissionMessage> {
-        self.enqueue_checked(key, text, Vec::new(), Some(expected), Some(binding))
-    }
-
     fn enqueue_checked(
         &self,
         key: String,
         text: String,
         attachments: Vec<TerminalSubmissionAttachment>,
         expected: Option<&TerminalSubmissionTarget>,
-        voice_binding: Option<VoiceSubmissionBinding>,
     ) -> Option<TerminalSubmissionMessage> {
         let paste_events: Vec<_> = std::iter::once(text.trim_end().to_owned())
             .chain(
@@ -327,46 +303,10 @@ impl TerminalSubmissionQueue {
         }) {
             return None;
         }
-        if let Some(binding) = voice_binding {
-            target.voice_bindings.insert(message.id.clone(), binding);
-        }
         target.queue.push_back(message.clone());
         drop(state);
         // The caller atomically transfers UI attachment resources before start().
         Some(message)
-    }
-}
-
-impl TerminalSubmissionQueue {
-    /// Revoke a call's unsent work, including a platform preparation that never
-    /// resolves. Writes already admitted retain their ambiguous/accepted outcome.
-    pub(crate) fn cancel_voice(&self, key: &str, id: &str) {
-        let mut state = self.state.lock();
-        let Some(target) = state.targets.get_mut(key) else {
-            return;
-        };
-        let Some(index) = target.queue.iter().position(|message| message.id == id) else {
-            return;
-        };
-        target.voice_bindings.remove(id);
-        let admitted = index == 0
-            && target
-                .active
-                .as_ref()
-                .and_then(Weak::upgrade)
-                .is_some_and(|permit| {
-                    permit.finished.store(true, Ordering::Release);
-                    permit.cancelled.notify_one();
-                    permit.dispatched.load(Ordering::Acquire)
-                });
-        if admitted {
-            target.queue[index].status = TerminalSubmissionStatus::Ambiguous;
-            target.queue[index].failure = Some(TerminalSubmissionFailure::WriteInterrupted);
-        } else {
-            target.queue.remove(index);
-        }
-        drop(state);
-        self.changed(key);
     }
 }
 
@@ -446,7 +386,7 @@ impl TerminalSubmissionQueue {
         text: String,
         attachments: Vec<TerminalSubmissionAttachment>,
     ) -> Option<TerminalSubmissionMessage> {
-        self.enqueue_checked(key, text, attachments, None, None)
+        self.enqueue_checked(key, text, attachments, None)
     }
 
     pub fn start(self: Arc<Self>) {
@@ -483,7 +423,6 @@ impl TerminalSubmissionQueue {
             if index == 0 {
                 invalidate(target);
             }
-            target.voice_bindings.remove(&id);
             let message = target.queue.remove(index);
             drop(state);
             message
@@ -675,7 +614,6 @@ impl TerminalSubmissionQueue {
                             platform_epoch,
                             transport,
                             destination: binding.clone(),
-                            voice_binding: target.voice_bindings.get(&message.id).cloned(),
                             cancelled: Notify::new(),
                             dispatched: AtomicBool::new(false),
                             finished: AtomicBool::new(false),
@@ -741,7 +679,6 @@ impl TerminalSubmissionQueue {
                 let delay = match outcome {
                     WriteOutcome::Accepted => {
                         if let Some(mut message) = target.queue.pop_front() {
-                            target.voice_bindings.remove(&message.id);
                             message.status = TerminalSubmissionStatus::Accepted;
                             message.accepted_parts =
                                 u32::try_from(message.paste_events.len()).unwrap_or(u32::MAX);

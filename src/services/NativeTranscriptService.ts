@@ -21,7 +21,6 @@ import {
   agentChatDiagnosticToken,
   recordAgentChatDiagnostic,
 } from './agentChatDiagnostics';
-import { setAutomaticSpeechBinding } from './speechPlayback';
 
 export type NativeTranscriptTransport = Pick<
   HostRuntimeConnection,
@@ -103,25 +102,11 @@ export class NativeTranscriptService {
   private bindingRevision = 0;
   private readonly cache: NativeTranscriptCache;
   private residencySnapshotRevision = -1n;
-  private readonly speechBindings = new Map<string, string>();
   private readonly titleHosts = new Set<string>();
 
   constructor(cache = new NativeTranscriptCache()) {
     this.cache = cache;
     cache.setListener(() => this.residencyChanged());
-    this.titles.subscribeAll(() => {
-      for (const entry of this.entries.values()) this.updateSpeechBinding(entry);
-    });
-  }
-
-  private updateSpeechBinding(entry: TranscriptEntry, host?: TranscriptCacheHost): void {
-    const event = this.observed(entry, false, host);
-    if (!event) return;
-    const token = event.binding.bindingToken;
-    const label = JSON.stringify([event.hostSessionId, event.tabName]);
-    if (this.speechBindings.get(token) === label) return;
-    this.speechBindings.set(token, label);
-    setAutomaticSpeechBinding(token, event.hostSessionId, event.tabName);
   }
 
   claimCacheOwnership() { return this.cache.claimOwner(); }
@@ -181,11 +166,6 @@ export class NativeTranscriptService {
       if (entry?.transport === host.transport && !entry.needsResync &&
         host.transport.hasAgentChatRoute(descriptor.terminalId, descriptor.bindingToken)) continue;
       this.readCurrentBinding(host.hostSessionId, descriptor.terminalId, host.transport);
-    }
-    for (const entry of this.entries.values()) {
-      const host = hosts.find(item => item.hostSessionId === entry.hostSessionId &&
-        item.transport.runtimeIncarnation === entry.runtimeIncarnation);
-      this.updateSpeechBinding(entry, host);
     }
   }
 
@@ -389,7 +369,6 @@ export class NativeTranscriptService {
       entry.listeners.set(binding.bindingToken, new Set());
     }
     this.terminalBindings.set(terminalKey, binding.bindingToken);
-    this.updateSpeechBinding(entry);
     if (previousToken !== binding.bindingToken) this.bindingsChanged();
     boundEntry.current = entry;
     this.notifyObservers(entry, isNewEntry);
@@ -618,7 +597,6 @@ export class NativeTranscriptService {
   }
 
   private forgetBindingToken(bindingToken: string, notify = false): void {
-    this.speechBindings.delete(bindingToken);
     const entry = this.entryForBinding(bindingToken);
     if (!entry) return;
     // Invalidation is binding-local, not a transcript/global error. Presentation
@@ -633,7 +611,6 @@ export class NativeTranscriptService {
       this.notifyObservers(entry);
     }
     entry.bindings.delete(bindingToken);
-    if (entry.bindings.size > 0) this.updateSpeechBinding(entry);
     for (const [terminalKey, token] of this.terminalBindings) {
       if (token === bindingToken) this.terminalBindings.delete(terminalKey);
     }

@@ -62,8 +62,6 @@ fn same_target(a: &HostProfileRecord, b: &HostProfileRecord) -> bool {
         && a.auth_mode == b.auth_mode
         && a.jump_host_id == b.jump_host_id
         && a.forward_agent == b.forward_agent
-        && a.tailcat_enabled == b.tailcat_enabled
-        && a.tailcat_ssh_server == b.tailcat_ssh_server
         && a.herdr_enabled == b.herdr_enabled
         && a.herdr_backend == b.herdr_backend
         && a.herdr_command == b.herdr_command
@@ -261,14 +259,11 @@ impl Workflow {
         let result = self
             .transaction
             .credentials
-            .begin(
-                CredentialCommand::LoadHosts {
-                    from_storage: true,
-                    hosts: None,
-                    legacy: None,
-                },
-                None,
-            )
+            .begin(CredentialCommand::LoadHosts {
+                from_storage: true,
+                hosts: None,
+                legacy: None,
+            })
             .result()
             .await
             .map_err(credential_failure)?;
@@ -482,13 +477,10 @@ impl Workflow {
             let result = self
                 .transaction
                 .credentials
-                .begin(
-                    CredentialCommand::SaveHost {
-                        profile: profile.host.clone(),
-                        credential: profile.credential.clone(),
-                    },
-                    None,
-                )
+                .begin(CredentialCommand::SaveHost {
+                    profile: profile.host.clone(),
+                    credential: profile.credential.clone(),
+                })
                 .result()
                 .await
                 .map_err(credential_failure)?;

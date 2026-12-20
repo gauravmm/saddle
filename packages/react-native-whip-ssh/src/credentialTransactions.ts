@@ -22,8 +22,6 @@ export type {
   CredentialMaterial,
   CredentialPlatform,
   CredentialProfileView,
-  HostActionPermitLike,
-  HostActionProfilePatch,
   HostProfileRecord,
   GlobalKeyMaterial,
   GlobalKeyMetadata,

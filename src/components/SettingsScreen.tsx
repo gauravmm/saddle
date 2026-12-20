@@ -59,7 +59,6 @@ import {
 } from '@/src/lib/terminalRendererLru';
 import { cn } from '@/src/lib/utils';
 import { APP_FROSTED_GLASS_SURFACE_PROPS, appGlassModalPresentation } from '@/src/lib/appGlass';
-import { limitAgentInstructions } from '@/src/lib/agentInstructions';
 import {
   terminalVolumeKeyActions,
   type TerminalVolumeKey,
@@ -75,14 +74,9 @@ import {
   type LanguagePreference,
   type TerminalPreferences,
 } from '@/src/services/devicePreferences';
-import {
-  developerMembershipStates,
-  type DeveloperMembershipState,
-} from '@/src/billing/tiers';
 import { removeAppBackgroundImage, selectAppBackgroundImage } from '@/src/services/appBackground';
 import { openNotificationSettings } from '@/src/services/notificationSettings';
 import { removeTerminalBackgroundImage, selectTerminalBackgroundImage } from '@/src/services/terminalBackground';
-import { getBillingRolloutPolicy } from '../billing/rollout';
 import { hapticPress, IconButton } from './app-ui';
 import { ConfirmationPopup } from './ConfirmationPopup';
 import { DeviceBackupDetails } from './DeviceBackupDetails';
@@ -91,11 +85,7 @@ import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { GlassButton, GlassIconBadge } from './GlassControls';
 import { CollapsibleSectionCard } from './CollapsibleSectionCard';
 import { SettingsChoiceRow } from './SettingsChoiceRow';
-import { VoiceSettings } from './VoiceSettings';
-import { MIN_VAD_SENSITIVITY, MAX_VAD_SENSITIVITY, VAD_SENSITIVITY_STEP } from '../lib/voiceVadSensitivity';
 import { DetailsTitle, SettingsDetailsProvider } from './SettingsDetails';
-import { ShizukuSection } from './ShizukuSection';
-import { VoiceConversationSettingsContext } from '../lib/voiceConversationSettingsContext';
 import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Input } from './ui/input';
@@ -108,17 +98,10 @@ const DOUBLE_TAP_MENU_COLLAPSE_DURATION = 220;
 export { DetailsTitle, SettingsDetailsProvider } from './SettingsDetails';
 
 export interface SettingsSectionProps {
-  openAiConfigRequest?: number;
-  openAiSectionRef?: Ref<ViewInstance>;
-  onOpenAiLayout?: () => void;
   alertsEnabled: boolean;
   agentAlertLevel: AgentAlertLevel;
   backgroundMonitoringAvailable: boolean;
   persistentAlertDurationSeconds: number;
-  ttsEnabled: boolean;
-  readAloudWhileLocked: boolean;
-  vadSensitivity: number;
-  onVadSensitivityChange: (value: number) => void;
   biometricForKeys: boolean;
   biometricOnResume: boolean;
   globalKeyCount: number;
@@ -126,30 +109,20 @@ export interface SettingsSectionProps {
   appearance: AppearancePreference;
   appFontSizePercent: number;
   fullscreenApp: boolean;
-  fullscreenAppUnlocked: boolean;
-  fullscreenTerminalUnlocked: boolean;
   appBackgroundImageUri: string | null;
   appBackgroundDimming: number;
   appGlassEnabled: boolean;
-  customAppBackgroundUnlocked: boolean;
-  customTerminalBackgroundUnlocked: boolean;
-  glassUnlocked: boolean;
   developerOptionsEnabled: boolean;
-  developerMembershipState: DeveloperMembershipState;
   language: LanguagePreference;
   keepScreenOn: boolean;
   reopenTerminalOnLaunch: boolean;
   agentCommand: string;
-  reverseControlInstructions: string;
-  onReverseControlInstructionsChange: (value: string) => void;
   terminalHistory: readonly string[];
   onAlertsChange: (value: boolean) => void;
   onAgentAlertLevelChange: (value: AgentAlertLevel) => void;
   onStartBackgroundMonitoring: () => Promise<void>;
   onPersistentAlertDurationChange: (value: number) => void;
   onTestAgentNotification: () => void;
-  onTtsChange: (value: boolean) => void;
-  onReadAloudWhileLockedChange: (value: boolean) => void;
   onBiometricForKeysChange: (value: boolean) => void;
   onBiometricOnResumeChange: (value: boolean) => void;
   onManageGlobalKeychain: () => void;
@@ -160,9 +133,7 @@ export interface SettingsSectionProps {
   onAppBackgroundImageChange: (value: string | null) => void;
   onAppBackgroundDimmingChange: (value: number) => void;
   onAppGlassEnabledChange: (value: boolean) => void;
-  onOpenRancher: () => Promise<unknown>;
   onDeveloperOptionsEnabledChange: (value: boolean) => void;
-  onDeveloperMembershipStateChange: (value: DeveloperMembershipState) => void;
   onLanguageChange: (value: LanguagePreference) => void;
   onKeepScreenOnChange: (value: boolean) => void;
   onReopenTerminalOnLaunchChange: (value: boolean) => void;
@@ -260,7 +231,7 @@ function XrSettings({ device }: { device: MotionDevice }) {
   };
   const tracking = state?.status === 'streaming';
   return (
-    <CollapsibleSectionCard title="Whip XR" icon={Monitor} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
+    <CollapsibleSectionCard title="Saddle XR" icon={Monitor} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
       {state && <>
         <SettingRow title="Head tracking" copy="Use the Air 2 Pro motion sensor to pan a double-height shell. Look up for earlier lines and down for the prompt."
           value={state.enabled} onChange={enabled => configure(enabled, state.sensitivity, enabled)} />
@@ -292,7 +263,6 @@ export function SettingsSection(props: SettingsSectionProps) {
   const { expanded: securityExpanded, toggleExpanded: toggleSecurity } = useSectionExpansion('security', true);
   const { expanded: appearanceExpanded, toggleExpanded: toggleAppearance } = useSectionExpansion('appearance', true);
   const { expanded: herdExpanded, toggleExpanded: toggleHerd } = useSectionExpansion('herd', true);
-  const { expanded: reverseControlExpanded, toggleExpanded: toggleReverseControl } = useSectionExpansion('reverse-control', true);
   const { expanded: terminalExpanded, toggleExpanded: toggleTerminal } = useSectionExpansion('terminal', true);
   const { expanded: developerExpanded, toggleExpanded: toggleDeveloper } = useSectionExpansion('developer', true);
   const [doubleTapExpanded, setDoubleTapExpanded] = useState(false);
@@ -378,23 +348,6 @@ export function SettingsSection(props: SettingsSectionProps) {
         />
       </CollapsibleSectionCard>
 
-      <VoiceSettings openAiConfigRequest={props.openAiConfigRequest} openAiSectionRef={props.openAiSectionRef} onOpenAiLayout={props.onOpenAiLayout}
-        announcementSettings={<>
-          <SettingRow title={t('settings.speakChanges')} copy={t('settings.speakChangesCopy')} value={props.ttsEnabled} onChange={props.onTtsChange} />
-          {props.ttsEnabled ? <SettingRow title={t('settings.readAloudWhileLocked')} copy={t('settings.readAloudWhileLockedCopy')} value={props.readAloudWhileLocked} onChange={props.onReadAloudWhileLockedChange} divided /> : null}
-        </>}
-        localCallSettings={<SliderRow
-          title={t('voiceChat.vadSensitivity')}
-          copy={t('voiceChat.vadSensitivityDescription')}
-          value={props.vadSensitivity}
-          minimumValue={MIN_VAD_SENSITIVITY}
-          maximumValue={MAX_VAD_SENSITIVITY}
-          step={VAD_SENSITIVITY_STEP}
-          formatValue={value => `${value}%`}
-          onChange={props.onVadSensitivityChange}
-        />}
-      />
-
       <CollapsibleSectionCard
         title={t('settings.security')}
         icon={ShieldCheck}
@@ -442,8 +395,6 @@ export function SettingsSection(props: SettingsSectionProps) {
             copy={t('settings.fullscreenAppCopy')}
             value={props.fullscreenApp}
             onChange={props.onFullscreenAppChange}
-            locked={!props.fullscreenAppUnlocked}
-            onLockedPress={props.onOpenRancher}
             divided
           />
         <View className="border-t border-border">
@@ -451,11 +402,9 @@ export function SettingsSection(props: SettingsSectionProps) {
             busy={appBackground.busy}
             uri={props.appBackgroundImageUri}
             dimming={props.appBackgroundDimming}
-            locked={!props.customAppBackgroundUnlocked}
             variant="app"
             onChoose={appBackground.choose}
             onRemove={appBackground.remove}
-            onLockedPress={props.onOpenRancher}
           />
           <SliderRow
             title={t('settings.backgroundDimming')}
@@ -464,23 +413,17 @@ export function SettingsSection(props: SettingsSectionProps) {
             maximumValue={100}
             step={5}
             formatValue={value => `${value}%`}
-            disabled={!props.appBackgroundImageUri || !props.customAppBackgroundUnlocked}
-            locked={!props.customAppBackgroundUnlocked}
-            onLockedPress={props.onOpenRancher}
+            disabled={!props.appBackgroundImageUri}
             onChange={props.onAppBackgroundDimmingChange}
             divided
           />
           <SettingRow
             title={t('settings.glass')}
-            copy={!props.glassUnlocked
-              ? t('settings.rancherGlassCopy')
-              : props.appBackgroundImageUri
-                ? t('settings.glassCopy')
-                : t('settings.glassRequiresImage')}
+            copy={props.appBackgroundImageUri
+              ? t('settings.glassCopy')
+              : t('settings.glassRequiresImage')}
             value={props.appGlassEnabled}
-            disabled={!props.appBackgroundImageUri || !props.glassUnlocked}
-            locked={!props.glassUnlocked}
-            onLockedPress={props.onOpenRancher}
+            disabled={!props.appBackgroundImageUri}
             onChange={props.onAppGlassEnabledChange}
             divided
           />
@@ -511,29 +454,6 @@ export function SettingsSection(props: SettingsSectionProps) {
       </CollapsibleSectionCard>
 
       <CollapsibleSectionCard
-        title={t('herd.reverseControl')}
-        icon={Gamepad2}
-        expanded={reverseControlExpanded}
-        onToggle={toggleReverseControl}>
-        <View className="px-4 py-4">
-          <Text className="text-[15px] font-semibold">{t('settings.reverseControlInstructions')}</Text>
-          <Text className="mt-1 text-xs leading-[17px] text-muted-foreground">{t('settings.reverseControlInstructionsCopy')}</Text>
-          <Input
-            className="mt-3 min-h-[160px] font-mono text-xs"
-            accessibilityLabel={t('settings.reverseControlInstructions')}
-            value={props.reverseControlInstructions}
-            onChangeText={value => props.onReverseControlInstructionsChange(limitAgentInstructions(value))}
-            multiline
-            textAlignVertical="top"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
-        {Platform.OS === 'android' && <GlobalCallShizukuSetting />}
-        <ShizukuSection />
-      </CollapsibleSectionCard>
-
-      <CollapsibleSectionCard
         title={t('settings.terminal')}
         icon={SquareTerminal}
         expanded={terminalExpanded}
@@ -543,8 +463,6 @@ export function SettingsSection(props: SettingsSectionProps) {
           copy={t('settings.fullscreenTerminalCopy')}
           value={props.terminalPreferences.fullscreen}
           onChange={value => props.onTerminalPreferencesChange({ ...props.terminalPreferences, fullscreen: value })}
-          locked={!props.fullscreenTerminalUnlocked}
-          onLockedPress={props.onOpenRancher}
         />
         <SettingRow title={t('settings.keepScreenOn')} copy={t('settings.keepScreenOnCopy')} value={props.keepScreenOn} onChange={props.onKeepScreenOnChange} divided />
         <SettingRow title={t('settings.reopenTerminal')} copy={t('settings.reopenTerminalCopy')} value={props.reopenTerminalOnLaunch} onChange={props.onReopenTerminalOnLaunchChange} divided />
@@ -619,11 +537,9 @@ export function SettingsSection(props: SettingsSectionProps) {
           busy={terminalBackground.busy}
           uri={props.terminalPreferences.backgroundImageUri}
           dimming={props.terminalPreferences.backgroundDimming}
-          locked={!props.customTerminalBackgroundUnlocked}
           variant="terminal"
           onChoose={terminalBackground.choose}
           onRemove={terminalBackground.remove}
-          onLockedPress={props.onOpenRancher}
         />
         <SliderRow
           title={t('settings.backgroundDimming')}
@@ -632,15 +548,13 @@ export function SettingsSection(props: SettingsSectionProps) {
           maximumValue={100}
           step={5}
           formatValue={value => `${value}%`}
-          disabled={!props.terminalPreferences.backgroundImageUri || !props.customTerminalBackgroundUnlocked}
-          locked={!props.customTerminalBackgroundUnlocked}
-          onLockedPress={props.onOpenRancher}
+          disabled={!props.terminalPreferences.backgroundImageUri}
           onChange={backgroundDimming => props.onTerminalPreferencesChange({ ...props.terminalPreferences, backgroundDimming })}
           divided
         />
       </CollapsibleSectionCard>
 
-      {getBillingRolloutPolicy().developerOptionsAvailable ? <CollapsibleSectionCard
+      <CollapsibleSectionCard
         title={t('settings.developer')}
         icon={Code2}
         expanded={developerExpanded}
@@ -652,25 +566,18 @@ export function SettingsSection(props: SettingsSectionProps) {
           onChange={props.onDeveloperOptionsEnabledChange}
         />
         {props.developerOptionsEnabled ? (
-          <>
-            <DeveloperMembershipRow
-              value={props.developerMembershipState}
-              onChange={props.onDeveloperMembershipStateChange}
-              divided
-            />
-            <SettingRow
-              title={t('settings.terminalVisualHints')}
-              copy={t('settings.terminalVisualHintsCopy')}
-              value={props.terminalPreferences.visualHints}
-              onChange={value => props.onTerminalPreferencesChange({
-                ...props.terminalPreferences,
-                visualHints: value,
-              })}
-              divided
-            />
-          </>
+          <SettingRow
+            title={t('settings.terminalVisualHints')}
+            copy={t('settings.terminalVisualHintsCopy')}
+            value={props.terminalPreferences.visualHints}
+            onChange={value => props.onTerminalPreferencesChange({
+              ...props.terminalPreferences,
+              visualHints: value,
+            })}
+            divided
+          />
         ) : null}
-      </CollapsibleSectionCard> : null}
+      </CollapsibleSectionCard>
       </View>
 
       {Platform.OS === 'android' ? <VolumeKeyActionSheet
@@ -736,51 +643,6 @@ function AgentAlertLevelRow({
               onPress={hapticPress(() => onChange(level))}
               variant={selected ? 'default' : 'outline'}>
               <Text>{t(agentAlertLevelLabelKeys[level])}</Text>
-            </GlassButton>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-const developerMembershipLabelKeys: Record<
-  DeveloperMembershipState,
-  string
-> = {
-  cowboy: 'membership.cowboy',
-  'free-trial': 'settings.membershipFreeTrial',
-  rancher: 'membership.rancher',
-};
-
-function DeveloperMembershipRow({
-  divided = false,
-  onChange,
-  value,
-}: {
-  divided?: boolean;
-  onChange: (value: DeveloperMembershipState) => void;
-  value: DeveloperMembershipState;
-}) {
-  const { t } = useTranslation();
-  return (
-    <View className={divided ? 'border-t border-border p-3.5' : 'p-3.5'}>
-      <DetailsTitle
-        title={t('settings.membershipState')}
-        copy={t('settings.membershipStateCopy')}
-      />
-      <View className="mt-3 flex-row gap-2">
-        {developerMembershipStates.map(state => {
-          const selected = state === value;
-          return (
-            <GlassButton
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              className="flex-1 rounded-full px-2"
-              key={state}
-              onPress={hapticPress(() => onChange(state))}
-              variant={selected ? 'default' : 'outline'}>
-              <Text className="text-xs">{t(developerMembershipLabelKeys[state])}</Text>
             </GlassButton>
           );
         })}
@@ -926,32 +788,23 @@ function ValueRow({ title, copy, value, onDecrease, onIncrease, divided = false,
   return <View className={rowClassName}><View className="min-w-0 flex-1 pr-2">{copy ? <DetailsTitle title={title} copy={copy} /> : <Text className="text-[15px] font-semibold leading-5">{title}</Text>}</View><View className="flex-row items-center"><IconButton icon={Minus} accessibilityLabel={t('settings.decrease', { name: title })} className="size-9" disabled={disabled} onPress={onDecrease} /><Text className={disabled ? 'min-w-[64px] text-center text-xs text-muted-foreground/50' : 'min-w-[64px] text-center text-xs text-muted-foreground'}>{value}</Text><IconButton icon={Plus} accessibilityLabel={t('settings.increase', { name: title })} className="size-9" disabled={disabled} onPress={onIncrease} /></View></View>;
 }
 
-function SliderRow({ title, copy, icon, value, minimumValue, maximumValue, step, formatValue, onChange, fontPreview = false, divided = false, disabled = false, locked = false, onLockedPress }: { title: string; copy?: string; icon?: LucideIcon; value: number; minimumValue: number; maximumValue: number; step: number; formatValue: (value: number) => string; onChange: (value: number) => void; fontPreview?: boolean; divided?: boolean; disabled?: boolean; locked?: boolean; onLockedPress?: () => unknown }) {
+function SliderRow({ title, copy, icon, value, minimumValue, maximumValue, step, formatValue, onChange, fontPreview = false, divided = false, disabled = false }: { title: string; copy?: string; icon?: LucideIcon; value: number; minimumValue: number; maximumValue: number; step: number; formatValue: (value: number) => string; onChange: (value: number) => void; fontPreview?: boolean; divided?: boolean; disabled?: boolean }) {
   const { colors } = useTheme();
-  const { t } = useTranslation();
   const formattedValue = formatValue(value);
   const fontPreviewSize = { fontSize: value, lineHeight: Math.ceil(value * 1.35) };
   return (
-    <Pressable
-      accessibilityHint={locked ? t('settings.opensRancher') : undefined}
-      accessibilityLabel={locked ? `${title}, Rancher` : undefined}
-      accessibilityRole={locked ? 'button' : undefined}
-      accessibilityState={{ disabled: disabled && !locked }}
-      className={cn('px-3.5 py-3', divided && 'border-t border-border', disabled && 'opacity-50')}
-      onPress={locked ? hapticPress(() => { void onLockedPress?.(); }) : undefined}>
+    <View
+      accessibilityState={{ disabled }}
+      className={cn('px-3.5 py-3', divided && 'border-t border-border', disabled && 'opacity-50')}>
       <View className="flex-row items-center justify-between gap-3">
         <View className="min-w-0 flex-1 flex-row items-center gap-2">
           {icon ? <Icon as={icon} size={20} accessible={false} /> : null}
           <Text className="min-w-0 flex-shrink text-[15px] font-semibold leading-5">{title}</Text>
-          {locked ? <RancherBadge /> : null}
         </View>
         <Text className="font-mono text-xs font-semibold text-primary">{formattedValue}</Text>
       </View>
       {copy ? <Text className="mt-1 text-xs leading-[17px] text-muted-foreground">{copy}</Text> : null}
-      <View
-        accessibilityElementsHidden={locked}
-        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-        pointerEvents={locked ? 'none' : 'auto'}>
+      <View>
         <Slider
         accessibilityLabel={title}
         accessibilityRole="adjustable"
@@ -975,7 +828,7 @@ function SliderRow({ title, copy, icon, value, minimumValue, maximumValue, step,
           <Text appFontScaling={false} numberOfLines={1} className="text-terminal-text" style={[styles.fontPreviewText, fontPreviewSize]}>$ herdr status</Text>
         </View>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -1284,15 +1137,14 @@ function TerminalHistoryManager({
   );
 }
 
-function BackgroundImageRow({ busy, uri, dimming, locked, variant, onChoose, onRemove, onLockedPress }: { busy: boolean; uri: string | null; dimming: number; locked: boolean; variant: 'app' | 'terminal'; onChoose: () => Promise<void>; onRemove: () => Promise<void>; onLockedPress: () => Promise<unknown> }) {
+function BackgroundImageRow({ busy, uri, dimming, variant, onChoose, onRemove }: { busy: boolean; uri: string | null; dimming: number; variant: 'app' | 'terminal'; onChoose: () => Promise<void>; onRemove: () => Promise<void> }) {
   const { t } = useTranslation();
   const terminal = variant === 'terminal';
   return (
     <View className={terminal ? 'border-t border-border p-3.5' : 'p-3.5'}>
       <View className="mb-3 flex-row items-center gap-5">
         <SettingIcon icon={ImageIcon} />
-        <View className="min-w-0 flex-1"><DetailsTitle title={t('settings.backgroundImage')} copy={t(locked ? 'settings.rancherBackgroundCopy' : 'settings.backgroundImageCopy')} /></View>
-        {locked ? <RancherBadge /> : null}
+        <View className="min-w-0 flex-1"><DetailsTitle title={t('settings.backgroundImage')} copy={t('settings.backgroundImageCopy')} /></View>
       </View>
       <View className={cn('relative h-28 overflow-hidden rounded-md', terminal ? 'bg-terminal-canvas' : 'bg-background')}>
         {uri ? <Image source={{ uri }} resizeMode="cover" fadeDuration={180} className="absolute inset-0 size-full" /> : null}
@@ -1313,32 +1165,22 @@ function BackgroundImageRow({ busy, uri, dimming, locked, variant, onChoose, onR
         )}
       </View>
       <View className="mt-3 flex-row gap-2">
-        <GlassButton accessibilityHint={locked ? t('settings.opensRancher') : undefined} className="flex-1 rounded-full" variant="secondary" disabled={busy} onPress={hapticPress(locked ? () => { void onLockedPress(); } : onChoose)}><Icon as={ImagePlus} size={16} /><Text>{locked ? t('membership.rancher') : uri ? t('settings.replaceImage') : t('settings.chooseImage')}</Text></GlassButton>
-        {uri && !locked ? <GlassButton className="rounded-full px-4" variant="ghost" disabled={busy} onPress={hapticPress(onRemove)}><Icon as={Trash2} className="text-destructive" size={16} /><Text className="text-destructive">{t('common.remove')}</Text></GlassButton> : null}
+        <GlassButton className="flex-1 rounded-full" variant="secondary" disabled={busy} onPress={hapticPress(onChoose)}><Icon as={ImagePlus} size={16} /><Text>{uri ? t('settings.replaceImage') : t('settings.chooseImage')}</Text></GlassButton>
+        {uri ? <GlassButton className="rounded-full px-4" variant="ghost" disabled={busy} onPress={hapticPress(onRemove)}><Icon as={Trash2} className="text-destructive" size={16} /><Text className="text-destructive">{t('common.remove')}</Text></GlassButton> : null}
       </View>
     </View>
   );
 }
 
-function GlobalCallShizukuSetting() {
-  const { t } = useTranslation();
-  const { settings, onChange } = useContext(VoiceConversationSettingsContext);
-  return <SettingRow title={t('settings.globalCallShizuku')} copy={t('settings.globalCallShizukuCopy')}
-    value={settings.globalShizukuAccess} onChange={globalShizukuAccess => onChange({ ...settings, globalShizukuAccess })} />;
-}
-
-function SettingRow({ title, icon, copy, value, onChange, onDetailsPress, divided = false, disabled = false, locked = false, onLockedPress }: { title: string; icon?: LucideIcon; copy: string; value: boolean; onChange: (value: boolean) => void; onDetailsPress?: () => void; divided?: boolean; disabled?: boolean; locked?: boolean; onLockedPress?: () => unknown }) {
+function SettingRow({ title, icon, copy, value, onChange, onDetailsPress, divided = false, disabled = false }: { title: string; icon?: LucideIcon; copy: string; value: boolean; onChange: (value: boolean) => void; onDetailsPress?: () => void; divided?: boolean; disabled?: boolean }) {
   const label = (
-    <View className={cn('min-w-0 flex-1 flex-row items-center gap-5', locked ? 'pr-3' : 'pr-[18px]')}>
+    <View className="min-w-0 flex-1 flex-row items-center gap-5 pr-[18px]">
       {icon ? <SettingIcon icon={icon} /> : null}
       <View className="min-w-0 flex-1">
         <DetailsTitle title={title} copy={copy} onDetailsPress={onDetailsPress} />
       </View>
     </View>
   );
-  if (locked) {
-    return <Button accessibilityHint={copy} accessibilityLabel={`${title}, Rancher`} className={divided ? 'min-h-16 justify-start rounded-none border-t border-border px-3.5 py-2' : 'min-h-16 justify-start rounded-none px-3.5 py-2'} size="content" variant="ghost" onPress={hapticPress(() => { void onLockedPress?.(); })}>{label}<RancherBadge /><Icon as={ChevronRight} className="ml-1 text-muted-foreground" size={18} /></Button>;
-  }
   return <View className={divided ? 'min-h-16 flex-row items-center border-t border-border px-3.5 py-2' : 'min-h-16 flex-row items-center px-3.5 py-2'}>{label}<Switch accessibilityLabel={title} checked={value} disabled={disabled} onCheckedChange={onChange} /></View>;
 }
 
@@ -1404,11 +1246,6 @@ function SettingIcon({ icon }: { icon: LucideIcon }) {
       <Icon as={icon} className="text-primary" size={18} />
     </GlassIconBadge>
   );
-}
-
-function RancherBadge() {
-  const { t } = useTranslation();
-  return <View className="rounded-full bg-primary/15 px-2 py-1"><Text className="text-[10px] font-semibold text-primary">{t('membership.rancher')}</Text></View>;
 }
 
 function ActionRow({ title, copy, icon, value, onPress, divided = false, disabled = false }: { title: string; copy: string; icon: LucideIcon; value?: string; onPress: () => void | Promise<void>; divided?: boolean; disabled?: boolean }) {

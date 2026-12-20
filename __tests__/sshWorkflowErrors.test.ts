@@ -12,7 +12,7 @@ jest.mock('../packages/react-native-whip-ssh/src/generated/whip_ssh-ffi', () => 
 
 // UniFFI flat errors carry a variant ordinal followed by the Rust Display string.
 // Decode native error payloads through the real generated converter.
-const ERROR_ORDINALS = { Timeout: 8, OutcomeUnknown: 9, Pairing: 10, Installation: 11 } as const;
+const ERROR_ORDINALS = { Timeout: 8, OutcomeUnknown: 9, Installation: 10 } as const;
 
 function nativeError(tag: keyof typeof ERROR_ORDINALS, message: string) {
   const text = new TextEncoder().encode(message);
@@ -25,9 +25,6 @@ function nativeError(tag: keyof typeof ERROR_ORDINALS, message: string) {
 }
 
 test.each([
-  ['Pairing', 'No route to host (os error 113)'],
-  ['Pairing', 'temporary SSH authentication failed'],
-  ['Pairing', 'enrollment refused (denied): 用户拒绝了配对'],
   ['Installation', 'Permission denied (os error 13)'],
   ['Timeout', 'SSH operation timed out'],
   ['OutcomeUnknown', 'The remote change may have completed (operation abc). Check the host before trying again.'],

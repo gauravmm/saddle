@@ -1,5 +1,4 @@
 import { NativePreparedMarkdown } from 'react-native-whip-ssh';
-import type { SpeechCaption, SpeechCaptionSource } from '../services/speechCaptions';
 import { ChatSearchQuery } from './SearchText';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -19,7 +18,6 @@ import { SvgPreview } from './SvgPreview';
 import { ChatImagePreview } from './ChatImagePreview';
 import { useChatImageGallery } from '../hooks/useChatImageGallery';
 import { useChatComposerSelectionMenu } from './ChatComposerSelection';
-import { SPEECH_CAPTION_COLORS, SPEECH_CAPTION_WEIGHT } from '../lib/speechCaptionStyle';
 
 export const WHIP_MARKDOWN_FLAGS = {
   highlight: true,
@@ -39,8 +37,6 @@ const INLINE_CODE_BACKGROUND_ALPHA = '14';
 
 interface Props {
   content: string;
-  speechCaption?: SpeechCaption;
-  source?: SpeechCaptionSource;
   containerStyle?: ViewStyle | TextStyle;
   onLinkPress?: (link: { url: string }) => void;
   selectable?: boolean;
@@ -247,8 +243,6 @@ export function useWhipMarkdownStyle(variant: Props['variant'] = 'default'): Mar
 
 export function MarkdownText({
   content,
-  speechCaption,
-  source,
   containerStyle,
   onLinkPress,
   selectable = true,
@@ -256,8 +250,7 @@ export function MarkdownText({
   variant = 'default',
 }: Props) {
   const { t } = useTranslation();
-  const { colors, isDark } = useTheme();
-  const upcomingColor = SPEECH_CAPTION_COLORS.upcoming[isDark ? 'dark' : 'light'];
+  const { colors } = useTheme();
   const markdownStyle = useWhipMarkdownStyle(variant);
   const searchQuery = useContext(ChatSearchQuery);
   const contextMenuItems = useChatComposerSelectionMenu();
@@ -272,13 +265,9 @@ export function MarkdownText({
       queueMicrotask(() => { if (lifecycle.current === mounted) preparedOwner.dispose(); });
     };
   }, [preparedOwner]);
-  const identity = JSON.stringify(source ? {
-    hostId: source.hostId, paneId: source.paneId, messageId: source.messageId,
-    partId: source.partId, bindingToken: source.bindingToken,
-  } : null);
   const diagrams = variant === 'transcript';
-  const prepared = useMemo(() => preparedOwner.prepare(content, diagrams, identity),
-    [preparedOwner, content, diagrams, identity]);
+  const prepared = useMemo(() => preparedOwner.prepare(content, diagrams, 'null'),
+    [preparedOwner, content, diagrams]);
   const images = useTranscriptMarkdownImages(prepared.imageTargets);
   const rendered = useMemo(() => preparedOwner.rewrite(prepared, images.replacements),
     [preparedOwner, prepared, images.replacements]);
@@ -289,11 +278,6 @@ export function MarkdownText({
   useEffect(() => {
     if (!images.visible) setExpandedImage(undefined);
   }, [images.visible]);
-  const projection = useMemo(() => speechCaption ? preparedOwner.project(rendered, speechCaption) : null,
-    [preparedOwner, rendered, speechCaption]);
-  const speechParts = useMemo(() => projection?.map(part => part ? JSON.stringify({
-    ...part, heard: colors.text, upcoming: upcomingColor, weight: SPEECH_CAPTION_WEIGHT,
-  }) : undefined), [projection, colors.text, upcomingColor]);
   const accessibilityLabels = useMemo(() => ({
     list: {
       bulletPoint: t('markdown.a11y.bulletPoint'),
@@ -321,7 +305,7 @@ export function MarkdownText({
       pluralLabels: { other: t('markdown.copyImageUrls') },
     },
   }), [t]);
-  const renderMarkdown = (value: string, readAloud?: string) => (
+  const renderMarkdown = (value: string) => (
     <EnrichedMarkdownText
       contextMenuItems={contextMenuItems}
       accessibilityLabels={accessibilityLabels}
@@ -333,7 +317,6 @@ export function MarkdownText({
       flavor="github"
       markdown={value}
       searchQuery={searchQuery}
-      readAloud={readAloud}
       markdownStyle={markdownStyle}
       md4cFlags={WHIP_MARKDOWN_FLAGS}
       onLinkPress={onLinkPress}
@@ -370,7 +353,7 @@ export function MarkdownText({
             inline
             fallback={renderMarkdown(part.source)}
           />
-        ) : <Fragment key={part.start}>{renderMarkdown(part.content, speechParts?.[index])}</Fragment>
+        ) : <Fragment key={part.start}>{renderMarkdown(part.content)}</Fragment>
       ))}
       {previewUri && <ChatImagePreview uri={previewUri} onClose={() => setExpandedImage(undefined)} />}
     </>

@@ -16,14 +16,12 @@ import { AppBackground } from './AppBackground';
 import { DeleteHostConfirmationPopup } from './DeleteHostConfirmationPopup';
 import { FullScreenOverlay } from './FullScreenOverlay';
 import { GlassBlurTarget } from './GlassSurface';
-import { PairingSuccessPopup } from './PairingSuccessPopup';
 import { PaneDetail } from './PaneDetail';
 import {
   ConnectionScreen,
   GlobalKeychainScreen,
   KnownHostsScreen,
   LicensesScreen,
-  NewHostScreen,
   RemoteFileManager,
 } from './deferredScreens';
 import { TrustHostSheet } from './TrustHostSheet';
@@ -58,25 +56,6 @@ export function AppOverlays({
 
   return (
     <>
-      {hosts.newHostOpen && (
-        <View className="absolute inset-0 z-40 bg-background">
-          <AppBackground
-            uri={appBackgroundImageUri}
-            dimming={appBackgroundDimming}
-          />
-          <NewHostScreen
-            hosts={hosts.hosts}
-            onCancel={hosts.closeNewHost}
-            onManual={hosts.openManualHost}
-            onLoadGlobalKeys={hosts.unlockGlobalKeychain}
-            onPaired={hosts.savePairedHost}
-            onAuthenticatePrivateKey={biometricForKeys ? security.verifyBiometric : undefined}
-            onConfirmUnknownHost={hosts.confirmUnknownHost}
-            onTrustHost={hosts.trustChallenge}
-          />
-        </View>
-      )}
-
       {hosts.editorProfile && (
         <View className="absolute inset-0 z-40 bg-background">
           <GlassBlurTarget background={
@@ -202,10 +181,6 @@ export function AppOverlays({
         onDelete={() => {
           reportBackgroundFailure(hosts.deleteConfirmed(), 'host-delete');
         }}
-      />
-      <PairingSuccessPopup
-        result={hosts.pairingSuccess}
-        onClose={hosts.closePairingSuccess}
       />
       <AppAccessLock
         authenticating={security.authenticating}

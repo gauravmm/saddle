@@ -20,7 +20,6 @@ class WhipSshModule(reactContext: ReactApplicationContext) :
   external fun nativeCleanupRustCrate(runtimePointer: Long): Boolean
   external fun nativeDetachUi()
   external fun nativeSetDiagnosticPath(path: String)
-  external fun nativeSetRecoveryDirectory(path: String)
   external fun nativeSetConversationDirectories(directory: String, legacyDirectory: String)
   external fun nativeSetAppDataDirectory(directory: String)
 
@@ -34,8 +33,6 @@ class WhipSshModule(reactContext: ReactApplicationContext) :
     WhipTerminalWebViewBridge.install()
     val context = this.reactApplicationContext
     nativeSetDiagnosticPath(java.io.File(context.noBackupFilesDir, "whip-runtime.log").absolutePath)
-    TailcatNetworkMonitoring.start(context)
-    nativeSetRecoveryDirectory(java.io.File(context.noBackupFilesDir, "reverse-control").absolutePath)
     nativeSetAppDataDirectory(context.getDatabasePath("whip-app.db").parentFile!!.absolutePath)
     nativeSetConversationDirectories(
       java.io.File(context.noBackupFilesDir, "conversations").absolutePath,

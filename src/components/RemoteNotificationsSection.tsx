@@ -274,18 +274,18 @@ export function RemoteNotificationsSection({ host, connected = false }: { host: 
       </View>
       <Text accessibilityLiveRegion="polite" className="text-xs text-muted-foreground">
         {enabling
-          ? 'Enabling push notifications… Keep Whip open for verification.'
+          ? 'Enabling push notifications… Keep Saddle open for verification.'
           : operation === 'disable'
             ? 'Disabling push notifications…'
             : !registrationLoaded
               ? 'Loading push notification settings…'
               : enabled
-                ? 'Enabled on this device. Receive notifications when Whip is not running.'
+                ? 'Enabled on this device. Receive notifications when Saddle is not running.'
                 : !plugin
                   ? pluginError || (connected
                     ? 'Host connected. Refresh host status to check push notification support.'
                     : 'Connect to this host to enable push notifications.')
-                  : 'Disabled on this device. Whip uses local notifications.'}
+                  : 'Disabled on this device. Saddle uses local notifications.'}
       </Text>
       {!plugin && pluginChecked ? (
         <Button
@@ -358,7 +358,7 @@ export function RemoteNotificationsSection({ host, connected = false }: { host: 
               <DetailsTitle
                 title={pluginStatus}
                 titleClassName="text-sm text-muted-foreground"
-                copy={`Run on ${hostName}, or let Whip run this command over SSH using the button below.`}
+                copy={`Run on ${hostName}, or let Saddle run this command over SSH using the button below.`}
               />
             )}
             {installCommand && (!plugin?.installed || plugin.update_available) ? (

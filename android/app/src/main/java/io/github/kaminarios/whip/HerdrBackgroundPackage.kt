@@ -11,7 +11,6 @@ class HerdrBackgroundPackage : ReactPackage {
     listOf(
       WhipBrowserModule(reactContext),
       WhipDeviceModule(reactContext),
-      WhipShizukuModule(reactContext),
       WhipLaunchScreenModule(reactContext),
       ClipboardAttachmentModule(reactContext),
       ComposerFontModule(reactContext),

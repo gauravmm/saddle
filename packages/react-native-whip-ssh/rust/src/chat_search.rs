@@ -126,9 +126,7 @@ impl ChatSearchIndex {
                     state.index.set_documents(
                         agent_transcript_view::search::transcript::documents_with_user_text(
                             &snapshot,
-                            |text| {
-                                crate::voice_handoff::request(text).unwrap_or_else(|| text.into())
-                            },
+                            |text| text.into(),
                         ),
                     );
                     state.revision = Some(snapshot.revision);

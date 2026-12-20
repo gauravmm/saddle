@@ -3,7 +3,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::CredentialEffectPermit;
-use crate::{HostActionProfilePatch, HostProfileRecord};
+use crate::HostProfileRecord;
 
 /// Ephemeral secure-store payload. Never included in a published projection,
 /// a transaction journal, diagnostics, or a Debug implementation.
@@ -13,25 +13,11 @@ pub struct CredentialMaterial {
     pub secret: String,
     #[serde(default)]
     pub passphrase: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tailcat_address: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tailcat_private_key: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tailcat_public_key: Option<String>,
 }
 
 impl CredentialMaterial {
     pub(super) fn present(&self) -> bool {
         !self.secret.is_empty()
-            || self
-                .tailcat_address
-                .as_ref()
-                .is_some_and(|value| !value.is_empty())
-            || self
-                .tailcat_private_key
-                .as_ref()
-                .is_some_and(|value| !value.is_empty())
     }
 }
 
@@ -80,11 +66,6 @@ pub enum CredentialCommand {
     SaveHost {
         profile: HostProfileRecord,
         credential: CredentialMaterial,
-    },
-    SaveMetadata {
-        id: String,
-        patch: HostActionProfilePatch,
-        source: Option<String>,
     },
     DeleteHost {
         id: String,

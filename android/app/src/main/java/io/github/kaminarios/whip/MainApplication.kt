@@ -32,7 +32,6 @@ class MainApplication : Application(), ReactApplication {
       ReleaseLevel.STABLE
     }
     loadReactNative(this)
-    PcmSpeechPlayback.command(this, "status")
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
   }
 

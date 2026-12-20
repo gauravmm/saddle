@@ -6,16 +6,11 @@ import { reportBackgroundFailure } from '../services/backgroundOperations';
 /** Persists presentation state independently from the settings inside a section. */
 export function useSectionExpansion(
   section:
-    | 'usage'
     | 'notifications'
-    | 'voice'
-    | 'speech'
-    | 'openai'
     | 'security'
     | 'appearance'
     | 'herd'
     | 'downloads'
-    | 'reverse-control'
     | 'terminal'
     | 'developer',
   defaultExpanded = false,

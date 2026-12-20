@@ -6,7 +6,7 @@ use crate::{
     CredentialCommand, CredentialMaterial, CredentialResult, HostAuthMode, HostProfileStore,
     HostSshConfig, HostSshCredential, KnownHostRepositoryStatus,
 };
-use crate::{HostProfileRecord, HostRuntimeError, PairHostError, ssh::HostKeyChallenge};
+use crate::{HostProfileRecord, HostRuntimeError, ssh::HostKeyChallenge};
 use std::{collections::HashSet, future::Future};
 use std::{
     sync::{
@@ -34,21 +34,6 @@ impl Transport for NativeTransport {
         control: Arc<Control>,
     ) -> Result<SshWorkflowResult> {
         match request {
-            SshWorkflowRequest::Pair {
-                code,
-                public_key,
-                device_name,
-                ..
-            } => crate::pairing::pair_host_guarded(
-                code,
-                public_key,
-                device_name,
-                &route,
-                Some(control),
-            )
-            .await
-            .map(|result| SshWorkflowResult::Paired { result })
-            .map_err(|error| SshWorkflowError::Pairing(error.into())),
             SshWorkflowRequest::Install { public_key, .. } => {
                 let target = route.pop().ok_or(SshWorkflowError::InvalidRoute)?;
                 crate::public_keys::install_on_route_guarded(
@@ -85,12 +70,7 @@ impl SshWorkflow {
             () = async { loop { if self.control.check().is_err() { break; } tokio::time::sleep(Duration::from_millis(20)).await; } } => Err(SshWorkflowError::Cancelled),
         };
         if self.control.mutation_started.load(Ordering::Acquire)
-            && ((result.is_err()
-                && !matches!(
-                    result,
-                    Err(SshWorkflowError::Pairing(PairHostError::Refused { .. }))
-                ))
-                || self.control.check().is_err())
+            && (result.is_err() || self.control.check().is_err())
         {
             return Err(SshWorkflowError::OutcomeUnknown {
                 operation_id: self.control.id.clone(),
@@ -170,25 +150,6 @@ impl SshWorkflow {
             ))
             .map_err(|_| SshWorkflowError::InvalidRoute)?;
         let (id, jump) = match &self.request {
-            SshWorkflowRequest::Pair {
-                jump_host_id,
-                code,
-                public_key,
-                ..
-            } => {
-                let payload =
-                    whipair_protocol::decode_pairing_code(code.trim()).map_err(|error| {
-                        SshWorkflowError::Pairing(crate::pairing::PairingError::from(error).into())
-                    })?;
-                if payload.tailcat && jump_host_id.is_some() {
-                    return Err(SshWorkflowError::InvalidRoute);
-                }
-                if !payload.tailcat_no_auth {
-                    crate::inspect_public_key(public_key.clone(), false)
-                        .map_err(SshWorkflowError::Installation)?;
-                }
-                (self.control.id.clone(), jump_host_id.clone())
-            }
             SshWorkflowRequest::Install {
                 host,
                 public_key,
@@ -210,13 +171,11 @@ impl SshWorkflow {
         let mut profiles = store
             .resolve_jump_chain(id, jump)
             .map_err(|_| SshWorkflowError::InvalidRoute)?;
-        if let SshWorkflowRequest::Install { host, .. } = &self.request {
-            profiles.push(host.clone());
-        }
+        let SshWorkflowRequest::Install { host, .. } = &self.request;
+        profiles.push(host.clone());
         if profiles
             .iter()
             .any(|host| !self.hosts.iter().any(|saved| saved == host))
-            || profiles.iter().skip(1).any(|host| host.tailcat_enabled)
         {
             return Err(SshWorkflowError::InvalidRoute);
         }
@@ -342,13 +301,6 @@ fn config(host: &HostProfileRecord, material: CredentialMaterial) -> Result<Host
         port,
         username: host.username.trim().into(),
         forward_agent: false,
-        tailcat_address: host
-            .tailcat_enabled
-            .then(|| material.tailcat_address.unwrap_or_default()),
-        tailcat_private_key: host
-            .tailcat_enabled
-            .then(|| material.tailcat_private_key.unwrap_or_default()),
-        tailcat_ssh_server: host.tailcat_enabled && host.tailcat_ssh_server,
         credential: match host.auth_mode {
             HostAuthMode::None => HostSshCredential::None,
             HostAuthMode::Password => HostSshCredential::Password {
@@ -363,8 +315,7 @@ fn config(host: &HostProfileRecord, material: CredentialMaterial) -> Result<Host
 }
 fn unknown_challenge(error: &SshWorkflowError) -> Option<HostKeyChallenge> {
     match error {
-        SshWorkflowError::Pairing(PairHostError::HostKeyUnknown(challenge))
-        | SshWorkflowError::Installation(HostRuntimeError::HostKeyUnknown(challenge)) => {
+        SshWorkflowError::Installation(HostRuntimeError::HostKeyUnknown(challenge)) => {
             Some(challenge.clone())
         }
         _ => None,
@@ -375,14 +326,10 @@ fn validate_challenge(
     route: &[HostSshConfig],
     approved: &HashSet<(String, u16)>,
 ) -> Result<()> {
-    if !route.iter().any(|host| {
-        let (name, port) = if host.tailcat_ssh_server {
-            (format!("tailcat-ssh:{}", host.host), 22)
-        } else {
-            (host.host.clone(), host.port)
-        };
-        name == challenge.host && port == challenge.port
-    }) || approved.contains(&(challenge.host.clone(), challenge.port))
+    if !route
+        .iter()
+        .any(|host| host.host == challenge.host && host.port == challenge.port)
+        || approved.contains(&(challenge.host.clone(), challenge.port))
         || approved.len() >= route.len()
     {
         return Err(SshWorkflowError::InvalidChallenge);

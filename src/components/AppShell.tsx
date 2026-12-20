@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { BlurTargetView } from 'expo-blur';
 import { ActivityIndicator, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
@@ -14,8 +14,6 @@ import type { useApplicationSecurity } from '../hooks/useApplicationSecurity';
 import type { useLiveHostTelemetry } from '../hooks/useLiveHostTelemetry';
 import type { useTerminalHistory } from '../hooks/useTerminalHistory';
 import type { useTerminalSessions } from '../hooks/useTerminalSessions';
-import { effectiveDevicePreferences } from '../billing/effectiveSettings';
-import type { WhipEntitlementsController } from '../billing/useWhipEntitlements';
 import { resolveHerdProjectionRequest, type HerdHostQueue } from '../herdQueue';
 import { aggregateAgentStatus } from '../lib/agentStatusAggregate';
 import { PRIORITY_CHAT_VIEWPORT_CAPACITY } from '../lib/chatViewportState';
@@ -49,11 +47,6 @@ import {
 import { BottomNavigation } from './BottomNavigation';
 import { ConnectRequiredScreen } from './ConnectRequiredScreen';
 import { GlassProvider } from './GlassSurface';
-import { VoiceVadSensitivityContext } from '../lib/voiceVadSensitivity';
-import { VoiceConversationSettingsContext } from '../lib/voiceConversationSettingsContext';
-import { voiceSessionManager } from '../services/voiceSessionManager';
-import { GlobalCallContext } from '../lib/globalCallContext';
-import { GlobalVoiceCall, type GlobalVoiceCallHandle } from './GlobalVoiceCall';
 import { HostsScreen } from './HostsScreen';
 import { HerdScreen, LiveSessionView, MoreScreen } from './deferredScreens';
 import { ScreenUpdates, WarmScreenReveal } from './ScreenUpdates';
@@ -61,7 +54,6 @@ import { Text } from './ui/text';
 
 interface AppShellProps {
   preferences: DevicePreferencesController;
-  entitlements: WhipEntitlementsController;
   hosts: HostManagementController;
   sessions: SessionRuntimeController;
   navigation: AppNavigationController;
@@ -86,7 +78,6 @@ function chatTarget(hostSessionId: string, client: TerminalRenderTarget['client'
 /** Main application presentation. State and lifecycle stay in domain controllers. */
 export function AppShell({
   preferences,
-  entitlements,
   hosts,
   sessions,
   navigation,
@@ -99,26 +90,12 @@ export function AppShell({
   const { t } = useTranslation();
   const { isDark } = useTheme();
   const navigationBlurTargetRef = useRef<ViewInstance | null>(null);
-  const globalCallRef = useRef<GlobalVoiceCallHandle>(null);
-  const [openAiConfigRequest, requestOpenAiConfig] = useReducer((request: number) => request + 1, 0);
   const storedPreferences = preferences.value;
-  const voiceConversation = storedPreferences.voiceConversation;
-  const setPreference = preferences.setPreference;
-  const voiceConversationContext = useMemo(() => ({
-    settings: voiceConversation,
-    onChange: (value: typeof voiceConversation) => setPreference('voiceConversation', value),
-  }), [setPreference, voiceConversation]);
-  const openGlobalCall = useCallback(() => globalCallRef.current?.open(), []);
-  const capabilities = entitlements.capabilities;
-  const effectivePreferences = useMemo(
-    () => effectiveDevicePreferences(storedPreferences, capabilities),
-    [capabilities, storedPreferences],
-  );
+  const effectivePreferences = storedPreferences;
   const {
     alertsEnabled,
     agentAlertLevel,
     persistentAlertDurationSeconds,
-    ttsEnabled,
     biometricForKeys,
     biometricOnResume,
     appearance,
@@ -193,9 +170,6 @@ export function AppShell({
     () => viewportSessionId ? terminals.get(viewportSessionId, sessionState) : null,
     [sessionState, terminals, viewportSessionId],
   );
-  useEffect(() => {
-    if (sessions.restoreComplete) void voiceSessionManager.retainAgentHosts(sessions.presentationSessions.map(session => session.id));
-  }, [sessions.restoreComplete, sessions.presentationSessions]);
   // The runtime owns local transcripts even when its SSH transport is offline.
   const liveClient = sessions.activeClient?.activeNative
     ? sessions.activeClient
@@ -328,7 +302,6 @@ export function AppShell({
         onRenameWorkspace={sessions.renameWorkspace}
         onCloseWorkspace={sessions.closeWorkspace}
         onCloseTab={sessions.closeTab}
-        onSetAgentReverseControl={sessions.setAgentReverseControl}
         onRestartAgent={sessions.restartAgent}
         onCopyAgent={sessions.copyAgent}
         onRefresh={async () => {
@@ -371,15 +344,12 @@ export function AppShell({
 
   const overlaysVisible =
     hosts.editorProfile !== null ||
-    hosts.newHostOpen ||
     hosts.unlockedGlobalKeys !== null ||
     hosts.knownHostsOpen ||
     navigation.licensesOpen;
 
   return (
-    <VoiceConversationSettingsContext value={voiceConversationContext}>
-    <GlobalCallContext value={openGlobalCall}>
-    <VoiceVadSensitivityContext value={storedPreferences.vadSensitivity}>
+    <>
       <StableStatusBar
         hidden={fullscreenVisible}
         isDark={isDark}
@@ -558,8 +528,6 @@ export function AppShell({
                     <ScreenUpdates active={navigation.state.tab === 'more'}>
                       {() => (
                         <MoreScreen
-                          onResumeCall={saved => globalCallRef.current?.resume(saved)}
-                          openAiConfigRequest={openAiConfigRequest}
                           alertsEnabled={alertsEnabled}
                           agentAlertLevel={agentAlertLevel}
                           backgroundMonitoringAvailable={
@@ -568,10 +536,6 @@ export function AppShell({
                           persistentAlertDurationSeconds={
                             persistentAlertDurationSeconds
                           }
-                          ttsEnabled={ttsEnabled}
-                          readAloudWhileLocked={preferences.value.readAloudWhileLocked}
-                          vadSensitivity={storedPreferences.vadSensitivity}
-                          onVadSensitivityChange={value => preferences.setPreference('vadSensitivity', value)}
                           biometricForKeys={biometricForKeys}
                           biometricOnResume={biometricOnResume}
                           globalKeyCount={hosts.globalSshKeys.length}
@@ -590,20 +554,11 @@ export function AppShell({
                             storedPreferences.appBackgroundDimming
                           }
                           appGlassEnabled={storedPreferences.appGlassEnabled}
-                          entitlements={entitlements}
                           developerOptionsEnabled={developerOptionsEnabled}
-                          developerMembershipState={
-                            storedPreferences.developerMembershipState
-                          }
-                          membershipEnabled={entitlements.billingEnabled}
                           language={language}
                           keepScreenOn={keepScreenOn}
                           reopenTerminalOnLaunch={reopenTerminalOnLaunch}
                           agentCommand={agentCommand}
-                          reverseControlInstructions={storedPreferences.reverseControlInstructions}
-                          onReverseControlInstructionsChange={value =>
-                            preferences.setPreference('reverseControlInstructions', value)
-                          }
                           terminalHistory={history.entries}
                           terminalPreferences={storedPreferences.terminal}
                           onAlertsChange={value =>
@@ -653,12 +608,6 @@ export function AppShell({
                               persistentAlertDurationSeconds * 1_000,
                             ).catch(error => hosts.setError(String(error)));
                           }}
-                          onTtsChange={value =>
-                            preferences.setPreference('ttsEnabled', value)
-                          }
-                          onReadAloudWhileLockedChange={value =>
-                            preferences.setPreference('readAloudWhileLocked', value)
-                          }
                           onBiometricForKeysChange={value => {
                             ignoreExpectedCancellation(
                               security.updateBiometricForKeys(value),
@@ -709,12 +658,6 @@ export function AppShell({
                               );
                             }
                           }}
-                          onDeveloperMembershipStateChange={value =>
-                            preferences.setPreference(
-                              'developerMembershipState',
-                              value,
-                            )
-                          }
                           onLanguageChange={value =>
                             preferences.setPreference('language', value)
                           }
@@ -750,7 +693,6 @@ export function AppShell({
                       visible={terminalVisible && Boolean(activeSession) && !security.locked}
                       retainCanvas={navigation.state.tab === 'herd' && !!activeSession && !security.locked && !overlaysVisible}
                       attentionVisible={terminalVisible && !overlaysVisible && !security.locked}
-                      ttsEnabled={ttsEnabled}
                       latencyMs={visibleLiveHostLatency(
                         viewportSession.connectionStatus,
                         activeTelemetry?.latencyMs ?? null,
@@ -861,17 +803,10 @@ export function AppShell({
               remoteFiles={remoteFiles}
               security={security}
             />
-            <GlobalVoiceCall ref={globalCallRef} navigation={navigation} sessions={sessions} locked={security.locked} visible={!overlaysVisible}
-              onConfigureOpenAi={() => {
-                navigation.selectTab('more');
-                requestOpenAiConfig();
-              }} />
           </View>
         </GlassProvider>
       </SafeAreaView>
-    </VoiceVadSensitivityContext>
-    </GlobalCallContext>
-    </VoiceConversationSettingsContext>
+    </>
   );
 }
 

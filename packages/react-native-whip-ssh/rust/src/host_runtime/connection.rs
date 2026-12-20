@@ -28,7 +28,7 @@ use crate::herdr_codec::{MAX_PROTOCOL, MIN_PROTOCOL};
 use crate::herdr_connection::HerdrRequestReplay;
 use crate::herdr_events::close_herdr_event_subscription;
 use crate::herdr_terminal::close_all_herdr_terminal_bridges;
-use crate::host_state::{ApplyResult, HostFreshness, HostSyncStatus, SnapshotToken, now_ms};
+use crate::host_state::{ApplyResult, HostSyncStatus, SnapshotToken, now_ms};
 use crate::remote_ops::shell_quote;
 use crate::ssh::{SshConnectionConfig, SshCredential, SshSession};
 
@@ -60,7 +60,6 @@ impl HostSshConfig {
 
 impl Zeroize for HostSshConfig {
     fn zeroize(&mut self) {
-        self.tailcat_private_key.zeroize();
         match &mut self.credential {
             HostSshCredential::None => {}
             HostSshCredential::Password { password } => password.zeroize(),
@@ -89,48 +88,11 @@ pub(super) fn validate_config(config: &HostRuntimeConfig) -> Result<(), HostRunt
                 "SSH host, username, and port are required".to_owned(),
             ));
         }
-        if ssh
-            .tailcat_address
-            .as_deref()
-            .is_some_and(|address| address.trim().is_empty())
-        {
+        if matches!(ssh.credential, HostSshCredential::None) {
             return Err(HostRuntimeError::InvalidConfiguration(
-                "Tailcat address is required".to_owned(),
+                "SSH authentication is required".into(),
             ));
         }
-        if ssh.tailcat_address.is_some()
-            && ssh
-                .tailcat_private_key
-                .as_deref()
-                .is_none_or(|key| key.trim().is_empty())
-        {
-            return Err(HostRuntimeError::InvalidConfiguration(
-                "Tailcat client identity is required".to_owned(),
-            ));
-        }
-        if ssh.tailcat_ssh_server
-            && (ssh.tailcat_address.is_none()
-                || !matches!(
-                    ssh.credential,
-                    HostSshCredential::Key { .. } | HostSshCredential::None
-                ))
-        {
-            return Err(HostRuntimeError::InvalidConfiguration(
-                "Tailcat's SSH server requires Tailcat mode with key or tunnel authentication"
-                    .to_owned(),
-            ));
-        }
-        if matches!(ssh.credential, HostSshCredential::None) && !ssh.tailcat_ssh_server {
-            return Err(HostRuntimeError::InvalidConfiguration(
-                "tunnel authentication requires Tailcat's built-in SSH service".into(),
-            ));
-        }
-    }
-    let chain = config.jump_hosts.iter().chain(std::iter::once(&config.ssh));
-    if chain.skip(1).any(|ssh| ssh.tailcat_address.is_some()) {
-        return Err(HostRuntimeError::InvalidConfiguration(
-            "Tailcat must be the first connection in a jump-host chain".to_owned(),
-        ));
     }
     if config.herdr_enabled
         && let Some(path) = config.socket_path.as_deref()
@@ -159,37 +121,6 @@ pub(super) fn current_ssh(inner: &RuntimeInner) -> Result<Arc<SshSession>, HostR
     })
 }
 
-pub(super) async fn resume_reverse_control(inner: &Arc<RuntimeInner>) {
-    if !inner.reverse_control.needs_resume() {
-        return;
-    }
-    let authorized = {
-        let state = inner.state.lock();
-        let host = state.host_state.projection();
-        state.connection == HostConnectionState::Connected
-            && host.freshness == HostFreshness::Fresh
-            && host.sync_status == HostSyncStatus::Synced
-            && host.snapshot.is_some()
-    };
-    if !authorized {
-        return;
-    }
-    let Ok(ssh) = current_ssh(inner) else { return };
-    match inner.reverse_control.resume(ssh).await {
-        Ok(()) => {
-            log_lifecycle(format_args!(
-                "MCP forwarding restored: runtime={}",
-                inner.id
-            ));
-            emit_host_state(inner);
-        }
-        Err(error) => log_lifecycle(format_args!(
-            "MCP forwarding restore failed: runtime={} reason={error}",
-            inner.id
-        )),
-    }
-}
-
 pub(super) fn current_generation(inner: &RuntimeInner) -> Result<u64, HostRuntimeError> {
     let state = inner.state.lock();
     if state.connection != HostConnectionState::Connected {
@@ -216,9 +147,6 @@ pub(super) fn validate_generation(
 
 pub(crate) fn ssh_config(config: &HostSshConfig) -> SshConnectionConfig {
     SshConnectionConfig {
-        tailcat_address: config.tailcat_address.clone(),
-        tailcat_private_key: config.tailcat_private_key.clone(),
-        tailcat_ssh_server: config.tailcat_ssh_server,
         host: config.host.trim().to_owned(),
         port: config.port,
         username: config.username.trim().to_owned(),
@@ -233,7 +161,7 @@ pub(crate) fn ssh_config(config: &HostSshConfig) -> SshConnectionConfig {
                 passphrase: passphrase.clone(),
             },
         },
-        forward_agent: config.forward_agent && !config.tailcat_ssh_server,
+        forward_agent: config.forward_agent,
     }
 }
 
@@ -578,7 +506,6 @@ pub(super) fn begin_reconnect_for_generation(
     let jumps = std::mem::take(&mut *inner.jump_sessions.lock());
     invalidate_remote_operations(&inner, generation, &reason);
     inner.cancellation.send_replace(epoch);
-    inner.reverse_control.suspend();
     inner.agents.disconnected(false, &reason);
     publish_lifecycle_status(&inner);
     emit_host_state(&inner);
@@ -1363,10 +1290,6 @@ impl HostRuntime {
         self.inner.herdr.local_terminal_scrollback()
     }
 
-    pub fn tailcat_enabled(&self) -> bool {
-        self.inner.config.ssh.tailcat_address.is_some()
-    }
-
     pub fn matches_ssh_config(&self, config: HostSshConfig) -> bool {
         let mut config = Zeroizing::new(config);
         config.retain_unlocked_key().is_ok() && self.inner.config.ssh == *config
@@ -1431,7 +1354,6 @@ impl HostRuntime {
                 publish_lifecycle_status(&inner);
                 emit_host_state(&inner);
                 inner.terminal_settled.notify_waiters();
-                inner.reverse_control.shutdown();
                 inner.agents.disconnected(true, "Host runtime disconnected");
                 close_herdr_event_subscription(inner.id.clone());
                 agent_view::stop(&inner);

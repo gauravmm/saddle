@@ -9,8 +9,6 @@ mod agents;
 mod connection;
 mod core_attention;
 mod core_projection;
-#[cfg(test)]
-mod tailcat_proxyjump_tests;
 pub use connection::herdr_protocol_label;
 pub(crate) mod diagnostics;
 mod directory_cache;
@@ -29,13 +27,9 @@ mod terminal_admission;
 pub use herdr_setup::{HerdrInstallOutcome, HerdrInstallationStatus, HerdrSetup};
 pub use terminal_admission::{TerminalAdmissionView, TerminalInputPermit};
 mod interaction;
-mod local_voice;
 pub use interaction::{AgentInteractionChoice, AgentInteractionKind, AgentInteractionPrompt};
-pub(crate) use local_voice::voice_submission_current;
 mod monitoring;
 mod notifications;
-pub(crate) mod realtime_agent;
-pub(crate) mod realtime_terminal;
 mod remote_files;
 mod remote_text;
 pub use remote_text::{RemoteTextAnchor, RemoteTextPage, RemoteTextReader, RemoteTextRow};
@@ -74,8 +68,8 @@ use agents::*;
 use connection::{
     begin_reconnect, begin_reconnect_for_generation, connect_chain_until_cancelled,
     control_request_inner, current_generation, current_ssh, ensure_herdr_server,
-    is_transport_control_error, reconnect_delay, request_replay, resume_reverse_control,
-    runtime_jitter, start_herdr_server_inner, validate_config, validate_generation,
+    is_transport_control_error, reconnect_delay, request_replay, runtime_jitter, validate_config,
+    validate_generation,
 };
 pub(crate) use connection::{disconnect_sessions, ssh_config};
 use diagnostics::{
@@ -84,7 +78,7 @@ use diagnostics::{
 };
 use events::{
     begin_host_state_sync, reconcile_control_result, reconcile_host_state_subscription,
-    refresh_host_state_inner, schedule_event_retry, schedule_state_resync, start_desired_events,
+    refresh_host_state_inner, schedule_event_retry, start_desired_events,
 };
 pub(crate) use events::{
     core_state_changed, deliver_herdr_events, event_subscription_closed, terminal_bridge_closed,
@@ -147,9 +141,6 @@ pub enum HostSshCredential {
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct HostSshConfig {
-    pub tailcat_address: Option<String>,
-    pub tailcat_private_key: Option<String>,
-    pub tailcat_ssh_server: bool,
     pub host: String,
     pub port: u16,
     pub username: String,
@@ -630,7 +621,6 @@ struct RuntimeInner {
     git_discovery: Mutex<git_discovery::GitDiscoveryCache>,
     git_discovery_operation: AsyncMutex<()>,
     directory_cache: Mutex<directory_cache::DirectoryCache>,
-    reverse_control: Arc<crate::reverse_control::ReverseControl>,
     agent_preferences: Mutex<agent_controls::AgentPreferences>,
     agent_control_operation: AsyncMutex<()>,
     agent_view: Mutex<Option<Arc<agent_view::Follower>>>,
@@ -671,7 +661,6 @@ pub struct HostRuntime {
 }
 
 fn emit(event: HostRuntimeEvent) {
-    crate::usage::observe_runtime_event(&event);
     // Foreign callbacks may synchronously re-enter HostRuntime. Never retain
     // either the sink registry lock or a runtime-state lock across the call.
     let sink = event_sink().read().clone();
@@ -710,15 +699,6 @@ fn emit_host_state(inner: &RuntimeInner) {
         drop(runtime);
         (state, transitions)
     };
-    let voice_available =
-        state.sync_status == HostSyncStatus::Synced && state.freshness == HostFreshness::Fresh;
-    crate::realtime_voice::observer::host_available(&inner.id, voice_available);
-    if state.sync_status == HostSyncStatus::Synced
-        && state.freshness == HostFreshness::Fresh
-        && let Some(snapshot) = state.snapshot.as_ref()
-    {
-        inner.reverse_control.reconcile(&snapshot.panes);
-    }
     let statuses = if state.sync_status == HostSyncStatus::Synced
         && state.freshness == HostFreshness::Fresh
         && let Some(snapshot) = state.snapshot.as_ref()
@@ -764,9 +744,6 @@ fn emit_host_state(inner: &RuntimeInner) {
     } else {
         None
     };
-    if voice_available {
-        realtime_agent::prepare_global_host(&inner.id);
-    }
     emit(HostRuntimeEvent::HostStateChanged {
         runtime_id: inner.id.clone(),
         state,
@@ -792,8 +769,6 @@ pub extern "C" fn whip_detach_runtime_ui() {
     crate::app_core::clear_transcript_cache_ui();
     crate::app_database::detach_known_host_repository();
     crate::terminal_delivery::clear();
-    crate::reverse_control::detach_ui();
-    crate::set_usage_foreground(false);
     clear_host_runtime_event_sink();
     crate::clear_herdr_terminal_event_sink();
     crate::clear_herdr_event_sink();
@@ -825,91 +800,6 @@ pub(crate) fn runtime_identity_is_current(runtime_id: &str, incarnation: u64) ->
     runtimes().read().get(runtime_id).is_some_and(|runtime| {
         runtime.incarnation == incarnation && !runtime.state.lock().explicit_disconnect
     })
-}
-
-impl HostRuntime {
-    pub(crate) async fn request_from_reverse_agent(
-        &self,
-        request: crate::reverse_control::herdr::Request,
-    ) -> Result<serde_json::Value, crate::herdr_api::HerdrControlError> {
-        self.request_from_reverse_agent_in_generation(request, None)
-            .await
-    }
-
-    pub(crate) async fn request_from_reverse_agent_in_generation(
-        &self,
-        request: crate::reverse_control::herdr::Request,
-        expected_generation: Option<u64>,
-    ) -> Result<serde_json::Value, crate::herdr_api::HerdrControlError> {
-        use crate::herdr_api::{HerdrControlError, HerdrControlRequest};
-        let (generation, protocol, closing_terminal) = {
-            let state = self.inner.state.lock();
-            if state.connection != HostConnectionState::Connected
-                || expected_generation.is_some_and(|expected| expected != state.generation)
-            {
-                return Err(HerdrControlError::TransportDisconnected(
-                    "Host is disconnected".into(),
-                ));
-            }
-            let closing = match &request.base {
-                Some(HerdrControlRequest::PaneClose { pane_id }) => {
-                    state.host_state.terminal_id_for_pane(pane_id)
-                }
-                _ => None,
-            };
-            (state.generation, state.protocol, closing)
-        };
-        let protocol = protocol.ok_or_else(|| {
-            HerdrControlError::TransportDisconnected(
-                "Herdr protocol has not been negotiated".into(),
-            )
-        })?;
-        let result = request.run(protocol, |call| {
-            let inner = self.inner.clone();
-            async move {
-                let check_generation = || {
-                    let state = inner.state.lock();
-                    if state.generation != generation || state.connection != HostConnectionState::Connected {
-                        Err(HerdrControlError::TransportDisconnected("Host connection changed during the request; inspect state before retrying".into()))
-                    } else { Ok(()) }
-                };
-                check_generation()?;
-                let result = crate::herdr_api::request_json_on_runtime(inner.herdr.clone(), &call.method, call.params, call.timeout_ms).await?;
-                check_generation()?;
-                Ok(result)
-            }
-        }).await;
-        // The native UI model assumes focused creation. Reconcile the actual
-        // snapshot instead so a background creation never synthesizes focus.
-        if let Ok(value) = &result
-            && let Some(base @ HerdrControlRequest::PaneClose { .. }) = &request.base
-        {
-            let response = serde_json::to_vec(&serde_json::json!({"result":value}))
-                .map_err(|error| HerdrControlError::MalformedResponse(error.to_string()))?;
-            let typed = crate::herdr_api::parse_response(base, &response)?;
-            reconcile_control_result(&self.inner, base, &typed, closing_terminal.as_deref());
-        }
-        if request.changes_state() {
-            schedule_state_resync(
-                self.inner.clone(),
-                "reverse-control request completed".into(),
-            );
-        }
-        result
-    }
-
-    /// Keep MCP cancellation attached to the control future instead of detaching
-    /// a spawned task when the agent session closes.
-    pub(crate) async fn control_from_reverse_agent(
-        &self,
-        request: crate::herdr_api::HerdrControlRequest,
-    ) -> Result<crate::herdr_api::HerdrControlResult, crate::herdr_api::HerdrControlError> {
-        control_request_inner(self.inner.clone(), request).await
-    }
-
-    pub(crate) async fn start_herdr_from_reverse_agent(&self) -> Result<(), HostRuntimeError> {
-        start_herdr_server_inner(self.inner.clone()).await
-    }
 }
 
 #[uniffi::export]
@@ -970,7 +860,6 @@ pub fn create_host_runtime(
         git_discovery: Mutex::new(git_discovery::GitDiscoveryCache::default()),
         git_discovery_operation: AsyncMutex::new(()),
         directory_cache: Mutex::new(directory_cache::DirectoryCache::default()),
-        reverse_control: Arc::new(crate::reverse_control::ReverseControl::for_host(&config)),
         agent_preferences: Mutex::new(agent_controls::AgentPreferences::default()),
         agent_control_operation: AsyncMutex::new(()),
         agent_view: Mutex::new(None),
@@ -1006,25 +895,6 @@ pub fn create_host_runtime(
 
 #[uniffi::export]
 impl HostRuntime {
-    pub fn reverse_control_sessions(&self) -> Vec<crate::reverse_control::ReverseControlSession> {
-        self.inner.reverse_control.list()
-    }
-
-    pub fn reverse_control_reply(
-        &self,
-        session_id: String,
-        request_id: String,
-        result_json: String,
-    ) {
-        self.inner
-            .reverse_control
-            .reply(&session_id, &request_id, &result_json);
-    }
-
-    pub fn close_reverse_control_session(&self, session_id: String) {
-        self.inner.reverse_control.close_session(&session_id);
-    }
-
     pub fn runtime_id(&self) -> String {
         self.inner.id.clone()
     }
@@ -1156,8 +1026,6 @@ pub(crate) fn workflow_host_connected(host: &crate::HostProfileRecord) -> bool {
             && ssh.host == host.host
             && host.port.parse::<u16>() == Ok(ssh.port)
             && ssh.username == host.username
-            && ssh.tailcat_address.is_some() == host.tailcat_enabled
-            && ssh.tailcat_ssh_server == (host.tailcat_enabled && host.tailcat_ssh_server)
             && matches!(
                 (&ssh.credential, host.auth_mode),
                 (HostSshCredential::Key { .. }, crate::HostAuthMode::Key)

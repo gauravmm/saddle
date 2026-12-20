@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="AppTheme.Launch" parent="WhipLaunchTheme">
-        <item name="android:windowSplashScreenBackground">@android:color/white</item>
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_whip_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/whip_launch_logo</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>

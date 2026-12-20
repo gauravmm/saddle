@@ -3,48 +3,29 @@ name = "whip-ssh"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
-description = "Private WP4 pairing transport for Whip"
+description = "Core SSH, Herdr, and host runtime for Saddle"
 
 [lib]
 crate-type = ["staticlib", "rlib"]
 
 [features]
 default = []
-# Optional end-of-turn inference; standard builds use Earshot silence detection.
-smart-turn = ["voice-call-local/smart-turn", "dep:tract-onnx", "dep:rustfft"]
 
 [dependencies]
-voice-call-controls = { version = "0.1.1", path = "../../../crates/voice-call-controls" }
-speech-timeline = { version = "0.1.0", path = "../../../crates/speech-timeline" }
-phonon-local = { version = "0.1.2", path = "../../../crates/phonon-local" }
-voice-call-openai = { path = "../../../crates/voice-call-openai" }
-voice-call-media = { path = "../../../crates/voice-call-media" }
-voice-call-local = { version = "0.1.1", path = "../../../crates/voice-call-local" }
-mobile-speech = { version = "0.1.1", path = "../../../crates/mobile-speech" }
-audio-ingress = { version = "0.1.1", path = "../../../crates/audio-ingress" }
 herdr-protocol = { version = "0.3.0", path = "../../../crates/herdr-protocol" }
 agent-transcript-view = { version = "0.4.0", path = "../../../crates/agent-transcript-view" }
 agent-transcript-core = { version = "0.5.0", path = "../../../crates/agent-transcript-core" }
-agent-browser-control = { version = "0.2.1", path = "../../../crates/agent-browser-control" }
-whipair-protocol = { version = "0.3.0", path = "../../../crates/whipair-protocol" }
 async-trait = "0.1"
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 base64 = "0.22"
 whip-notify = { path = "../../../whip-notify", default-features = false }
-tailcat-client = { version = "0.1.1", path = "../../../crates/tailcat-client" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 futures = "0.3"
 fancy-regex = "0.17"
 hmac = "0.12"
 html5ever = "0.39"
-# WebSocket handshake/frame trace logs contain credentials and conversation data.
 log = { version = "0.4", features = ["max_level_info"] }
 parking_lot = "0.12"
-oai-rt-rs = "=0.5.1"
 tracing = "0.1"
-rayon = "1"
-rustfft = { version = "6.4", optional = true }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "multipart", "json"] }
 resvg = { version = "0.48.1", default-features = false, features = ["text", "raster-images"] }
 russh = { version = "0.65.2", default-features = false, features = ["flate2", "ring", "rsa"] }
 russh-sftp = "2.4"
@@ -59,16 +40,11 @@ syntect = { version = "5.3", default-features = false, features = ["default-fanc
 ssh-key = { version = "=0.7.0-rc.12", features = ["ed25519", "getrandom"] }
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "net", "rt-multi-thread", "sync", "time"] }
-tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
-tract-onnx = { version = "=0.23.9", optional = true }
 turso = { version = "0.8.3", default-features = false, features = ["pure-rust-crypto"] }
 two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 uniffi = "=0.31"
-unicode-script = "0.5"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
-whichlang = "0.1"
-native-credentials = { path = "../../../crates/native-credentials" }
 zeroize = "1"
 
 [dev-dependencies]

@@ -194,26 +194,6 @@ describe('MessageComposer actions', () => {
     expect(input.props.style.at(-1).height).toBe(initialHeight);
     expect(input.props.scrollEnabled).toBe(false);
   });
-
-  test.each(['idle', 'listening', 'preparing', 'finishing'] as const)('renders the %s voice action', phase => {
-    act(() => {
-      renderer = create(<MessageComposer initialValue="Keep this draft" actions={{
-        ...actions,
-        voicePhase: phase,
-        voiceDisabled: phase === 'preparing' || phase === 'finishing',
-      }} />);
-    });
-    const voice = renderer.root.findAllByProps({ accessibilityLabel: 'Voice input' })
-      .find(node => String(node.type) === 'Button')!;
-    expect(voice.props.accessibilityState.selected).toBe(phase === 'listening');
-    expect(voice.props.accessibilityState.busy).toBe(phase === 'preparing' || phase === 'finishing');
-    if (phase === 'idle' || phase === 'listening') {
-      act(() => { voice.props.onPress(); });
-      expect(actions.onVoiceInput).toHaveBeenCalledTimes(1);
-    } else {
-      expect(voice.props.disabled).toBe(true);
-    }
-  });
 });
 
 describe('ComposerInput image paste binding', () => {

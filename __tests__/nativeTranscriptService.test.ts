@@ -24,7 +24,6 @@ import {
 import { chatBindingLost, type AgentChatViewState } from '../src/lib/agentChatReconciliation';
 import { transcriptTitleKey } from '../src/lib/transcriptTabTitles';
 import { agentChatStateFromNative } from '../src/lib/nativeAgentTranscript';
-import * as speechPlayback from '../src/services/speechPlayback';
 
 const sessionId = '11111111-1111-4111-8111-111111111111';
 const transcriptKey = `profile\ncodex\n${sessionId}`;
@@ -266,23 +265,19 @@ describe('Rust-owned agent Chat projection', () => {
     };
     const hostState = jest.fn(() => current);
     remote.value.hostState = hostState;
-    const speech = jest.spyOn(speechPlayback, 'setAutomaticSpeechBinding');
-    try {
-      const token = openedToken(service, remote.value);
-      await flush();
-      const listener = jest.fn();
-      service.observe(listener);
-      const supplied = { ...current, snapshot: { ...current.snapshot!, tabs: [{ ...current.snapshot!.tabs[0], label: 'supplied' }] } };
-      hostState.mockClear();
-        jest.mocked(remote.value.agentChatBindingIsCurrent).mockReturnValue(true);
-      service.applyResidency({ revision: 1n, bindings: [{ hostSessionId: 'host', terminalId: 'terminal-1', bindingToken: token, runtimeIncarnation: 1 }] },
-        [{ hostSessionId: 'host', state: supplied, transport: remote.value }]);
-      expect(hostState).not.toHaveBeenCalled();
-      expect(speech).toHaveBeenLastCalledWith(token, 'host', 'supplied');
-      current = { ...supplied, snapshot: { ...supplied.snapshot, tabs: [{ ...supplied.snapshot.tabs[0], label: 'latest' }] } };
-      remote.emit({ revision: 2, deltas: [{ type: 'status-changed', status: 'stale' }] });
-      expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ tabName: 'latest' }));
-    } finally { speech.mockRestore(); }
+    const token = openedToken(service, remote.value);
+    await flush();
+    const listener = jest.fn();
+    service.observe(listener);
+    const supplied = { ...current, snapshot: { ...current.snapshot!, tabs: [{ ...current.snapshot!.tabs[0], label: 'supplied' }] } };
+    hostState.mockClear();
+    jest.mocked(remote.value.agentChatBindingIsCurrent).mockReturnValue(true);
+    service.applyResidency({ revision: 1n, bindings: [{ hostSessionId: 'host', terminalId: 'terminal-1', bindingToken: token, runtimeIncarnation: 1 }] },
+      [{ hostSessionId: 'host', state: supplied, transport: remote.value }]);
+    expect(hostState).not.toHaveBeenCalled();
+    current = { ...supplied, snapshot: { ...supplied.snapshot, tabs: [{ ...supplied.snapshot.tabs[0], label: 'latest' }] } };
+    remote.emit({ revision: 2, deltas: [{ type: 'status-changed', status: 'stale' }] });
+    expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ tabName: 'latest' }));
   });
 
   test('global observers deduplicate shared transcript bindings and retain them until the last pane closes', async () => {

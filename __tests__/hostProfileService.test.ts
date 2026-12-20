@@ -13,7 +13,7 @@ test('startup passes its complete snapshot to the native transaction owner', asy
   credentialRequest.mockResolvedValueOnce(new CredentialResult.Hosts({ hosts: [nativeHost(host)] }));
   await expect(new HostProfileRepository().loadHostProfilesFromStorage(JSON.stringify([host]), null)).resolves.toEqual([expect.objectContaining(host)]);
   expect(credentialRequest).toHaveBeenCalledWith(expect.objectContaining({ tag: CredentialCommand_Tags.LoadHosts,
-    inner: { fromStorage: true, hosts: JSON.stringify([host]), legacy: undefined } }), undefined, expect.anything());
+    inner: { fromStorage: true, hosts: JSON.stringify([host]), legacy: undefined } }), expect.anything());
 });
 test('save keeps credentials out of its metadata intent and returned projection', async () => {
   credentialRequest.mockResolvedValueOnce(new CredentialResult.Saved({ hosts: [nativeHost(host)], host: nativeHost(host) }));
@@ -23,13 +23,6 @@ test('save keeps credentials out of its metadata intent and returned projection'
   if (command.tag !== CredentialCommand_Tags.SaveHost) throw new Error('wrong command');
   expect(JSON.stringify(command.inner.profile)).not.toContain('PRIVATE KEY');
   expect(JSON.stringify(saved)).not.toContain('PRIVATE KEY');
-});
-test('metadata mutations pass the original native authorization permit', async () => {
-  const guard = { operationId: () => 'operation', checkActive: jest.fn() };
-  credentialRequest.mockResolvedValueOnce(new CredentialResult.Host({ host: nativeHost(host) }));
-  await new HostProfileRepository().saveHostMetadata(host.id, { name: 'Renamed', jumpHostId: null }, 'source', guard);
-  expect(credentialRequest).toHaveBeenCalledWith(expect.objectContaining({ tag: CredentialCommand_Tags.SaveMetadata,
-    inner: expect.objectContaining({ id: host.id, source: 'source', patch: expect.objectContaining({ name: 'Renamed', jumpHostChanged: true, jumpHostId: undefined }) }) }), guard, expect.anything());
 });
 test('observers consume native projections and ignore delayed older projections', () => {
   const repository = new HostProfileRepository(new CredentialTransactions());
@@ -49,7 +42,7 @@ test('connection saves update host-list observers and reopened editors', async (
   const listener = jest.fn();
   const unsubscribe = repository.subscribe(listener);
   const updated = nativeHost({ ...host, name: 'Changed while connecting', updatedAt: '2026-11-09T18:27:00.202Z' });
-  credentialRequest.mockImplementationOnce(async (_command, _guard, coordinator) => {
+  credentialRequest.mockImplementationOnce(async (_command, coordinator) => {
     coordinator.project({ loaded: true, revision: 1n, hosts: [updated], repairHostIds: [] });
     return new CredentialResult.Saved({ hosts: [updated], host: updated });
   });
@@ -69,14 +62,10 @@ test('the public unavailable error remains recognizable after native admission f
   credentialRequest.mockRejectedValueOnce(new CredentialTransactionError.ProfilesUnavailable());
   await expect(new HostProfileRepository().saveConnectionProfile({ ...host, secret: '', passphrase: '' })).rejects.toBeInstanceOf(HostProfilesUnavailableError);
 });
-test('identity setup and connection reads return explicit ephemeral native material', async () => {
-  credentialRequest.mockResolvedValueOnce(new CredentialResult.Material({ credential: { secret: 'private', passphrase: '', tailcatPrivateKey: 'privkey:saved', tailcatPublicKey: 'nodekey:saved' } }));
-  const identity = await new HostProfileRepository().ensureTailcatIdentity({ ...host, tailcatEnabled: true, secret: 'private', passphrase: '' });
-  expect(identity.tailcatPrivateKey).toBe('privkey:saved');
-  const guard = { operationId: () => 'operation', checkActive: jest.fn() };
+test('connection reads return explicit ephemeral native material', async () => {
   credentialRequest.mockResolvedValueOnce(new CredentialResult.Material({ credential: { secret: 'private', passphrase: '' } }));
-  await expect(loadConnectionProfile(host, guard)).resolves.toMatchObject({ ...host, secret: 'private' });
-  expect(credentialRequest).toHaveBeenLastCalledWith(expect.objectContaining({ tag: CredentialCommand_Tags.ReadHost, inner: { host: nativeHost(host), strict: true } }), guard, expect.anything());
+  await expect(loadConnectionProfile(host)).resolves.toMatchObject({ ...host, secret: 'private' });
+  expect(credentialRequest).toHaveBeenLastCalledWith(expect.objectContaining({ tag: CredentialCommand_Tags.ReadHost, inner: { host: nativeHost(host), strict: true } }), expect.anything());
 });
 test.each([CredentialTransactionError.SecureStorage, CredentialTransactionError.MalformedCredential, CredentialTransactionError.RepairRequired])(
   'connection reads preserve %s instead of returning an empty secret', async ErrorType => {

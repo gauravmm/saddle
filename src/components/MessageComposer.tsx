@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
-import AudioLines from 'lucide-react-native/icons/audio-lines';
 import Maximize2 from 'lucide-react-native/icons/maximize-2';
-import Mic from 'lucide-react-native/icons/mic';
 import Plus from 'lucide-react-native/icons/plus';
-import Square from 'lucide-react-native/icons/square';
-import type { ComposerDictationPhase } from 'react-native-whip-ssh/src/composerDictation';
 import {
-  ActivityIndicator,
   findNodeHandle,
   Platform,
   View,
@@ -127,34 +122,12 @@ export function ComposerInput({
   );
 }
 
-export function ComposerVoiceButton({
-  phase,
-  iconColor,
-  ...props
-}: ButtonProps & { phase: ComposerDictationPhase; iconColor: ColorValue }) {
-  const waiting = phase === 'preparing' || phase === 'finishing';
-  return (
-    <Button
-      {...props}
-      accessibilityState={{ selected: phase === 'listening', busy: waiting, disabled: props.disabled === true }}
-    >
-      {waiting ? <ActivityIndicator size="small" color={iconColor} />
-        : phase === 'listening' ? <Square size={17} color={iconColor} />
-        : <Mic size={22} color={iconColor} />}
-    </Button>
-  );
-}
-
 interface MessageComposerProps extends ComposerInputProps {
   actions: {
     actionColor: ColorValue;
     attachLabel: string;
-    voiceLabel: string;
-    voicePhase: ComposerDictationPhase;
-    voiceDisabled?: boolean;
     expandLabel: string;
     onAttach: () => void;
-    onVoiceInput: () => void;
     onExpand: () => void;
     onSend: () => boolean;
     sendLabel: string;
@@ -168,8 +141,6 @@ interface MessageComposerProps extends ComposerInputProps {
   inputClassName?: string;
   inputRef?: Ref<TextInputInstance>;
   surfaceClassName?: string;
-  voiceChatLabel?: string;
-  onVoiceChat?: () => void;
 }
 
 /** Shared composer layout used by terminal and native agent chat. */
@@ -181,8 +152,6 @@ export function MessageComposer({
   inputClassName,
   inputRef,
   surfaceClassName,
-  voiceChatLabel,
-  onVoiceChat,
   ...inputProps
 }: MessageComposerProps) {
   const { colors } = useTheme();
@@ -194,7 +163,6 @@ export function MessageComposer({
   const [focused, setFocused] = useState(false);
   const hasDraft = inputProps.initialValue.length > 0;
   const expanded = focused || hasDraft;
-  const showVoiceChat = Boolean(voiceChatLabel && onVoiceChat && !hasDraft && !focused && !actions.sendDisabled);
   const actionColor = glass ? colors.text : actions.actionColor;
   // iOS Fabric emits content-size changes during layout. Give wrapped text
   // intrinsic height so that typing another line can trigger that layout.
@@ -256,28 +224,15 @@ export function MessageComposer({
               <Maximize2 size={20} color={actionColor} />
             </Button>
           )}
-          <ComposerVoiceButton
-            accessibilityLabel={actions.voiceLabel}
-            className={COMPOSER_CONTROL_CLASS}
-            variant="ghost"
-            disabled={actions.voiceDisabled}
-            onPress={actions.onVoiceInput}
-            phase={actions.voicePhase}
-            iconColor={actions.voicePhase === 'listening' ? colors.primary : actionColor}
-          />
           <Button
-            accessibilityLabel={showVoiceChat ? voiceChatLabel : actions.sendLabel}
+            accessibilityLabel={actions.sendLabel}
             className={COMPOSER_CONTROL_CLASS}
             disabled={actions.sendDisabled}
             variant="ghost"
-            onPress={showVoiceChat ? onVoiceChat : hapticSend(actions.onSend)}
+            onPress={hapticSend(actions.onSend)}
           >
             <View className={cn('size-9 items-center justify-center rounded-full bg-primary', actions.sendClassName)}>
-              {showVoiceChat ? (
-                <AudioLines size={22} color={actions.sendColor} />
-              ) : (
-                <ArrowUp size={22} color={actions.sendColor} />
-              )}
+              <ArrowUp size={22} color={actions.sendColor} />
             </View>
           </Button>
         </View>

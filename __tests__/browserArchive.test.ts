@@ -61,7 +61,7 @@ test('HTML preview ports are excluded from saved tabs while ordinary pages remai
       id: 'html', url: 'http://127.0.0.1:4000/report.html', displayUrl: 'http://127.0.0.1:5000/report.html',
     })),
   };
-  const entry = registry.ensure({ runtimeId: 'host', sessionId: 'html-owner', paneId: 'pane', terminalId: 'terminal' }, runtime, false);
+  const entry = registry.ensure({ runtimeId: 'host', sessionId: 'html-owner', paneId: 'pane', terminalId: 'terminal' }, runtime);
   entry.controller.restoreTabs([{ url: 'https://example.test/', title: 'Keep this page' }], 0);
   await registry.openHtmlPreview(entry.identity.sessionId, '/repo/report.html');
   expect(archive.list()[0].tabs).toEqual([{ url: 'https://example.test/', title: 'Keep this page' }]);
@@ -138,23 +138,10 @@ test('host tabs return on reconnect and only a validated native launch restores 
   registry.registerRuntimes([runtime]);
   const entry = registry.entries.get(record.id)!;
   expect(registry.forPane(record.runtimeId, record.paneId)).toBe(entry);
-  expect(entry.reverseControl).toBe(false);
   expect(entry.controller.tabs.map(tab => tab.url)).toEqual(
     record.tabs.map(tab => tab.url),
   );
-  registry.reconcile(runtime);
   expect(entry.controller.disposed).toBe(false);
-  expect(entry.reverseControl).toBe(false);
-  runtime.reverseControlSessions.mockReturnValue([
-    {
-      runtimeId: record.runtimeId,
-      sessionId: record.id,
-      paneId: record.paneId,
-      terminalId: record.terminalId,
-    },
-  ]);
-  registry.reconcile(runtime);
-  expect(entry.reverseControl).toBe(true);
   expect(registry.entries.get(record.id)).toBe(entry);
   registry.registerRuntimes([runtime]);
   expect(registry.totalTabs()).toBe(record.tabs.length);
@@ -328,7 +315,6 @@ test('normal session cleanup removes recovery records and restore requires the o
   registry.registerRuntimes([runtime]);
   await registry.restore(saved);
   const restored = registry.entries.get(registry.visibleId!)!;
-  expect(restored.reverseControl).toBe(false);
   expect(restored.controller.tabs.map(tab => tab.url)).toEqual(
     record.tabs.map(tab => tab.url),
   );
@@ -340,7 +326,6 @@ test('normal session cleanup removes recovery records and restore requires the o
     restored.controller.selectedTabId,
   );
   expect(registry.forPane('host', 'pane')).toBe(restored);
-  registry.reconcile(runtime);
   expect(restored.controller.disposed).toBe(false);
   await registry.closeHost('host');
   expect(restored.controller.disposed).toBe(true);
@@ -385,8 +370,6 @@ test('saved sessions restore more tabs than the live view budget', async () => {
   registry.registerRuntimes([
     {
       runtimeId: record.runtimeId,
-      reverseControlSessions: () => [],
-      reverseControlReply: jest.fn(),
       startWebPreview: jest.fn(),
       stopPreview: jest.fn(),
     },
@@ -411,7 +394,6 @@ test('the Hosts browser restores and reopens saved tabs without an SSH host', as
   expect(registry.canRestore(saved)).toBe(true);
   await registry.restore(saved);
   const restored = registry.entries.get(registry.visibleId!)!;
-  expect(restored.reverseControl).toBe(false);
   expect(restored.controller.tabs.map(tab => tab.url)).toEqual(
     record.tabs.map(tab => tab.url),
   );

@@ -26,7 +26,6 @@ interface Props {
   visible: boolean;
   retainCanvas?: boolean;
   attentionVisible?: boolean;
-  ttsEnabled: boolean;
   latencyMs: number | null;
   latencyWarningActive: boolean;
   terminalState: TerminalSessionsState;
@@ -80,7 +79,6 @@ export function LiveSessionView({
   visible,
   retainCanvas,
   attentionVisible,
-  ttsEnabled,
   latencyMs,
   latencyWarningActive,
   terminalState,
@@ -153,7 +151,6 @@ export function LiveSessionView({
       visible={visible}
       retainCanvas={retainCanvas}
       attentionVisible={attentionVisible}
-      ttsEnabled={ttsEnabled}
       snapshot={session.snapshot}
       client={client}
       terminalState={terminalState}

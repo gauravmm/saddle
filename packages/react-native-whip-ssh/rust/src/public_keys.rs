@@ -42,17 +42,6 @@ fn parse_public_key(value: &str) -> Result<PublicKey, HostRuntimeError> {
         .map_err(|_| invalid_key("Expected an OpenSSH public key without authorized_keys options"))
 }
 
-/// Derive the same six-digit fingerprint code displayed by whipair.
-#[uniffi::export]
-pub fn public_key_verification_code(public_key: String) -> Result<String, HostRuntimeError> {
-    let key = parse_public_key(&public_key)?;
-    let digest = key
-        .fingerprint(HashAlg::Sha256)
-        .sha256()
-        .ok_or_else(|| invalid_key("SSH public key is malformed"))?;
-    Ok(whipair_protocol::verification_code_sha256(&digest))
-}
-
 /// Accept bare OpenSSH keys from the clipboard, or a versioned Whip sharing QR.
 #[uniffi::export]
 pub fn inspect_public_key(

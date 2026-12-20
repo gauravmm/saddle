@@ -10,7 +10,6 @@ import { moveKeyboard, publishKeyboard, resetKeyboardController } from '../test-
 import { TerminalComposerStore } from '../src/lib/terminalComposerStore';
 import { readSavedAgentTranscript } from 'react-native-whip-ssh';
 import { agentTranscriptService } from '../src/services/NativeTranscriptService';
-import { readChatResponse } from '../src/services/chatSpeech';
 import type { ChatAgent } from '../src/lib/agentChatSession';
 import { AgentChatPresentationPhase } from '../src/lib/agentChatPresentation';
 import { TerminalResidencyEndReason } from '../src/lib/terminalResidency';
@@ -55,10 +54,6 @@ jest.mock('react-native-css-interop/jsx-runtime', () =>
 jest.mock('react-native-reanimated', () => require('../test-support/keyboardAnimation').reanimatedKeyboardMock);
 jest.mock('react-native-whip-ssh', () => ({
   ...require('./mockWhipSsh').createMockWhipSshModule(),
-  canReadChatResponse: jest.fn(() => true),
-}));
-jest.mock('../src/services/chatSpeech', () => ({
-  readChatResponse: jest.fn((_target, _messages, onStopped) => jest.fn(onStopped)),
 }));
 jest.mock('lucide-react-native/icons/chevron-left', () => ('ChevronLeft'));
 jest.mock('lucide-react-native/icons/earth', () => ('Globe2'));
@@ -314,7 +309,6 @@ function setup(agent: ChatAgent) {
     hostId: 'saved-host',
     hostSessionId: 'host-1',
     visible: true,
-    ttsEnabled: false,
     snapshot,
     client,
     terminalState: {
@@ -389,7 +383,6 @@ beforeEach(() => {
   mockVolumeKeyListeners.clear();
   mockTunneledHosts.clear();
   jest.mocked(supportsBrowserControl).mockReturnValue(false);
-  jest.mocked(readChatResponse).mockClear();
   jest.mocked(Linking.openURL).mockReset().mockResolvedValue(undefined);
   jest.spyOn(console, 'info').mockImplementation(() => {});
   jest.mocked(readSavedAgentTranscript).mockReset().mockResolvedValue(undefined);
@@ -1241,7 +1234,7 @@ test.each([true, false])('chat links use the host browser with tunneling=%s', as
     { id: 'host-1', hostId: 'saved-host', connectionStatus: 'ready' },
   ], () => host.native));
   const identity = { runtimeId: host.native.runtimeId, sessionId: 'manual-host-1-' + host.pane.terminal_id, paneId: host.pane.pane_id, terminalId: host.pane.terminal_id };
-  const entry = browserRegistry.ensure(identity, host.native, false);
+  const entry = browserRegistry.ensure(identity, host.native);
   const navigate = jest.spyOn(entry.controller, 'action').mockResolvedValue({});
   jest.mocked(supportsBrowserControl).mockReturnValue(true);
   await openReadyChat(host, 'codex');
@@ -1259,7 +1252,7 @@ test.each(['terminal', 'terminal links'])('%s opens a new tab or focuses the mat
   const host = setup('codex');
   const url = 'https://example.com/docs?view=terminal#setup';
   const identity = { runtimeId: host.native.runtimeId, sessionId: 'manual-host-1-' + host.pane.terminal_id, paneId: host.pane.pane_id, terminalId: host.pane.terminal_id };
-  const entry = browserRegistry.ensure(identity, host.native, false);
+  const entry = browserRegistry.ensure(identity, host.native);
   const original = entry.controller.tab();
   entry.controller.navigation(original.id, { url: 'https://example.com/current', title: 'Current page', canGoBack: true, canGoForward: false });
   const action = jest.spyOn(entry.controller, 'action').mockResolvedValue({});
@@ -1354,36 +1347,6 @@ function nativeCacheOutcome(host: ReturnType<typeof setup>, retained = false) {
     })) }, []);
   };
 }
-
-test.each(['claude', 'codex', 'opencode', 'pi'] as const)('a brand new %s agent offers voice chat before it has a session ID', async agent => {
-  const host = setup(agent);
-  host.pane.agent_session = undefined;
-  host.pane.chat = chatCapability(`${agent}-label`);
-  await act(async () => { renderer = create(<SessionScreen {...host.props} />); });
-  expect(ui('TerminalScreen').props.voiceChatTarget).toEqual({
-    agent, hostId: 'host-1', paneId: host.pane.pane_id,
-    tabId: host.pane.tab_id,
-    label: expect.any(String), bindingToken: undefined,
-    localSource: {
-      runtimeId: host.native.runtimeId,
-      incarnation: BigInt(host.native.runtimeIncarnation),
-      terminalId: host.pane.terminal_id,
-      paneId: host.pane.pane_id,
-      agent,
-      queue: host.props.composerStore.voiceSubmissions,
-      targetKey: host.props.terminalTargets[0].key,
-    },
-  });
-  expect(ui('TerminalScreen').props.chatViewEnabled).toBe(false);
-
-  const binding = bindChat(host, agent);
-  host.native.startAgentChat.mockImplementation(() => ({ type: 'started', state: binding.state }));
-  const pane = { ...host.pane, agent_session: { agent, source: `herdr:${agent}`, kind: 'id', value: binding.sessionId } };
-  const snapshot = { ...host.props.snapshot, panes: [pane] } as HerdrSnapshot;
-  host.setSnapshot(snapshot);
-  await act(async () => { renderer.update(<SessionScreen {...host.props} snapshot={snapshot} />); });
-  expect(ui('TerminalScreen').props.voiceChatTarget.bindingToken).toBe(binding.bindingToken);
-});
 
 describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent => {
   test('edge exit remains available in Chat and retains its viewport when shown again', async () => {
@@ -1488,7 +1451,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
     act(() => { control().onPress(); });
     expect(control().loading).toBe(true);
     expect(ui('TerminalScreen').props.renderViewportOverlay).toBeUndefined();
-    expect(ui('TerminalScreen').props.voiceChatTarget.bindingToken).toBe(binding.bindingToken);
     act(() => {
       binding.state = { ...binding.state, status: 'live', revision: 1 };
       host.handlers.get(binding.terminalId)?.({
@@ -1497,7 +1459,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
       });
     });
     expect(control().loading).toBe(true);
-    expect(ui('TerminalScreen').props.voiceChatTarget.bindingToken).toBe(binding.bindingToken);
     revealChat();
     expect(host.native.openAgentChat).toHaveBeenCalledTimes(1);
     expect(host.native.startAgentChat).toHaveBeenCalledTimes(1);
@@ -1759,7 +1720,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
     act(() => { control().onPress(); });
     expect(ui('AgentChatView')).toBe(viewport);
     expect(ui('TerminalScreen').props.chatViewEnabled).toBe(false);
-    expect(ui('TerminalScreen').props.voiceChatTarget.bindingToken).toBe(binding.bindingToken);
     expect(control()).toMatchObject({ active: false, loading: false, disabled: false });
     expect(chatLayer(viewport).props).toMatchObject({
       collapsable: false,
@@ -1930,39 +1890,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
     expect(agentTranscriptService.getState(binding.bindingToken)).toBeNull();
   });
 
-  test('manual reading stays available independently of automatic speech', async () => {
-    const host = setup(agent);
-    host.props.ttsEnabled = true;
-    const binding = await openReadyChat(host, agent);
-    revealChat();
-    act(() => {
-      binding.state = {
-        ...binding.state,
-        revision: 2,
-        messages: [{
-          id: 'reply', role: 'assistant', completedAt: 1,
-          diffs: [],
-          parts: [{ id: 'prose', type: 'text', text: 'Latest response' }],
-        }],
-      };
-      host.handlers.get(binding.terminalId)?.({
-        key: binding.transcriptKey, runtimeIncarnation: binding.runtimeIncarnation,
-        revision: 2, deltas: [{ type: 'reset', state: binding.state }],
-      });
-    });
-    const turn = { id: 'selected-response', status: 'idle' as const, assistants: binding.state.messages, diffs: [] };
-    expect(ui('AgentChatView').props.readAloud.canRead(turn)).toBe(true);
-    expect(ui('TerminalScreen').props.chatReadAloud).toBeUndefined();
-    act(() => { ui('AgentChatView').props.readAloud.toggle(turn); });
-    expect(ui('AgentChatView').props.readAloud.readingTurnId).toBe(turn.id);
-    expect(readChatResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ agent, bindingToken: binding.bindingToken }),
-      binding.state.messages, expect.any(Function), expect.any(Function),
-    );
-    act(() => { jest.mocked(readChatResponse).mock.calls[0][2](); });
-    expect(ui('AgentChatView').props.readAloud.readingTurnId).toBeNull();
-  });
-
   test.each(['unavailable', 'replaced'] as const)('restores an evicted chat after its host was %s on return', async reason => {
     const host = setup(agent);
     await openReadyChat(host, agent);
@@ -2013,7 +1940,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
       expect(viewport.props.searchKey).toBe(bindingKey);
       expect(viewport.props.active).toBe(appState === 'active');
       expect(viewport.props.visible).toBe(true);
-      expect(viewport.props.readAloud).toBeDefined();
       expect(chatLayer(viewport).props.style.opacity).toBe(1);
       expect(agentTranscriptService.getState(binding.bindingToken)).toBe(state);
       expect(host.native.detachAgentChat).not.toHaveBeenCalled();
@@ -2042,7 +1968,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
       expect(ui('TerminalScreen').props.chatViewEnabled).toBe(true);
       expect(control().loading).toBe(false);
       expect(viewport.props.state.transcript.messages[0].parts[0].text).toBe('Read this while offline');
-      expect(viewport.props.readAloud).toBeDefined();
     }
     expect(readSavedAgentTranscript).not.toHaveBeenCalled();
     expect(host.native.startAgentChat).toHaveBeenCalledTimes(1);
@@ -2574,13 +2499,10 @@ test('session renders before attachment and after its host runtime disconnects',
   });
   await act(async () => { renderer = create(<SessionScreen {...host.props} />); });
   expect(ui('TerminalScreen')).toBeDefined();
-  expect(ui('TerminalScreen').props.voiceChatTarget).toBeUndefined();
 
   runtime = host.native;
   await act(async () => { renderer.update(<SessionScreen {...host.props} />); });
-  expect(ui('TerminalScreen').props.voiceChatTarget.localSource).toMatchObject({
-    runtimeId: host.native.runtimeId, incarnation: BigInt(host.native.runtimeIncarnation),
-  });
+  expect(ui('TerminalScreen')).toBeDefined();
   runtime = null;
   await act(async () => { renderer.update(<SessionScreen {...host.props} />); });
   expect(ui('TerminalScreen')).toBeDefined();

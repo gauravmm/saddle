@@ -356,9 +356,7 @@ impl CoordinatorState {
         self.waiting.remove(index);
         self.announcement = Some(token.clone());
         let alert = self.alerts.get(&token)?;
-        let (text, language) = alert
-            .request
-            .spoken(crate::speech_backend::phonon_selected())?;
+        let (text, language) = alert.request.spoken(false)?;
         Some(NativeAnnouncement {
             token,
             text: text.into(),
@@ -762,103 +760,4 @@ struct NativeAnnouncement {
     text: String,
     language: String,
     lease: u64,
-}
-
-// Native owns callbacks and OS resources, while this coordinator owns all
-// selection and validity. No JS event or status update is needed at completion.
-pub(crate) fn native_speech_command(action: &str, token: &str, observed_lease: u64) -> String {
-    let Some(state) = NATIVE_COORDINATOR.lock().upgrade() else {
-        return "null".into();
-    };
-    let mut state = state.lock();
-    let result = match action {
-        "speech-only" => state
-            .alerts
-            .get(token)
-            .is_some_and(|alert| {
-                alert.notification_id.is_none()
-                    && !state.effects.values().any(|effect| {
-                        effect.alert_id.as_deref() == Some(token)
-                            && matches!(effect.action, LocalAlertAction::Schedule { .. })
-                    })
-            })
-            .to_string(),
-        "alert-valid" => state
-            .alerts
-            .get(token)
-            .is_some_and(|alert| state.runtime_current(&alert.request))
-            .to_string(),
-        "effect-alert" => {
-            let id = state
-                .effects
-                .get(token)
-                .and_then(|effect| effect.alert_id.clone());
-            if let Some(alert) = id.as_ref().and_then(|id| state.alerts.get_mut(id)) {
-                alert.playback_prepared = true;
-            }
-            state
-                .effects
-                .get(token)
-                .and_then(|effect| effect.alert_id.as_ref())
-                .and_then(|id| state.alerts.get(id).map(|alert| (id, alert)))
-                .map_or_else(
-                    || "null".into(),
-                    |(id, alert)| {
-                        serde_json::json!({
-                            "token": id,
-                            "speech": alert.request.announcement.is_some(),
-                            "silent": alert.request.delivery == LocalAlertDelivery::Silent,
-                            "persistent": alert.request.delivery == LocalAlertDelivery::Persistent,
-                            "timeoutMs": alert.request.persistent_timeout_ms,
-                        })
-                        .to_string()
-                    },
-                )
-        }
-        "dismiss-alert" => {
-            // The native unit has already released its own notification/audio.
-            // Acknowledge only its cleanup effects; other alerts stay queued.
-            let mut effects = state.dismiss_ids(vec![token.into()]);
-            while let Some(effect) = effects.pop() {
-                if let Ok(next) = state.complete(&effect.id, LocalAlertOutcome::Done) {
-                    effects.extend(next);
-                }
-            }
-            "null".into()
-        }
-        "register" => {
-            let valid = state.speech_valid(token, Instant::now());
-            if valid && let Some(alert) = state.alerts.get_mut(token) {
-                alert.speech_ready = true;
-            }
-            valid.to_string()
-        }
-        "valid" => state.speech_valid(token, Instant::now()).to_string(),
-        "take" => serde_json::to_string(&state.take_speech(
-            observed_lease,
-            Instant::now(),
-            crate::speech_playback::claim_status_at_boundary,
-        ))
-        .unwrap_or_else(|_| "null".into()),
-        "take-token" => serde_json::to_string(&state.take_speech_for(
-            Some(token),
-            observed_lease,
-            Instant::now(),
-            crate::speech_playback::claim_status_at_boundary,
-        ))
-        .unwrap_or_else(|_| "null".into()),
-        "finish" => {
-            state.finish_speech(token);
-            "null".into()
-        }
-        // Global native Stop, dictation and audio interruption discard waiting
-        // speech immediately, including while JS is suspended.
-        "clear" => {
-            state.waiting.clear();
-            "null".into()
-        }
-        _ => "null".into(),
-    };
-    drop(state);
-    result
 }

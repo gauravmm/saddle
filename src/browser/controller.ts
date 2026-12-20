@@ -1,20 +1,8 @@
-import { BROWSER_POPUP_CODE, BROWSER_POPUP_MESSAGE, isBrowserPopup } from './errors';
 import { terminalWebLinkTarget } from '../lib/terminalLinks';
 import { browserAddress } from './address';
 import type { BrowserAnnotations, BrowserDownload } from './native';
 import type { BrowserSiteInfo } from './siteInfo';
 import { bestEffortCleanup } from '../services/backgroundOperations';
-import {
-  BrowserOperationSession,
-  BrowserTabChange,
-  BrowserTabLifecycle,
-  BrowserPlatformAction_Tags,
-  BrowserPlatformResult,
-  type BrowserOwner,
-  type BrowserTabProjection,
-  type BrowserEffectPermitLike,
-  type BrowserPlatformAction,
-} from 'react-native-whip-ssh/src/browserOperations';
 
 export const BROWSER_LIVE_VIEW_BUDGET = 9;
 export const BROWSER_ACTION_TIMEOUT_MS = 15000;
@@ -132,17 +120,31 @@ export class BrowserController {
   readonly tabs: BrowserTab[] = [];
   selectedTabId = '';
   disposed = false;
-  readonly operations: BrowserOperationSession;
-  // Only local UI commands use this queue. Agent effects enter directly with
-  // native permits; their ordering, leases and deadlines stay in Rust.
   private uiQueue: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
   private readonly abort = new AbortController();
   private readonly previews: PreviewTransport;
   private readonly suspensions = new Map<string, Promise<boolean>>();
+  private readonly tabLeases = new Map<string, Set<string>>();
+  private nextTabNumber = 1;
+  private nextLeaseNumber = 1;
   releaseLease(lease: string) {
-    this.operations.releaseLease(lease);
+    for (const [tabId, leases] of this.tabLeases) {
+      leases.delete(lease);
+      if (leases.size === 0) this.tabLeases.delete(tabId);
+    }
     if (!this.canActivate()) this.changed();
+  }
+  private newLease(): string {
+    return `lease-${this.nextLeaseNumber++}`;
+  }
+  private holdTab(tabId: string, lease: string) {
+    let leases = this.tabLeases.get(tabId);
+    if (!leases) {
+      leases = new Set();
+      this.tabLeases.set(tabId, leases);
+    }
+    leases.add(lease);
   }
   constructor(
     readonly id: string,
@@ -150,53 +152,40 @@ export class BrowserController {
     private readonly canActivate: () => boolean = () => true,
     private readonly routing?: { activate(): Promise<void>; usesTunnel?(): boolean },
     private readonly activateView?: (tab: BrowserTab) => Promise<void>,
-    owner?: BrowserOwner,
   ) {
     this.previews = previews;
-    this.operations = new BrowserOperationSession(owner ?? { runtimeId: id, sessionId: id, paneId: '', terminalId: '' });
-    this.adoptTab(this.operations.initialTab(this.canActivate()));
-    this.selectedTabId = this.operations.selectedTab() ?? '';
-    if (!owner) this.operations.initialize();
+    const initial = this.createTabRecord(this.canActivate());
+    this.selectedTabId = initial.id;
   }
 
-  private applyNative(tab: BrowserTab, view: BrowserTabProjection) {
-    const lifecycles = {
-      [BrowserTabLifecycle.Active]: 'active',
-      [BrowserTabLifecycle.Suspended]: 'suspended',
-      [BrowserTabLifecycle.Crashed]: 'crashed',
-      [BrowserTabLifecycle.Cleared]: 'cleared',
-      [BrowserTabLifecycle.Closed]: 'closed',
-    } as const;
-    tab.generation = Number(view.generation);
-    tab.viewGeneration = Number(view.viewGeneration);
-    tab.lifecycle = lifecycles[view.lifecycle];
+  private createTabRecord(active: boolean): BrowserTab {
+    const id = `tab-${this.nextTabNumber++}`;
+    const tab: BrowserTab = {
+      id,
+      source: 'about:blank',
+      url: 'about:blank',
+      title: '',
+      loading: false,
+      loadError: null,
+      canGoBack: false,
+      canGoForward: false,
+      generation: 1,
+      viewGeneration: 1,
+      lifecycle: active ? 'active' : 'suspended',
+      lastUsedAt: Date.now(),
+      driver: null,
+      savedState: null,
+      previews: new Map(),
+    };
+    this.tabs.push(tab);
+    return tab;
   }
 
-  private change(tab: BrowserTab, event: BrowserTabChange) {
-    this.applyNative(tab, this.operations.change(tab.id, event));
-  }
-
-  private publishLocation(tab: BrowserTab) {
-    this.applyNative(tab, this.operations.location(tab.id, tab.url, tab.title));
-  }
-
-  synchronize() {
-    if (this.disposed) return;
-    const live = this.operations.tabs();
-    for (const tab of [...this.tabs]) {
-      if (!live.some(view => view.id === tab.id))
-        bestEffortCleanup(this.closeTab(tab.id));
+  reserveView(tab: BrowserTab) {
+    if (tab.lifecycle !== 'closed') {
+      tab.lifecycle = 'active';
     }
-    for (const view of live) {
-      const tab = this.tabs.find(item => item.id === view.id);
-      if (tab) this.applyNative(tab, view);
-      else this.adoptTab(view);
-    }
-    this.selectedTabId = this.operations.selectedTab() ?? '';
-    this.changed();
   }
-
-  reserveView(tab: BrowserTab) { this.change(tab, BrowserTabChange.ReserveView); }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -209,10 +198,11 @@ export class BrowserController {
       this.discardState(tab);
       tab.driver = null;
       tab.source = tab.url;
-      this.change(tab, BrowserTabChange.Route);
+      tab.generation += 1;
+      tab.viewGeneration += 1;
       // A restarted HTML server may have a new port. Resolve it before mounting
       // the next document, including when switching to phone-network browsing.
-      if (tab.htmlPreview) this.change(tab, BrowserTabChange.Suspend);
+      if (tab.htmlPreview) tab.lifecycle = 'suspended';
       tab.loading = !tab.htmlPreview && tab.url !== 'about:blank';
       tab.loadError = null;
       for (const preview of tab.previews.values())
@@ -235,15 +225,13 @@ export class BrowserController {
   }
   select(id: string) {
     this.touch(id);
-    this.operations.select(id);
     this.selectedTabId = id;
     this.changed();
   }
   newTab(activate = true) {
     this.ensureLive();
-    const view = this.operations.createTab(activate && this.canActivate());
-    const tab = this.adoptTab(view);
-    this.selectedTabId = view.id;
+    const tab = this.createTabRecord(activate && this.canActivate());
+    this.selectedTabId = tab.id;
     this.changed();
     return tab;
   }
@@ -265,38 +253,12 @@ export class BrowserController {
       });
       tab.url = remote;
       tab.title = path.slice(path.lastIndexOf('/') + 1);
-      this.publishLocation(tab);
       this.changed();
       return tab;
     } catch (error) {
       await this.previews.stopPreview(preview.id);
       throw error;
     }
-  }
-  private adoptTab(view: BrowserTabProjection): BrowserTab {
-    const existing = this.tabs.find(tab => tab.id === view.id);
-    if (existing) { this.applyNative(existing, view); return existing; }
-    const id = view.id;
-    this.tabs.push({
-      id,
-      source: view.url,
-      url: view.url,
-      title: view.title,
-      loading: false,
-      loadError: null,
-      canGoBack: false,
-      canGoForward: false,
-      generation: 0,
-      viewGeneration: 0,
-      lifecycle: 'suspended',
-      lastUsedAt: Date.now(),
-      driver: null,
-      savedState: null,
-      previews: new Map(),
-    });
-    const tab = this.tabs[this.tabs.length - 1];
-    this.applyNative(tab, view);
-    return tab;
   }
   attach(id: string, driver: BrowserDriver | null, viewGeneration?: number) {
     const tab = this.tabs.find(item => item.id === id);
@@ -305,7 +267,6 @@ export class BrowserController {
       (viewGeneration === undefined || viewGeneration === tab.viewGeneration)
     ) {
       if (tab.driver === driver) return;
-      this.operations.setDriverAttached(id, driver !== null);
       tab.driver = driver;
       this.changed();
     }
@@ -326,7 +287,7 @@ export class BrowserController {
     }
     this.discardState(tab);
     // Invalidate pending observations before asking the new process to load.
-    this.change(tab, BrowserTabChange.ProcessRestart);
+    tab.generation += 1;
     tab.loading = true;
     tab.loadError = null;
     this.changed();
@@ -344,7 +305,8 @@ export class BrowserController {
     const tab = this.tabs.find(item => item.id === id);
     if (viewGeneration !== tab?.viewGeneration) return;
     this.discardState(tab);
-    this.change(tab, BrowserTabChange.Crash);
+    tab.generation += 1;
+    tab.lifecycle = 'crashed';
     tab.driver = null;
     tab.loading = false;
     tab.loadError = message;
@@ -352,7 +314,8 @@ export class BrowserController {
   }
   canSuspend(tab: BrowserTab) {
     return (
-      this.operations.canSuspend(tab.id)
+      tab.lifecycle === 'active' &&
+      (this.tabLeases.get(tab.id)?.size ?? 0) === 0
     );
   }
   private discardState(tab: BrowserTab) {
@@ -417,7 +380,8 @@ export class BrowserController {
       }
       this.discardState(tab);
       tab.savedState = saved;
-      this.change(tab, BrowserTabChange.Suspend);
+      tab.generation += 1;
+      tab.lifecycle = 'suspended';
       tab.driver = null;
       tab.loading = false;
       // Native history can still reference these loopback tunnel addresses.
@@ -453,11 +417,10 @@ export class BrowserController {
         index === 0 && this.tabs[0] ? this.tabs[0] : this.newTab(false);
       tab.url = saved.url;
       tab.title = saved.title;
-      this.publishLocation(tab);
-      this.change(tab, BrowserTabChange.Suspend);
+      tab.generation += 1;
+      tab.lifecycle = 'suspended';
     }
     this.selectedTabId = this.tabs[selected]?.id || this.tabs[0]?.id || '';
-    if (this.selectedTabId) this.operations.select(this.selectedTabId);
     this.changed();
   }
   loadStart(id: string, url?: string) {
@@ -468,7 +431,7 @@ export class BrowserController {
     )
       return;
     const notify = !tab.loading || !!tab.loadError;
-    this.change(tab, BrowserTabChange.Document);
+    tab.generation += 1;
     tab.loading = true;
     tab.loadError = null;
     if (notify) this.changed();
@@ -481,7 +444,7 @@ export class BrowserController {
   }
   loadError(id: string, code: number, description?: string) {
     const tab = this.tab(id);
-    this.change(tab, BrowserTabChange.Document);
+    tab.generation += 1;
     tab.loading = false;
     tab.loadError = description
       ? `${description} (WebView error ${code})`
@@ -518,7 +481,6 @@ export class BrowserController {
       canGoForward: state.canGoForward,
       loading,
     });
-    this.publishLocation(tab);
     this.changed();
     // Keep tunnels represented in WebView history, until their tab is closed.
   }
@@ -617,7 +579,6 @@ export class BrowserController {
         const observedUrl = this.documentUrl(tab, state.url);
         if (tab.url !== observedUrl) {
           tab.url = observedUrl;
-          this.publishLocation(tab);
           this.changed();
         }
         return { tab_id: tab.id, url: publicUrl(observedUrl) };
@@ -694,11 +655,12 @@ export class BrowserController {
     this.tab(tab.id);
     if (signal.aborted) throw new Error('Browser action cancelled');
     tab.source = url;
-    this.publishLocation(tab);
     if (this.activateView) await this.activateView(tab);
     this.tab(tab.id);
     if (signal.aborted) throw new Error('Browser action cancelled');
-    this.change(tab, BrowserTabChange.Resume);
+    tab.generation += 1;
+    tab.viewGeneration += 1;
+    tab.lifecycle = 'active';
     tab.loading = url !== 'about:blank';
     tab.loadError = null;
     if (!tab.savedState) {
@@ -727,11 +689,10 @@ export class BrowserController {
     const before = await this.bounded(driver.documentState(), signal);
     this.tab(tab.id);
     if (signal.aborted) throw new Error('Browser action cancelled');
-    this.change(tab, BrowserTabChange.Document);
+    tab.generation += 1;
     tab.loading = true;
     tab.loadError = null;
     tab.url = target.remote;
-    this.publishLocation(tab);
     // Navigate the mounted WebView; its initial source prop remains stable.
     await this.bounded(Promise.resolve(driver.navigate(target.local)), signal);
     this.changed();
@@ -754,181 +715,6 @@ export class BrowserController {
         code: 'stale_page',
       });
   }
-  /** Physical view acquisition only. Rust supplies the deadline and cancellation. */
-  async prepareAgentTab(
-    permit: BrowserEffectPermitLike,
-    id: string,
-    resume: boolean,
-    navigation: boolean,
-    signal: AbortSignal,
-  ): Promise<void> {
-    const tab = this.tab(id);
-    const suspension = this.suspensions.get(id);
-    if (suspension) await suspension;
-    permit.checkActive();
-    if (resume) {
-      if (!isBrowserPageUrl(tab.url)) {
-        this.discardState(tab);
-        tab.url = isBrowserPageUrl(tab.source) ? this.remoteUrl(tab, tab.source) : 'about:blank';
-        this.publishLocation(tab);
-      }
-      const target = navigation && !tab.savedState
-        ? { remote: tab.url, local: 'about:blank' }
-        : tab.url === 'about:blank' ? { remote: tab.url, local: tab.url }
-        : await this.resolveUrl(tab, tab.url, signal);
-      const source = target.local;
-      tab.url = target.remote;
-      this.publishLocation(tab);
-      permit.checkActive();
-      tab.source = source;
-      if (this.activateView) await this.activateView(tab);
-      permit.checkActive();
-      this.applyNative(tab, this.operations.tab(id));
-      tab.loading = source !== 'about:blank';
-      tab.loadError = null;
-      if (!tab.savedState) { tab.canGoBack = false; tab.canGoForward = false; }
-      this.changed();
-    }
-    if (tab.driver) return;
-    await new Promise<void>((resolve, reject) => {
-      const cleanup = () => { unsubscribe(); signal.removeEventListener('abort', cancel); };
-      const cancel = () => { cleanup(); reject(new Error('Browser action cancelled')); };
-      const check = () => {
-        try {
-          permit.checkActive();
-          if (!tab.driver) return;
-          cleanup();
-          resolve();
-        } catch {
-          cleanup();
-          reject(new Error('Browser operation unavailable'));
-        }
-      };
-      const unsubscribe = this.subscribe(check);
-      signal.addEventListener('abort', cancel, { once: true });
-      if (signal.aborted) cancel();
-      else check();
-    });
-    permit.checkActive();
-  }
-
-  async activateAgentRoute(permit: BrowserEffectPermitLike): Promise<void> {
-    permit.checkActive();
-    await this.routing?.activate();
-    permit.checkActive();
-  }
-
-  /** Typed WebView effects; no agent queue, timeout, identity or result policy. */
-  async agentEffect(
-    permit: BrowserEffectPermitLike,
-    action: BrowserPlatformAction,
-    signal: AbortSignal,
-  ): Promise<BrowserPlatformResult> {
-    try {
-      return await this.performAgentEffect(permit, action, signal);
-    } catch (error) {
-      if (isBrowserPopup(error))
-        return new BrowserPlatformResult.Json({
-          valueJson: JSON.stringify({
-            ok: false,
-            error: { code: BROWSER_POPUP_CODE, message: BROWSER_POPUP_MESSAGE },
-          }),
-        });
-      throw error;
-    }
-  }
-
-  private async performAgentEffect(
-    permit: BrowserEffectPermitLike,
-    action: BrowserPlatformAction,
-    signal: AbortSignal,
-  ): Promise<BrowserPlatformResult> {
-    permit.checkActive();
-    const id = action.inner.tabId;
-    if (action.tag === BrowserPlatformAction_Tags.CreateTab) {
-      const tab = this.adoptTab(this.operations.tab(id));
-      if (this.canActivate()) this.reserveView(tab);
-      this.selectedTabId = this.operations.selectedTab() ?? '';
-      this.changed();
-      return new BrowserPlatformResult.Done();
-    }
-    if (action.tag === BrowserPlatformAction_Tags.CloseTab) {
-      if (this.tabs.some(tab => tab.id === id)) await this.closeTab(id);
-      return new BrowserPlatformResult.Done();
-    }
-    const tab = this.tab(id);
-    const driver = tab.driver;
-    const navigation = [
-      BrowserPlatformAction_Tags.Navigate,
-      BrowserPlatformAction_Tags.Reload,
-      BrowserPlatformAction_Tags.Back,
-      BrowserPlatformAction_Tags.Forward,
-    ].includes(action.tag);
-    if (!driver || (tab.loadError && !navigation))
-      throw new Error('Browser renderer is unavailable');
-    switch (action.tag) {
-      case BrowserPlatformAction_Tags.Document: {
-        const state = await driver.documentState();
-        if (!state) throw new Error('Browser document unavailable');
-        const pageUrl = this.documentUrl(tab, state.url);
-        return new BrowserPlatformResult.Document({ document: {
-          ...state,
-          publicUrl: pageUrl,
-          ready: state.ready && !(tab.url !== 'about:blank' && state.url === 'about:blank'),
-        } });
-      }
-      case BrowserPlatformAction_Tags.Evaluate: {
-        const result = JSON.stringify(await driver.evaluate(action.inner.script));
-        if (result === undefined) throw new Error('Browser evaluation result unavailable');
-        return new BrowserPlatformResult.Json({ valueJson: result });
-      }
-      case BrowserPlatformAction_Tags.Navigate: {
-        const target = await this.resolveUrl(tab, action.inner.url, signal);
-        permit.checkActive();
-        this.change(tab, BrowserTabChange.Document);
-        tab.url = target.remote;
-        this.publishLocation(tab);
-        tab.loading = true;
-        tab.loadError = null;
-        await driver.navigate(target.local);
-        permit.checkActive();
-        this.changed();
-        return new BrowserPlatformResult.Navigation({ target: target.local, navigated: true });
-      }
-      case BrowserPlatformAction_Tags.Screenshot:
-        return new BrowserPlatformResult.Image({ image: await driver.screenshot(action.inner.annotationsJson === undefined ? undefined : JSON.parse(action.inner.annotationsJson) as BrowserAnnotations) });
-      case BrowserPlatformAction_Tags.Download: {
-        if (!driver.download) throw new Error('Browser download unavailable');
-        const target = await this.resolveUrl(tab, action.inner.url, signal);
-        permit.checkActive();
-        const result = await driver.download(target.local, action.inner.maxBytes, signal);
-        return new BrowserPlatformResult.Download({ localPath: result.local_path, bytes: BigInt(result.bytes), mimeType: result.mime_type });
-      }
-      case BrowserPlatformAction_Tags.Back:
-      case BrowserPlatformAction_Tags.Forward:
-      case BrowserPlatformAction_Tags.Reload: {
-        const method = action.tag === BrowserPlatformAction_Tags.Back ? 'back' : action.tag === BrowserPlatformAction_Tags.Forward ? 'forward' : 'reload';
-        if ((method === 'back' && !tab.canGoBack) || (method === 'forward' && !tab.canGoForward))
-          return new BrowserPlatformResult.Navigation({ target: undefined, navigated: false });
-        const retry =
-          method === 'reload' && tab.loadError
-            ? await this.resolveUrl(tab, tab.url, signal)
-            : undefined;
-        permit.checkActive();
-        this.change(tab, BrowserTabChange.Document);
-        tab.loading = true;
-        tab.loadError = null;
-        if (retry) await driver.navigate(retry.local);
-        else driver[method]();
-        this.changed();
-        return new BrowserPlatformResult.Navigation({
-          target: retry?.local,
-          navigated: true,
-        });
-      }
-    }
-  }
-
   private bounded<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
     return new Promise((resolve, reject) => {
       const cancel = () => {
@@ -982,7 +768,7 @@ export class BrowserController {
         error instanceof Error ? error : new Error('Browser action failed'),
       );
     }
-    const busyLease = this.operations.newLease();
+    const busyLease = this.newLease();
     const operation = this.uiQueue
       .then(async () => {
         this.ensureLive();
@@ -993,11 +779,11 @@ export class BrowserController {
         if (tab) this.tab(tab.id);
         if (tab) {
           if (['navigate', 'back', 'forward', 'reload', 'close_tab', 'evaluate'].includes(action))
-            this.change(tab, BrowserTabChange.UserAction);
+            tab.generation += 1;
           this.touch(tab.id);
-          this.operations.holdTab(tab.id, busyLease);
+          this.holdTab(tab.id, busyLease);
           if (typeof args.lease_id === 'string') {
-            this.operations.holdTab(tab.id, args.lease_id);
+            this.holdTab(tab.id, args.lease_id);
           }
         }
         switch (action) {
@@ -1066,7 +852,7 @@ export class BrowserController {
           case 'new_tab': {
             const created = this.newTab();
             tab = created;
-            this.operations.holdTab(created.id, busyLease);
+            this.holdTab(created.id, busyLease);
             if (args.url !== undefined) {
               try {
                 return await this.navigate(
@@ -1138,7 +924,7 @@ export class BrowserController {
             const before = await this.bounded(driver.documentState(), signal);
             this.tab(tab!.id);
             if (signal.aborted) throw new Error('Browser action cancelled');
-            this.change(tab!, BrowserTabChange.Document);
+            tab!.generation += 1;
             tab!.loading = true;
             tab!.loadError = null;
             driver[action]();
@@ -1157,8 +943,7 @@ export class BrowserController {
         }
       })
       .finally(() => {
-        this.operations.releaseLease(busyLease);
-        if (!this.canActivate()) this.changed();
+        this.releaseLease(busyLease);
       });
     // Settlement releases serialization even after a cancelled/failed operation.
     this.uiQueue = operation.then(
@@ -1169,10 +954,11 @@ export class BrowserController {
   }
   async closeTab(id: string) {
     const tab = this.tab(id);
-    this.operations.closeTab(id);
+    this.tabLeases.delete(id);
     this.discardState(tab);
     this.tabs.splice(this.tabs.indexOf(tab), 1);
-    this.applyNative(tab, this.operations.tab(id));
+    tab.generation += 1;
+    tab.lifecycle = 'closed';
     tab.driver = null;
     if (this.selectedTabId === id) this.selectedTabId = this.tabs[0]?.id || '';
     this.changed();
@@ -1184,13 +970,16 @@ export class BrowserController {
   }
   async clearData() {
     for (const tab of this.tabs) {
-      this.change(tab, BrowserTabChange.Clear);
+      tab.generation += 1;
+      tab.lifecycle = 'cleared';
       this.discardState(tab);
       await tab.driver?.clearData();
       // Releasing the renderer clears WebKit's history, form and session state
       // through public APIs. Keep the URL so the user can explicitly reload.
       tab.driver = null;
-      this.change(tab, BrowserTabChange.ClearFinished);
+      tab.generation += 1;
+      tab.viewGeneration += 1;
+      tab.lifecycle = 'cleared';
       tab.loading = false;
       tab.loadError = null;
       tab.canGoBack = false;
@@ -1207,7 +996,7 @@ export class BrowserController {
     if (this.disposed) return;
     this.abort.abort();
     this.disposed = true;
-    this.operations.close();
+    this.tabLeases.clear();
     const tabs = this.tabs.splice(0);
     this.selectedTabId = '';
     for (const tab of tabs) {

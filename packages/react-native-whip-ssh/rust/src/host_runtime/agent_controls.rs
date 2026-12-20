@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     HostRuntime, RuntimeInner, agents, authoritative_agent_chat_identity, control_request_inner,
-    current_ssh,
 };
 use crate::herdr_api::{
     HerdrAgentKind, HerdrAgentStatus, HerdrControlError, HerdrControlRequest, HerdrControlResult,
@@ -18,6 +17,7 @@ const EXIT_COMMAND: &str = "/exit";
 const POLL_INTERVAL: Duration = Duration::from_millis(150);
 const STOP_TIMEOUT_MS: u64 = 15_000;
 const STOP_TIMEOUT: Duration = Duration::from_millis(STOP_TIMEOUT_MS);
+const RESUME_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, PartialEq, Eq)]
 enum ResumeVerification {
@@ -26,21 +26,11 @@ enum ResumeVerification {
     Verified,
 }
 
-#[derive(Clone, Copy)]
-enum CopyFocus {
-    Foreground,
-    Background,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct AgentControlView {
     pub terminal_id: String,
     pub kind: HerdrAgentKind,
     pub session_id: Option<String>,
-    pub reverse_control: bool,
-    pub shizuku_access: bool,
-    pub connected: bool,
-    pub reverse_control_state: crate::reverse_control::ReverseControlState,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -52,10 +42,6 @@ pub(super) struct AgentPreference {
     session_id: Option<String>,
     #[serde(default)]
     args: Vec<String>,
-    #[serde(default)]
-    reverse_control: bool,
-    #[serde(default)]
-    shizuku_access: bool,
     // Projection-inferred defaults must not shadow preferences restored later.
     #[serde(skip)]
     explicit: bool,
@@ -118,21 +104,13 @@ impl AgentPreferences {
             kind,
             session_id,
             args: Vec::new(),
-            reverse_control: false,
-            shizuku_access: false,
             explicit: false,
         };
         self.agents.push(agent.clone());
         Ok(agent)
     }
 
-    pub(super) fn remember(
-        &mut self,
-        terminal_id: &str,
-        launch: &HerdrTabLaunch,
-        reverse_control: bool,
-        shizuku_access: bool,
-    ) {
+    pub(super) fn remember(&mut self, terminal_id: &str, launch: &HerdrTabLaunch) {
         let Ok(HerdrTabLaunch::Agent { kind, args }) = agents::normalize_tab_launch(launch.clone())
         else {
             return;
@@ -142,8 +120,6 @@ impl AgentPreferences {
             terminal_id: terminal_id.to_owned(),
             kind,
             args: fresh_args(kind, &args),
-            reverse_control,
-            shizuku_access: reverse_control && shizuku_access,
             session_id: None,
             explicit: true,
         });
@@ -242,7 +218,6 @@ async fn request_in_generation(
     match result {
         HerdrControlResult::SessionSnapshot { mut snapshot } => {
             crate::host_state::normalize_snapshot(&mut snapshot);
-            inner.reverse_control.reconcile(&snapshot.panes);
             Ok(HerdrControlResult::SessionSnapshot { snapshot })
         }
         result => Ok(result),
@@ -271,43 +246,6 @@ fn selected_pane(
         .ok_or_else(|| invalid("The agent pane no longer exists"))
 }
 
-async fn prepare_launch(
-    inner: &Arc<RuntimeInner>,
-    generation: u64,
-    pane: &HerdrPaneInfo,
-    launch: HerdrTabLaunch,
-    enabled: bool,
-    shizuku_access: bool,
-    conversation: Option<&str>,
-) -> Result<HerdrTabLaunch, HerdrControlError> {
-    check_generation(inner, generation)?;
-    if !enabled {
-        return Ok(launch);
-    }
-    let ssh = current_ssh(inner)
-        .map_err(|error| HerdrControlError::TransportDisconnected(error.to_string()))?;
-    let launch = crate::reverse_control::agent_launch(launch)
-        .map_err(invalid)?
-        .for_host(&ssh)
-        .await
-        .map_err(invalid)?;
-    check_generation(inner, generation)?;
-    let mut info = crate::reverse_control::new_session(&inner.id, pane).map_err(invalid)?;
-    info.shizuku_access = shizuku_access;
-    let result = match conversation {
-        Some(conversation) => {
-            inner
-                .reverse_control
-                .prepare_resume(ssh, info, launch, conversation.to_owned())
-                .await
-        }
-        None => inner.reverse_control.prepare(ssh, info, launch).await,
-    }
-    .map_err(HerdrControlError::TransportDisconnected)?;
-    check_generation(inner, generation)?;
-    Ok(result)
-}
-
 async fn start_in_pane(
     inner: &Arc<RuntimeInner>,
     generation: u64,
@@ -316,14 +254,13 @@ async fn start_in_pane(
     launch: HerdrTabLaunch,
     agent_name: Option<&str>,
 ) -> Result<(), HerdrControlError> {
-    start_in_pane_using(&inner.id, pane, tab, launch, agent_name, |request| {
+    start_in_pane_using(pane, tab, launch, agent_name, |request| {
         request_in_generation(inner, generation, request)
     })
     .await
 }
 
 async fn start_in_pane_using<F, Fut>(
-    host_id: &str,
     pane: &HerdrPaneInfo,
     tab: &crate::herdr_api::HerdrTabInfo,
     launch: HerdrTabLaunch,
@@ -342,8 +279,8 @@ where
         *name = match agent_name {
             Some(name) => name.to_owned(),
             None => {
-                let nonce = crate::reverse_control::new_session(host_id, pane).map_err(invalid)?;
-                format!("{}-{}", kind.as_str(), &nonce.session_id[..12])
+                let nonce = uuid::Uuid::new_v4().simple().to_string();
+                format!("{}-{}", kind.as_str(), &nonce[..12])
             }
         };
     }
@@ -520,32 +457,21 @@ async fn verify_resume(
     preference: &AgentPreference,
     report_missing_identity: bool,
 ) -> Result<(), HerdrControlError> {
-    let deadline = tokio::time::Instant::now() + crate::reverse_control::STARTUP_TIMEOUT;
+    let deadline = tokio::time::Instant::now() + RESUME_TIMEOUT;
     loop {
         let current = selected_pane(&snapshot(inner, generation).await?, &pane.terminal_id)?;
-        let connected = inner.reverse_control.connected_terminal(&pane.terminal_id);
-        let verification =
-            resume_verification(&current, preference, connected, report_missing_identity);
-        if verification.is_err() {
-            inner.reverse_control.close_terminal(&pane.terminal_id);
-        }
+        let verification = resume_verification(&current, preference, report_missing_identity);
         match verification? {
             ResumeVerification::Pending => {}
             ResumeVerification::ReportIdentity => {
-                // OpenCode's MCP configuration needs an environment wrapper,
-                // which agent.start cannot accept. Publish its captured ID
-                // after observing the CLI and its bound MCP handshake.
                 report_resume_identity(inner, generation, pane, preference).await?;
             }
             ResumeVerification::Verified => return Ok(()),
         }
         if tokio::time::Instant::now() >= deadline {
-            let message = if preference.reverse_control && !connected {
-                "The agent restarted, but Whip MCP has not connected yet. Check the agent's startup messages in Terminal."
-            } else {
-                "The agent restarted, but Herdr has not reported its conversation yet. Check it in Terminal."
-            };
-            return Err(invalid(message));
+            return Err(invalid(
+                "The agent restarted, but Herdr has not reported its conversation yet. Check it in Terminal.",
+            ));
         }
         tokio::time::sleep(POLL_INTERVAL).await;
     }
@@ -593,7 +519,6 @@ async fn report_resume_identity(
 fn resume_verification(
     pane: &HerdrPaneInfo,
     preference: &AgentPreference,
-    connected: bool,
     report_missing_identity: bool,
 ) -> Result<ResumeVerification, HerdrControlError> {
     let identity = control_session_id(pane);
@@ -605,9 +530,7 @@ fn resume_verification(
             "The agent resumed a different conversation. Check it in Terminal.",
         ));
     }
-    if pane.agent.as_deref() != Some(preference.kind.as_str())
-        || preference.reverse_control && !connected
-    {
+    if pane.agent.as_deref() != Some(preference.kind.as_str()) {
         return Ok(ResumeVerification::Pending);
     }
     Ok(if identity.is_some() {
@@ -626,21 +549,10 @@ impl HostRuntime {
         preferences
             .agents
             .iter()
-            .map(|agent| {
-                let reverse_control_state = self
-                    .inner
-                    .reverse_control
-                    .terminal_state(&agent.terminal_id, agent.reverse_control);
-                AgentControlView {
-                    terminal_id: agent.terminal_id.clone(),
-                    kind: agent.kind,
-                    session_id: agent.session_id.clone(),
-                    reverse_control: agent.reverse_control,
-                    shizuku_access: agent.reverse_control && agent.shizuku_access,
-                    connected: reverse_control_state
-                        == crate::reverse_control::ReverseControlState::Connected,
-                    reverse_control_state,
-                }
+            .map(|agent| AgentControlView {
+                terminal_id: agent.terminal_id.clone(),
+                kind: agent.kind,
+                session_id: agent.session_id.clone(),
             })
             .collect()
     }
@@ -665,28 +577,11 @@ impl HostRuntime {
         Ok(())
     }
 
-    pub async fn set_agent_reverse_control(
-        &self,
-        terminal_id: String,
-        enabled: bool,
-        shizuku_access: bool,
-    ) -> Result<(), HerdrControlError> {
-        let runtime = Self {
-            inner: self.inner.clone(),
-        };
-        run_control_task(async move {
-            runtime
-                .set_agent_reverse_control_inner(terminal_id, enabled, shizuku_access)
-                .await
-        })
-        .await
-    }
-
     pub async fn restart_agent(&self, terminal_id: String) -> Result<(), HerdrControlError> {
         let runtime = Self {
             inner: self.inner.clone(),
         };
-        run_control_task(async move { runtime.restart_agent_inner(terminal_id, None).await }).await
+        run_control_task(async move { runtime.restart_agent_inner(terminal_id).await }).await
     }
 
     pub async fn copy_agent(
@@ -697,12 +592,7 @@ impl HostRuntime {
         let runtime = Self {
             inner: self.inner.clone(),
         };
-        run_control_task(async move {
-            runtime
-                .copy_agent_inner(terminal_id, label, CopyFocus::Foreground)
-                .await
-        })
-        .await
+        run_control_task(async move { runtime.copy_agent_inner(terminal_id, label).await }).await
     }
 }
 
@@ -743,17 +633,6 @@ impl HostRuntime {
         }
         for pane in &panes {
             let _ = preferences.for_pane(pane);
-            if self
-                .inner
-                .reverse_control
-                .recovering_terminal(&pane.terminal_id)
-                && let Some(agent) = preferences
-                    .agents
-                    .iter_mut()
-                    .find(|agent| agent.terminal_id == pane.terminal_id)
-            {
-                agent.reverse_control = true;
-            }
         }
         preferences
     }
@@ -770,91 +649,10 @@ async fn run_control_task<T: Send + 'static>(
 }
 
 impl HostRuntime {
-    async fn set_agent_reverse_control_inner(
-        &self,
-        terminal_id: String,
-        enabled: bool,
-        shizuku_access: bool,
-    ) -> Result<(), HerdrControlError> {
+    async fn restart_agent_inner(&self, terminal_id: String) -> Result<(), HerdrControlError> {
         let _operation = self.inner.agent_control_operation.lock().await;
-        let generation = self.inner.state.lock().generation;
-        let pane = selected_pane(&snapshot(&self.inner, generation).await?, &terminal_id)?;
-        let mut preferences = self.inner.agent_preferences.lock();
-        preferences.for_pane(&pane)?;
-        if let Some(agent) = preferences
-            .agents
-            .iter_mut()
-            .find(|agent| agent.terminal_id == terminal_id)
-        {
-            agent.reverse_control = enabled;
-            agent.shizuku_access = enabled && shizuku_access;
-            agent.explicit = true;
-        }
-        drop(preferences);
-        self.inner
-            .reverse_control
-            .set_terminal_shizuku_access(&terminal_id, enabled && shizuku_access);
-        if !enabled {
-            self.inner.reverse_control.close_terminal(&terminal_id);
-        }
-        Ok(())
-    }
-
-    pub(crate) async fn restart_from_reverse_agent(
-        &self,
-        terminal_id: String,
-        target: Option<&super::realtime_terminal::ControlTarget>,
-    ) -> Result<(), HerdrControlError> {
-        self.restart_agent_inner(terminal_id, target).await
-    }
-
-    pub(crate) async fn copy_from_reverse_agent(
-        &self,
-        terminal_id: String,
-        label: Option<String>,
-    ) -> Result<HerdrTabLaunchResult, HerdrControlError> {
-        self.copy_agent_inner(terminal_id, label, CopyFocus::Background)
-            .await
-    }
-
-    pub(crate) async fn stop_from_reverse_agent(
-        &self,
-        terminal_id: String,
-        target: Option<&super::realtime_terminal::ControlTarget>,
-    ) -> Result<(), HerdrControlError> {
-        let _operation = self.inner.agent_control_operation.lock().await;
-        if let Some(target) = target {
-            target.check_targets().map_err(invalid)?;
-        }
         let generation = self.inner.state.lock().generation;
         let initial = snapshot(&self.inner, generation).await?;
-        if let Some(target) = target {
-            target.check_snapshot(&initial).map_err(invalid)?;
-        }
-        let pane = selected_pane(&initial, &terminal_id)?;
-        let preference = self.inner.agent_preferences.lock().for_pane(&pane)?;
-        stop_agent_using(&pane, &preference, |request| {
-            request_in_generation(&self.inner, generation, request)
-        })
-        .await?;
-        self.inner.reverse_control.close_terminal(&terminal_id);
-        Ok(())
-    }
-
-    async fn restart_agent_inner(
-        &self,
-        terminal_id: String,
-        target: Option<&super::realtime_terminal::ControlTarget>,
-    ) -> Result<(), HerdrControlError> {
-        let _operation = self.inner.agent_control_operation.lock().await;
-        if let Some(target) = target {
-            target.check_targets().map_err(invalid)?;
-        }
-        let generation = self.inner.state.lock().generation;
-        let initial = snapshot(&self.inner, generation).await?;
-        if let Some(target) = target {
-            target.check_snapshot(&initial).map_err(invalid)?;
-        }
         let pane = selected_pane(&initial, &terminal_id)?;
         let preference = self.inner.agent_preferences.lock().for_pane(&pane)?;
         let launch = resume_launch(&preference)?;
@@ -868,74 +666,29 @@ impl HostRuntime {
             .iter()
             .find(|agent| agent.terminal_id == pane.terminal_id)
             .and_then(|agent| agent.name.as_deref());
-        // Validate the host's agent version before interrupting any work.
-        if preference.reverse_control {
-            let ssh = current_ssh(&self.inner)
-                .map_err(|error| HerdrControlError::TransportDisconnected(error.to_string()))?;
-            crate::reverse_control::agent_launch(launch.clone())
-                .map_err(invalid)?
-                .for_host(&ssh)
-                .await
-                .map_err(invalid)?;
+        stop_agent_using(&pane, &preference, |request| {
+            request_in_generation(&self.inner, generation, request)
+        })
+        .await?;
+        if let Some(cwd) = pane.foreground_cwd.as_deref().or(pane.cwd.as_deref()) {
+            change_directory(&self.inner, generation, &pane, cwd).await?;
         }
-        let mut started = false;
-        let result: Result<(), HerdrControlError> = async {
-            stop_agent_using(&pane, &preference, |request| {
-                request_in_generation(&self.inner, generation, request)
-            })
-            .await?;
-            // Retire the old launch explicitly: event projections may still
-            // show it even though the lifecycle snapshot confirmed its exit.
-            self.inner.reverse_control.close_terminal(&terminal_id);
-            if let Some(cwd) = pane.foreground_cwd.as_deref().or(pane.cwd.as_deref()) {
-                change_directory(&self.inner, generation, &pane, cwd).await?;
-            }
-            // Hold the new authorization through transient shell observations
-            // until the resumed CLI and its MCP connection verify.
-            let _restart = preference
-                .reverse_control
-                .then(|| self.inner.reverse_control.begin_restart(&terminal_id));
-            let launch = if preference.reverse_control {
-                prepare_launch(
-                    &self.inner,
-                    generation,
-                    &pane,
-                    resume_launch(&preference)?,
-                    true,
-                    preference.shizuku_access,
-                    preference.session_id.as_deref(),
-                )
-                .await?
-            } else {
-                launch
-            };
-            let report_missing_identity = matches!(launch, HerdrTabLaunch::Command { .. });
-            start_in_pane(&self.inner, generation, &pane, tab, launch, agent_name).await?;
-            started = true;
-            verify_resume(
-                &self.inner,
-                generation,
-                &pane,
-                &preference,
-                report_missing_identity,
-            )
-            .await
-        }
-        .await;
-        // A verification timeout must not disconnect an already running CLI.
-        // Failed launches are revoked here; exits, replacements and missing
-        // MCP initialization are revoked by Phone Use reconciliation.
-        if result.is_err() && !started {
-            self.inner.reverse_control.close_terminal(&terminal_id);
-        }
-        result
+        let report_missing_identity = matches!(launch, HerdrTabLaunch::Command { .. });
+        start_in_pane(&self.inner, generation, &pane, tab, launch, agent_name).await?;
+        verify_resume(
+            &self.inner,
+            generation,
+            &pane,
+            &preference,
+            report_missing_identity,
+        )
+        .await
     }
 
     async fn copy_agent_inner(
         &self,
         terminal_id: String,
         label: Option<String>,
-        focus: CopyFocus,
     ) -> Result<HerdrTabLaunchResult, HerdrControlError> {
         let _operation = self.inner.agent_control_operation.lock().await;
         let generation = self.inner.state.lock().generation;
@@ -955,23 +708,7 @@ impl HostRuntime {
                 (!label.is_empty()).then(|| label.to_owned())
             }),
         };
-        let created = match focus {
-            CopyFocus::Foreground => {
-                request_in_generation(&self.inner, generation, request).await?
-            }
-            CopyFocus::Background => {
-                check_generation(&self.inner, generation)?;
-                let mut value =
-                    serde_json::to_value(&request).map_err(|error| invalid(error.to_string()))?;
-                value["cwd"] = serde_json::json!(cwd);
-                let background = crate::reverse_control::herdr::Request::parse(value)?;
-                let result = self.request_from_reverse_agent(background).await?;
-                check_generation(&self.inner, generation)?;
-                let bytes = serde_json::to_vec(&serde_json::json!({"result":result}))
-                    .map_err(|error| invalid(error.to_string()))?;
-                crate::herdr_api::parse_response(&request, &bytes)?
-            }
-        };
+        let created = request_in_generation(&self.inner, generation, request).await?;
         let HerdrControlResult::TabCreated { tab, root_pane } = created else {
             return Err(invalid("Could not create the copied agent tab"));
         };
@@ -981,39 +718,22 @@ impl HostRuntime {
         };
         let result: Result<(), HerdrControlError> = async {
             change_directory(&self.inner, generation, &root_pane, cwd).await?;
-            let configured = prepare_launch(
-                &self.inner,
-                generation,
-                &root_pane,
-                launch.clone(),
-                preference.reverse_control,
-                false,
-                None,
-            )
-            .await?;
-            start_in_pane(&self.inner, generation, &root_pane, &tab, configured, None).await?;
-            self.inner.agent_preferences.lock().remember(
-                &root_pane.terminal_id,
-                &launch,
-                preference.reverse_control,
-                false,
-            );
+            start_in_pane(&self.inner, generation, &root_pane, &tab, launch.clone(), None).await?;
+            self.inner
+                .agent_preferences
+                .lock()
+                .remember(&root_pane.terminal_id, &launch);
             Ok(())
         }
         .await;
         match result {
             Ok(()) => Ok(HerdrTabLaunchResult::Created { tab, root_pane }),
-            Err(error) => {
-                self.inner
-                    .reverse_control
-                    .close_terminal(&root_pane.terminal_id);
-                Ok(HerdrTabLaunchResult::LaunchFailed {
-                    tab,
-                    root_pane,
-                    stage: crate::herdr_api::HerdrTabLaunchStage::AgentStart,
-                    failure: error.into(),
-                })
-            }
+            Err(error) => Ok(HerdrTabLaunchResult::LaunchFailed {
+                tab,
+                root_pane,
+                stage: crate::herdr_api::HerdrTabLaunchStage::AgentStart,
+                failure: error.into(),
+            }),
         }
     }
 }

@@ -12,8 +12,6 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Linking } from 'react-native';
 import { COPY_FEEDBACK_MS } from '../src/hooks/useCopyFeedback';
-import type { ChatReadAloudControl } from '../src/hooks/useChatReadAloud';
-import { ChatSpeechText } from '../src/components/ChatSpeechText';
 import { MarkdownText } from '../src/components/MarkdownText';
 import {
   act,
@@ -203,7 +201,7 @@ function chatState(turns: TranscriptTurn[]): AgentChatState {
   };
 }
 
-function chatView(state: AgentChatState, active = true, onReady?: () => void, readAloud?: ChatReadAloudControl) {
+function chatView(state: AgentChatState, active = true, onReady?: () => void) {
   return (
     <AgentChatView
       agent="codex"
@@ -215,7 +213,6 @@ function chatView(state: AgentChatState, active = true, onReady?: () => void, re
       onOpenFile={jest.fn()}
       onInitialViewportReady={onReady}
       state={state}
-      readAloud={readAloud}
     />
   );
 }
@@ -400,148 +397,6 @@ test.each([
     act(() => { rows?.unmount(); renderer?.unmount(); });
     expect(jest.getTimerCount()).toBe(0);
     jest.useRealTimers();
-  }
-});
-
-test('each response footer places its read-aloud icon next to copy and selects that response', () => {
-  const turns: TranscriptTurn[] = ['older', 'newer'].map(id => ({
-    ...TURN,
-    id,
-    status: 'idle',
-    assistants: [{
-      id: `${id}-message`, role: 'assistant', completedAt: 1, diffs: [],
-      parts: [{ id: `${id}-text`, type: 'text', text: `${id} response` }],
-    }],
-  }));
-  const state = chatState(turns);
-  const readAloud: ChatReadAloudControl = { readingTurnId: null, canRead: jest.fn(() => true), toggle: jest.fn() };
-  let renderer!: ReactTestRenderer;
-  let rows!: ReactTestRenderer;
-  try {
-    act(() => { renderer = create(chatView(state, true, undefined, readAloud)); });
-    act(() => { rows = create(renderedBlocks(renderer)); });
-    const buttons = () => rows.root.findAll(node => String(node.type) === 'Button' && node.props.testID?.startsWith('chat-response-read-aloud-'));
-    expect(buttons()).toHaveLength(2);
-    for (const [index, button] of buttons().entries()) {
-      expect(button.parent!.findAll(node => String(node.type) === 'Button' && node.props.accessibilityLabel === 'Copy response')).toHaveLength(1);
-      expect(button.findAll(node => String(node.type) === 'Text')).toHaveLength(0);
-      expect(button.findAll(node => String(node.type) === 'Volume2')).toHaveLength(1);
-      act(() => { button.props.onPress(); });
-      expect(readAloud.toggle).toHaveBeenLastCalledWith(turns[index]);
-    }
-    act(() => renderer.update(chatView(state, true, undefined, { ...readAloud, readingTurnId: 'older' })));
-    act(() => rows.update(renderedBlocks(renderer)));
-    expect(buttons()[0].props.accessibilityState.selected).toBe(true);
-    expect(buttons()[0].findAll(node => String(node.type) === 'VolumeX')).toHaveLength(1);
-    expect(buttons()[1].findAll(node => String(node.type) === 'Volume2')).toHaveLength(1);
-  } finally {
-    act(() => { rows?.unmount(); renderer?.unmount(); });
-  }
-});
-
-test.each(['manual', 'automatic'])('mounted prose receives %s captions without a FlashList visibility report', playback => {
-  const turn: TranscriptTurn = {
-    ...TURN, status: 'idle',
-    assistants: [{ id: 'reply', role: 'assistant', completedAt: 1, diffs: [],
-      parts: [{ id: 'text', type: 'text', text: 'A visible response.' }] }],
-  };
-  const target = { agent: 'codex' as const, bindingToken: 'binding', hostId: 'host', paneId: 'pane', label: 'Codex' };
-  const readAloud: ChatReadAloudControl = { target, readingTurnId: playback === 'manual' ? turn.id : null, canRead: () => true, toggle: jest.fn() };
-  const state = chatState([turn]);
-  let renderer!: ReactTestRenderer;
-  let rows!: ReactTestRenderer;
-  try {
-    act(() => { renderer = create(chatView(state, true, undefined, readAloud), {
-      createNodeMock: element => element.type === 'FlashList' ? {
-        scrollToOffset: jest.fn(), getAbsoluteLastScrollOffset: () => 600,
-      } : null,
-    }); });
-    act(() => { rows = create(renderedBlocks(renderer)); });
-    expect(rows.root.findByType(ChatSpeechText).props.source).toBeUndefined();
-    const footer = finalBlock(renderer, turn);
-    act(() => {
-      chatViewport(renderer).props.onLayout({ nativeEvent: { layout: { height: 400 } } });
-      flatList(renderer).props.onContentSizeChange(0, 1000);
-      flatList(renderer).props.onScroll(scrollEvent(600, 1000));
-      // FlashList reports changes by index. A recycled/replaced prose row can
-      // already be on screen without receiving another viewability callback.
-      flatList(renderer).props.onViewableItemsChanged({ viewableItems: [{ item: footer, isViewable: true }] });
-      flatList(renderer).props.onLoad();
-    });
-    act(() => rows.update(renderedBlocks(renderer)));
-    expect(rows.root.findByType(ChatSpeechText).props.source).toEqual({
-      bindingToken: target.bindingToken, hostId: target.hostId, paneId: target.paneId, messageId: 'reply', partId: 'text',
-    });
-    act(() => {
-      mockCaptionSnapshot = JSON.stringify({
-        bindingTokens: [target.bindingToken], hostId: target.hostId, paneId: target.paneId,
-        messageId: 'reply', partId: 'text', id: 1, lease: 1, local: null, sessionId: playback, text: 'A visible response.',
-        startUtf16: 0, spokenEndUtf16: 2, currentWordRangeUtf16: { start: 2, end: 9 }, phase: 'speaking', playedFrames: 100, endReason: null,
-      });
-      for (const listener of mockCaptionListeners) listener('null');
-    });
-    expect(rows.root.findByType(MarkdownText).props.content).toBe('A visible response.');
-    expect(rows.root.findByType(MarkdownText).props.speechCaption).toMatchObject({ spokenEndUtf16: 2, currentWordRangeUtf16: { start: 2, end: 9 } });
-    act(() => renderer.update(chatView(state, false, undefined, readAloud)));
-    act(() => rows.update(renderedBlocks(renderer)));
-    expect(rows.root.findByType(ChatSpeechText).props.source).toBeUndefined();
-    expect(rows.root.findByType(MarkdownText).props.content).toBe('A visible response.');
-  } finally { act(() => { rows?.unmount(); renderer?.unmount(); }); }
-});
-
-test('response read-aloud controls are disabled during dictation and absent from hidden chats or reasoning-only turns', () => {
-  const turn: TranscriptTurn = {
-    ...TURN, status: 'idle',
-    assistants: [{ id: 'reply', role: 'assistant', diffs: [], parts: [{ id: 'text', type: 'text', text: 'Response' }] }],
-  };
-  const readAloud: ChatReadAloudControl = { readingTurnId: null, canRead: () => false, toggle: jest.fn() };
-  let renderer!: ReactTestRenderer;
-  let rows!: ReactTestRenderer;
-  const buttons = () => rows.root.findAll(node => String(node.type) === 'Button' && node.props.testID?.startsWith('chat-response-read-aloud-'));
-  try {
-    act(() => { renderer = create(chatView(chatState([turn]), true, undefined, readAloud)); });
-    act(() => { rows = create(renderedBlocks(renderer)); });
-    expect(buttons()[0].props.disabled).toBe(true);
-    act(() => renderer.update(chatView(chatState([turn]), false, undefined, readAloud)));
-    act(() => rows.update(renderedBlocks(renderer)));
-    expect(buttons()).toHaveLength(0);
-    const reasoning = { ...turn, assistants: [{ ...turn.assistants[0], parts: [{ id: 'reasoning', type: 'reasoning' as const, text: 'Internal reasoning' }] }] };
-    act(() => renderer.update(chatView(chatState([reasoning]), true, undefined, readAloud)));
-    act(() => rows.update(renderedBlocks(renderer)));
-    expect(buttons()).toHaveLength(0);
-  } finally {
-    act(() => { rows?.unmount(); renderer?.unmount(); });
-  }
-});
-
-test('a paused visible chat keeps its response audio controls through reconnection', () => {
-  const turn: TranscriptTurn = {
-    ...TURN, status: 'idle',
-    assistants: [{ id: 'reply', role: 'assistant', diffs: [], parts: [{ id: 'text', type: 'text', text: 'Cached response' }] }],
-  };
-  const state = { ...chatState([turn]), status: 'stale' as const };
-  const readAloud: ChatReadAloudControl = { readingTurnId: null, canRead: () => true, toggle: jest.fn() };
-  let renderer!: ReactTestRenderer;
-  let rows!: ReactTestRenderer;
-  try {
-    for (const active of [true, false, true]) {
-      const element = <AgentChatView {...chatView(state, active, undefined, readAloud).props} visible />;
-      act(() => {
-        if (renderer) renderer.update(element);
-        else renderer = create(element);
-      });
-      act(() => {
-        if (rows) rows.update(renderedBlocks(renderer));
-        else rows = create(renderedBlocks(renderer));
-      });
-      const button = rows.root.find(node => String(node.type) === 'Button' && node.props.testID === `chat-response-read-aloud-${turn.id}`);
-      expect(button.props.disabled).toBe(false);
-      if (active) act(() => { button.props.onPress(); });
-    }
-    expect(readAloud.toggle).toHaveBeenCalledTimes(2);
-    expect(readAloud.toggle).toHaveBeenLastCalledWith(turn);
-  } finally {
-    act(() => { rows?.unmount(); renderer?.unmount(); });
   }
 });
 

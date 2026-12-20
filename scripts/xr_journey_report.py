@@ -47,7 +47,7 @@ def write_report(output_dir: Path, flows: list[dict]) -> None:
         HEAD
         + f"""
         <header>
-          <small>Whip XR &nbsp; / &nbsp; Android emulator</small>
+          <small>Saddle XR &nbsp; / &nbsp; Android emulator</small>
           <h1>User journeys</h1>
           <p>{len(flows)} stories · {count} screens · Simulated backend</p>
         </header>
@@ -62,7 +62,7 @@ HEAD = """<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Whip XR · User journeys</title>
+<title>Saddle XR · User journeys</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#142544;--quiet:#50617a;--blue:#1456c3;--edge:#d6dfeb}

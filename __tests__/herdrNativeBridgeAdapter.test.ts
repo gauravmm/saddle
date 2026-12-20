@@ -246,7 +246,7 @@ jest.mock('../packages/react-native-whip-ssh/src/generated-entry', () => ({
   startHerdrTerminalBridge: jest.fn().mockResolvedValue(undefined),
 }));
 
-import { createHostRuntime, NativeAppCore, HerdrAgentKind, ReverseControlState, pairHost, listSavedAgentTranscripts, readSavedAgentTranscript, deleteAgentTranscriptsForHost, getAgentTranscriptCacheSize, clearAgentTranscriptCache } from '../packages/react-native-whip-ssh/src';
+import { createHostRuntime, NativeAppCore, HerdrAgentKind, listSavedAgentTranscripts, readSavedAgentTranscript, deleteAgentTranscriptsForHost, getAgentTranscriptCacheSize, clearAgentTranscriptCache } from '../packages/react-native-whip-ssh/src';
 import {
   AgentTurnStatus,
   type AgentTranscriptTurn,
@@ -366,24 +366,6 @@ describe('native HostRuntime adapter', () => {
     jest.clearAllMocks();
   });
 
-  it.each([undefined, 'tc-secret-address'])('passes the Tailcat transport to Rust while preserving SSH identity: %s', address => {
-    const rustRuntime = {
-      runtimeId: () => `tailcat-mode-${Boolean(address)}`,
-      runtimeIncarnation: () => 1n,
-      tailcatEnabled: () => address !== undefined,
-    };
-    mockGenerated.createHostRuntime.mockReturnValueOnce(rustRuntime);
-    const runtime = createHostRuntime({
-      runtimeId: rustRuntime.runtimeId(),
-      ssh: { host: 'host.test', port: 2222, username: 'me', authMode: 'password', secret: 'secret', tailcatAddress: address },
-      jumpHosts: [], sessionName: '', herdrCommand: 'herdr',
-    });
-    expect(mockGenerated.createHostRuntime).toHaveBeenCalledWith(expect.objectContaining({
-      ssh: expect.objectContaining({ host: 'host.test', port: 2222, username: 'me', tailcatAddress: address }),
-    }));
-    expect(runtime.tailcatEnabled).toBe(address !== undefined);
-  });
-
   it.each([undefined, true, false])('passes the Herdr mode to Rust with an enabled default: %s', enabled => {
     const rustRuntime = {
       runtimeId: () => `herdr-mode-${enabled}`,
@@ -419,13 +401,6 @@ describe('native HostRuntime adapter', () => {
     expect(rustRuntime.installHerdr).toHaveBeenCalledWith('install-one');
     expect(rustRuntime.installHerdr).toHaveBeenCalledTimes(1);
   });
-  it('passes pairing jump credentials through the typed bridge and preserves host trust challenges', async () => {
-    const challenge = { host: 'jump.test', port: 22, keyType: 'ssh-ed25519', publicKey: 'ssh-ed25519 AAAA', fingerprint: 'SHA256:test' };
-    mockGenerated.pairHost.mockRejectedValueOnce({ tag: 'HostKeyUnknown', inner: [challenge] });
-    await expect(pairHost('code', 'key', 'phone', [{ host: 'jump.test', port: 22, username: 'alice', authMode: 'password', secret: 'password' }])).rejects.toMatchObject({ code: 'HOST_KEY_UNKNOWN', details: challenge });
-    expect(mockGenerated.pairHost).toHaveBeenCalledWith('code', 'key', 'phone', [{ host: 'jump.test', port: 22, username: 'alice', credential: { tag: 'Password', inner: { password: 'password' } }, forwardAgent: false, tailcatSshServer: false }]);
-  });
-
   it('preserves the underlying Git failure when opening a changed file', async () => {
     const detail = 'git diff failed: fish: Missing end to balance this if statement';
     const rustRuntime = {
@@ -1433,8 +1408,6 @@ describe('native HostRuntime adapter', () => {
 test('AppCore and Herd retain typed native agent controls in their projections', () => {
   const control = {
     terminalId: 'terminal-1', kind: HerdrAgentKind.Codex, sessionId: 'conversation',
-    reverseControl: true, shizukuAccess: false, connected: false,
-    reverseControlState: ReverseControlState.Recovering,
   };
   const nativeCore = {
     view: jest.fn(() => ({

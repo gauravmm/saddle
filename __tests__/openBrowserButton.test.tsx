@@ -52,13 +52,12 @@ test('Open Browser appears only for this explicitly authorized launch and closes
     tabs: [{ url: 'https://example.com/', title: 'Saved page' }],
   });
   await act(async () => {
-    browserRegistry.ensure(identity, transport, false);
+    browserRegistry.ensure(identity, transport);
   });
   expect(
     browserRegistry.forPane(identity.runtimeId, identity.paneId),
   ).toMatchObject({
     restored: true,
-    reverseControl: false,
   });
   expect(view.toJSON()).toBeNull();
   await act(async () => {

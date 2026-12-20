@@ -4,14 +4,8 @@ import { transcriptKinds, type RuntimeAgentKind } from './transcriptKinds';
 import {type HerdrBackend,toNativeHerdrBackend,fromNativeHerdrBackend} from './herdrBackend';
 export { NativeTranscriptCache, type NativeTranscriptCacheBinding, type NativeTranscriptCacheSnapshot } from './transcriptCache';
 import { type AuthMode, fromNativeHostAuthMode, toNativeHostAuthMode } from './hostAuthMode';
-export { setWhipAppControl } from './generated-entry';
-export type { WhipToolPermit, WhipAppControl } from './generated-entry';
 export type { TerminalInputPermitLike } from './generated-entry';
 import {
-  voiceHandoffRequest,
-  setReverseControlEventSink,
-  type ReverseControlEvent,
-  type ReverseControlSession,
   type AgentControlView,
   AppConnectionStatus,
   AppCore as RustAppCore,
@@ -93,7 +87,6 @@ import {
   RuntimeDiagnosticOutcome as NativeRuntimeDiagnosticOutcome,
   createHostRuntime as createHostRuntimeRust,
   getHostRuntime as getHostRuntimeRust,
-  pairHost as pairHostRust,
   readSavedAgentTranscript as readSavedAgentTranscriptRust,
   listSavedAgentTranscripts as listSavedAgentTranscriptsRust,
   deleteAgentTranscriptsForHost as deleteAgentTranscriptsForHostRust,
@@ -144,7 +137,6 @@ import {
   type RemoteDirectoryListing as NativeRemoteDirectoryListing,
   type TransferProgress as NativeTransferProgress,
   type TransferResult as NativeTransferResult,
-  type PairHostResult as NativePairHostResult,
   type AgentTranscriptEvent,
   type AgentChatBinding,
   type AgentTranscriptDelta,
@@ -161,45 +153,28 @@ import {
 import { NATIVE_GIT_DIFF_ROW_KIND, runtimeGitReview } from './gitDiff';
 export { prepareChatDiff } from './chatDiff';
 export {
-  generateTailcatIdentity,
-  tailcatServerCommand,
-  type TailcatIdentity,
-} from './generated-entry';
-export {
   appDataMigrationComplete,
   importLegacyAppData,
   selectLegacyAppDataKeys,
   readAppData,
   downloadManagerCommand,
   writeAppData,
-  recordVoiceUsage,
-  voiceUsageSummary,
   type AppStorageEntry,
 } from './generated-entry';
 
 export {
   createSecureId,
-  publicKeyVerificationCode,
   highlightCode,
   convertRichTextHtml,
   type RichTextHtml,
   renderMarkdownSvg,
-  evaluateAppUpdate,
-  type AppUpdateCheck,
   herdrProtocolLabel,
   HerdrAgentKind,
-  ReverseControlState,
   type AgentControlView,
   BrowserSearchHistory,
   BrowserLibrary,
   type BrowserSite,
   type BrowserSavedDownload,
-  initializeUsageTracking,
-  setUsageForeground,
-  usageSummary,
-  usageChart,
-  type UsageSummary,
-  type UsageChart,
 } from './generated-entry';
 
 export interface HerdrBridgeEvent {
@@ -1296,8 +1271,6 @@ function nativeHostProfile(value: NativeHostProfileRecord): NativeHostProfile {
 function rustHostProfile(value: NativeHostProfile): NativeHostProfileRecord {
   return {
     ...value,
-    tailcatEnabled: Boolean(value.tailcatEnabled),
-    tailcatSshServer: Boolean(value.tailcatSshServer),
     agentInstructions: value.agentInstructions ?? '',
     authMode:
       toNativeHostAuthMode(value.authMode),
@@ -1321,9 +1294,6 @@ export type { KnownHostRepositoryView } from './generated-entry';
 
 function runtimeSshConfig(value: RuntimeSshConfig) {
   return {
-    tailcatAddress: value.tailcatAddress,
-    tailcatPrivateKey: value.tailcatPrivateKey,
-    tailcatSshServer: Boolean(value.tailcatSshServer),
     host: value.host,
     port: value.port,
     username: value.username,
@@ -1796,14 +1766,7 @@ function nativeAgentMessage(
     createdAt: nativeNumber(message.createdAtMs),
     completedAt: nativeNumber(message.completedAtMs),
     error: message.error,
-    parts: message.parts.map(part => {
-      const value = nativeAgentPart(part);
-      if (message.role === AgentMessageRole.User && value.type === 'text') {
-        const voiceRequest = voiceHandoffRequest(value.text);
-        if (voiceRequest !== undefined) return { ...value, voiceRequest };
-      }
-      return value;
-    }),
+    parts: message.parts.map(nativeAgentPart),
     diffs: message.diffs.map(file => ({ ...file })),
     details: nativeAgentDetails(message.details),
   };
@@ -2997,9 +2960,6 @@ export class NativeHostRuntime {
   }
   get herdrBackend(): HerdrBackend {return fromNativeHerdrBackend(this.runtime.herdrBackend());}
   get localTerminalScrollback(): boolean {return this.runtime.localTerminalScrollback();}
-  get tailcatEnabled(): boolean {
-    return this.runtime.tailcatEnabled();
-  }
   matchesSshConfig(config: RuntimeSshConfig): boolean {
     return this.runtime.matchesSshConfig(runtimeSshConfig(config));
   }
@@ -3078,10 +3038,7 @@ export class NativeHostRuntime {
             args: launch.args || [],
           })
         : HerdrTabLaunch.Command.new({ command: launch.command });
-    const reverseControl = launch.type !== 'shell' && launch.reverseControl === true;
-    const outcome = reverseControl
-      ? await this.runtime.createTabWithReverseControl(workspaceId, label, nativeLaunch, launch.shizukuAccess === true)
-      : await this.runtime.createTabWithLaunch(workspaceId, label, nativeLaunch);
+    const outcome = await this.runtime.createTabWithLaunch(workspaceId, label, nativeLaunch);
     return this.projectTabLaunch(outcome);
   }
 
@@ -3095,11 +3052,6 @@ export class NativeHostRuntime {
 
   restoreAgentPreferences(value: string): void {
     this.runtime.restoreAgentPreferences(value);
-  }
-
-  async setAgentReverseControl(terminalId: string, enabled: boolean, shizukuAccess = false): Promise<void> {
-    try { await this.runtime.setAgentReverseControl(terminalId, enabled, shizukuAccess); }
-    catch (error) { throw controlError(error); }
   }
 
   async restartAgent(terminalId: string): Promise<void> {
@@ -3135,18 +3087,6 @@ export class NativeHostRuntime {
       throw normalized;
     }
     return projected;
-  }
-
-  reverseControlSessions(): ReverseControlSession[] {
-    return this.runtime.reverseControlSessions();
-  }
-
-  reverseControlReply(sessionId: string, requestId: string, resultJson: string): void {
-    this.runtime.reverseControlReply(sessionId, requestId, resultJson);
-  }
-
-  closeReverseControlSession(sessionId: string): void {
-    this.runtime.closeReverseControlSession(sessionId);
   }
 
   submitPastes(paneId: string, parts: string[]): Promise<void> {
@@ -4235,8 +4175,6 @@ export class NativeAppCore {
   }
 }
 
-export { NativeChatSpeechQueue, NativeAutomaticChatSpeechQueue, canReadChatResponse, chatSpeechResponseRequest, formatChatSpeech, chatSpeechHighlight, chatSpeechPresentation, speechCaptionSnapshot } from './chatSpeech';
-
 /** Canonical Rust host metadata and jump-host graph; secrets never enter it. */
 export class NativeHostProfileStore {
   private readonly store: HostProfileStoreLike = new RustHostProfileStore();
@@ -4456,34 +4394,6 @@ export async function disconnectHostRuntime(runtimeId: string): Promise<void> {
   else await getHostRuntimeRust(runtimeId)?.disconnect();
 }
 
-export async function pairHost(
-  code: string,
-  publicKey: string,
-  deviceName: string,
-  jumpHosts: RuntimeSshConfig[] = [],
-): Promise<NativePairHostResult> {
-  try {
-    return await pairHostRust(code, publicKey, deviceName, jumpHosts.map(runtimeSshConfig));
-  } catch (error) {
-    const native = nativeErrorParts(error);
-    if (native.tag === 'HostKeyUnknown' || native.tag === 'HostKeyChanged') throw sshError(error);
-    throw bridgeError(error);
-  }
-}
-
-/** Browser callbacks use existing attachments; adopting a runtime would replace its UI handlers. */
-const reverseControlListeners = new Set<(event: ReverseControlEvent, runtime: NativeHostRuntime) => void>();
-export function subscribeReverseControlEvents(listener: (event: ReverseControlEvent, runtime: NativeHostRuntime) => void): () => void {
-  reverseControlListeners.add(listener);
-  return () => { reverseControlListeners.delete(listener); };
-}
-if (typeof setReverseControlEventSink === 'function') setReverseControlEventSink({
-  event(event: ReverseControlEvent) {
-    const runtime = runtimeAttachments.get(event.session.runtimeId);
-    if (runtime) for (const listener of reverseControlListeners) listener(event, runtime);
-  },
-});
-
 // Notification lifecycle is Rust-owned; these types describe platform effects and UI projections.
 export {
   HerdrAgentStatus,
@@ -4525,37 +4435,9 @@ export type { SessionRestorePlatform } from './generated-entry';
 export type { SessionConnectionAttemptLike } from './generated-entry';
 
 export {
-  BillingAccessReason,
-  BillingCapability,
-  BillingChannel,
-  BillingCustomerStatus,
-  BillingMembership,
-  BillingPurchaseMethod,
-  BillingTier,
-  billingRolloutPolicy,
-  evaluateBillingPolicy,
-} from './generated-entry';
-export type {
-  BillingPolicyInput,
-  BillingPolicyProjection,
-} from './generated-entry';
-
-export {
   AppConnectionStatus,
-  HostActionCoordinator,
-  HostActionPermitError,
-  HostActionPlatformError,
   HostAuthMode,
   HostHerdrBackend,
-} from './generated-entry';
-export type {
-  HostActionConnection,
-  HostActionContext,
-  HostActionCredential,
-  HostActionPermit,
-  HostActionPermitLike,
-  HostActionPlatform,
-  HostActionProfilePatch,
 } from './generated-entry';
 export {
   rustHostProfile as toNativeHostProfileRecord,
@@ -4563,4 +4445,4 @@ export {
 };
 
 export { NativePreparedMarkdown, normalizeMarkdown, splitMarkdownDiagrams, markdownImageTargets, rewriteMarkdownImageTargets } from './preparedMarkdown';
-export type { PreparedMarkdownView, PreparedMarkdownPart, PreparedSpeechProjection } from './preparedMarkdown';
+export type { PreparedMarkdownView, PreparedMarkdownPart } from './preparedMarkdown';

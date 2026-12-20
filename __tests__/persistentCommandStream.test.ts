@@ -844,23 +844,6 @@ test('a recreated HerdrClient adopts a live native runtime without reconnecting 
   expect(runtime.disconnect).toHaveBeenCalledTimes(1);
 });
 
-test('enabling Tailcat replaces an existing direct SSH runtime', async () => {
-  const { getHostRuntime } = require('react-native-whip-ssh');
-  const direct = {
-    herdrEnabled: true,
-    tailcatEnabled: false,
-    matchesSshConfig: jest.fn(() => false),
-    disconnect: jest.fn(async () => {}),
-  };
-  getHostRuntime.mockReturnValueOnce(direct);
-  const client = new HerdrClient();
-  await client.connect({ ...profile, tailcatEnabled: true, tailcatAddress: 'tc-secret-address' });
-  expect(direct.disconnect).toHaveBeenCalledTimes(1);
-  expect(client.native).not.toBe(direct);
-  expect(client.native.tailcatEnabled).toBe(true);
-  await client.disconnect();
-});
-
 test('detaching during an initial connect does not disconnect the process runtime on a late failure', async () => {
   let failConnect!: (error: Error) => void;
   let started!: () => void;

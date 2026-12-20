@@ -8,8 +8,8 @@ use super::{
     EventSubscriptionRuntime, HostConnectionState, HostRuntime, HostRuntimeError, HostRuntimeEvent,
     MAX_RECONNECT_ATTEMPTS, RuntimeDiagnosticOperation, RuntimeInner, RuntimeState, agent_view,
     close_terminal_intent, control_request_inner, emit, emit_diagnostic, emit_host_state,
-    ensure_herdr_server, is_transport_control_error, reconnect_delay, resume_reverse_control,
-    runtime_jitter, runtimes, schedule_terminal_retry,
+    ensure_herdr_server, is_transport_control_error, reconnect_delay, runtime_jitter, runtimes,
+    schedule_terminal_retry,
 };
 use crate::herdr_api::{HerdrControlRequest, HerdrControlResult};
 use crate::herdr_events::{
@@ -59,7 +59,6 @@ pub(super) fn reconcile_control_result(
         && !matches!(outcome, ApplyResult::IgnoredStale)
         && let Some(terminal_id) = pane_close_terminal_id
     {
-        inner.reverse_control.close_terminal(terminal_id);
         close_terminal_intent(inner, terminal_id.to_owned());
     }
     match outcome {
@@ -269,7 +268,6 @@ pub(super) async fn refresh_host_state_inner(inner: Arc<RuntimeInner>) -> HostSt
         agent_view::request_refresh(&inner);
     }
     reconcile_host_state_subscription(inner.clone(), connection_generation, outcome).await;
-    resume_reverse_control(&inner).await;
     inner.state.lock().host_state.projection()
 }
 

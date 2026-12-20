@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Whip",
+    "name": "Saddle",
     "slug": "herdr-remote",
     "icon": "./assets/icon.png",
     "scheme": "whip",
@@ -11,7 +11,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Whip to scan QR codes and share photos you take with your remote terminals and Phone Use agents.",
+          "cameraPermission": "Allow Saddle to scan QR codes and share photos you take with your remote terminals.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
@@ -19,8 +19,8 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Allow Whip to scan QR codes and share photos you take with your remote terminals and Phone Use agents.",
-          "photosPermission": "Allow Whip to attach selected photos to the remote terminal."
+          "cameraPermission": "Allow Saddle to scan QR codes and share photos you take with your remote terminals.",
+          "photosPermission": "Allow Saddle to attach selected photos to the remote terminal."
         }
       ],
       [
@@ -36,24 +36,11 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Allow Whip to use Face ID to protect SSH keys and app access."
+          "faceIDPermission": "Allow Saddle to use Face ID to protect SSH keys and app access."
         }
       ],
       "expo-video",
       "expo-web-browser",
-      [
-        "expo-sensors",
-        {
-          "motionPermission": "Allow an agent launched with Phone Use to request a single motion or pressure sensor reading while Whip is open."
-        }
-      ],
-      [
-        "expo-speech-recognition",
-        {
-          "microphonePermission": "Allow Whip to use the microphone for voice input in the message composer.",
-          "speechRecognitionPermission": "Allow Whip to turn your speech into text in the message composer."
-        }
-      ],
       [
         "expo-notifications",
         {
@@ -79,11 +66,9 @@
         "NSBonjourServices": [
           "_expo._tcp"
         ],
-        "NSFaceIDUsageDescription": "Allow Whip to use Face ID to protect SSH keys and app access.",
-        "NSLocalNetworkUsageDescription": "Whip connects to SSH servers on your local network.",
-        "NSLocationWhenInUseUsageDescription": "Allow an agent launched with Phone Use to request your current location while Whip is open.",
-        "NSMotionUsageDescription": "Allow an agent launched with Phone Use to request a single motion or pressure sensor reading while Whip is open.",
-        "NSPhotoLibraryUsageDescription": "Allow Whip to select terminal and app background images."
+        "NSFaceIDUsageDescription": "Allow Saddle to use Face ID to protect SSH keys and app access.",
+        "NSLocalNetworkUsageDescription": "Saddle connects to SSH servers on your local network.",
+        "NSPhotoLibraryUsageDescription": "Allow Saddle to select terminal and app background images."
       }
     },
     "android": {

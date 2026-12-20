@@ -81,15 +81,10 @@ import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Input } from './ui/input';
 import { Text } from './ui/text';
-import { Switch } from './ui/switch';
 import type { AgentControlView } from 'react-native-whip-ssh';
 import type { RuntimeHerdrSetup } from 'react-native-whip-ssh';
 import type { HerdrInstallProgress } from '../hooks/useHerdrInstallation';
 import { HerdHostSetup } from './HerdHostSetup';
-import { offersReverseControl } from '../browser/launch';
-import { supportsBrowserControl } from '../browser/native';
-import { reverseControlStateLabel } from '../services/agentPreferences';
-import { ShizukuAccessToggle } from './ShizukuAccessToggle';
 import { WorkspaceRail } from './WorkspaceRail';
 
 const HERD_AGENT_ROW_MIN_HEIGHT = 92;
@@ -101,12 +96,6 @@ interface Props {
   getClient?: (hostId: string) => HerdrClient | undefined;
   onSetAgentPinned?: (hostId: string, terminalId: string, pinned: boolean) => Promise<void>;
   onMarkAgentUnread?: (hostId: string, terminalId: string) => Promise<void>;
-  onSetAgentReverseControl?: (
-    hostId: string,
-    terminalId: string,
-    enabled: boolean,
-    shizukuAccess?: boolean,
-  ) => Promise<void>;
   onRestartAgent?: (hostId: string, terminalId: string) => Promise<void>;
   onCopyAgent?: (
     hostId: string,
@@ -165,7 +154,6 @@ const HerdScreenContent = memo(function HerdContent({
   getClient,
   onSetAgentPinned,
   onMarkAgentUnread,
-  onSetAgentReverseControl,
   onRestartAgent,
   onCopyAgent,
   offline = false,
@@ -257,8 +245,6 @@ const HerdScreenContent = memo(function HerdContent({
   const [commandRunnerOpen, setCommandRunnerOpen] = useState(false);
   const [tabNameDraft, setTabNameDraft] = useState('');
   const [commandDraft, setCommandDraft] = useState('');
-  const [reverseControl, setReverseControl] = useState(false);
-  const [shizukuAccess, setShizukuAccess] = useState(false);
   const commandInputRef = useRef<TextInputInstance | null>(null);
   const workspaceCwdInputRef = useRef<TextInputInstance | null>(null);
   const workspaceActionInFlight = useRef(false);
@@ -390,8 +376,6 @@ const HerdScreenContent = memo(function HerdContent({
   const openCommandRunner = () => {
     setTabNameDraft('');
     setCommandDraft(agentCommand.trim());
-    setReverseControl(false);
-    setShizukuAccess(false);
     setCommandRunnerOpen(true);
   };
 
@@ -407,10 +391,6 @@ const HerdScreenContent = memo(function HerdContent({
     const launch: TabLaunchIntent = {
       type: 'command',
       command,
-      ...(reverseControl &&
-      offersReverseControl(command, supportsBrowserControl())
-        ? { reverseControl: true, ...(shizukuAccess ? { shizukuAccess: true } : {}) }
-        : {}),
     };
     const succeeded = await runWorkspaceAction(() =>
       onLaunchTab(
@@ -882,15 +862,7 @@ const HerdScreenContent = memo(function HerdContent({
                   placeholderTextColor={colors.textTertiary}
                   returnKeyType="go"
                   value={commandDraft}
-                  onChangeText={value => {
-                    setCommandDraft(value);
-                    if (
-                      !offersReverseControl(value, supportsBrowserControl())
-                    ) {
-                      setReverseControl(false);
-                      setShizukuAccess(false);
-                    }
-                  }}
+                  onChangeText={setCommandDraft}
                   onSubmitEditing={() => {
                     reportBackgroundFailure(runCommand(), 'workspace-command');
                   }}
@@ -904,35 +876,6 @@ const HerdScreenContent = memo(function HerdContent({
                   <Icon as={Play} size={18} />
                 </Button>
               </View>
-              {offersReverseControl(commandDraft, supportsBrowserControl()) && (
-                <View className="flex-row items-center justify-between py-2">
-                  <View className="flex-1 pr-3">
-                    <Text className="text-sm font-semibold">
-                      {t('herd.reverseControl')}
-                    </Text>
-                    <Text className="text-xs text-muted-foreground">
-                      Let this agent use Whip's browser and device tools,
-                      including location
-                    </Text>
-                  </View>
-                  <Switch
-                    accessibilityLabel={t('herd.reverseControl')}
-                    checked={reverseControl}
-                    disabled={workspaceBusy}
-                    onCheckedChange={enabled => {
-                      setReverseControl(enabled);
-                      setShizukuAccess(false);
-                    }}
-                  />
-                </View>
-              )}
-              {reverseControl ? (
-                <ShizukuAccessToggle
-                  checked={shizukuAccess}
-                  disabled={workspaceBusy}
-                  onCheckedChange={setShizukuAccess}
-                />
-              ) : null}
             </View>
 
             <View className="mb-1 mt-4 flex-row items-center gap-2 px-1">
@@ -969,8 +912,6 @@ const HerdScreenContent = memo(function HerdContent({
                     variant="ghost"
                     onPress={hapticPress(() => {
                       setCommandDraft(entry);
-                      setReverseControl(false);
-                      setShizukuAccess(false);
                     })}
                   >
                     <Text
@@ -1027,20 +968,6 @@ const HerdScreenContent = memo(function HerdContent({
                 setAgentMenuTarget(null);
                 setCopyNameDraft('');
                 setCopyTarget(menuItem);
-              }
-            : undefined
-        }
-        onReverseControlChange={
-          menuItem && onSetAgentReverseControl
-            ? (enabled, allowShizuku = false) => {
-                void runAgentAction(menuItem, () =>
-                  onSetAgentReverseControl(
-                    menuItem.hostId,
-                    menuItem.agent.terminal_id,
-                    enabled,
-                    allowShizuku,
-                  ),
-                );
               }
             : undefined
         }
@@ -1169,16 +1096,10 @@ const AgentRow = memo(
     const tone = agent.agent_status === 'idle'
       ? sessionTabStatusColor(agent.agent_status, item.terminalStatus, colors)
       : statusColor(agent.agent_status, colors);
-    const reverseControlLabel = readOnly
-      ? t('hosts.offline')
-      : reverseControlStateLabel(preference, t);
     const context = [
       agentLabel,
       gitLabel,
       ...(showHost ? [item.hostLabel] : []),
-      ...(preference?.reverseControl && (!preference.connected || readOnly)
-        ? [reverseControlLabel]
-        : []),
     ].filter(Boolean).join(HERD_AGENT_LABEL_SEPARATOR);
     const spaceLabel = showSpace ? item.workspaceLabel : '';
 
@@ -1317,10 +1238,7 @@ const AgentRow = memo(
                   agent: rowLabel,
                   host: item.hostLabel,
                 }) +
-                (agent.focused ? `, ${t('herd.focused')}` : '') +
-                (preference?.reverseControl
-                  ? `, ${t('herd.reverseControl')}: ${reverseControlLabel}`
-                  : '')
+                (agent.focused ? `, ${t('herd.focused')}` : '')
               }
               className="h-auto min-h-[90px] w-full justify-start gap-3 rounded-none px-3 py-[12px]"
               disabled={closing}
@@ -1374,13 +1292,6 @@ const AgentRow = memo(
                   {hasChatSession ? (
                     <Icon
                       as={BookOpen}
-                      size={14}
-                      className="text-muted-foreground"
-                    />
-                  ) : null}
-                  {preference?.reverseControl ? (
-                    <Icon
-                      as={Gamepad2}
                       size={14}
                       className="text-muted-foreground"
                     />

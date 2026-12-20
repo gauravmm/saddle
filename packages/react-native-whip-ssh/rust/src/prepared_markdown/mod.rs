@@ -1,14 +1,13 @@
-//! Revisioned native Markdown ownership. Caption ticks only read prepared maps.
+//! Revisioned native Markdown ownership.
 mod diagrams;
 mod html;
 mod images;
 mod normalize;
 mod text;
 
-use crate::speech_captions::presentation::{Phase, Snapshot, WordRange};
 use diagrams::Kind;
 use parking_lot::Mutex;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::{
     collections::{HashMap, VecDeque},
     sync::{
@@ -55,72 +54,6 @@ impl Cache {
         }
         self.bytes += bytes;
         self.entries.push_back((id, entry));
-    }
-    fn get(&mut self, id: u64) -> Option<&mut Entry> {
-        let index = self.entries.iter().position(|(key, _)| *key == id)?;
-        let entry = self.entries.remove(index)?;
-        self.entries.push_back(entry);
-        self.entries.back_mut().map(|(_, entry)| entry)
-    }
-}
-
-/// Speech policy remains in chat_speech. Only its immutable result is retained.
-pub(crate) struct PreparedSpeech {
-    units: Vec<u16>,
-    spans: Vec<std::ops::Range<usize>>,
-}
-impl PreparedSpeech {
-    pub(crate) fn new(source: &str) -> Self {
-        #[cfg(test)]
-        metrics::note(|counts| counts.speech_remaps += 1);
-        let (prose, spans) = crate::chat_speech::mapped_prose(source);
-        let mut offsets = vec![0; source.len() + 1];
-        let mut units = 0;
-        for (byte, ch) in source.char_indices() {
-            offsets[byte] = units;
-            units += ch.len_utf16();
-        }
-        offsets[source.len()] = units;
-        Self {
-            units: prose.encode_utf16().collect(),
-            spans: spans
-                .into_iter()
-                .map(|r| offsets[r.start]..offsets[r.end])
-                .collect(),
-        }
-    }
-    fn matches(&self, snapshot: &Snapshot) -> bool {
-        let expected = snapshot.text.encode_utf16().collect::<Vec<_>>();
-        self.units
-            .get(snapshot.start_utf16..snapshot.start_utf16.saturating_add(expected.len()))
-            == Some(expected.as_slice())
-    }
-    fn source_end(&self, end: usize) -> usize {
-        self.spans
-            .get(end.saturating_sub(1))
-            .filter(|_| end > 0)
-            .map_or(0, |r| r.end)
-    }
-    pub(crate) fn presentation(&self, snapshot: &Snapshot) -> String {
-        if matches!(snapshot.phase, Phase::Finished | Phase::Cancelled) {
-            return "null".into();
-        }
-        let valid = self.matches(snapshot);
-        let word = snapshot
-            .current_word_range_utf16
-            .as_ref()
-            .filter(|r| valid && r.start < r.end)
-            .and_then(|r| {
-                Some(WordRange {
-                    start: self.spans.get(r.start)?.start,
-                    end: self.source_end(r.end),
-                })
-            });
-        serde_json::json!({"phase":snapshot.phase,"spokenEnd":if valid { self.source_end(snapshot.spoken_end_utf16) } else {0},"currentWord":word}).to_string()
-    }
-    fn bytes(&self) -> usize {
-        self.units.capacity() * 2
-            + self.spans.capacity() * std::mem::size_of::<std::ops::Range<usize>>()
     }
 }
 
@@ -201,14 +134,6 @@ struct Entry {
     revision: u32,
     rewrite_revision: u32,
     parts: Vec<PreparedPart>,
-    speech: PreparedSpeech,
-    binding: Option<Binding>,
-}
-#[derive(Clone, Copy)]
-struct Binding {
-    id: u64,
-    lease: u64,
-    valid: bool,
 }
 impl Entry {
     #[cfg(test)]
@@ -264,14 +189,11 @@ impl Entry {
                 part
             })
             .collect();
-        let speech = PreparedSpeech::new(&source);
         Self {
             source,
             revision,
             rewrite_revision: 0,
             parts,
-            speech,
-            binding: None,
         }
     }
     fn view(&self) -> String {
@@ -298,7 +220,6 @@ impl Entry {
     fn bytes(&self) -> usize {
         std::mem::size_of::<Self>()
             + self.source.capacity()
-            + self.speech.bytes()
             + self.parts.capacity() * std::mem::size_of::<PreparedPart>()
             + self.parts.iter().map(PreparedPart::bytes).sum::<usize>()
     }
@@ -310,25 +231,6 @@ struct Generation {
     revision: u32,
     rewrite: u32,
     disposed: bool,
-    identity: Option<Identity>,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Identity {
-    host_id: String,
-    pane_id: String,
-    message_id: String,
-    part_id: String,
-    binding_token: String,
-}
-impl Identity {
-    fn matches(&self, snapshot: &Snapshot) -> bool {
-        self.host_id == snapshot.host_id
-            && self.pane_id == snapshot.pane_id
-            && self.message_id == snapshot.message_id
-            && self.part_id == snapshot.part_id
-            && snapshot.binding_tokens.contains(&self.binding_token)
-    }
 }
 
 #[derive(uniffi::Object)]
@@ -353,11 +255,8 @@ impl PreparedMarkdown {
         source: String,
         diagrams: bool,
         revision: u32,
-        identity: String,
+        _identity: String,
     ) -> String {
-        let Ok(identity) = serde_json::from_str::<Option<Identity>>(&identity) else {
-            return "null".into();
-        };
         let previous = {
             let mut generation = self.generation.lock();
             if generation.disposed || revision <= generation.revision {
@@ -365,7 +264,6 @@ impl PreparedMarkdown {
             }
             generation.revision = revision;
             generation.rewrite = 0;
-            generation.identity = identity;
             let previous = CACHE.lock().take(self.id);
             drop(generation);
             previous
@@ -457,104 +355,6 @@ impl PreparedMarkdown {
         view
     }
 
-    /// Full evidence is sent once per utterance/content generation, not tick.
-    pub fn bind_speech(&self, revision: u32, snapshot: String) -> bool {
-        let Ok(snapshot) = serde_json::from_str::<Snapshot>(&snapshot) else {
-            return false;
-        };
-        let generation = self.generation.lock();
-        if generation.disposed || generation.revision != revision {
-            return false;
-        }
-        let mut cache = CACHE.lock();
-        let Some(entry) = cache.get(self.id) else {
-            return false;
-        };
-        let valid = !matches!(snapshot.phase, Phase::Finished | Phase::Cancelled)
-            && generation
-                .identity
-                .as_ref()
-                .is_none_or(|identity| identity.matches(&snapshot))
-            && entry.speech.matches(&snapshot);
-        entry.binding = Some(Binding {
-            id: snapshot.id,
-            lease: snapshot.lease,
-            valid,
-        });
-        drop(cache);
-        drop(generation);
-        valid
-    }
-
-    /// Compact tick: no source, utterance, normalized text or source map in FFI.
-    pub fn project(&self, revision: u32, rewrite_revision: u32, tick: String) -> String {
-        let Ok(tick) = serde_json::from_str::<Tick>(&tick) else {
-            return "null".into();
-        };
-        if matches!(tick.phase, Phase::Finished | Phase::Cancelled) {
-            return "null".into();
-        }
-        let generation = self.generation.lock();
-        if generation.disposed
-            || generation.revision != revision
-            || generation.rewrite != rewrite_revision
-        {
-            return "null".into();
-        }
-        let mut cache = CACHE.lock();
-        let Some(entry) = cache.get(self.id) else {
-            return "null".into();
-        };
-        let Some(binding) = entry
-            .binding
-            .filter(|b| b.id == tick.id && b.lease == tick.lease)
-        else {
-            return "null".into();
-        };
-        let end = if binding.valid {
-            entry.speech.source_end(tick.spoken_end_utf16)
-        } else {
-            0
-        };
-        let word = tick
-            .current_word_range_utf16
-            .filter(|r| binding.valid && r.start < r.end)
-            .and_then(|r| {
-                Some(
-                    entry.speech.spans.get(r.start)?.start
-                        ..entry.speech.spans.get(r.end.checked_sub(1)?)?.end,
-                )
-            });
-        let parts = entry
-            .parts
-            .iter()
-            .map(|part| {
-                if part.view.kind != Kind::Markdown {
-                    return None;
-                }
-                let current_word = word
-                    .as_ref()
-                    .filter(|r| {
-                        r.start < part.view.start + part.source_len && r.end > part.view.start
-                    })
-                    .and_then(|r| {
-                        Some(WordRange {
-                            start: part.offset(r.start, false)?,
-                            end: part.offset(r.end, false)?,
-                        })
-                    })
-                    .filter(|r| r.start < r.end);
-                Some(Projection {
-                    phase: tick.phase,
-                    spoken_end: part.offset(end, true).unwrap_or(0),
-                    current_word,
-                })
-            })
-            .collect::<Vec<_>>();
-        drop(cache);
-        drop(generation);
-        serde_json::to_string(&parts).unwrap_or_else(|_| "null".into())
-    }
     pub fn dispose(&self) {
         self.generation.lock().disposed = true;
         CACHE.lock().remove(self.id);
@@ -564,23 +364,6 @@ impl Drop for PreparedMarkdown {
     fn drop(&mut self) {
         CACHE.lock().remove(self.id);
     }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Tick {
-    id: u64,
-    lease: u64,
-    phase: Phase,
-    spoken_end_utf16: usize,
-    current_word_range_utf16: Option<WordRange>,
-}
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Projection {
-    phase: Phase,
-    spoken_end: usize,
-    current_word: Option<WordRange>,
 }
 
 /// Thin adapters for non-mounted consumers (gallery discovery/file previews).

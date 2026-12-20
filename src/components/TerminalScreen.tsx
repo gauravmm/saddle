@@ -72,9 +72,7 @@ import { useHorizontalScrollBounds } from '../hooks/useHorizontalScrollBounds';
 import { useClipboardCopyFeedback } from '../hooks/useClipboardCopyFeedback';
 import { useScrollActivity } from '../hooks/useScrollActivity';
 import { useSynchronousState } from '../hooks/useSynchronousState';
-import { useComposerSpeechInput } from '../hooks/useComposerSpeechInput';
 import { browserRegistry } from '../browser/registry';
-import type { TranscriptMessage } from '../agentChat';
 import {
   contentInsetsWithSessionChrome,
   LATEST_BUTTON_CLASS_NAME,
@@ -153,10 +151,8 @@ import {
   TerminalRendererHost,
   type TerminalRendererHandle,
 } from './TerminalRendererHost';
-import { ComposerInput, ComposerVoiceButton, MessageComposer } from './MessageComposer';
+import { ComposerInput, MessageComposer } from './MessageComposer';
 import { ComposerUploadRows } from './ComposerUploadRows';
-import type { VoiceChatTarget } from '../services/voiceConversation';
-import { sameVoiceChatTarget, voiceSessionManager } from '../services/voiceSessionManager';
 import { GlassOverlayHost, GlassPortal, GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import {
   OverlayScrollbar,
@@ -175,11 +171,6 @@ import type { ChatAgent } from '../lib/agentChatSession';
 
 const TERMINAL_INPUT_CONTEXT = 'terminal-input-send';
 const DEFAULT_TERMINAL_PROTOCOL: TerminalProtocolState = { kittyKeyboardReportAll: false };
-const VOICE_CONTEXT_MESSAGES = 10;
-const VOICE_CONTEXT_CHARACTERS = 12_000;
-
-const VoiceChatScreen = lazy(() => import('./VoiceChatScreen').then(module => ({ default: module.VoiceChatScreen })));
-type VoiceChatHandle = import('./VoiceChatScreen').VoiceChatHandle;
 
 interface Props {
   onResidencyEnd?: TerminalResidencyEnd;
@@ -226,8 +217,6 @@ interface Props {
   };
   chatViewEnabled: boolean;
   composerAgent?: ChatAgent | null;
-  voiceChatTarget?: VoiceChatTarget;
-  voiceContext?: { key: string; messages: readonly TranscriptMessage[] };
   renderViewportOverlay?: (
     insets: VisualContentInsets,
     latestButtonBottom: number,
@@ -450,8 +439,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       chatControl,
       chatViewEnabled,
       composerAgent,
-      voiceChatTarget,
-      voiceContext,
       renderViewportOverlay,
       viewportOverlayBackground,
       onOpenLink,
@@ -466,14 +453,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     ref,
   ) {
     const { colors: appColors } = useTheme();
-    const [voiceChatOpen, setVoiceChatOpen] = useState<{ targetKey: string; target: VoiceChatTarget } | null>(() => {
-      const call = voiceSessionManager.active;
-      if (!call || call.ended || call.scope.kind === 'Global' || !activeTarget || !voiceChatTarget) return null;
-      const target = call.scope.target;
-      return sameVoiceChatTarget(target, voiceChatTarget)
-        ? { targetKey: activeTarget.key, target } : null;
-    });
-    const [voiceChatExpanded, setVoiceChatExpanded] = useState(true);
     const browserVisible = useSyncExternalStore(
       browserRegistry.subscribe,
       () => browserRegistry.visibleId !== null,
@@ -482,34 +461,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     // the per-pane draft, queue, keyboard preference, or expanded state.
     const visible = screenVisible && !browserVisible;
     const terminalViewVisible = visible && !chatViewEnabled;
-    const [voiceChatComposing, setVoiceChatComposing] = useState(false);
-    const voiceChatRef = useRef<VoiceChatHandle>(null);
-    const voiceChatActive = Boolean(voiceChatOpen && voiceChatOpen.targetKey === activeTarget?.key);
-    const callTarget = voiceChatActive && voiceChatTarget && !voiceChatOpen?.target.terminal && !voiceChatTarget.terminal
-      ? voiceChatTarget : voiceChatOpen?.target;
-    const voiceSubmissionTarget = useRef<string | undefined>(undefined);
-    voiceSubmissionTarget.current = voiceChatOpen?.targetKey;
-    useEffect(() => {
-      if (voiceChatOpen && !targets.some(target => target.key === voiceChatOpen.targetKey)) {
-        const call = voiceSessionManager.active;
-        if (call && call.scope.kind !== 'Global' && call.scope.target.hostId === voiceChatOpen.target.hostId &&
-            call.scope.target.tabId === voiceChatOpen.target.tabId && call.scope.target.paneId === voiceChatOpen.target.paneId) {
-          void voiceSessionManager.hangup(call);
-        }
-        setVoiceChatOpen(null);
-      }
-    }, [targets, voiceChatOpen]);
-    useEffect(() => {
-      if (voiceChatActive && voiceChatTarget && !voiceChatTarget.terminal && !voiceChatOpen?.target.terminal) {
-        setVoiceChatOpen(current => current && current.target !== voiceChatTarget
-          ? { ...current, target: voiceChatTarget } : current);
-      }
-    }, [voiceChatActive, voiceChatTarget, voiceChatOpen?.target.terminal]);
-    const openVoiceChat = () => {
-      if (!activeTarget || !voiceChatTarget) return;
-      Keyboard.dismiss(); setVoiceChatComposing(false); setVoiceChatExpanded(true);
-      setVoiceChatOpen({ targetKey: activeTarget.key, target: voiceChatTarget });
-    };
     const appGlassEnabled = useAppGlassEnabled();
     useClipboardCopyFeedback(visible);
     const { t } = useTranslation();
@@ -565,10 +516,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       () => composerStore.snapshot(activeTarget?.key || ''),
     );
     const { composeOpen, composeExpanded } = composer;
-    const voiceComposerVisible = voiceChatActive && !voiceChatComposing && !composeExpanded
-      && !composer.text && !composer.attachments.length && !composer.queue.length && !composer.imagePastes.size;
-    const normalComposerVisible = composeOpen && !voiceComposerVisible;
-    const anyComposerVisible = normalComposerVisible || voiceComposerVisible;
+    const normalComposerVisible = composeOpen;
+    const anyComposerVisible = normalComposerVisible;
     const composeOpenRef = useRef(composeOpen);
     // Each visit gets its own identity, including A -> B -> A and hide/show.
     const composerContextRef = useRef({ targetKey: activeTarget?.key, visible, restoration: composer.restoration, chatViewEnabled });
@@ -702,8 +651,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const terminalLatestButtonStyle = useAnimatedStyle(() => ({
       bottom: animatedOverlayBottom.value + TERMINAL_FLOATING_ACTION_GAP,
     }));
-    const voiceChatDockStyle = useAnimatedStyle(() => ({ bottom: voiceComposerVisible
-      ? animatedComposerBottom.value : animatedOverlayBottom.value }));
     const expandedComposerStyle = useAnimatedStyle(() => ({
       paddingTop: topSafeAreaInset,
       paddingBottom: Math.max(bottomSafeAreaInset, animatedHeight.value),
@@ -1107,9 +1054,9 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       if (ready) renderer.current?.setKeyboardEnabled(directKeyboardEnabled);
     }, [activeTarget?.key, directKeyboardEnabled, ready]);
 
-    // Hold the IME only while a shell owns input. Let search, voice, and
+    // Hold the IME only while a shell owns input. Let search and
     // modal editors take focus, and never write the temporary phone override.
-    const pinInput = keyboardPinned && ready && !searchOpen && !historyOpen && !voiceChatActive && !composeExpanded;
+    const pinInput = keyboardPinned && ready && !searchOpen && !historyOpen && !composeExpanded;
     useEffect(() => {
       if (!pinInput || keyboardVisible) return;
       const timer = setTimeout(() => {
@@ -1188,22 +1135,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       if (chatViewEnabled && chatSelectionTargetKey) addToComposer(text, chatSelectionTargetKey);
     }, [chatSelectionTargetKey, addToComposer, chatViewEnabled]);
 
-    const speechInput = useComposerSpeechInput({
-      owner: JSON.stringify([activeTarget?.key, voiceContext?.key, chatViewEnabled]),
-      enabled: visible && composeOpen && Boolean(activeTarget),
-      readDraft: () => composerStore.snapshot(activeTarget?.key || '').text,
-      context: async () => voiceContext
-        ? voiceContext.messages.slice(-VOICE_CONTEXT_MESSAGES).flatMap(message => message.parts.flatMap(part =>
-          part.type === 'text' ? [part.text.slice(-VOICE_CONTEXT_CHARACTERS)] : []))
-        : [await renderer.current?.readContext?.() || ''],
-      onText: text => {
-        if (activeTarget) replaceComposeText(activeTarget.key, text);
-      },
-      onError: reason => setError(t(`terminal.voice.error.${reason}`)),
-    });
-    const voiceLabel = t(speechInput.phase === 'idle' ? 'terminal.voice.start'
-      : speechInput.phase === 'listening' ? 'terminal.voice.stop' : `terminal.voice.${speechInput.phase}`);
-
     useEffect(() => {
       if (
         !pasteRequest ||
@@ -1263,20 +1194,9 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
 
     useEffect(() => composerStore.attachSubmissions(async (permit, key, parts, firstAttempt) => {
       const target = targetsRef.current.find(item => item.key === key);
-      const voice = voiceSubmissionTarget.current === key;
-      if (voice) recordDiagnostic('info', 'VoiceChat', 'prompt-dispatch-start', { appState: AppState.currentState });
-      if (target && target.session.kind !== 'ssh' && voice &&
-          (AppState.currentState !== 'active' || activeTargetRef.current?.key !== key)) {
-        // A paused terminal cannot acknowledge its IME barrier or attach a
-        // viewport. The native queue still owns ordering and destination fencing.
-        permit.checkActive();
-        await permit.dispatch(parts.map(prepareTerminalPaste));
-      } else {
-        const terminalRenderer = renderer.current;
-        if (!target || !terminalRenderer) throw new Error('Terminal renderer is unavailable');
-        await terminalRenderer.submitPastes(target, parts, firstAttempt, permit);
-      }
-      if (voice) recordDiagnostic('info', 'VoiceChat', 'prompt-dispatch-complete', { appState: AppState.currentState });
+      const terminalRenderer = renderer.current;
+      if (!target || !terminalRenderer) throw new Error('Terminal renderer is unavailable');
+      await terminalRenderer.submitPastes(target, parts, firstAttempt, permit);
     }, entry => onHistoryEntryRef.current(entry)), [composerStore]);
 
     useEffect(() => { composerStore.updateSubmissionTargets(targets); }, [composerStore, targets]);
@@ -1393,11 +1313,9 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       const targetKey = composerContext.targetKey;
       if (!targetKey || !isComposerCurrent()) return;
       const transition = ++composeTransitionRef.current;
-      speechInput.cancel();
       await closeComposerKeyboard();
       if (!isComposerCurrent() || transition !== composeTransitionRef.current) return;
       composerStore.setToggles(targetKey, false);
-      setVoiceChatComposing(false);
       restoreKeyboardAfterCompose();
       afterClose?.();
     };
@@ -1405,7 +1323,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const openCompose = () => {
       const targetKey = composerContext.targetKey;
       if (!targetKey || !isComposerCurrent()) return;
-      setVoiceChatComposing(true);
       composeTransitionRef.current += 1;
       setSearchOpen(false);
       setHistoryOpen(false);
@@ -1462,7 +1379,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       );
 
     const submitCompose = (): boolean => {
-      if (speechInput.busy) return false;
       const target = activeTargetRef.current;
       if (!target || composerStore.snapshot(target.key).imagePastes.size) return false;
       onInteraction?.(target);
@@ -1471,8 +1387,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         reportBackgroundFailure(sendInput(ENTER_INPUT), TERMINAL_INPUT_CONTEXT);
         return false;
       }
-      if (voiceChatActive) voiceChatRef.current?.submitted(submitted.text);
-      // Clear the text prop retained by Fabric after dictation/paste as well as
+      // Clear the text prop retained by Fabric after paste as well as
       // the native value; clear() alone lets a later layout restore that prop.
       replaceComposeText(target.key, '');
       composeInputRef.current?.clear();
@@ -1960,7 +1875,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         if (composerContextRef.current === composerContext &&
             composerStore.snapshot(activeTarget?.key || '').composeExpanded === composeExpanded) {
           requestKeyboardFocus(false);
-          setVoiceChatComposing(false);
         }
       },
       onSelectionChange: ({ nativeEvent: { selection } }) => {
@@ -1976,11 +1890,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     ) : null;
     const composerAccessories = (
       <>
-        {speechInput.busy && (
-          <Text accessibilityLiveRegion="polite" className="px-4 pt-2 text-xs text-terminal-muted" numberOfLines={2}>
-            {speechInput.interimText || t(`terminal.voice.${speechInput.phase}`)}
-          </Text>
-        )}
         {uploadRows}
         <ComposerQueueAndAttachments
           messages={composer.queue}
@@ -2312,15 +2221,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             </View>
           </View>
         )}
-        {voiceChatOpen && callTarget && (
-          <Suspense fallback={null}>
-            <VoiceChatScreen key={voiceChatOpen.targetKey} ref={voiceChatRef} target={callTarget} send={text => enqueueComposeMessage(text, [], voiceChatOpen.targetKey)}
-              visible={visible && voiceChatActive && (voiceChatExpanded || !composeExpanded)} expanded={voiceChatExpanded} dockStyle={voiceChatDockStyle}
-              compactComposer={voiceComposerVisible} onComposerHeightChange={setComposerHeight}
-              onCompose={openCompose} onAttach={() => onRequestAttachment?.()}
-              onMinimize={() => { setVoiceChatComposing(false); setVoiceChatExpanded(false); }} onExpand={openVoiceChat} onClose={() => setVoiceChatOpen(null)} />
-          </Suspense>
-        )}
         {visible && normalComposerVisible && !composeExpanded && (
           <GlassPortal name={`terminal-composer-${terminalId}`}>
             <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -2340,22 +2240,16 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                   {...composerInputProps}
                   glass={appGlassEnabled}
                   inputRef={composeInputRef}
-                  voiceChatLabel={voiceChatTarget && !composer.attachments.length ? t('terminal.voice.chat') : undefined}
-                  onVoiceChat={openVoiceChat}
                   inputClassName={appGlassEnabled ? 'text-foreground' : 'text-terminal-text'}
                   surfaceClassName={appGlassEnabled ? undefined : 'border-terminal-divider bg-terminal-surface'}
                   actions={{
                     actionColor: colors.text,
                     attachLabel: t('terminal.attach'),
-                    voiceLabel,
-                    voicePhase: speechInput.phase,
-                    voiceDisabled: speechInput.disabled,
                     expandLabel: t('terminal.expandComposer'),
                     onAttach: () => onRequestAttachment?.(),
-                    onVoiceInput: speechInput.toggle,
                     onExpand: expandCompose,
                     onSend: submitCompose,
-                    sendDisabled: imagePastePending || speechInput.busy,
+                    sendDisabled: imagePastePending,
                     sendColor: appColors.onPrimary,
                     sendLabel: t('terminal.sendBufferedInput'),
                   }}
@@ -2453,7 +2347,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                   <Button
                     accessibilityLabel={t('terminal.sendBufferedInput')}
                     className="h-10 flex-row gap-2 rounded-full bg-white px-4"
-                    disabled={imagePastePending || speechInput.busy}
+                    disabled={imagePastePending}
                     onPress={hapticSend(submitCompose)}
                   >
                     <Send size={16} color={colors.ink} />
@@ -2480,15 +2374,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                   >
                     <Paperclip size={19} color={colors.text} />
                   </Button>
-                  <ComposerVoiceButton
-                    accessibilityLabel={voiceLabel}
-                    className="size-10 rounded-full px-0"
-                    variant="ghost"
-                    disabled={speechInput.disabled}
-                    onPress={speechInput.toggle}
-                    phase={speechInput.phase}
-                    iconColor={speechInput.phase === 'listening' ? appColors.primary : colors.text}
-                  />
                   <Text className="ml-auto px-2 font-mono text-[9px] text-terminal-muted">
                     {t('terminal.composeCharacterCount', {
                       count: composer.text.length.toLocaleString(),

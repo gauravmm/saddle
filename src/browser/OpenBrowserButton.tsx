@@ -22,9 +22,9 @@ export function OpenBrowserButton({
   const { colors } = useTheme();
   const { t } = useTranslation();
   const entry = browserRegistry.forPane(runtimeId, paneId);
-  const hadBrowserControl = useRef(false);
-  if (!disabled) hadBrowserControl.current = !!entry?.reverseControl;
-  if (!entry?.reverseControl && !(disabled && hadBrowserControl.current)) return null;
+  const hadBrowser = useRef(false);
+  if (!disabled) hadBrowser.current = !!entry;
+  if (!entry && !(disabled && hadBrowser.current)) return null;
   return (
     <Button
       accessibilityLabel={t('terminal.openBrowser')}
@@ -37,7 +37,7 @@ export function OpenBrowserButton({
       )}
       style={{ height: SESSION_TAB_BAR_HEIGHT }}
       onPress={hapticPress(() =>
-        entry?.reverseControl && !disabled && browserRegistry.open(entry.identity.sessionId),
+        entry && !disabled && browserRegistry.open(entry.identity.sessionId),
       )}
     >
       <View className="size-9 items-center justify-center rounded-full bg-primary/10">

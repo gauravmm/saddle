@@ -75,12 +75,11 @@ test('UI runtime receives host metadata while credentials go only to the connect
   const { adapter, options, runtime } = setup();
   const connection = value();
   connection.credential.passphrase = 'key-passphrase';
-  connection.credential.tailcatPrivateKey = 'tailcat-private-key';
   await adapter.connectRuntime(lease(), connection, []);
 
   const metadata = options.createRuntime.mock.calls[0];
   expect(metadata[1]).toMatchObject({ id: host.id, host: host.host });
-  for (const key of ['secret', 'passphrase', 'tailcatPrivateKey']) {
+  for (const key of ['secret', 'passphrase']) {
     expect(metadata[1]).not.toHaveProperty(key);
   }
   expect(runtime.client.connect).toHaveBeenCalledWith(

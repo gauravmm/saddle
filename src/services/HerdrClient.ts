@@ -26,7 +26,6 @@ import { agentTranscriptService } from './NativeTranscriptService';
 import { reportBackgroundFailure } from './backgroundOperations';
 import { herdrSnapshotCache } from './herdrSnapshotCache';
 import { settledPromise } from '../lib/promises';
-import { ensureTailcatIdentity } from './hostProfiles';
 
 const HOST_KEY_CHALLENGE_CODES = new Set([
   'HOST_KEY_UNKNOWN',
@@ -66,10 +65,6 @@ export class HerdrClient {
     const attachmentEpoch = ++this.attachmentEpoch;
     await this.disconnecting;
     if (attachmentEpoch !== this.attachmentEpoch || !isCurrent()) return;
-    if (profile.tailcatEnabled) profile = await ensureTailcatIdentity(profile);
-    if (attachmentEpoch !== this.attachmentEpoch || !isCurrent()) return;
-    if (jumpProfiles.some(value => value.tailcatEnabled)) jumpProfiles = await Promise.all(jumpProfiles.map(ensureTailcatIdentity));
-    if (attachmentEpoch !== this.attachmentEpoch || !isCurrent()) return;
     const port = Number(profile.port);
     validateSshPort(port);
     jumpProfiles.forEach(jumpProfile => validateSshPort(Number(jumpProfile.port)));
@@ -82,9 +77,6 @@ export class HerdrClient {
       secret: value.authMode === 'key' ? normalizePrivateKey(value.secret) : value.secret,
       passphrase: value.passphrase || undefined,
       forwardAgent: value.forwardAgent,
-      tailcatAddress: value.tailcatEnabled ? value.tailcatAddress?.trim() ?? '' : undefined,
-      tailcatPrivateKey: value.tailcatEnabled ? value.tailcatPrivateKey : undefined,
-      tailcatSshServer: Boolean(value.tailcatEnabled && value.tailcatSshServer),
     } as const);
     const herdrEnabled = profile.herdrEnabled !== false;
     const cachedSocketPath = !herdrEnabled || profile.herdrSocketPath?.trim()

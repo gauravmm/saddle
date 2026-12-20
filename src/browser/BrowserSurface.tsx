@@ -45,7 +45,6 @@ import QrCode from 'lucide-react-native/icons/qr-code';
 import SettingsIcon from 'lucide-react-native/icons/settings';
 import SlidersHorizontal from 'lucide-react-native/icons/sliders-horizontal';
 import X from 'lucide-react-native/icons/x';
-import { subscribeReverseControlEvents } from 'react-native-whip-ssh';
 import {
   browserRegistry,
   type BrowserEntry,
@@ -508,25 +507,6 @@ export function BrowserSurface({
   }, [scannerVisible]);
   useEffect(() => {
     if (!supportsBrowserControl()) return;
-    return subscribeReverseControlEvents((event, runtime) => {
-      // Transport never logs page arguments or action results.
-      void browserRegistry.event(event, runtime).catch(() => {
-        runtime.reverseControlReply(
-          event.session.sessionId,
-          event.requestId,
-          JSON.stringify({
-            ok: false,
-            error: {
-              code: 'browser_unavailable',
-              message: 'Browser session unavailable',
-            },
-          }),
-        );
-      });
-    });
-  }, []);
-  useEffect(() => {
-    if (!supportsBrowserControl()) return;
     let cancelled = false;
     reportBackgroundFailure(
       browserRegistry.loadArchive().then(() => {
@@ -539,7 +519,6 @@ export function BrowserSurface({
               browserRegistry.closeHost(owned.identity.runtimeId),
             );
         }
-        for (const runtime of runtimes) browserRegistry.reconcile(runtime);
       }),
       'browser-runtime-restore',
     );

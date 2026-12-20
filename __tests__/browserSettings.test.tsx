@@ -145,8 +145,6 @@ afterEach(async () => {
 function registerHosts(runtimeAId = 'runtime-a') {
   const runtime = (runtimeId: string, port: number): BrowserRuntime => ({
     runtimeId,
-    reverseControlSessions: () => [],
-    reverseControlReply: jest.fn(),
     startBrowserProxy: jest.fn(async () => port),
     stopBrowserProxy: jest.fn(async () => undefined),
     startWebPreview: jest.fn(),

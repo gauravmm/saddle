@@ -30,16 +30,11 @@ fn endpoint_identity(config: &super::HostRuntimeConfig) -> String {
     use sha2::{Digest, Sha256};
     let mut digest = Sha256::new();
     for ssh in config.jump_hosts.iter().chain(std::iter::once(&config.ssh)) {
-        for value in [
-            ssh.host.trim(),
-            ssh.username.trim(),
-            ssh.tailcat_address.as_deref().unwrap_or_default(),
-        ] {
+        for value in [ssh.host.trim(), ssh.username.trim()] {
             digest.update(value.len().to_le_bytes());
             digest.update(value.as_bytes());
         }
         digest.update(ssh.port.to_le_bytes());
-        digest.update([u8::from(ssh.tailcat_ssh_server)]);
     }
     crate::lower_hex(&digest.finalize())
 }

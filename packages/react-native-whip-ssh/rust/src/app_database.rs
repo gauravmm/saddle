@@ -13,8 +13,6 @@ mod known_hosts;
 pub use downloads::download_manager_command;
 pub(crate) use known_hosts::detach as detach_known_host_repository;
 pub use known_hosts::*;
-mod voice_usage;
-pub use voice_usage::*;
 
 const SCHEMA_VERSION: i64 = 1;
 const LEGACY_IMPORT: &str = "async-storage-v1";
@@ -311,13 +309,10 @@ fn legacy_app_key(key: &str) -> bool {
         "whip.remote-git-tree.v1",
         "whip.git-review-context.v1",
         "whip.latency-diagnostics.v1",
-        "whip.usage.expanded.v1",
         "whip.notifications.expanded.v1",
-        "whip.voice.expanded.v1",
         "whip.security.expanded.v1",
         "whip.appearance.expanded.v1",
         "whip.herd.expanded.v1",
-        "whip.reverse-control.expanded.v1",
         "whip.terminal.expanded.v1",
         "whip.developer.expanded.v1",
         "whip.sftp-downloads.v1",
@@ -341,12 +336,7 @@ fn validate_entry(entry: &AppStorageEntry, importing: bool) -> Result<(), AppSto
         || (!importing
             && matches!(
                 entry.key.as_str(),
-                voice_usage::KEY
-                    | downloads::KEY
-                    | crate::voice_history::LEGACY_LIVE_KEY
-                    | crate::voice_history::KEY
-                    | "whip.sftp-downloads.v1"
-                    | "whip.downloads.expanded.v1"
+                downloads::KEY | "whip.sftp-downloads.v1" | "whip.downloads.expanded.v1"
             ));
     if !allowed || importing && entry.value.is_none() {
         return Err(AppStorageError::InvalidEntry(entry.key.clone()));
@@ -376,12 +366,7 @@ fn contains_secret(value: &serde_json::Value) -> bool {
         serde_json::Value::Object(fields) => fields.iter().any(|(name, value)| {
             matches!(
                 name.as_str(),
-                "secret"
-                    | "passphrase"
-                    | "password"
-                    | "privateKey"
-                    | "tailcatPrivateKey"
-                    | "tailcatAddress"
+                "secret" | "passphrase" | "password" | "privateKey"
             ) && value.as_str().is_some_and(|text| !text.is_empty())
                 || contains_secret(value)
         }),

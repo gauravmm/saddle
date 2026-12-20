@@ -37,7 +37,6 @@ import { useAppGlassEnabled } from '../src/components/GlassSurface';
 import type { TerminalSubmissionPermitLike } from 'react-native-whip-ssh/src/terminalSubmissions';
 import { TerminalResidencyEndReason } from '../src/lib/terminalResidency';
 import { browserRegistry } from '../src/browser/registry';
-import { composerSpeechInput } from '../src/services/composerSpeechInput';
 
 jest.mock('../src/services/composerImagePaste', () => ({ uploadPastedComposerImage: jest.fn() }));
 jest.mock('../src/services/attachmentPaste', () => ({ discardClipboardAttachment: jest.fn() }));
@@ -337,44 +336,6 @@ test('chat speech controls are absent from the terminal control bar', () => {
   for (const action of ['start', 'stop']) {
     expect(renderer.root.findAllByProps({ accessibilityLabel: `terminal.readAloud.${action}` })).toHaveLength(0);
   }
-});
-
-test.each([false, true])('voice chat is available before the first transcript in either view (chat=%s)', async chatViewEnabled => {
-  mount({ chatViewEnabled });
-  await press('compose');
-  expect(ui('MessageComposer').props.voiceChatLabel).toBeUndefined();
-  const voiceChatTarget = { agent: 'codex' as const, hostId: 'host', paneId: 'pane', tabId: 'tab', label: 'Codex' };
-  act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled={chatViewEnabled} voiceChatTarget={voiceChatTarget} />));
-  expect(ui('MessageComposer').props.voiceChatLabel).toBe('terminal.voice.chat');
-  act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled={chatViewEnabled}
-    voiceChatTarget={{ ...voiceChatTarget, bindingToken: 'live-chat' }} />));
-  expect(ui('MessageComposer').props.voiceChatLabel).toBe('terminal.voice.chat');
-
-  act(() => props.composerStore.addAttachment(target.key, {
-    id: 1, remotePath: '/remote/image.png', previewUri: null, dispose: () => {},
-  }));
-  expect(ui('MessageComposer').props.voiceChatLabel).toBeUndefined();
-});
-
-test('the voice composer opens the text editor and preserves a draft when it loses focus', async () => {
-  const voiceChatTarget = { agent: 'codex' as const, hostId: 'host', paneId: 'pane', tabId: 'tab', label: 'Codex' };
-  mount({ chatViewEnabled: true, voiceChatTarget });
-  await press('compose');
-  act(() => { ui('MessageComposer').props.onVoiceChat(); });
-  act(() => { ui('VoiceChatScreen').props.onMinimize(); });
-  expect(ui('VoiceChatScreen').props.compactComposer).toBe(true);
-  expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
-
-  act(() => { ui('VoiceChatScreen').props.onCompose(); });
-  expect(ui('VoiceChatScreen').props.compactComposer).toBe(false);
-  act(() => { ui('MessageComposer').props.onChangeText('Keep my draft'); });
-  act(() => { ui('MessageComposer').props.onBlur(); });
-  expect(ui('MessageComposer').props.initialValue).toBe('Keep my draft');
-  expect(ui('VoiceChatScreen').props.compactComposer).toBe(false);
-
-  act(() => { ui('MessageComposer').props.onChangeText(''); });
-  expect(ui('VoiceChatScreen').props.compactComposer).toBe(true);
-  expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
 });
 
 test('switching to chat hides other terminal keys and retains Escape, Paste, History, and Scan links', () => {
@@ -678,107 +639,6 @@ test.each([false, true])('composer reports message acceptance in terminal and ch
   expect(props.composerStore.snapshot(target.key).text).toBe('');
 });
 
-test('background voice prompts finish sending while the terminal renderer is paused', async () => {
-  const voiceChatTarget = { agent: 'opencode' as const, hostId: 'host-1', paneId: 'pane-1', tabId: 'tab', label: 'OpenCode' };
-  mount({ voiceChatTarget });
-  await press('compose');
-  await act(async () => { ui('MessageComposer').props.onVoiceChat(); });
-  terminalHandle.submitPastes.mockImplementation(() => new Promise<void>(() => {}));
-  try {
-    changeAppState('background');
-    const releasedTarget = { ...target, session: { ...target.session, status: 'disconnected' as const } };
-    act(() => renderer.update(<TerminalScreen {...props} activeTarget={releasedTarget} targets={[releasedTarget]} voiceChatTarget={voiceChatTarget} />));
-    await act(async () => {
-      const voice = ui('VoiceChatScreen');
-      expect(voice.props.send('First voice prompt')).toBe(true);
-      expect(voice.props.send('Second voice prompt')).toBe(true);
-    });
-    expect(props.composerStore.snapshot(target.key).queue).toHaveLength(0);
-    expect(jest.mocked(props.onHistoryEntry).mock.calls.map(([entry]) => entry)).toEqual(['First voice prompt', 'Second voice prompt']);
-  } finally {
-    terminalHandle.submitPastes.mockImplementation(submitPastes);
-  }
-});
-
-test('switching tabs preserves the call, sends to its original agent, and restores its orb', async () => {
-  const voiceChatTarget = { agent: 'opencode' as const, bindingToken: 'original-chat', hostId: 'host-1', paneId: 'pane-1', tabId: 'tab', label: 'OpenCode' };
-  const other = { ...target, key: 'target-2', session: { ...target.session, terminalId: 'terminal-2', paneId: 'pane-2' } };
-  const otherVoiceTarget = { ...voiceChatTarget, bindingToken: 'other-chat', paneId: 'pane-2', tabId: 'other-tab' };
-  const targets = [target, other];
-  mount({ targets, voiceChatTarget });
-  await press('compose');
-  await act(async () => { ui('MessageComposer').props.onVoiceChat(); });
-  const call = ui('VoiceChatScreen');
-  act(() => { call.props.onMinimize(); });
-
-  act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={other} voiceChatTarget={otherVoiceTarget} />));
-  expect(ui('VoiceChatScreen')).toBe(call);
-  expect(call.props.target).toEqual(voiceChatTarget);
-  expect(call.props.visible).toBe(false);
-  const submissions = terminalHandle.submitPastes.mock.calls.length;
-  await act(async () => { expect(call.props.send('Continue the original conversation')).toBe(true); });
-  expect(terminalHandle.submitPastes).toHaveBeenCalledTimes(submissions);
-  expect(props.composerStore.snapshot(target.key).queue).toHaveLength(0);
-  expect(props.composerStore.snapshot(other.key).queue).toHaveLength(0);
-  expect(props.onHistoryEntry).toHaveBeenCalledWith('Continue the original conversation');
-
-  act(() => renderer.update(<TerminalScreen {...props} targets={targets} voiceChatTarget={voiceChatTarget} />));
-  expect(ui('VoiceChatScreen')).toBe(call);
-  expect(call.props.visible).toBe(true);
-  expect(call.props.expanded).toBe(false);
-  act(() => { call.props.onExpand(); });
-  expect(call.props.expanded).toBe(true);
-  act(() => { call.props.onClose(); });
-  expect(renderer.root.findAll(node => String(node.type) === 'VoiceChatScreen')).toHaveLength(0);
-});
-
-test('the voice transcript survives renderer eviction while closing its tab still ends the call', async () => {
-  const voiceChatTarget = { agent: 'codex' as const, hostId: 'host-1', paneId: 'pane-1', tabId: 'tab', label: 'Codex' };
-  const other = { ...target, key: 'target-2', session: { ...target.session, terminalId: 'terminal-2', paneId: 'pane-2' } };
-  const onResidencyEnd = jest.fn();
-  mount({ targets: [target, other], voiceChatTarget, onResidencyEnd });
-  await press('compose');
-  await act(async () => { ui('MessageComposer').props.onVoiceChat(); });
-  act(() => renderer.update(<TerminalScreen {...props} targets={[target, other]} activeTarget={other} onResidencyEnd={onResidencyEnd} />));
-  act(() => { ui('TerminalRendererHost').props.onResidencyEnd(target, TerminalResidencyEndReason.Evicted); });
-  expect(onResidencyEnd).toHaveBeenCalledWith(target, TerminalResidencyEndReason.Evicted);
-  expect(renderer.root.findAll(node => String(node.type) === 'VoiceChatScreen')).toHaveLength(1);
-  act(() => { ui('TerminalRendererHost').props.onResidencyEnd(other, TerminalResidencyEndReason.Evicted); });
-  expect(onResidencyEnd).toHaveBeenCalledWith(other, TerminalResidencyEndReason.Evicted);
-
-  const send = ui('VoiceChatScreen').props.send;
-  act(() => {
-    ui('TerminalRendererHost').props.onResidencyEnd(target, TerminalResidencyEndReason.Closed);
-    renderer.update(<TerminalScreen {...props} targets={[other]} activeTarget={other} onResidencyEnd={onResidencyEnd} />);
-  });
-  expect(onResidencyEnd).toHaveBeenCalledWith(target, TerminalResidencyEndReason.Closed);
-  expect(renderer.root.findAll(node => String(node.type) === 'VoiceChatScreen')).toHaveLength(0);
-  expect(send('Late recognition')).toBe(false);
-});
-
-test('starting voice chat in another tab replaces the previous call and its destination', async () => {
-  const voiceChatTarget = { agent: 'codex' as const, bindingToken: 'first-chat', hostId: 'host-1', paneId: 'pane-1', tabId: 'tab', label: 'Codex' };
-  const other = { ...target, key: 'target-2', session: { ...target.session, terminalId: 'terminal-2', paneId: 'pane-2' } };
-  const otherVoiceTarget = { ...voiceChatTarget, bindingToken: 'second-chat', paneId: 'pane-2', tabId: 'other-tab' };
-  const targets = [target, other];
-  mount({ targets, voiceChatTarget });
-  await press('compose');
-  await act(async () => { ui('MessageComposer').props.onVoiceChat(); });
-  act(() => { ui('VoiceChatScreen').props.onMinimize(); });
-  act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={other} voiceChatTarget={otherVoiceTarget} />));
-  await press('compose');
-  await act(async () => { ui('MessageComposer').props.onVoiceChat(); });
-  expect(renderer.root.findAll(node => String(node.type) === 'VoiceChatScreen')).toHaveLength(1);
-  expect(ui('VoiceChatScreen').props.target).toEqual(otherVoiceTarget);
-  expect(ui('VoiceChatScreen').props.visible).toBe(true);
-  expect(ui('VoiceChatScreen').props.expanded).toBe(true);
-  await act(async () => { expect(ui('VoiceChatScreen').props.send('Talk to the second agent')).toBe(true); });
-  expect(terminalHandle.submitPastes).toHaveBeenLastCalledWith(other, ['Talk to the second agent'], true, expect.anything());
-  act(() => renderer.update(<TerminalScreen {...props} targets={targets} voiceChatTarget={voiceChatTarget} />));
-  expect(ui('VoiceChatScreen').props.target).toEqual(otherVoiceTarget);
-  expect(ui('VoiceChatScreen').props.visible).toBe(false);
-});
-
 test('batched native edits submit the latest text and keep the next draft', async () => {
   mount();
   await press('compose');
@@ -981,33 +841,6 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
     expect(ui('MessageComposer').props.initialValue).toBe('second pane');
     expect(ui('MessageComposer').props.autoFocus).toBe(false);
   });
-
-  test('agent links and reopening an agent browser suspend the voice composer and its modal', async () => {
-    const voiceChatTarget = { agent: 'codex' as const, hostId: 'host', paneId: 'pane', tabId: 'tab', label: 'Codex' };
-    mount({ chatViewEnabled: true, voiceChatTarget });
-    await press('compose');
-    act(() => { ui('MessageComposer').props.onVoiceChat(); });
-    expect(ui('VoiceChatScreen').props.visible).toBe(true);
-    expect(ui('VoiceChatScreen').props.expanded).toBe(true);
-
-    const identity = { runtimeId: 'host', sessionId: 'agent-browser', paneId: 'pane', terminalId: 'terminal-1' };
-    const entry = browserRegistry.ensure(identity, {
-      startWebPreview: jest.fn(), stopPreview: jest.fn(),
-    });
-    // Reuse a page as the agent-link picker does, without needing a native WebView.
-    const tab = entry.controller.tab();
-    entry.controller.navigation(tab.id, { url: 'https://example.test/', title: 'Example', canGoBack: false, canGoForward: false });
-    await act(async () => { await browserRegistry.openLink(identity.sessionId, tab.url); });
-    expect(ui('VoiceChatScreen').props.visible).toBe(false);
-    act(() => browserRegistry.hide());
-    expect(ui('VoiceChatScreen').props.visible).toBe(true);
-
-    act(() => browserRegistry.open(identity.sessionId));
-    expect(ui('VoiceChatScreen').props.visible).toBe(false);
-    act(() => browserRegistry.hide());
-    expect(ui('VoiceChatScreen').props.visible).toBe(true);
-    expect(ui('VoiceChatScreen').props.expanded).toBe(true);
-  });
 });
 
 describe('per-pane composer toggles', () => {
@@ -1152,50 +985,6 @@ test('unqueue restores text and attachments into the current draft', async () =>
   await press('removeAttachment');
   expect(props.composerStore.snapshot(target.key).attachments).toEqual([]);
   expect(dispose).toHaveBeenCalledTimes(1);
-});
-
-test.each([
-  { chatViewEnabled: false, expanded: false },
-  { chatViewEnabled: true, expanded: false },
-  { chatViewEnabled: false, expanded: true },
-  { chatViewEnabled: true, expanded: true },
-])('sending dictated text clears the native draft (chat=$chatViewEnabled, expanded=$expanded)', async ({ chatViewEnabled, expanded }) => {
-  const dictatedText = 'Please fix the composer';
-  // Fabric retains setNativeProps separately from the visible text cleared by
-  // TextInput.clear(). Layout updates can reapply those retained text props.
-  const nativeProps = { text: '' };
-  const start = jest.spyOn(composerSpeechInput, 'start').mockImplementation(async request => {
-    request.append(dictatedText);
-  });
-  mockComposerHandle.setNativeProps.mockImplementation((next: { text: string }) => {
-    Object.assign(nativeProps, next);
-  });
-  try {
-    mount({ chatViewEnabled });
-    await press('compose');
-    if (expanded) act(() => { ui('MessageComposer').props.actions.onExpand(); });
-    const composer = () => ui(expanded ? 'ComposerInput' : 'MessageComposer');
-    await act(async () => {
-      if (expanded) ui('ComposerVoiceButton').props.onPress();
-      else composer().props.actions.onVoiceInput();
-    });
-    expect(nativeProps.text).toBe(dictatedText);
-    expect(props.composerStore.snapshot(target.key).text).toBe(dictatedText);
-
-    if (expanded) await press('sendBufferedInput');
-    else await act(async () => { expect(composer().props.actions.onSend()).toBe(true); });
-
-    expect(props.onHistoryEntry).toHaveBeenCalledWith(dictatedText);
-    expect(props.composerStore.snapshot(target.key).text).toBe('');
-    expect(nativeProps.text).toBe('');
-    expect(composer().props.initialValue).toBe('');
-
-    act(() => { composer().props.onChangeText('Next draft'); });
-    expect(props.composerStore.snapshot(target.key).text).toBe('Next draft');
-  } finally {
-    start.mockRestore();
-    mockComposerHandle.setNativeProps.mockReset();
-  }
 });
 
 function pendingImageUpload() {

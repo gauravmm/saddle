@@ -6,13 +6,12 @@ import {
   type CredentialCommand,
   type CredentialPlatform,
   type CredentialProfileView,
-  type HostActionPermitLike,
 } from '../packages/react-native-whip-ssh/src/generated/whip_ssh';
 
 export * from '../packages/react-native-whip-ssh/src/generated/whip_ssh';
 
 /** Adapter fixture only. Native fault/race tests own transaction semantics. */
-export const credentialRequest = jest.fn((command: CredentialCommand, _guard: HostActionPermitLike | undefined, coordinator: CredentialCoordinator): Promise<CredentialResult> => {
+export const credentialRequest = jest.fn((command: CredentialCommand, coordinator: CredentialCoordinator): Promise<CredentialResult> => {
   if (command.tag === CredentialCommand_Tags.LoadHosts) {
       const hosts = command.inner.hosts ? (JSON.parse(command.inner.hosts) as CredentialProfileView['hosts']).map(host => ({
         ...host,
@@ -36,8 +35,8 @@ export class CredentialCoordinator {
     if (value.revision >= this.value.revision) this.value = value;
     this.platform.profilesChanged(value);
   }
-  begin = jest.fn((command: CredentialCommand, guard?: HostActionPermitLike) => ({
-    result: () => credentialRequest(command, guard, this),
+  begin = jest.fn((command: CredentialCommand) => ({
+    result: () => credentialRequest(command, this),
     cancel: jest.fn(),
   }));
   close = jest.fn();

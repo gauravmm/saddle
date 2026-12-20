@@ -39,9 +39,6 @@ const mockPlayback = {
   stopAnnouncement: jest.fn<Promise<void>, [string]>(),
   refreshStatusAnnouncements: jest.fn<Promise<void>, []>(),
 };
-jest.mock('../src/services/speechPlayback', () => ({
-  getSpeechPlayback: () => mockPlayback,
-}));
 jest.mock('../src/services/NativeTranscriptService', () => ({
   agentTranscriptService: {
     currentChatForPane: jest.fn(),
@@ -85,7 +82,7 @@ import {
   type LocalAlertRequest,
   type LocalAlertEffect,
 } from 'react-native-whip-ssh';
-import type { SpeechEndReason } from '../src/services/speechPlayback';
+type SpeechEndReason = 'completed' | 'interrupted' | 'stopped' | 'busy' | 'shake' | 'replaced' | 'unavailable';
 import type { AgentChatState } from '../src/agentChat';
 import type { AgentInfo } from '../src/types';
 import {
@@ -104,7 +101,6 @@ import {
   dismissPersistentAgentAlert,
   prepareSpokenAgentAlert,
 } from '../src/services/backgroundMonitoring';
-import { setChatSpeechFocus } from '../src/services/chatSpeechFocus';
 import { agentTranscriptService } from '../src/services/NativeTranscriptService';
 import {
   notificationDeliveryAvailable,
@@ -159,7 +155,6 @@ function speak(request: LocalAlertRequest): LocalAlertEffect[] {
 beforeEach(() => {
   jest.clearAllMocks();
   Platform.OS = 'android';
-  setChatSpeechFocus(null);
   setNotificationDeliveryAvailable(true);
   notificationRuntimes.clear();
   jest.mocked(agentTranscriptService.currentChatForPane).mockReset();
@@ -572,7 +567,6 @@ test.each([
 test('chat activity still forwards the status token for Rust/native deferred admission', async () => {
   mockNative.alert.mockImplementation(speak);
   const pending = alertAgent(agent, true, target);
-  setChatSpeechFocus(target);
   await pending;
   expect(mockPlayback.speakStatusAnnouncement).toHaveBeenCalledWith(
     'native-token',

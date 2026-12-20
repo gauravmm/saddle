@@ -25,8 +25,6 @@ export interface HostProfile {
   username: string;
   jumpHostId?: string;
   forwardAgent?: boolean;
-  tailcatEnabled?: boolean;
-  tailcatSshServer?: boolean;
   authMode: AuthMode;
   herdrEnabled?: boolean;
   herdrBackend?: 'auto' | 'legacy' | 'core';
@@ -40,9 +38,6 @@ export interface HostProfile {
 }
 
 export interface ConnectionProfile extends HostProfile {
-  tailcatAddress?: string;
-  tailcatPrivateKey?: string;
-  tailcatPublicKey?: string;
   secret: string;
   passphrase: string;
 }

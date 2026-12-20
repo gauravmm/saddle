@@ -12,17 +12,12 @@ impl super::Session {
         &self,
         path: &str,
     ) -> Result<SessionChannel, russh::Error> {
-        if !self.builtin_tailcat_ssh {
-            let handle = self.handle.clone();
-            let path = path.to_owned();
-            return self
-                .open_socket_channel(
-                    async move { handle.channel_open_direct_streamlocal(path).await },
-                )
-                .await;
-        }
-        self.open_socket_bridge(&format!("-U -- {}", crate::remote_ops::shell_quote(path)))
-            .await
+        let handle = self.handle.clone();
+        let path = path.to_owned();
+        self.open_socket_channel(
+            async move { handle.channel_open_direct_streamlocal(path).await },
+        )
+        .await
     }
 
     pub(super) async fn open_tcpip(
@@ -31,36 +26,19 @@ impl super::Session {
         port: u16,
         origin_port: u16,
     ) -> Result<SessionChannel, russh::Error> {
-        if !self.builtin_tailcat_ssh {
-            let handle = self.handle.clone();
-            let host = host.to_owned();
-            return self
-                .open_socket_channel(async move {
-                    handle
-                        .channel_open_direct_tcpip(
-                            host,
-                            u32::from(port),
-                            "127.0.0.1",
-                            u32::from(origin_port),
-                        )
-                        .await
-                })
-                .await;
-        }
-        self.open_socket_bridge(&format!(
-            "-- {} {port}",
-            crate::remote_ops::shell_quote(host)
-        ))
+        let handle = self.handle.clone();
+        let host = host.to_owned();
+        self.open_socket_channel(async move {
+            handle
+                .channel_open_direct_tcpip(
+                    host,
+                    u32::from(port),
+                    "127.0.0.1",
+                    u32::from(origin_port),
+                )
+                .await
+        })
         .await
-    }
-
-    async fn open_socket_bridge(&self, destination: &str) -> Result<SessionChannel, russh::Error> {
-        let channel = self.open_session().await?;
-        // -N closes the socket's write half at stdin EOF while preserving reads.
-        channel
-            .exec(true, format!("exec nc -N {destination}"))
-            .await?;
-        Ok(channel)
     }
 }
 
@@ -218,12 +196,6 @@ impl SshSession {
         local_port: u16,
         remote_port: u16,
     ) -> Result<RemoteForward, SshFailure> {
-        if self.inner.builtin_tailcat_ssh {
-            return Err(TransportError::InvalidRequest(
-                "Tailcat's SSH server does not support reverse port forwarding".into(),
-            )
-            .into());
-        }
         reverse_forward::open(self.inner.clone(), local_port, remote_port)
             .await
             .map_err(Into::into)

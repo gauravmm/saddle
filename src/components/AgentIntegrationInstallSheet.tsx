@@ -41,7 +41,7 @@ function promptCopy(
     };
   }
   return {
-    explanation: `Whip needs Herdr\u2019s native ${name} session identity.`,
+    explanation: `Saddle needs Herdr\u2019s native ${name} session identity.`,
     title: `Install Herdr ${name} integration?`,
   };
 }

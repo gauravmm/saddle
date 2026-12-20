@@ -3,7 +3,6 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { HostsScreen } from '../src/components/HostsScreen';
 import { browserRegistry } from '../src/browser/registry';
 import { hapticPress } from '../src/services/interactionFeedback';
-import { GlobalCallContext } from '../src/lib/globalCallContext';
 
 jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),
@@ -89,14 +88,13 @@ test('unavailable optional recovery still permits manual host setup', async () =
   }
 });
 
-test('the Hosts header offers global calls and reuses its browser without any connected hosts', async () => {
+test('the Hosts header reuses its browser without any connected hosts', async () => {
   const onAdd = jest.fn();
-  const onGlobalCall = jest.fn();
   let view!: ReactTestRenderer;
   try {
     await act(async () => {
       view = create(
-        <GlobalCallContext value={onGlobalCall}><HostsScreen
+        <HostsScreen
           hosts={[]}
           error={null}
           credentialRecovery={{ state: 'ready', count: 0 }}
@@ -108,19 +106,15 @@ test('the Hosts header offers global calls and reuses its browser without any co
           onEdit={jest.fn()}
           onManageGlobalKeychain={jest.fn()}
           onUnlockCredentials={jest.fn()}
-        /></GlobalCallContext>,
+        />,
       );
     });
     const browser = view.root.findByProps({ accessibilityLabel: 'terminal.openBrowser' });
-    const call = view.root.findByProps({ accessibilityLabel: 'globalCall.open' });
-    await act(async () => call.props.onPress());
-    expect(onGlobalCall).toHaveBeenCalledTimes(1);
     const add = view.root.findByProps({ accessibilityLabel: 'hosts.add' });
     expect(browser.parent).toBe(add.parent);
     const pressBrowser = hapticPress(browser.props.onPress);
     await act(async () => pressBrowser());
     const entry = browserRegistry.entries.get(browserRegistry.visibleId!)!;
-    expect(entry.reverseControl).toBe(false);
     expect(entry.controller.tabs).toHaveLength(1);
     browserRegistry.hide();
     await act(async () => pressBrowser());

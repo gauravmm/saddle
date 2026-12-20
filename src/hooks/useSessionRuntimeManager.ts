@@ -66,7 +66,6 @@ interface SessionRuntimeManagerOptions {
   afkMode?: boolean;
   agentAlertLevel: AgentAlertLevel;
   persistentAlertDurationSeconds: number;
-  ttsEnabled: boolean;
   appAccessLocked: boolean;
   hostsVisible: boolean;
   transcriptCacheCapacity: number;
@@ -130,12 +129,6 @@ export interface SessionRuntimeController {
   ) => Promise<void>;
   closeWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
   closeTab: (sessionId: string, tabId: string) => Promise<void>;
-  setAgentReverseControl: (
-    sessionId: string,
-    terminalId: string,
-    enabled: boolean,
-    shizukuAccess?: boolean,
-  ) => Promise<void>;
   restartAgent: (sessionId: string, terminalId: string) => Promise<void>;
   copyAgent: (
     sessionId: string,
@@ -166,7 +159,6 @@ export function useSessionRuntimeManager({
   afkMode = false,
   agentAlertLevel,
   persistentAlertDurationSeconds,
-  ttsEnabled,
   appAccessLocked,
   hostsVisible,
   transcriptCacheCapacity,
@@ -218,7 +210,6 @@ export function useSessionRuntimeManager({
     afkMode,
     agentAlertLevel,
     persistentAlertDurationSeconds,
-    ttsEnabled,
   });
   const runtimeTelemetry = useSessionRuntimeTelemetry({
     runtimesRef,
@@ -343,7 +334,6 @@ export function useSessionRuntimeManager({
       renameWorkspace: terminal.renameWorkspace,
       closeWorkspace: terminal.closeWorkspace,
       closeTab: terminal.closeTab,
-      setAgentReverseControl: terminal.setAgentReverseControl,
       restartAgent: terminal.restartAgent,
       copyAgent: terminal.copyAgent,
       launchTab: terminal.launchTab,

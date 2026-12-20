@@ -15,7 +15,7 @@ use std::sync::{Arc, OnceLock, Weak};
 use parking_lot::Mutex;
 use tokio::sync::{Notify, oneshot};
 
-use crate::{HostActionPermit, HostProfileStore};
+use crate::HostProfileStore;
 use journal::Journal;
 
 type Result<T> = std::result::Result<T, CredentialTransactionError>;
@@ -62,12 +62,8 @@ impl CredentialCoordinator {
     }
 
     /// Reserve FIFO position synchronously, before foreign async work can yield.
-    pub fn begin(
-        self: &Arc<Self>,
-        command: CredentialCommand,
-        guard: Option<Arc<HostActionPermit>>,
-    ) -> Arc<CredentialOperation> {
-        self.begin_guarded(command, guard, None)
+    pub fn begin(self: &Arc<Self>, command: CredentialCommand) -> Arc<CredentialOperation> {
+        self.begin_guarded(command, None)
     }
 }
 impl CredentialCoordinator {
@@ -76,12 +72,11 @@ impl CredentialCoordinator {
         command: CredentialCommand,
         control: Arc<crate::ssh_workflows::Control>,
     ) -> Arc<CredentialOperation> {
-        self.begin_guarded(command, None, Some(control))
+        self.begin_guarded(command, Some(control))
     }
     fn begin_guarded(
         self: &Arc<Self>,
         command: CredentialCommand,
-        guard: Option<Arc<HostActionPermit>>,
         workflow_guard: Option<Arc<crate::ssh_workflows::Control>>,
     ) -> Arc<CredentialOperation> {
         let invalidates_identity = workflow_guard.is_none()
@@ -90,7 +85,6 @@ impl CredentialCoordinator {
             || matches!(
                 &command,
                 CredentialCommand::SaveHost { .. }
-                    | CredentialCommand::SaveMetadata { .. }
                     | CredentialCommand::DeleteHost { .. }
                     | CredentialCommand::RestoreBackups { .. }
                     | CredentialCommand::RecoverHost { .. }
@@ -104,7 +98,6 @@ impl CredentialCoordinator {
             id: uuid::Uuid::new_v4().to_string(),
             coordinator: self.clone(),
             cancelled: AtomicBool::new(false),
-            guard,
             workflow_guard,
         });
         let (send, receive) = oneshot::channel();
@@ -191,7 +184,6 @@ struct Operation {
     id: String,
     coordinator: Arc<CredentialCoordinator>,
     cancelled: AtomicBool,
-    guard: Option<Arc<HostActionPermit>>,
     workflow_guard: Option<Arc<crate::ssh_workflows::Control>>,
 }
 
@@ -203,10 +195,6 @@ impl Operation {
             .is_some_and(|guard| guard.check().is_err())
             || self.cancelled.load(Ordering::Acquire)
             || self.coordinator.closed.load(Ordering::Acquire)
-            || self
-                .guard
-                .as_ref()
-                .is_some_and(|guard| guard.check_active().is_err())
         {
             return Err(CredentialTransactionError::Cancelled);
         }
@@ -316,11 +304,6 @@ struct Workflow {
 impl Workflow {
     async fn run(&mut self, command: CredentialCommand) -> Result<CredentialResult> {
         self.operation.check()?;
-        if let Some(guard) = &self.operation.guard {
-            guard
-                .check_repository_profiles(&self.canonical_hosts().await?)
-                .map_err(|_| CredentialTransactionError::Cancelled)?;
-        }
         match command {
             CredentialCommand::LoadHosts {
                 from_storage,
@@ -331,9 +314,6 @@ impl Workflow {
                 profile,
                 credential,
             } => self.save_host(profile, credential).await,
-            CredentialCommand::SaveMetadata { id, patch, source } => {
-                self.save_metadata(id, patch, source).await
-            }
             CredentialCommand::DeleteHost { id } => self.delete_host(id).await,
             CredentialCommand::MarkDisconnected { id } => self.mark_disconnected(id).await,
             CredentialCommand::ReadHost { host, strict } => self

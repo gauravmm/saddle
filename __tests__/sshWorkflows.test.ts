@@ -117,10 +117,10 @@ test.each([false, true])(
         }),
     );
     const request = runSshWorkflow(
-      new SshWorkflowRequest.Pair({
-        code: 'code',
+      new SshWorkflowRequest.Install({
+        host: { id: 'target' } as never,
         publicKey: 'key',
-        deviceName: 'phone',
+        connected: false,
       }),
       { ...route(), signal: abort.signal },
     );

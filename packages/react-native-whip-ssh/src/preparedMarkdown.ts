@@ -15,17 +15,6 @@ export interface PreparedMarkdownView {
   parts: PreparedMarkdownPart[];
   imageTargets: string[];
 }
-export interface PreparedSpeechProjection {
-  phase: string;
-  spokenEnd: number;
-  currentWord: { start: number; end: number } | null;
-}
-interface Caption {
-  id: number; lease: number; text: string; startUtf16: number;
-  hostId: string; paneId: string; messageId: string; partId: string;
-  bindingTokens: readonly string[]; phase: string; spokenEndUtf16: number;
-  currentWordRangeUtf16: { start: number; end: number } | null;
-}
 
 /** A mounted view owns one native slot, replacing streaming/rewrite revisions. */
 export class NativePreparedMarkdown {
@@ -34,7 +23,6 @@ export class NativePreparedMarkdown {
   private rewriteRevision = 0;
   private rewriteKey = '{}';
   private currentView?: PreparedMarkdownView;
-  private evidence?: { revision: number; snapshot: Caption };
   private input?: { content: string; diagrams: boolean; identity: string };
 
   prepare(content: string, diagrams: boolean, identity: string): PreparedMarkdownView {
@@ -49,7 +37,7 @@ export class NativePreparedMarkdown {
     if (key === this.rewriteKey && this.currentView?.revision === view.revision) return this.currentView;
     let result = this.native.rewriteImages(view.revision, ++this.rewriteRevision, key);
     // Bounded native retention can evict a mounted, offscreen view. Reacquire
-    // only on a content/rewrite edit, never on a caption or visual update.
+    // only on a content/rewrite edit, never on a visual update.
     if (result === 'null' && this.input) {
       const { content, diagrams, identity } = this.input;
       view = this.prepare(content, diagrams, identity);
@@ -61,23 +49,5 @@ export class NativePreparedMarkdown {
       : JSON.parse(result) as PreparedMarkdownView;
     return this.currentView;
   }
-  project(view: PreparedMarkdownView, snapshot: Caption): (PreparedSpeechProjection | null)[] | null {
-    if (snapshot.phase === 'finished' || snapshot.phase === 'cancelled') return null;
-    const previous = this.evidence?.snapshot;
-    if (this.evidence?.revision !== view.revision || previous?.id !== snapshot.id
-      || previous.lease !== snapshot.lease || previous.text !== snapshot.text || previous.startUtf16 !== snapshot.startUtf16
-      || previous.hostId !== snapshot.hostId || previous.paneId !== snapshot.paneId
-      || previous.messageId !== snapshot.messageId || previous.partId !== snapshot.partId
-      || previous.bindingTokens.length !== snapshot.bindingTokens.length
-      || previous.bindingTokens.some((token, index) => token !== snapshot.bindingTokens[index])) {
-      this.native.bindSpeech(view.revision, JSON.stringify(snapshot));
-      this.evidence = { revision: view.revision, snapshot };
-    }
-    const tick = { id: snapshot.id, lease: snapshot.lease, phase: snapshot.phase,
-      spokenEndUtf16: snapshot.spokenEndUtf16, currentWordRangeUtf16: snapshot.currentWordRangeUtf16 };
-    const projection = JSON.parse(this.native.project(view.revision, view.rewriteRevision, JSON.stringify(tick))) as (PreparedSpeechProjection | null)[] | null;
-    return projection ?? view.parts.map(part => part.type === 'markdown'
-      ? { phase: snapshot.phase, spokenEnd: 0, currentWord: null } : null);
-  }
-  dispose(): void { this.native.dispose(); this.native.uniffiDestroy(); this.input = undefined; this.currentView = undefined; this.evidence = undefined; }
+  dispose(): void { this.native.dispose(); this.native.uniffiDestroy(); this.input = undefined; this.currentView = undefined; }
 }

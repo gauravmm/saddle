@@ -36,11 +36,6 @@ import {
 import { withAppPerformanceTrace } from '../services/performanceTrace';
 import type { StartupStorageSnapshot } from '../services/startupStorage';
 import { emptyConnectionProfile } from '../lib/hostProfiles';
-import {
-  profileFromPairing,
-  type PairHostResult,
-  type PairingKeySelection,
-} from '../lib/sshPairing';
 import type {
   ConnectionProfile,
   GlobalSshKey,
@@ -63,10 +58,8 @@ export interface HostManagementController {
   globalSshKeys: GlobalSshKey[];
   unlockedGlobalKeys: GlobalSshKeyMaterial[] | null;
   editorProfile: ConnectionProfile | null;
-  newHostOpen: boolean;
   knownHostsOpen: boolean;
   unknownHostChallenge: UnknownHostKeyChallenge | null;
-  pairingSuccess: PairHostResult | null;
   profilesLoaded: boolean;
   knownHostsLoaded: boolean;
   knownHostsState: KnownHostsLoadState;
@@ -88,16 +81,9 @@ export interface HostManagementController {
     host: HostProfile,
   ) => Promise<ConnectionProfile | null>;
   openNewHost: () => void;
-  closeNewHost: () => void;
-  openManualHost: () => void;
   openEditor: (host: HostProfile) => Promise<void>;
   closeEditor: () => void;
   saveHost: (profile: ConnectionProfile) => Promise<void>;
-  savePairedHost: (
-    result: PairHostResult,
-    key: PairingKeySelection,
-    jumpHostId?: string,
-  ) => Promise<void>;
   unlockGlobalKeychain: () => Promise<GlobalSshKeyMaterial[] | null>;
   openGlobalKeychain: () => Promise<void>;
   closeGlobalKeychain: () => void;
@@ -111,7 +97,6 @@ export interface HostManagementController {
   deleteConfirmed: () => Promise<void>;
   unlockCredentialRecovery: () => Promise<boolean>;
   dismissTopOverlay: () => boolean;
-  closePairingSuccess: () => void;
   completeLiveHostRestore: () => void;
 }
 
@@ -133,13 +118,9 @@ export function useHostManagement({
   const [editorProfile, setEditorProfile] = useState<ConnectionProfile | null>(
     null,
   );
-  const [newHostOpen, setNewHostOpen] = useState(false);
   const [knownHostsOpen, setKnownHostsOpen] = useState(false);
   const [unknownHostChallenge, setUnknownHostChallenge] =
     useState<UnknownHostKeyChallenge | null>(null);
-  const [pairingSuccess, setPairingSuccess] = useState<PairHostResult | null>(
-    null,
-  );
   const [profilesLoaded, setProfilesLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [credentialRecovery, setCredentialRecovery] =
@@ -292,9 +273,7 @@ export function useHostManagement({
   const loadProfileForConnection = useCallback(
     async (host: HostProfile): Promise<ConnectionProfile | null> => {
       let profile = await loadConnectionProfile(host);
-      const hasCredentials = () => profile.authMode === 'none'
-        ? Boolean(profile.tailcatAddress && profile.tailcatPrivateKey)
-        : Boolean(profile.secret);
+      const hasCredentials = () => Boolean(profile.secret);
       if (
         !hasCredentials()
         && credentialRecovery.state === 'locked'
@@ -322,24 +301,6 @@ export function useHostManagement({
       }
     },
     [persistProfile, t],
-  );
-
-  const savePairedHost = useCallback(
-    async (result: PairHostResult, key: PairingKeySelection, jumpHostId?: string) => {
-      await trustKnownHost({
-        host: result.tailcatNoAuth ? `tailcat-ssh:${result.sshHost}` : result.sshHost,
-        port: result.sshPort,
-        keyType: result.sshHostKeyType,
-        publicKey: result.sshHostPublicKey,
-        fingerprint: result.sshHostFingerprint,
-      });
-      replaceKnownHostsState(currentKnownHostsState());
-      await persistProfile(profileFromPairing(result, key, jumpHostId));
-      setCredentialRecovery(await credentialRecoveryStatus());
-      setNewHostOpen(false);
-      if (key.privateKey || result.tailcatNoAuth) setPairingSuccess(result);
-    },
-    [persistProfile, replaceKnownHostsState],
   );
 
   const openEditor = useCallback(
@@ -444,25 +405,14 @@ export function useHostManagement({
     else if (editorProfile) {
       setEditorProfile(null);
       setError(null);
-    } else if (newHostOpen) {
-      setNewHostOpen(false);
-      setError(null);
     } else return false;
     return true;
-  }, [editorProfile, knownHostsOpen, newHostOpen, unlockedGlobalKeys]);
+  }, [editorProfile, knownHostsOpen, unlockedGlobalKeys]);
 
   const getHosts = useCallback(() => hostsRef.current, []);
   const openNewHost = useCallback(() => {
     setError(null);
-    setNewHostOpen(true);
-  }, []);
-  const closeNewHost = useCallback(() => {
-    setNewHostOpen(false);
-    setError(null);
-  }, []);
-  const openManualHost = useCallback((tailcatEnabled = false, tailcatSshServer = false) => {
-    setNewHostOpen(false);
-    setEditorProfile({ ...emptyConnectionProfile(), tailcatEnabled, tailcatSshServer, authMode: tailcatEnabled && tailcatSshServer ? 'key' : 'password' });
+    setEditorProfile(emptyConnectionProfile());
   }, []);
   const closeEditor = useCallback(() => {
     setEditorProfile(null);
@@ -475,7 +425,6 @@ export function useHostManagement({
   const openKnownHosts = useCallback(() => setKnownHostsOpen(true), []);
   const closeKnownHosts = useCallback(() => setKnownHostsOpen(false), []);
   const cancelDelete = useCallback(() => setDeleteHostTarget(null), []);
-  const closePairingSuccess = useCallback(() => setPairingSuccess(null), []);
 
   return useMemo(
     () => ({
@@ -484,10 +433,8 @@ export function useHostManagement({
       globalSshKeys,
       unlockedGlobalKeys,
       editorProfile,
-      newHostOpen,
       knownHostsOpen,
       unknownHostChallenge,
-      pairingSuccess,
       profilesLoaded,
       knownHostsLoaded,
       knownHostsState,
@@ -505,12 +452,9 @@ export function useHostManagement({
       resolveUnknownHost,
       loadProfileForConnection,
       openNewHost,
-      closeNewHost,
-      openManualHost,
       openEditor,
       closeEditor,
       saveHost,
-      savePairedHost,
       unlockGlobalKeychain,
       openGlobalKeychain,
       closeGlobalKeychain,
@@ -524,7 +468,6 @@ export function useHostManagement({
       deleteConfirmed,
       unlockCredentialRecovery,
       dismissTopOverlay,
-      closePairingSuccess,
       completeLiveHostRestore,
     }),
     [
@@ -532,8 +475,6 @@ export function useHostManagement({
       closeEditor,
       closeGlobalKeychain,
       closeKnownHosts,
-      closeNewHost,
-      closePairingSuccess,
       completeLiveHostRestore,
       confirmUnknownHost,
       credentialRecovery,
@@ -554,19 +495,15 @@ export function useHostManagement({
       knownHostsOpen,
       loadProfileForConnection,
       markDisconnected,
-      newHostOpen,
       openEditor,
       openGlobalKeychain,
       openKnownHosts,
-      openManualHost,
       openNewHost,
-      pairingSuccess,
       persistProfile,
       profilesLoaded,
       retryKnownHosts,
       resolveUnknownHost,
       saveHost,
-      savePairedHost,
       trustChallenge,
       unknownHostChallenge,
       unlockedGlobalKeys,

@@ -14,7 +14,6 @@ mod session;
 #[cfg(test)]
 pub(crate) mod stream_shutdown_tests;
 pub(crate) use session::SessionRoute;
-pub(crate) mod tailcat;
 
 pub(crate) use reverse_forward::RemoteForward;
 
@@ -445,7 +444,6 @@ pub trait WhipSshEventSink: Send + Sync {
 
 struct Session {
     handle: Arc<client::Handle<RusshHandler>>,
-    builtin_tailcat_ssh: bool,
     agent: Arc<AgentState>,
     lifecycle: Arc<ConnectionLifecycle>,
     reverse_forwards: Arc<reverse_forward::Routes>,
@@ -582,9 +580,6 @@ pub(crate) enum SshCredential {
 
 #[derive(Clone, Debug)]
 pub(crate) struct SshConnectionConfig {
-    pub tailcat_address: Option<String>,
-    pub tailcat_private_key: Option<String>,
-    pub tailcat_ssh_server: bool,
     pub host: String,
     pub port: u16,
     pub username: String,
@@ -596,7 +591,6 @@ impl Drop for SshConnectionConfig {
     fn drop(&mut self) {
         use zeroize::Zeroize;
 
-        self.tailcat_private_key.zeroize();
         match &mut self.credential {
             SshCredential::None => {}
             SshCredential::Password(password) => password.zeroize(),
@@ -1124,9 +1118,6 @@ async fn connect_compatibility_session(
         },
     };
     let config = SshConnectionConfig {
-        tailcat_address: None,
-        tailcat_private_key: None,
-        tailcat_ssh_server: false,
         host,
         port,
         username,
@@ -1154,12 +1145,7 @@ async fn connect_compatibility_session(
 }
 
 fn ssh_host_identity(connection: &SshConnectionConfig) -> (String, u16) {
-    let host = connection.host.trim();
-    if connection.tailcat_address.is_some() && connection.tailcat_ssh_server {
-        (format!("tailcat-ssh:{host}"), 22)
-    } else {
-        (host.to_owned(), connection.port)
-    }
+    (connection.host.trim().to_owned(), connection.port)
 }
 
 async fn connect_inner(
@@ -1174,16 +1160,9 @@ async fn connect_inner_guarded(
     control: Option<&crate::ssh_workflows::Control>,
 ) -> Result<Arc<Session>, TransportError> {
     check_workflow_control(control)?;
-    if connection.tailcat_ssh_server && connection.tailcat_address.is_none() {
+    if matches!(connection.credential, SshCredential::None) {
         return Err(TransportError::InvalidRequest(
-            "Tailcat's SSH server requires Tailcat mode".into(),
-        ));
-    }
-    if matches!(connection.credential, SshCredential::None)
-        && !(connection.tailcat_ssh_server && connection.tailcat_address.is_some())
-    {
-        return Err(TransportError::InvalidRequest(
-            "tunnel authentication requires Tailcat's built-in SSH service".into(),
+            "SSH authentication is required".into(),
         ));
     }
     let (host, port) = ssh_host_identity(connection);
@@ -1207,33 +1186,7 @@ async fn connect_inner_guarded(
         #[cfg(test)]
         fixture_key: None,
     };
-    let mut handle = if let Some(address) = &connection.tailcat_address {
-        if jump.is_some() {
-            return Err(TransportError::InvalidRequest(
-                "Tailcat cannot be combined with an incoming jump host".into(),
-            ));
-        }
-        if connection.tailcat_ssh_server
-            && !matches!(
-                connection.credential,
-                SshCredential::Key { .. } | SshCredential::None
-            )
-        {
-            return Err(TransportError::InvalidRequest(
-                "Tailcat's SSH server requires an SSH private key".into(),
-            ));
-        }
-        let stream = tailcat::connect(
-            address,
-            port,
-            connection
-                .tailcat_private_key
-                .as_deref()
-                .unwrap_or_default(),
-        )
-        .await?;
-        client::connect_stream(config, stream, handler).await?
-    } else if let Some(jump) = jump {
+    let mut handle = if let Some(jump) = jump {
         let channel = jump.open_tcpip(&host, port, 0).await?;
         client::connect_stream(config, channel.into_stream(), handler).await?
     } else {
@@ -1274,7 +1227,6 @@ async fn connect_inner_guarded(
     }
     let session = Arc::new(Session {
         handle: Arc::new(handle),
-        builtin_tailcat_ssh: connection.tailcat_ssh_server,
         agent,
         lifecycle,
         reverse_forwards,

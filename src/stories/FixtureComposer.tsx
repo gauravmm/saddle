@@ -85,19 +85,11 @@ export function FixtureComposer({
         actions={{
           actionColor: colors.text,
           attachLabel: 'Attach sample file',
-          voiceLabel: 'Insert a sample dictated message',
-          voicePhase: 'idle',
           expandLabel: 'Expand composer',
           sendLabel: 'Send demo message',
           sendColor: colors.onPrimary,
           onAttach: () => setAttached(true),
           onExpand: () => setExpanded(true),
-          onVoiceInput: () => {
-            setDraft(current =>
-              [current, voiceSample].filter(Boolean).join(' '),
-            );
-            setInputVersion(current => current + 1);
-          },
           onSend: send,
         }}
       />

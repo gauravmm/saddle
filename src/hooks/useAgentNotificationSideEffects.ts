@@ -43,13 +43,11 @@ export function useAgentNotificationSideEffects({
   afkMode,
   agentAlertLevel,
   persistentAlertDurationSeconds,
-  ttsEnabled,
 }: {
   alertsEnabled: boolean;
   afkMode: boolean;
   agentAlertLevel: AgentAlertLevel;
   persistentAlertDurationSeconds: number;
-  ttsEnabled: boolean;
 }) {
   const alertsEnabledRef = useRef(alertsEnabled);
   const afkModeRef = useRef(afkMode);
@@ -57,30 +55,13 @@ export function useAgentNotificationSideEffects({
   const persistentAlertDurationSecondsRef = useRef(
     defaultDevicePreferences.persistentAlertDurationSeconds,
   );
-  const ttsEnabledRef = useRef(ttsEnabled);
   alertsEnabledRef.current = alertsEnabled;
   afkModeRef.current = afkMode;
   agentAlertLevelRef.current = agentAlertLevel;
   persistentAlertDurationSecondsRef.current = persistentAlertDurationSeconds;
-  ttsEnabledRef.current = ttsEnabled;
-
-  useEffect(() => {
-    reportBackgroundFailure(
-      setAgentAlertSpeechEnabled(alertsEnabled && ttsEnabled),
-      'agent-alert-speech-preferences',
-    );
-  }, [alertsEnabled, ttsEnabled]);
 
   return useCallback(
-    ({ sessionId, hostName, snapshot, transitions, fresh }: AgentStateChange): void => {
-      reportBackgroundFailure(
-        retainAgentAlertSpeech(
-          sessionId,
-          snapshot.agents,
-          fresh && alertsEnabledRef.current && ttsEnabledRef.current,
-        ),
-        'agent-alert-speech-snapshot',
-      );
+    ({ sessionId, hostName, snapshot, transitions }: AgentStateChange): void => {
       for (const transition of transitions) {
         const { paneId, current: status } = transition;
         const agent = snapshot.agents.find(item => item.pane_id === paneId);
@@ -93,7 +74,7 @@ export function useAgentNotificationSideEffects({
               enabled: alertsEnabledRef.current,
               afkMode: afkModeRef.current,
               previousStatus: transition.previous,
-              speak: fresh && ttsEnabledRef.current,
+              speak: false,
               foreground: AppState.currentState === 'active',
               delivery: agentAlertLevelRef.current,
               timeoutMs: persistentAlertDurationSecondsRef.current * 1_000,

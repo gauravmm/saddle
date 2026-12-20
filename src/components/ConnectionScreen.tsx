@@ -1,10 +1,7 @@
 import { KeyboardAvoidingView, KeyboardController } from 'react-native-keyboard-controller';
-import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import { EdgeBackGesture } from './EdgeBackGesture';
-import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import ClipboardPaste from 'lucide-react-native/icons/clipboard-paste';
-import FileText from 'lucide-react-native/icons/file-text';
 import FileUp from 'lucide-react-native/icons/file-up';
 import KeyRound from 'lucide-react-native/icons/key-round';
 import Link from 'lucide-react-native/icons/link';
@@ -20,9 +17,8 @@ import { Alert, Keyboard, Modal, Pressable, ScrollView, TextInput, View, type Sc
 import { useTranslation } from 'react-i18next';
 
 import { errorCode, privateKeyErrorTranslationKey } from '@/src/lib/connectionErrors';
-import { DEFAULT_SSH_PORT, jumpHostCandidates } from '@/src/lib/hostProfiles';
+import { jumpHostCandidates } from '@/src/lib/hostProfiles';
 import { normalizePrivateKey } from '@/src/lib/privateKey';
-import { limitAgentInstructions } from '@/src/lib/agentInstructions';
 import {
   connectionCredentialReducer,
   createConnectionCredentialState,
@@ -45,8 +41,6 @@ import { Switch } from './ui/switch';
 import { Text } from './ui/text';
 import { SshKeyCopySheet } from './SshKeyCopySheet';
 import { JumpHostSelect } from './JumpHostSelect';
-import { TailcatSettings } from './TailcatSettings';
-import { ensureTailcatIdentity } from '../services/hostProfiles';
 import { InstallPublicKeySheet } from './InstallPublicKeySheet';
 import { RemoteNotificationsSection } from './RemoteNotificationsSection';
 import { SettingsDetailsProvider } from './SettingsDetails';
@@ -75,7 +69,6 @@ type KeyInspection =
 
 const FOCUSED_FIELD_SPACING = 16;
 const HOST_DETAIL_CARD_CLASS_NAME = 'rounded-lg border border-white/30 dark:border-white/10';
-const DEFAULT_TAILCAT_NAME = 'Tailcat';
 
 export function ConnectionScreen({ initialProfile, hosts, connecting, connected = false, error, onCancel, onSave, onConnect, onDelete, onAuthenticatePrivateKey, onLoadGlobalKeys, onConfirmUnknownHost, onTrustHost }: Props) {
   const { t } = useTranslation();
@@ -93,7 +86,6 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
   const [globalKeys, setGlobalKeys] = useState<GlobalSshKeyMaterial[] | null>(null);
   const [generatingKey, setGeneratingKey] = useState(false);
   const [installPublicKeyOpen, setInstallPublicKeyOpen] = useState(false);
-  const [agentInstructionsExpanded, setAgentInstructionsExpanded] = useState(false);
   const savedHost = hosts.find(host => host.id === initialProfile.id);
   const herdrEnabled = profile.herdrEnabled !== false;
   const connectedHost = savedHost && (savedHost.lastConnectedAt || connected) ? savedHost : undefined;
@@ -123,22 +115,7 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
   useEffect(() => {
     dispatchCredentials({ type: 'reset', profile: initialProfile });
     setKeyActionsOpen(false);
-    setAgentInstructionsExpanded(false);
   }, [initialProfile]);
-
-  const [tailcatIdentityError, setTailcatIdentityError] = useState(false);
-  const [tailcatIdentityAttempt, setTailcatIdentityAttempt] = useState(0);
-  useEffect(() => {
-    if (!profile.tailcatEnabled || (profile.tailcatPrivateKey && profile.tailcatPublicKey)) return;
-    let active = true;
-    setTailcatIdentityError(false);
-    ensureTailcatIdentity(profile).then(prepared => {
-      if (active) dispatchCredentials({ type: 'profile-changed', changes: {
-        tailcatPrivateKey: prepared.tailcatPrivateKey, tailcatPublicKey: prepared.tailcatPublicKey,
-      } });
-    }).catch(() => { if (active) setTailcatIdentityError(true); });
-    return () => { active = false; };
-  }, [profile, tailcatIdentityAttempt]);
 
   useEffect(() => {
     if (profile.authMode !== 'key' || !profile.secret.trim()) {
@@ -182,27 +159,15 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
 
   const update = <K extends Exclude<keyof ConnectionProfile, 'authMode' | 'secret' | 'passphrase'>>(key: K, value: ConnectionProfile[K]) =>
     dispatchCredentials({ type: 'profile-changed', changes: { [key]: value } });
-  // A Tailcat-only host uses a stable, secret-free alias for SSH host-key trust.
-  const tailcatHostAlias = `tailcat-${profile.id}.invalid`;
-  const sshHost = profile.host === tailcatHostAlias ? '' : profile.host;
-  const hostFieldValue = profile.tailcatEnabled ? profile.tailcatAddress ?? '' : sshHost;
-  const hostFieldLabel = t(profile.tailcatEnabled ? 'connection.tailcatAddress' : 'connection.hostOrIp');
-  const hostNamePlaceholder = profile.tailcatEnabled && !sshHost.trim() ? DEFAULT_TAILCAT_NAME : sshHost.trim() || 'Savior';
-  const submittedProfile = {
-    ...profile,
-    host: profile.tailcatEnabled ? sshHost.trim() || tailcatHostAlias : sshHost,
-    name: profile.tailcatEnabled && !sshHost.trim() && !profile.name.trim() ? DEFAULT_TAILCAT_NAME : profile.name,
-  };
-  const hostError = hostFieldValue.trim() ? undefined
-    : t(profile.tailcatEnabled ? 'connection.tailcatAddressRequired' : 'connection.hostRequired');
+  const hostFieldValue = profile.host;
+  const hostFieldLabel = t('connection.hostOrIp');
+  const hostNamePlaceholder = profile.host.trim() || 'Savior';
+  const submittedProfile = profile;
+  const hostError = hostFieldValue.trim() ? undefined : t('connection.hostRequired');
   const usernameError = profile.username.trim() ? undefined : t('connection.sshUserRequired');
-  const tailcatIdentityStatus = profile.tailcatEnabled && !(profile.tailcatPrivateKey && profile.tailcatPublicKey)
-    ? t(tailcatIdentityError ? 'connection.tailcatIdentityError' : 'connection.tailcatIdentityCreating') : undefined;
-  const saveIssues = [hostError, usernameError, tailcatIdentityStatus].filter(Boolean);
+  const saveIssues = [hostError, usernameError].filter(Boolean);
   const canSave = saveIssues.length === 0;
-  const builtinTailcatSsh = Boolean(profile.tailcatEnabled && profile.tailcatSshServer);
-  const canConnect = Boolean(canSave && (profile.authMode === 'none'
-    ? builtinTailcatSsh : profile.secret && (!builtinTailcatSsh || profile.authMode === 'key')));
+  const canConnect = Boolean(canSave && profile.secret);
   const jumpHosts = jumpHostCandidates(hosts, profile.id);
   const privateKeyAccessibilityLabel = keyInspection.state === 'valid'
     ? t('connection.keyA11y', { fingerprint: keyInspection.fingerprint, keyType: keyInspection.keyType })
@@ -325,33 +290,30 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
             accessibilityLabel={hostFieldLabel}
             value={hostFieldValue}
             error={hostError}
-            placeholder={profile.tailcatEnabled ? 'tc…' : 'server.example.com'}
-            onChangeText={value => update(profile.tailcatEnabled ? 'tailcatAddress' : 'host', value)}
+            placeholder="server.example.com"
+            onChangeText={value => update('host', value)}
             className="flex-1"
             autoCapitalize="none"
             autoCorrect={false}
-            secureTextEntry={Boolean(profile.tailcatEnabled)}
           />
-          <Field label={t('connection.port')} value={builtinTailcatSsh ? DEFAULT_SSH_PORT : profile.port} editable={!builtinTailcatSsh} onChangeText={value => update('port', value)} keyboardType="number-pad" className="w-[88px]" />
+          <Field label={t('connection.port')} value={profile.port} onChangeText={value => update('port', value)} keyboardType="number-pad" className="w-[88px]" />
         </View>
-        {profile.tailcatEnabled ? <Text className="-mt-1.5 mb-3.5 text-xs leading-[17px] text-muted-foreground">{t('connection.tailcatSetup')}</Text> : null}
         <Field label={t('connection.sshUser')} value={profile.username} error={usernameError} placeholder="kosumi" onChangeText={value => update('username', value)} autoCapitalize="none" />
-        {!profile.tailcatEnabled && <JumpHostSelect
+        <JumpHostSelect
           hosts={jumpHosts}
           selectedHostId={profile.jumpHostId}
           onSelect={jumpHostId => update('jumpHostId', jumpHostId)}
-        />}
+        />
 
         <View
           className={cn('mb-4 flex-row rounded-full p-1', appGlassEnabled ? 'border' : 'bg-muted')}
           style={appGlassEnabled ? appGlassControlStyle(false, colors) : undefined}>
-          {(['password', 'key', ...(builtinTailcatSsh ? ['none' as const] : [])] as const).map(mode => {
+          {(['password', 'key'] as const).map(mode => {
             const selected = profile.authMode === mode;
             return (
               <Button
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
-                disabled={builtinTailcatSsh && mode === 'password'}
                 className={cn(
                   'h-[38px] flex-1 rounded-full',
                   !appGlassEnabled && selected && 'bg-background',
@@ -366,16 +328,14 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
                   !selected && 'text-muted-foreground',
                   appGlassEnabled && selected && 'text-primary',
                 )}>
-                  {mode === 'none' ? t('connection.tunnelAuthentication') : mode === 'password' ? t('hosts.password') : t('connection.privateKey')}
+                  {mode === 'password' ? t('hosts.password') : t('connection.privateKey')}
                 </Text>
               </Button>
             );
           })}
         </View>
 
-        {profile.authMode === 'none' ? (
-          <Text className="mb-3.5 text-xs leading-5 text-muted-foreground">{t('connection.tunnelAuthenticationCopy')}</Text>
-        ) : profile.authMode === 'password' ? (
+        {profile.authMode === 'password' ? (
           <Field label={t('connection.sshPassword')} value={profile.secret} onChangeText={value => {
             dispatchCredentials({ type: 'credential-changed', changes: { secret: value } });
           }} secureTextEntry autoCapitalize="none" />
@@ -409,8 +369,8 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
             </Text>
           </View>
           <Switch
-            checked={!builtinTailcatSsh && Boolean(profile.forwardAgent)}
-            disabled={builtinTailcatSsh || profile.authMode !== 'key'}
+            checked={Boolean(profile.forwardAgent)}
+            disabled={profile.authMode !== 'key'}
             onCheckedChange={value => update('forwardAgent', value)}
           />
         </View>
@@ -426,29 +386,6 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
           })}>
           <Icon as={KeyRound} size={17} /><Text>{t('publicKeys.install')}</Text>
         </GlassButton> : null}
-
-        <Separator className="mb-2.5" />
-        <TailcatSettings
-          enabled={Boolean(profile.tailcatEnabled)}
-          onEnabledChange={value => {
-            if (value && profile.tailcatSshServer) setAuthMode('key');
-            if (!value && profile.authMode === 'none') setAuthMode('key');
-            dispatchCredentials({ type: 'profile-changed', changes: { tailcatEnabled: value, ...(value ? { jumpHostId: undefined } : {}) } });
-          }}
-          port={profile.port}
-          sshServer={profile.tailcatSshServer}
-          tunnelAuth={profile.authMode === 'none'}
-          onSshServerChange={value => {
-            if (value) setAuthMode('key');
-            if (!value && profile.authMode === 'none') setAuthMode('key');
-            update('tailcatSshServer', value);
-          }}
-          clientPublicKey={profile.tailcatPublicKey}
-          sshPublicKey={keyInspection.state === 'valid' ? keyInspection.publicKey : undefined}
-          identityError={tailcatIdentityError}
-          identityPending={!profile.tailcatPublicKey}
-          onRetryIdentity={() => setTailcatIdentityAttempt(value => value + 1)}
-        />
 
         </GlassSurface>
         <GlassSurface className={cn(HOST_DETAIL_CARD_CLASS_NAME, 'mt-4 overflow-hidden')}>
@@ -485,38 +422,6 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
           {savedHost && herdrEnabled && (profile.herdrBackend ?? 'legacy') === (savedHost.herdrBackend ?? 'legacy') ? (
             <View className="border-t border-border">
               <RemoteNotificationsSection key={savedHost.id} host={savedHost} connected={connected} />
-            </View>
-          ) : null}
-        </GlassSurface>
-        <GlassSurface className={cn(HOST_DETAIL_CARD_CLASS_NAME, 'mt-4 overflow-hidden')}>
-          <Button
-            accessibilityLabel={t('connection.agentInstructions')}
-            accessibilityState={{ expanded: agentInstructionsExpanded }}
-            variant="ghost"
-            size="content"
-            className="min-h-14 justify-start gap-2 rounded-none p-4"
-            onPress={hapticPress(() => setAgentInstructionsExpanded(value => !value))}>
-            <Icon as={FileText} size={20} className="text-primary" accessible={false} />
-            <Text accessibilityRole="header" className="min-w-0 flex-1 font-semibold">
-              {t('connection.agentInstructions')}
-            </Text>
-            <Icon as={agentInstructionsExpanded ? ChevronUp : ChevronDown} size={18} className="text-muted-foreground" accessible={false} />
-          </Button>
-          {agentInstructionsExpanded ? (
-            <View className="gap-3 px-4 pb-4">
-              <Text className="text-xs leading-[17px] text-muted-foreground">
-                {t('connection.agentInstructionsCopy')}
-              </Text>
-              <Input
-                accessibilityLabel={t('connection.agentInstructions')}
-                value={profile.agentInstructions || ''}
-                onChangeText={value => update('agentInstructions', limitAgentInstructions(value))}
-                multiline
-                autoCapitalize="none"
-                autoCorrect={false}
-                className="min-h-[116px] font-mono text-xs"
-                textAlignVertical="top"
-              />
             </View>
           ) : null}
         </GlassSurface>

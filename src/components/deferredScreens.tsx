@@ -22,9 +22,5 @@ export const KnownHostsScreen = deferredScreen(() =>
   (require('./KnownHostsScreen') as typeof import('./KnownHostsScreen')).KnownHostsScreen);
 export const LicensesScreen = deferredScreen(() =>
   (require('./LicensesScreen') as typeof import('./LicensesScreen')).LicensesScreen);
-export const NewHostScreen = deferredScreen(() =>
-  (require('./NewHostScreen') as typeof import('./NewHostScreen')).NewHostScreen);
 export const RemoteFileManager = deferredScreen(() =>
   (require('./RemoteFileManager') as typeof import('./RemoteFileManager')).RemoteFileManager);
-export const VoiceChatScreen = deferredScreen(() =>
-  (require('./VoiceChatScreen') as typeof import('./VoiceChatScreen')).VoiceChatScreen);

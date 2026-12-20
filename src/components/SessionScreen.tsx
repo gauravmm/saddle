@@ -15,7 +15,6 @@ import {
 } from 'react';
 import { useChatViewportRetention } from '../hooks/useChatViewportRetention';
 import { PRIORITY_CHAT_VIEWPORT_CAPACITY } from '../lib/chatViewportState';
-import { VoiceConversationSettingsContext } from '../lib/voiceConversationSettingsContext';
 import { useViewedAgent } from '../hooks/useViewedAgent';
 import { useGithubRepository } from '../hooks/useGithubRepository';
 import { useSshShellDirectory } from '../hooks/useSshShellDirectory';
@@ -112,7 +111,6 @@ import {
   type AgentChatViewState,
 } from '../lib/agentChatReconciliation';
 import { useAgentChatOpen } from '../hooks/useAgentChatOpen';
-import { useChatReadAloud } from '../hooks/useChatReadAloud';
 import type { AgentChatState } from '../agentChat';
 import type { HerdrClient } from '../services/HerdrClient';
 import {
@@ -163,7 +161,6 @@ interface Props {
   hostSessionId: string;
   visible: boolean;
   retainCanvas?: boolean;
-  ttsEnabled: boolean;
   snapshot: HerdrSnapshot;
   client: HerdrClient | null;
   terminalState: TerminalSessionsState;
@@ -689,37 +686,16 @@ function SessionContent({
   const chatVisible = savedChatOpen
     || chatPresentationVisible(activeChatView?.presentation) || restoringChat;
   const activeSavedChat = savedChat?.paneId === activePane?.pane_id ? savedChat : null;
-  const voiceChatState = savedChatOpen ? activeSavedChat?.state : activeChatView?.state;
-  const voiceChatKey = savedChatOpen ? activeSavedChat?.state.sessionId : activeChatView?.binding.bindingToken;
-  const voiceChatAgent = savedChatOpen ? activeSavedChat?.agent : activeChatView?.binding.agent;
-  const liveVoiceChatAgent = chatAgentForPane(activePane);
-  const { settings: voiceSettings } = useContext(VoiceConversationSettingsContext);
-  const terminalVoiceAvailable = voiceSettings.provider === 'openai' && voiceSettings.mode === 'Realtime';
+  const liveChatAgent = chatAgentForPane(activePane);
   // Selection owns the local conversation across app suspension and offline work.
   const selectedChatRequested = activeChatView && chatPresentationRequested(activeChatView.presentation);
-  const foregroundTranscriptHost = visible && (appActive || selectedChatRequested) && liveVoiceChatAgent && activeTarget?.session.kind !== 'ssh'
+  const foregroundTranscriptHost = visible && (appActive || selectedChatRequested) && liveChatAgent && activeTarget?.session.kind !== 'ssh'
     ? activeTarget?.hostSessionId : undefined;
   const foregroundTranscriptTerminal = foregroundTranscriptHost ? activeTarget?.session.terminalId : undefined;
   useLayoutEffect(() => {
     if (!foregroundTranscriptHost || !foregroundTranscriptTerminal) return;
     return agentTranscriptService.retainForegroundTerminal(foregroundTranscriptHost, foregroundTranscriptTerminal);
   }, [foregroundTranscriptHost, foregroundTranscriptTerminal]);
-  const onChatSpeechError = useCallback((error: unknown) => {
-    setAppAlert({ title: 'Could not read chat aloud', message: String(error) });
-  }, []);
-  const chatReadAloud = useChatReadAloud(
-    visible && chatVisible && voiceChatKey && voiceChatAgent && activePane
-      ? {
-          agent: voiceChatAgent,
-          bindingToken: voiceChatKey,
-          hostId: hostSessionId,
-          paneId: activePane.pane_id,
-          label: chatAgentDisplayName(voiceChatAgent),
-          tabName: visibleTabs.find(tab => tab.id === activePane.tab_id)?.label,
-        }
-      : null,
-    onChatSpeechError,
-  );
   const chatViewportMounted = Boolean(
     activeChatView &&
       chatPresentationMountsViewport(activeChatView.presentation) &&
@@ -937,7 +913,7 @@ function SessionContent({
       sessionId,
       paneId: activePane?.pane_id || '',
       terminalId: activePane?.terminal_id || '',
-    }, client.native, false);
+    }, client.native);
     if (!entry.controller.tabs.length) entry.controller.newTab();
     browserRegistry.open(entry.identity.sessionId);
     setLinksOpen(false);
@@ -2025,47 +2001,7 @@ function SessionContent({
                 : undefined
             }
             chatViewEnabled={chatVisible}
-            composerAgent={savedChatOpen ? activeSavedChat?.agent : liveVoiceChatAgent}
-            voiceChatTarget={!savedChatOpen && liveVoiceChatAgent && activePane && activeTarget && viewedNative && activeTarget.session.kind !== 'ssh' &&
-              (!activeChatView || agentTranscriptReadiness(activeChatView.state) !== 'failed')
-              ? {
-                  agent: liveVoiceChatAgent,
-                  bindingToken: activeChatView?.binding.bindingToken,
-                  localSource: {
-                    runtimeId: viewedNative.runtimeId,
-                    incarnation: BigInt(viewedNative.runtimeIncarnation),
-                    terminalId: activeTarget.session.terminalId,
-                    paneId: activePane.pane_id,
-                    agent: liveVoiceChatAgent,
-                    queue: composerStore.voiceSubmissions,
-                    targetKey: activeTarget.key,
-                  },
-                  hostId: hostSessionId,
-                  paneId: activePane.pane_id,
-                  tabId: activePane.tab_id,
-                  label: chatAgentDisplayName(liveVoiceChatAgent),
-                }
-              : !savedChatOpen && !liveVoiceChatAgent && terminalVoiceAvailable && viewedNative && activeTarget?.session.status === 'connected'
-                ? {
-                    hostId: hostSessionId,
-                    paneId: activePane?.pane_id ?? activeTarget.session.terminalId,
-                    tabId: activePane?.tab_id ?? activeTarget.session.terminalId,
-                    label: activeTarget.session.title || t('terminal.sshShell'),
-                    terminal: {
-                      runtimeId: viewedNative.runtimeId,
-                      runtimeIncarnation: viewedNative.runtimeIncarnation,
-                      connectionGeneration: viewedNative.hostState().connectionGeneration,
-                      terminalId: activeTarget.session.terminalId,
-                      paneId: activeTarget.session.kind === 'ssh' ? undefined : activePane?.pane_id,
-                    },
-                  }
-                : undefined}
-            voiceContext={chatVisible && voiceChatState && voiceChatKey
-              ? {
-                  key: `${savedChatOpen ? 'saved' : 'live'}:${voiceChatKey}`,
-                  messages: voiceChatState.transcript.messages,
-                }
-              : undefined}
+            composerAgent={savedChatOpen ? activeSavedChat?.agent : liveChatAgent}
             renderViewportOverlay={
               savedChatOpen
                 ? (insets, latestButtonBottom, search, animatedBottomInset) => (
@@ -2076,7 +2012,6 @@ function SessionContent({
                           active={visible && appActive}
                           visible={visible}
                           savedSearchNamespace={hostSessionId}
-                          readAloud={chatReadAloud}
                           imageClient={client ?? undefined}
                           agent={activeSavedChat.agent}
                           agentStatus="idle"
@@ -2131,7 +2066,6 @@ function SessionContent({
                                     state={chatView.state}
                                     searchRuntime={chatClient?.activeNative ?? undefined}
                                     searchKey={chatView.binding.transcriptKey}
-                                    readAloud={visible && selected ? chatReadAloud : undefined}
                                     imageClient={chatClient}
                                     active={active}
                                     prewarm={prewarm}

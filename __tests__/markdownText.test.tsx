@@ -14,11 +14,7 @@ import { cacheRemoteFile, type CachedRemoteFile, type RemoteFileClient } from '.
 jest.mock('react-native-whip-ssh', () => ({
   ...require('../__mocks__/preparedMarkdown'),
 }));
-import { preparedSpeechProjection, preparedMarkdownOwners } from '../__mocks__/preparedMarkdown';
-import type { SpeechCaption } from '../src/services/speechCaptions';
-const speechCaption: SpeechCaption = { id: 1, lease: 1, local: null, sessionId: 'reader', hostId: 'host', paneId: 'pane', bindingTokens: ['binding'],
-  messageId: 'reply', partId: 'text', text: 'words', startUtf16: 0, spokenEndUtf16: 5, currentWordRangeUtf16: null,
-  phase: 'speaking', playedFrames: 100, endReason: null };
+import { preparedMarkdownOwners } from '../__mocks__/preparedMarkdown';
 
 import {
   MarkdownText,
@@ -89,78 +85,11 @@ describe('MarkdownText', () => {
     jest.useRealTimers();
   });
 
-  test.each([
-    { theme: 'dark', isDark: true, heard: '#ffffff', upcoming: '#A3A3A3' },
-    { theme: 'light', isDark: false, heard: '#24292f', upcoming: '#666666' },
-  ])('uses $theme caption colors and clears highlighting without changing Markdown', ({ isDark, heard, upcoming }) => {
-    mockIsDark = isDark;
-    const original = 'Heard **words** and [current](https://example.com) then upcoming.';
-    preparedSpeechProjection.mockReturnValue([{ phase: 'speaking', spokenEnd: 20, currentWord: { start: 21, end: 28 } }]);
-    act(() => { renderer = create(<MarkdownText content={original} speechCaption={speechCaption} variant="transcript" />); });
-    const native = () => renderer.root.find(node => String(node.type) === 'EnrichedMarkdownText');
-    const owner = preparedMarkdownOwners.at(-1)!;
-    const projections = owner.project.mock.calls.length;
-    expect(JSON.parse(native().props.readAloud)).toMatchObject({
-      phase: 'speaking', spokenEnd: 20, currentWord: { start: 21, end: 28 }, heard, upcoming, weight: '600',
-    });
-    expect(native().props.markdown).toBe(original);
-    act(() => { renderer.update(<MarkdownText content={original} variant="transcript" />); });
-    expect(native().props.readAloud).toBeUndefined();
-    expect(native().props.markdown).toBe(original);
-    expect(owner.prepare).toHaveBeenCalledTimes(1);
-    expect(owner.project.mock.calls).toHaveLength(projections);
-  });
-
-  test('updates upcoming color when the theme changes during playback', () => {
-    const original = 'Heard **words** then upcoming.';
-    preparedSpeechProjection.mockReturnValue([{ phase: 'speaking', spokenEnd: 5, currentWord: { start: 8, end: 13 } }]);
-    act(() => { renderer = create(<MarkdownText content={original} speechCaption={speechCaption} variant="transcript" />); });
-    const owner = preparedMarkdownOwners.at(-1)!;
-    const projections = owner.project.mock.calls.length;
-    const native = () => renderer.root.find(node => String(node.type) === 'EnrichedMarkdownText');
-    expect(JSON.parse(native().props.readAloud).upcoming).toBe('#666666');
-    mockIsDark = true;
-    act(() => { renderer.update(<MarkdownText content={original} speechCaption={speechCaption} variant="transcript" />); });
-    expect(JSON.parse(native().props.readAloud)).toMatchObject({
-      spokenEnd: 5, currentWord: { start: 8, end: 13 }, heard: '#ffffff', upcoming: '#A3A3A3', weight: '600',
-    });
-    expect(native().props.markdown).toBe(original);
-    expect(owner.prepare).toHaveBeenCalledTimes(1);
-    expect(owner.project.mock.calls).toHaveLength(projections);
-  });
-
   test('releases the native preparation when a transcript row unmounts', async () => {
     await act(async () => { renderer = create(<MarkdownText content="Hello unspoken suffix" variant="transcript" />); });
     const owner = preparedMarkdownOwners.at(-1)!;
     await act(async () => { renderer.unmount(); });
     expect(owner.dispose).toHaveBeenCalledTimes(1);
-  });
-
-  test.each([
-    { isDark: true, upcoming: '#A3A3A3' },
-    { isDark: false, upcoming: '#666666' },
-  ])('missing current word keeps upcoming styling through preparing and buffering ($upcoming)', ({ isDark, upcoming }) => {
-    mockIsDark = isDark;
-    for (const phase of ['preparing', 'buffering']) {
-      preparedSpeechProjection.mockReturnValue([{ phase, spokenEnd: 5, currentWord: null }]);
-      act(() => { renderer = create(<MarkdownText content="Hello unspoken suffix" speechCaption={speechCaption} variant="transcript" />); });
-      const native = renderer.root.find(node => String(node.type) === 'EnrichedMarkdownText');
-      expect(native.props.markdown).toBe('Hello unspoken suffix');
-      expect(JSON.parse(native.props.readAloud)).toMatchObject({ phase, spokenEnd: 5, currentWord: null, upcoming });
-      act(() => renderer.unmount());
-    }
-  });
-
-  test('projects speech offsets through complete math normalization without changing math or links', () => {
-    const original = String.raw`Read \(two words\) then [next](https://example.com).`;
-    const start = original.indexOf('words') - 1;
-    preparedSpeechProjection.mockReturnValue([{ phase: 'speaking', spokenEnd: start, currentWord: { start, end: start + 5 } }]);
-    act(() => { renderer = create(<MarkdownText content={original} speechCaption={speechCaption} variant="transcript" />); });
-    const native = renderer.root.find(node => String(node.type) === 'EnrichedMarkdownText');
-    const normalized = 'Read $two words$ then [next](https://example.com).';
-    expect(native.props.markdown).toBe(normalized);
-    expect(JSON.parse(native.props.readAloud)).toMatchObject({ spokenEnd: normalized.indexOf('words'),
-      currentWord: { start: normalized.indexOf('words'), end: normalized.indexOf('words') + 5 } });
   });
 
   test('displays the Settings transcript image in the shared chat preview without downloading again', async () => {
@@ -296,24 +225,6 @@ describe('MarkdownText', () => {
     act(() => { renderer.unmount(); });
     await act(async () => { complete({ uri: 'file:///cache/image.png', dispose } as unknown as CachedRemoteFile); });
     expect(dispose).toHaveBeenCalledTimes(1);
-  });
-
-  test.each([0, 1])('keeps speech progress continuous across a diagram when text part %s is current', index => {
-    const diagram = '\n\n```mermaid\ngraph TD;\nA-->B\n```\n\n';
-    const original = `Earlier words.${diagram}Current words.`;
-    preparedSpeechProjection.mockReturnValue(index === 0 ? [
-      { phase: 'speaking', spokenEnd: 8, currentWord: { start: 8, end: 13 } }, null,
-      { phase: 'speaking', spokenEnd: 0, currentWord: null },
-    ] : [
-      { phase: 'speaking', spokenEnd: 16, currentWord: null }, null,
-      { phase: 'speaking', spokenEnd: 9, currentWord: { start: 9, end: 14 } },
-    ]);
-    act(() => { renderer = create(<MarkdownText content={original} speechCaption={speechCaption} variant="transcript" />); });
-    const parts = renderer.root.findAll(node => String(node.type) === 'EnrichedMarkdownText');
-    const plans = parts.map(part => JSON.parse(part.props.readAloud));
-    expect(plans.map(plan => plan.spokenEnd)).toEqual(index === 0 ? [8, 0] : [16, 9]);
-    expect(plans[index].currentWord).toEqual(index === 0 ? { start: 8, end: 13 } : { start: 9, end: 14 });
-    expect(plans[1 - index].currentWord).toBeNull();
   });
 
   test('app font size scales native chat metrics and retains code block spacing', () => {

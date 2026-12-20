@@ -2,7 +2,6 @@ jest.mock('expo-constants', () => ({
   __esModule: true,
   default: { expoConfig: null },
 }));
-jest.mock('../src/billing/policy', () => ({ resolveBillingRolloutPolicy: jest.fn() }));
 jest.mock('expo-localization', () => ({ useLocales: () => [] }));
 jest.mock('../src/i18n', () => ({
   __esModule: true,
@@ -16,8 +15,6 @@ jest.mock('../src/services/latencyDiagnostics', () => ({
   setLatencyDiagnosticsEnabled: jest.fn(() => Promise.resolve()),
 }));
 
-import { effectiveDevicePreferences } from '../src/billing/effectiveSettings';
-import { applyDeveloperOptionsPolicy } from '../src/billing/rollout';
 import { shouldPersistDevicePreferences } from '../src/hooks/useDevicePreferences';
 jest.mock('../src/services/appStorage', () => ({
   __esModule: true,
@@ -53,52 +50,6 @@ const mockMigrateBackground = jest.mocked(migrateTerminalBackgroundImage);
 const mockRemoveBackground = jest.mocked(removeTerminalBackgroundImage);
 const mockMigrateAppBackground = jest.mocked(migrateAppBackgroundImage);
 const mockRemoveAppBackground = jest.mocked(removeAppBackgroundImage);
-
-test('locked-screen read-aloud defaults off and preserves explicit opt-in', async () => {
-  expect(defaultDevicePreferences.readAloudWhileLocked).toBe(false);
-  for (const value of [undefined, 'true', 1, false, true]) {
-    mockGetItem.mockResolvedValueOnce(JSON.stringify({ readAloudWhileLocked: value }));
-    const preferences = await loadDevicePreferences();
-    expect(preferences.readAloudWhileLocked).toBe(value === true);
-  }
-  const preferences = { ...defaultDevicePreferences, readAloudWhileLocked: true };
-  await saveDevicePreferences(preferences);
-  mockGetItem.mockResolvedValueOnce(mockSetItem.mock.calls.at(-1)?.[1] ?? null);
-  await expect(loadDevicePreferences()).resolves.toMatchObject({ readAloudWhileLocked: true });
-});
-
-test('VAD sensitivity defaults to the existing behavior and survives saving', async () => {
-  mockGetItem.mockResolvedValue('{}');
-  expect((await loadDevicePreferences()).vadSensitivity).toBe(50);
-  await saveDevicePreferences({ ...defaultDevicePreferences, vadSensitivity: 75 });
-  mockGetItem.mockResolvedValue(mockSetItem.mock.calls.at(-1)![1]);
-  expect((await loadDevicePreferences()).vadSensitivity).toBe(75);
-});
-
-test.each([[-10, 0], [120, 100], ['high', 50], [null, 50]])('normalizes stored VAD sensitivity %p to %p', async (stored, expected) => {
-  mockGetItem.mockResolvedValue(JSON.stringify({ vadSensitivity: stored }));
-  expect((await loadDevicePreferences()).vadSensitivity).toBe(expected);
-});
-
-test('global AGENTS.md defaults to Use Whip MCP and preserves Markdown across persistence', async () => {
-  mockGetItem.mockResolvedValue(null);
-  expect((await loadDevicePreferences()).reverseControlInstructions).toBe('Use Whip MCP');
-  const instructions = '# Global\n\nUse `nix develop`.\n先读主机说明。\n';
-  await saveDevicePreferences({ ...defaultDevicePreferences, reverseControlInstructions: instructions });
-  const stored = mockSetItem.mock.calls.at(-1)![1];
-  mockGetItem.mockResolvedValue(stored);
-  expect((await loadDevicePreferences()).reverseControlInstructions).toBe(instructions);
-});
-
-test('global call Shizuku access defaults off and requires an explicit saved boolean', async () => {
-  for (const globalShizukuAccess of [undefined, false, 'true', 1]) {
-    mockGetItem.mockResolvedValue(JSON.stringify({ voiceConversation: { globalShizukuAccess } }));
-    expect((await loadDevicePreferences()).voiceConversation.globalShizukuAccess).toBe(false);
-  }
-  await saveDevicePreferences({ ...defaultDevicePreferences, voiceConversation: { ...defaultDevicePreferences.voiceConversation, globalShizukuAccess: true } });
-  mockGetItem.mockResolvedValue(mockSetItem.mock.calls.at(-1)![1]);
-  expect((await loadDevicePreferences()).voiceConversation.globalShizukuAccess).toBe(true);
-});
 
 beforeEach(() => {
   mockGetItem.mockReset();
@@ -143,22 +94,6 @@ test.each([
   expect((await loadDevicePreferences()).appFontSizePercent).toBe(expected);
 });
 
-test('applies native fullscreen capability and preserves disabled choices', () => {
-  expect(effectiveDevicePreferences(defaultDevicePreferences, new Set()).terminal.fullscreen)
-    .toBe(false);
-  expect(effectiveDevicePreferences(defaultDevicePreferences, new Set(['fullscreen-terminal'])).terminal.fullscreen)
-    .toBe(true);
-
-  const disabled = {
-    ...defaultDevicePreferences,
-    fullscreenApp: false,
-    terminal: { ...defaultDevicePreferences.terminal, fullscreen: false },
-  };
-  const rancher = effectiveDevicePreferences(disabled, new Set(['fullscreen-app', 'fullscreen-terminal']));
-  expect(rancher.fullscreenApp).toBe(false);
-  expect(rancher.terminal.fullscreen).toBe(false);
-});
-
 test('XR font zoom persists independently of the phone font', async () => {
   await saveDevicePreferences({
     ...defaultDevicePreferences,
@@ -194,7 +129,6 @@ test('terminal preference defaults match the mobile renderer', () => {
   expect(defaultDevicePreferences.appBackgroundDimming).toBe(60);
   expect(defaultDevicePreferences.appGlassEnabled).toBe(false);
   expect(defaultDevicePreferences.developerOptionsEnabled).toBe(false);
-  expect(defaultDevicePreferences.developerMembershipState).toBe('cowboy');
   expect(defaultDevicePreferences.language).toBe('system');
   expect(defaultDevicePreferences.biometricForKeys).toBe(false);
   expect(defaultDevicePreferences.biometricOnResume).toBe(false);
@@ -236,13 +170,8 @@ test('migrates the old 11px mobile default to the usable 8px geometry', async ()
 
   await expect(loadDevicePreferences()).resolves.toEqual({
     alertsEnabled: false,
-    reverseControlInstructions: 'Use Whip MCP',
     agentAlertLevel: 'persistent',
     persistentAlertDurationSeconds: 30,
-    ttsEnabled: true,
-    readAloudWhileLocked: false,
-    vadSensitivity: 50,
-    voiceConversation: defaultDevicePreferences.voiceConversation,
     biometricForKeys: false,
     biometricOnResume: false,
     appearance: 'system',
@@ -252,7 +181,6 @@ test('migrates the old 11px mobile default to the usable 8px geometry', async ()
     appBackgroundDimming: 60,
     appGlassEnabled: false,
     developerOptionsEnabled: false,
-    developerMembershipState: 'cowboy',
     language: 'system',
     keepScreenOn: false,
     reopenTerminalOnLaunch: false,
@@ -506,22 +434,6 @@ test('enables terminal visual hints only through developer options', async () =>
   });
 });
 
-test('defaults and parses the developer membership simulator state', async () => {
-  mockGetItem.mockResolvedValueOnce(JSON.stringify({
-    developerMembershipState: 'free-trial',
-  }));
-  await expect(loadDevicePreferences()).resolves.toMatchObject({
-    developerMembershipState: 'free-trial',
-  });
-
-  mockGetItem.mockResolvedValueOnce(JSON.stringify({
-    developerMembershipState: 'subscriber',
-  }));
-  await expect(loadDevicePreferences()).resolves.toMatchObject({
-    developerMembershipState: 'cowboy',
-  });
-});
-
 test('sanitizes persisted terminal background preferences', async () => {
   mockGetItem.mockResolvedValueOnce(JSON.stringify({
     terminal: {
@@ -685,63 +597,4 @@ test('moves an existing app background into its own backed-up storage', async ()
     JSON.stringify(preferences),
   );
   expect(mockRemoveAppBackground).toHaveBeenCalledWith(previousUri);
-});
-
-test('Store builds ignore persisted developer settings without erasing them', () => {
-  const stored = {
-    ...defaultDevicePreferences,
-    developerOptionsEnabled: true,
-    developerMembershipState: 'rancher' as const,
-    terminal: { ...defaultDevicePreferences.terminal, visualHints: true },
-  };
-  const effective = applyDeveloperOptionsPolicy(stored, false);
-  expect(effective.developerOptionsEnabled).toBe(false);
-  expect(effective.terminal.visualHints).toBe(false);
-  expect(stored.developerOptionsEnabled).toBe(true);
-  expect(stored.terminal.visualHints).toBe(true);
-  expect(applyDeveloperOptionsPolicy(stored, true)).toBe(stored);
-});
-
-test('STT provider is independent of voice calls and survives a preferences restart', async () => {
-  const voiceConversation = { ...defaultDevicePreferences.voiceConversation, provider: 'local' as const, sttProvider: 'openai' as const };
-  await saveDevicePreferences({ ...defaultDevicePreferences, voiceConversation });
-  mockGetItem.mockResolvedValue(mockSetItem.mock.calls.at(-1)![1]);
-  expect((await loadDevicePreferences()).voiceConversation).toEqual(voiceConversation);
-  mockGetItem.mockResolvedValue(JSON.stringify({ voiceConversation: { sttProvider: 'unknown' } }));
-  expect((await loadDevicePreferences()).voiceConversation.sttProvider).toBe('local');
-});
-
-test('OpenAI provider, separate model voices and preview text survive a preferences restart', async () => {
-  const voiceConversation = { ...defaultDevicePreferences.voiceConversation, provider: 'openai' as const, mode: 'Live' as const, realtimeModel: 'gpt-realtime-2.1-mini', realtimeVoice: 'cedar', liveVoice: 'quartz', previewText: 'Bonjour !' };
-  await saveDevicePreferences({ ...defaultDevicePreferences, voiceConversation });
-  mockGetItem.mockResolvedValue(mockSetItem.mock.calls.at(-1)![1]);
-  const loaded = await loadDevicePreferences();
-  expect(loaded.voiceConversation).toEqual(voiceConversation);
-  expect(loaded.ttsEnabled).toBe(defaultDevicePreferences.ttsEnabled);
-  expect(loaded.vadSensitivity).toBe(defaultDevicePreferences.vadSensitivity);
-});
-
-test('validates each model catalog independently and defaults old preferences to Local', async () => {
-  mockGetItem.mockResolvedValue('{}');
-  expect((await loadDevicePreferences()).voiceConversation).toEqual(defaultDevicePreferences.voiceConversation);
-  mockGetItem.mockResolvedValue(JSON.stringify({ voiceConversation: {
-    provider: 'openai', mode: 'Live', realtimeVoice: 'quartz', liveVoice: 'quartz',
-  } }));
-  expect((await loadDevicePreferences()).voiceConversation).toEqual({ ...defaultDevicePreferences.voiceConversation, provider: 'openai', mode: 'Live', realtimeVoice: 'marin', liveVoice: 'quartz' });
-  mockGetItem.mockResolvedValue(JSON.stringify({ voiceConversation: {
-    provider: 'invalid', mode: 'unknown', realtimeVoice: 'unknown', liveVoice: 'unknown',
-  } }));
-  expect((await loadDevicePreferences()).voiceConversation).toEqual(defaultDevicePreferences.voiceConversation);
-});
-
-test('local voice preparation defaults on and preserves an explicit choice across launches', async () => {
-  for (const keepVoiceClientWarm of [undefined, null, 'false', 0]) {
-    mockGetItem.mockResolvedValue(JSON.stringify({ voiceConversation: { keepVoiceClientWarm } }));
-    expect((await loadDevicePreferences()).voiceConversation.keepVoiceClientWarm).toBe(true);
-  }
-  for (const keepVoiceClientWarm of [false, true]) {
-    await saveDevicePreferences({ ...defaultDevicePreferences, voiceConversation: { ...defaultDevicePreferences.voiceConversation, keepVoiceClientWarm } });
-    mockGetItem.mockResolvedValue(mockSetItem.mock.calls.at(-1)?.[1] ?? null);
-    expect((await loadDevicePreferences()).voiceConversation.keepVoiceClientWarm).toBe(keepVoiceClientWarm);
-  }
 });

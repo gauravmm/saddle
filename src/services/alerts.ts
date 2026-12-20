@@ -6,7 +6,6 @@ import {
   LocalAlertScope,
   LocalAlertAction_Tags,
   LocalAlertOutcome,
-  LocalAlertSpeechEnd,
   type LocalAlertEffect,
   type LocalAlertRequest,
   type LocalAlertRuntime,
@@ -33,7 +32,6 @@ import {
   prepareSpokenAgentAlert,
 } from './backgroundMonitoring';
 import i18n from '../i18n';
-import { getSpeechPlayback, type SpeechEndReason } from './speechPlayback';
 import { setNotificationDeliveryAvailable } from './notificationPipelineHealth';
 import {
   notificationRuntimes,
@@ -69,14 +67,6 @@ const STATUS: Record<AgentStatus, HerdrAgentStatus> = {
   blocked: HerdrAgentStatus.Blocked,
   done: HerdrAgentStatus.Done,
   unknown: HerdrAgentStatus.Unknown,
-};
-const SPEECH_END: Record<SpeechEndReason, LocalAlertSpeechEnd> = {
-  completed: LocalAlertSpeechEnd.Completed,
-  stopped: LocalAlertSpeechEnd.Stopped,
-  shake: LocalAlertSpeechEnd.Shake,
-  replaced: LocalAlertSpeechEnd.Replaced,
-  interrupted: LocalAlertSpeechEnd.Interrupted,
-  busy: LocalAlertSpeechEnd.Busy,
 };
 function alertLabels(lng?: string) {
   return {
@@ -440,14 +430,6 @@ async function runEffects(
   effects: LocalAlertEffect[],
   presentation?: AlertPresentation,
 ): Promise<void> {
-  // Wake the native adapter after synchronous Rust invalidation, including
-  // queued-only dismissals that produce no StopSpeech effect.
-  reportBackgroundFailure(
-    Promise.resolve().then(() =>
-      getSpeechPlayback().refreshStatusAnnouncements(),
-    ),
-    'agent-speech-refresh',
-  );
   await Promise.all(
     effects.map(async effect => {
       // Yield before native TTS admission so an immediate dismissal can fence it.
@@ -522,14 +504,9 @@ async function performEffect(
   presentation?: AlertPresentation,
 ): Promise<LocalAlertOutcome> {
   switch (action.tag) {
-    case LocalAlertAction_Tags.Speak: {
-      const reason = await getSpeechPlayback().speakStatusAnnouncement(
-        action.inner.token,
-      );
-      return new LocalAlertOutcome.SpeechEnded({ reason: SPEECH_END[reason] });
-    }
+    case LocalAlertAction_Tags.Speak:
+      return new LocalAlertOutcome.Skipped();
     case LocalAlertAction_Tags.StopSpeech:
-      await getSpeechPlayback().stopAnnouncement(action.inner.token);
       break;
     case LocalAlertAction_Tags.Schedule: {
       const request = action.inner.request;

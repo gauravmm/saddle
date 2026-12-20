@@ -16,8 +16,6 @@ import CircleCheck from 'lucide-react-native/icons/circle-check';
 import CircleHelp from 'lucide-react-native/icons/circle-question-mark';
 import CircleX from 'lucide-react-native/icons/circle-x';
 import Copy from 'lucide-react-native/icons/copy';
-import Volume2 from 'lucide-react-native/icons/volume-2';
-import VolumeX from 'lucide-react-native/icons/volume-x';
 import {
   ActivityIndicator,
   Keyboard,
@@ -33,7 +31,6 @@ import { useTranslation } from 'react-i18next';
 import type { HostRuntimeConnection } from 'react-native-whip-ssh';
 import type { ChatSearchInitialTarget } from 'react-native-whip-ssh/src/chatSearch';
 import { useCopyFeedback } from '../hooks/useCopyFeedback';
-import type { ChatReadAloudControl } from '../hooks/useChatReadAloud';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { AnimationVisibilityContext } from '../lib/animationVisibility';
 import { useScreenVisible } from '../lib/screenVisibility';
@@ -78,8 +75,6 @@ import type { AgentStatus } from '../types';
 import { useReducedMotion } from './app-ui';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { MarkdownText } from './MarkdownText';
-import { ChatSpeechText } from './ChatSpeechText';
-import type { SpeechCaptionSource } from '../services/speechCaptions';
 import { SelectableChatText } from './SelectableChatText';
 import { ChatComposerSelection } from './ChatComposerSelection';
 import { textValue } from '../lib/toolOutput';
@@ -129,7 +124,6 @@ interface Props {
   onInitialViewportReady?: () => void;
   savedViewport?: ChatViewportState;
   onSaveViewport?: (state: ChatViewportState) => void;
-  readAloud?: ChatReadAloudControl;
 }
 
 const CHAT_CONTENT_TOP_GAP = 16;
@@ -525,7 +519,6 @@ function AssistantPart({
   active,
   visible,
   imageClient,
-  speechSource,
 }: BlockExpansion & {
   active: boolean;
   visible: boolean;
@@ -534,11 +527,10 @@ function AssistantPart({
   part: TranscriptPart;
   onLinkPress: (url: string) => void;
   streaming?: boolean;
-  speechSource?: SpeechCaptionSource;
 }) {
   if (part.type === 'text') {
     if (!part.text.trim()) return null;
-    return <View className="min-w-0 w-full"><ChatSpeechText content={part.text} source={speechSource} streaming={streaming} onLinkPress={({ url }) => onLinkPress(url)} /></View>;
+    return <View className="min-w-0 w-full"><MarkdownText content={part.text} streaming={streaming} variant="transcript" onLinkPress={({ url }) => onLinkPress(url)} /></View>;
   }
   if (part.type === 'reasoning') {
     if (!part.text.trim()) return null;
@@ -691,9 +683,8 @@ function assistantCopyText(turn: TranscriptTurn): string {
   }).join('\n\n');
 }
 
-function TurnMeta({ turn, expanded, onToggle, readAloud }: BlockExpansion & {
+function TurnMeta({ turn, expanded, onToggle }: BlockExpansion & {
   turn: TranscriptTurn;
-  readAloud?: ChatReadAloudControl;
 }) {
   const { colors } = useTheme();
   const { t } = useTranslation();
@@ -714,8 +705,6 @@ function TurnMeta({ turn, expanded, onToggle, readAloud }: BlockExpansion & {
     outcomeLabel,
   ].filter(Boolean);
   const copy = assistantCopyText(turn);
-  const reading = readAloud?.readingTurnId === turn.id;
-  const readDisabled = !reading && !readAloud?.canRead(turn);
   const hasDetails = Boolean(values.length || usage || window || turn.startedAt !== undefined || turn.completedAt !== undefined);
   if (!copy && !hasDetails) return null;
   return (
@@ -740,19 +729,6 @@ function TurnMeta({ turn, expanded, onToggle, readAloud }: BlockExpansion & {
             onPress={() => copyText(copy)}
           >
             {copied ? <Check size={13} color={colors.done} /> : <Copy size={13} color={colors.textTertiary} />}
-          </Button>
-        )}
-        {copy.trim().length > 0 && readAloud && (
-          <Button
-            testID={`chat-response-read-aloud-${turn.id}`}
-            accessibilityLabel={t(reading ? 'terminal.readAloud.stop' : 'terminal.readAloud.start')}
-            accessibilityState={{ selected: reading, disabled: readDisabled }}
-            disabled={readDisabled}
-            className="size-7 rounded-full px-0"
-            variant="ghost"
-            onPress={hapticPress(() => readAloud.toggle(turn))}
-          >
-            {reading ? <VolumeX size={13} color={colors.primary} /> : <Volume2 size={13} color={colors.textTertiary} />}
           </Button>
         )}
       </View>
@@ -818,7 +794,7 @@ function chatBlockNeedsActivity(block: ChatBlock): boolean {
 }
 
 const TranscriptBlockView = memo(function TranscriptBlockRow({
-  block, active, expanded, searchSelected, searchQuery, onToggle, onLinkPress, imageClient, directory, onAddToComposer, readAloud, visible, entrances, workingStatus,
+  block, active, expanded, searchSelected, searchQuery, onToggle, onLinkPress, imageClient, directory, onAddToComposer, visible, entrances, workingStatus,
 }: {
   block: ChatBlock;
   active: boolean;
@@ -830,7 +806,6 @@ const TranscriptBlockView = memo(function TranscriptBlockRow({
   imageClient?: RemoteFileClient;
   directory?: string;
   onAddToComposer?: (text: string) => void;
-  readAloud?: ChatReadAloudControl;
   visible: boolean;
   entrances?: Set<string>;
   workingStatus?: ReactNode;
@@ -843,14 +818,13 @@ const TranscriptBlockView = memo(function TranscriptBlockRow({
       case 'toolGroup': return <ChatToolGroup count={block.count} tools={block.tools} expanded={expanded} onToggle={toggle} />;
       case 'part': return <View className="gap-1">
         {block.message?.createdAt !== undefined && <Text className="text-[9px] text-muted-foreground">Assistant · {new Date(block.message.createdAt).toLocaleTimeString()}</Text>}
-        <AssistantPart part={block.part} directory={directory} streaming={active && block.streaming} expanded={expanded} onToggle={toggle} active={active} visible={visible} imageClient={imageClient} onLinkPress={onLinkPress}
-          speechSource={active && visible && readAloud?.target ? { bindingToken: readAloud.target.bindingToken, hostId: readAloud.target.hostId, paneId: readAloud.target.paneId, messageId: block.messageId, partId: block.part.id } : undefined} />
+        <AssistantPart part={block.part} directory={directory} streaming={active && block.streaming} expanded={expanded} onToggle={toggle} active={active} visible={visible} imageClient={imageClient} onLinkPress={onLinkPress} />
       </View>;
       case 'error': return <TranscriptNotice text={block.error} error />;
       case 'changes': return <ChangedFiles turn={block.turn} expanded={expanded} onToggle={toggle} />;
       case 'diff': return <ToolFileDiffBlock file={block.file} directory={directory} expanded={expanded} onToggle={toggle} />;
       case 'meta': return <>
-        <TurnMeta turn={block.turn} expanded={expanded} onToggle={toggle} readAloud={readAloud} />
+        <TurnMeta turn={block.turn} expanded={expanded} onToggle={toggle} />
         {workingStatus}
       </>;
     }
@@ -912,7 +886,6 @@ export function AgentChatView({
   onInitialViewportReady,
   savedViewport,
   onSaveViewport,
-  readAloud,
 }: Props) {
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
@@ -1791,9 +1764,7 @@ export function AgentChatView({
           getItemType={block => block.type === 'part' ? block.partKind : block.type}
           renderItem={({ item, target }) => {
             const block = resolveChatRow(item, state);
-            const speech = block?.type === 'meta' || (block?.type === 'part' && block.part.type === 'text')
-              ? readAloud : undefined;
-            const needsActivity = block && (chatBlockNeedsActivity(block) || Boolean(speech?.target));
+            const needsActivity = block && chatBlockNeedsActivity(block);
             return block ? (
             <TranscriptBlockView
               key={item.id}
@@ -1810,7 +1781,6 @@ export function AgentChatView({
               imageClient={imageClient}
               directory={state.transcript.info?.directory}
               onAddToComposer={addToComposer ? addSelectionToComposer : undefined}
-              readAloud={visible ? speech : undefined}
             />
           ) : null;
           }}

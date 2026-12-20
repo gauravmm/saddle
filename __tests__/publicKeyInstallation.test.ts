@@ -16,10 +16,8 @@ const host = {
   port: '2222',
   username: 'user',
   authMode: 'key',
-  tailcatEnabled: true,
-  tailcatSshServer: true,
   jumpHostId: 'outer',
-} as HostProfile;
+} as unknown as HostProfile;
 const route = {
   hosts: [host],
   onAuthenticatePrivateKey: jest.fn(async () => true),

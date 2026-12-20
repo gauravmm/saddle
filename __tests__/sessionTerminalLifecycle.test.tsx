@@ -3,8 +3,6 @@ import { appStorage } from '../src/services/appStorage';
 import {
   createHostRuntime,
   HerdrAgentKind,
-  ReverseControlState,
-  subscribeReverseControlEvents,
   type AgentControlView,
   type AppCoreProjection,
   type AppTerminalEntryProjection,
@@ -55,10 +53,6 @@ const views: AgentControlView[] = [
   {
     terminalId: 'terminal',
     kind: HerdrAgentKind.Codex,
-    reverseControl: true,
-    shizukuAccess: false,
-    connected: true,
-    reverseControlState: ReverseControlState.Connected,
   },
 ];
 let renderer: ReactTestRenderer;
@@ -331,45 +325,4 @@ test('Copy forwards the optional name to the native runtime and opens the create
     'whip.agent.preferences.v1.host',
     '{"agents":[]}',
   );
-});
-
-test('reverse-control lifecycle events refresh the AppCore projection only for the attached runtime', async () => {
-  const client = new HerdrClient();
-  const runtime = nativeRuntime();
-  await client.connect(profile);
-  const update = setup(client);
-  await update();
-  jest.mocked(update.options.commitAppCore).mockClear();
-  const listener = jest
-    .mocked(subscribeReverseControlEvents)
-    .mock.calls.at(-1)![0];
-  const session = {
-    runtimeId: profile.id,
-    sessionId: 'mcp',
-    paneId: 'pane',
-    terminalId: 'terminal',
-    shizukuAccess: false,
-  };
-  const event = {
-    session,
-    kind: 'state-changed',
-    requestId: '',
-    action: '',
-    argumentsJson: 'null',
-  };
-  act(() => listener(event, runtime as unknown as HostRuntimeConnection));
-  expect(update.options.commitAppCore).toHaveBeenCalledWith(
-    update.options.state,
-  );
-  jest.mocked(update.options.commitAppCore).mockClear();
-  act(() =>
-    listener(
-      { ...event, kind: 'action' },
-      runtime as unknown as HostRuntimeConnection,
-    ),
-  );
-  expect(update.options.commitAppCore).not.toHaveBeenCalled();
-  client.detach();
-  act(() => listener(event, runtime as unknown as HostRuntimeConnection));
-  expect(update.options.commitAppCore).not.toHaveBeenCalled();
 });

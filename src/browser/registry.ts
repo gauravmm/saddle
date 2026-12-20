@@ -1,15 +1,7 @@
-import { Platform } from 'react-native';
 import {
-  bestEffortCleanup,
   reportBackgroundFailure,
 } from '../services/backgroundOperations';
 import { isLiveHostSshConnected } from '../lib/liveHostLatency';
-import {
-  closeDeviceSession,
-  deviceAction,
-  DEVICE_LOCATION_TIMEOUT_MS,
-  DEVICE_PHOTO_TIMEOUT_MS,
-} from './device';
 import type { SessionPresentation } from '../liveHostSessions';
 import {
   BrowserRouting,
@@ -18,7 +10,6 @@ import {
 } from './routing';
 import { browserAddress } from './address';
 import {
-  BROWSER_ACTION_TIMEOUT_MS,
   BrowserController,
   BROWSER_LIVE_VIEW_BUDGET,
   type BrowserTab,
@@ -29,7 +20,6 @@ import {
   type BrowserArchive,
   type SavedBrowserSession,
 } from './archive';
-import { BrowserOperations } from './operations';
 
 const localBrowserTransport: PreviewTransport = {
   startWebPreview: () =>
@@ -45,30 +35,16 @@ export interface BrowserSessionIdentity {
   sessionId: string;
   paneId: string;
   terminalId: string;
-  shizukuAccess?: boolean;
-}
-export interface BrowserBridgeEvent {
-  session: BrowserSessionIdentity;
-  kind: string;
-  requestId: string;
-  action: string;
-  argumentsJson: string;
 }
 export interface BrowserRuntime extends PreviewTransport {
   readonly runtimeId: string;
   startBrowserProxy?(): Promise<number>;
   stopBrowserProxy?(port: number): Promise<void>;
-  reverseControlSessions(): BrowserSessionIdentity[];
   hostState?(): {
     freshness: string;
     syncStatus: string;
     snapshot?: { panes: { pane_id: string; terminal_id: string }[] };
   };
-  reverseControlReply(
-    sessionId: string,
-    requestId: string,
-    resultJson: string,
-  ): void;
 }
 
 /** Keep launch-owned browser state while its SSH transport is being restored. */
@@ -101,8 +77,6 @@ const runtimeHosts = new WeakMap<BrowserRuntime, BrowserHost>();
 export interface BrowserEntry {
   identity: BrowserSessionIdentity;
   controller: BrowserController;
-  reverseControl: boolean;
-  /** Restored user tabs remain reachable from their pane without granting MCP access. */
   restored: boolean;
   unsubscribe: () => void;
 }
@@ -112,8 +86,6 @@ export class BrowserRegistry {
   visibleId: string | null = null;
   private revision = 0;
   private readonly listeners = new Set<() => void>();
-  private readonly deviceCalls = new Map<string, AbortController>();
-  private readonly operations: BrowserOperations;
   private readonly runtimes = new Map<string, BrowserRuntime>();
   private readonly reconnectingRoutes = new Set<string>();
   private viewQueue: Promise<void> = Promise.resolve();
@@ -124,7 +96,6 @@ export class BrowserRegistry {
     private readonly archive?: BrowserArchive,
     routeNetworks = false,
   ) {
-    this.operations = new BrowserOperations(this);
     if (routeNetworks)
       this.routing = new BrowserRouting(
         id => {
@@ -152,7 +123,6 @@ export class BrowserRegistry {
   }
   runtime(id: string): BrowserRuntime | undefined { return this.runtimes.get(id); }
   async dispose() {
-    this.operations.dispose();
     await Promise.all([...this.entries.keys()].map(id => this.close(id)));
   }
   loadArchive = (): Promise<void> => {
@@ -172,8 +142,6 @@ export class BrowserRegistry {
         record.runtimeId === LOCAL_BROWSER_RUNTIME_ID
           ? localBrowserTransport
           : this.runtimes.get(record.runtimeId)!;
-      // Page locations grant no agent access. Reconciliation separately validates
-      // recovered native launches before enabling reverse control.
       this.ensure(
         {
           runtimeId: record.runtimeId,
@@ -182,7 +150,6 @@ export class BrowserRegistry {
           terminalId: record.terminalId,
         },
         runtime,
-        false,
       );
     }
   }
@@ -236,7 +203,6 @@ export class BrowserRegistry {
         : this.runtimes.get(record.runtimeId);
     if (!runtime)
       throw new Error('Connect to this host to restore its browser tabs.');
-    // Restore for the user. A saved location never grants an old agent MCP access.
     const entry = this.ensure(
       {
         runtimeId: record.runtimeId,
@@ -245,7 +211,6 @@ export class BrowserRegistry {
         terminalId: '',
       },
       runtime,
-      false,
     );
     try {
       entry.controller.restoreTabs(record.tabs, record.selected);
@@ -341,7 +306,6 @@ export class BrowserRegistry {
   ensure(
     identity: BrowserSessionIdentity,
     runtime: PreviewTransport,
-    reverseControl = true,
   ): BrowserEntry {
     const existing = this.entries.get(identity.sessionId);
     if (existing) {
@@ -351,10 +315,6 @@ export class BrowserRegistry {
         existing.identity.terminalId !== identity.terminalId
       )
         throw new Error('Browser identity mismatch');
-      if (reverseControl && !existing.reverseControl) {
-        existing.reverseControl = true;
-        this.changed();
-      }
       return existing;
     }
     const controller: BrowserController = new BrowserController(
@@ -368,7 +328,6 @@ export class BrowserRegistry {
           }
         : undefined,
       tab => this.activateView(controller, tab),
-      { runtimeId: identity.runtimeId, sessionId: identity.sessionId, paneId: identity.paneId, terminalId: identity.terminalId },
     );
     const saved = this.archive
       ?.list()
@@ -381,11 +340,9 @@ export class BrowserRegistry {
       );
     // Hydrate before subscribing so blank placeholders cannot overwrite disk.
     if (saved) controller.restoreTabs(saved.tabs, saved.selected);
-    controller.operations.initialize();
     const entry: BrowserEntry = {
       identity,
       controller,
-      reverseControl,
       restored: !!saved,
       unsubscribe: () => undefined,
     };
@@ -411,21 +368,16 @@ export class BrowserRegistry {
           terminalId: '',
         },
         localBrowserTransport,
-        false,
       );
     if (!entry.controller.tabs.length) entry.controller.newTab();
     this.open(entry.identity.sessionId);
     return entry;
   }
   forPane(runtimeId: string, paneId: string | undefined) {
-    const candidates = [...this.entries.values()].filter(
+    return [...this.entries.values()].find(
       entry =>
         entry.identity.runtimeId === runtimeId &&
         entry.identity.paneId === paneId,
-    );
-    return (
-      candidates.find(entry => entry.reverseControl) ||
-      candidates.find(entry => entry.restored)
     );
   }
   open(id: string) {
@@ -494,12 +446,6 @@ export class BrowserRegistry {
     this.changed();
   }
   async close(id: string) {
-    closeDeviceSession(id);
-    for (const [key, call] of this.deviceCalls)
-      if (key.startsWith(id + ':')) {
-        call.abort();
-        this.deviceCalls.delete(key);
-      }
     const entry = this.entries.get(id);
     this.archive?.remove(id);
     if (!entry) return;
@@ -542,155 +488,6 @@ export class BrowserRegistry {
       !this.routing.ready
     )
       await this.routing.activate(visible.identity.runtimeId);
-  }
-  reconcile(runtime: BrowserRuntime) {
-    const sessions = runtime.reverseControlSessions();
-    const authorized = new Set(sessions.map(session => session.sessionId));
-    const host = runtime.hostState?.();
-    if (
-      host?.freshness === 'fresh' &&
-      host.syncStatus === 'synced' &&
-      host.snapshot
-    ) {
-      for (const entry of this.entries.values()) {
-        if (
-          !entry.reverseControl &&
-          entry.identity.runtimeId === runtime.runtimeId &&
-          entry.identity.paneId &&
-          !host.snapshot.panes.some(
-            pane =>
-              pane.pane_id === entry.identity.paneId &&
-              pane.terminal_id === entry.identity.terminalId,
-          )
-        ) {
-          bestEffortCleanup(this.close(entry.identity.sessionId));
-        }
-      }
-    }
-    for (const entry of this.entries.values())
-      if (
-        entry.reverseControl &&
-        entry.identity.runtimeId === runtime.runtimeId &&
-        !authorized.has(entry.identity.sessionId)
-      )
-        bestEffortCleanup(this.close(entry.identity.sessionId));
-    for (const identity of sessions) this.ensure(identity, runtime);
-  }
-  async event(event: BrowserBridgeEvent, runtime: BrowserRuntime) {
-    if (event.kind === 'action' && event.action.startsWith('hosts.')) return;
-    const id = event.session.sessionId;
-    if (event.session.runtimeId !== runtime.runtimeId) return;
-    if (event.kind === 'closed') {
-      await this.close(id);
-      return;
-    }
-    if (event.kind === 'cancel') {
-      this.deviceCalls.get(id + ':' + event.requestId)?.abort();
-      return;
-    }
-    if (event.kind === 'release') {
-      return;
-    }
-    if (event.kind === 'opened') {
-      await this.loadArchive();
-      if (
-        runtime
-          .reverseControlSessions()
-          .some(
-            session =>
-              session.sessionId === id &&
-              session.paneId === event.session.paneId,
-          )
-      )
-        this.ensure(event.session, runtime);
-      return;
-    }
-    if (event.kind !== 'action') return;
-    const deviceCall = event.action.startsWith('device.');
-    if (!deviceCall) return;
-    const key = id + ':' + event.requestId;
-    const abort = new AbortController();
-    this.deviceCalls.set(key, abort);
-    let timedOut = false;
-    const timer = setTimeout(
-      () => {
-        timedOut = true;
-        abort.abort();
-      },
-      event.action === 'device.location'
-        ? DEVICE_LOCATION_TIMEOUT_MS
-        : event.action === 'device.capture_photo'
-        ? DEVICE_PHOTO_TIMEOUT_MS
-        : BROWSER_ACTION_TIMEOUT_MS,
-    );
-    let response: unknown;
-    try {
-      if (abort.signal.aborted) throw new Error('Browser action cancelled');
-      const authorized = runtime
-        .reverseControlSessions()
-        .find(
-          session =>
-            session.sessionId === id && session.paneId === event.session.paneId,
-        );
-      if (!authorized) throw new Error('Browser session is not authorized');
-      if (
-        event.action.startsWith('device.shizuku_') &&
-        Platform?.OS !== 'ios' &&
-        authorized.shizukuAccess !== true
-      ) {
-        throw Object.assign(
-          new Error('Enable Shizuku access for this agent session first'),
-          { code: 'permission_denied' },
-        );
-      }
-      const args = JSON.parse(event.argumentsJson) as Record<string, unknown>;
-      const result = await deviceAction(
-            event.action,
-            args,
-            key,
-            abort.signal,
-            event.session,
-          );
-      response = { ok: true, value: result };
-    } catch (error) {
-      const message = timedOut
-        ? 'Device action timed out'
-        : error instanceof Error
-          ? error.message
-          : 'Device action failed';
-      const deviceCode =
-        error && typeof error === 'object' && 'code' in error
-          ? error.code
-          : undefined;
-      const code = timedOut
-        ? 'timeout'
-        : typeof deviceCode === 'string' &&
-            [
-              'device_unavailable',
-              'permission_denied',
-              'unauthorized',
-              'location_unavailable',
-              'sensor_unavailable',
-              'timeout',
-              'cancelled',
-              'unknown_action',
-              'invalid_argument',
-              'result_too_large',
-            ].includes(deviceCode)
-          ? deviceCode
-          : message.includes('timed out')
-            ? 'timeout'
-            : message.includes('cancelled')
-              ? 'cancelled'
-              : message.includes('not authorized')
-                ? 'unauthorized'
-                : 'device_unavailable';
-      response = { ok: false, error: { code, message } };
-    } finally {
-      clearTimeout(timer);
-      this.deviceCalls.delete(key);
-    }
-    runtime.reverseControlReply(id, event.requestId, JSON.stringify(response));
   }
 }
 export const browserRegistry = new BrowserRegistry(browserArchive, true);

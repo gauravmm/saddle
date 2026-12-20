@@ -1,29 +1,7 @@
 import { appStorage } from './appStorage';
-import {
-  ReverseControlState,
-  type AgentControlView,
-  type HostRuntimeConnection,
-} from 'react-native-whip-ssh';
-import type { TFunction } from 'i18next';
+import type { HostRuntimeConnection } from 'react-native-whip-ssh';
 
 const PREFIX = 'whip.agent.preferences.v1.';
-
-export function reverseControlStateLabel(
-  preference: AgentControlView | undefined,
-  t: TFunction,
-): string {
-  const state = preference?.reverseControlState ?? ReverseControlState.Off;
-  switch (state) {
-    case ReverseControlState.Connected:
-      return t('herd.reverseControlConnected');
-    case ReverseControlState.Recovering:
-      return t('herd.reverseControlRecovering');
-    case ReverseControlState.RestartRequired:
-      return t('herd.reverseControlRestart');
-    case ReverseControlState.Off:
-      return t('herd.reverseControlOff');
-  }
-}
 
 /** Storage only; Rust owns identity, defaults, and launch decisions. */
 export class AgentPreferencesStorage {

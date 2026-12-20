@@ -3,10 +3,9 @@ mod runner;
 #[cfg(test)]
 mod tests;
 use crate::{
-    CredentialCoordinator, HostProfileRecord, HostRuntimeError, KnownHostRepository, PairHostError,
-    PublicKeyInstallOutcome,
+    CredentialCoordinator, HostProfileRecord, HostRuntimeError, KnownHostRepository,
+    PublicKeyInstallOutcome, ssh::HostKeyChallenge,
 };
-use crate::{pairing::PairHostResult, ssh::HostKeyChallenge};
 use parking_lot::Mutex;
 use std::{
     sync::{
@@ -115,12 +114,6 @@ impl Control {
     reason = "UniFFI records cannot be boxed across the generated mobile boundary"
 )]
 pub enum SshWorkflowRequest {
-    Pair {
-        code: String,
-        public_key: String,
-        device_name: String,
-        jump_host_id: Option<String>,
-    },
     Install {
         host: HostProfileRecord,
         public_key: String,
@@ -128,12 +121,7 @@ pub enum SshWorkflowRequest {
     },
 }
 #[derive(Clone, Debug, uniffi::Enum)]
-#[allow(
-    clippy::large_enum_variant,
-    reason = "UniFFI records cannot be boxed across the generated mobile boundary"
-)]
 pub enum SshWorkflowResult {
-    Paired { result: PairHostResult },
     Installed { outcome: PublicKeyInstallOutcome },
     Cancelled,
 }
@@ -161,8 +149,6 @@ pub enum SshWorkflowError {
         "The remote change may have completed (operation {operation_id}). Check the host before trying again."
     )]
     OutcomeUnknown { operation_id: String },
-    #[error("{0}")]
-    Pairing(PairHostError),
     #[error("{0}")]
     Installation(HostRuntimeError),
     #[error("SSH operation result was already consumed")]

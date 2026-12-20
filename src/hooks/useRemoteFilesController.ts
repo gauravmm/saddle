@@ -81,7 +81,7 @@ export function useRemoteFilesController({
         sessionId: `manual-${sessionId}-${terminalId}`,
         paneId: pane.pane_id,
         terminalId,
-      }, client.native, false);
+      }, client.native);
     await browserRegistry.openHtmlPreview(entry.identity.sessionId, path, current);
   }, [getClient, getSessions]);
 

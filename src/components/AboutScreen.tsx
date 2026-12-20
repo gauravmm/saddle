@@ -19,13 +19,11 @@ import { LocalSvg } from 'react-native-svg/css';
 import { herdrProtocolLabel } from 'react-native-whip-ssh';
 
 import terminalFonts from '@/assets/terminal-fonts/manifest.json';
-import { billingDistributionFromExtra } from '@/src/billing/distribution';
 import { bundledAsset } from '@/src/lib/bundledAsset';
 import { isUnknownRecord } from '@/src/lib/unknown';
 import { HERDR_WEBSITE_URL } from '@/src/lib/herdr';
 import { WHIP_REPOSITORY_URL } from '@/src/services/githubReleases';
 import { GitHubMark } from './GitHubMark';
-import { CheckForUpdates } from './CheckForUpdates';
 import { hapticPress, HerdrMark, WhipMark } from './app-ui';
 import { GlassBackdrop } from './GlassSurface';
 import { GlassIconBadge } from './GlassControls';
@@ -77,7 +75,6 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
 
   const whipVersion = Application.nativeApplicationVersion || Constants.expoConfig?.version || t('common.unavailable');
   const expoExtra: unknown = Constants.expoConfig?.extra;
-  const { channel } = billingDistributionFromExtra(expoExtra);
   const embeddedCommit = isUnknownRecord(expoExtra) ? expoExtra.gitCommit : undefined;
   const fullWhipCommit = typeof embeddedCommit === 'string' && /^[0-9a-f]{7,64}$/i.test(embeddedCommit)
     ? embeddedCommit
@@ -236,7 +233,7 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
 
           <View className="mt-9 items-center">
             <WhipMark size={82} accessibilityLabel={t('about.appIcon')} />
-            <Text className="mt-4 text-[28px] font-semibold leading-9">Whip</Text>
+            <Text className="mt-4 text-[28px] font-semibold leading-9">Saddle</Text>
             <Text className="mt-1 text-center text-sm leading-5 text-muted-foreground">{t('about.tagline')}</Text>
             <Text className="mt-1.5 text-center text-xs leading-[17px] text-muted-foreground/70">{t('common.version', { version: whipVersion })}</Text>
             {whipCommit ? (
@@ -251,7 +248,6 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
                 <Icon as={ExternalLink} size={12} />
               </Button>
             ) : null}
-            {channel === 'github' ? <CheckForUpdates installedVersion={whipVersion} /> : null}
           </View>
 
           <View className="mt-9 items-center">

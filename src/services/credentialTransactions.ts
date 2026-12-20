@@ -15,7 +15,6 @@ import {
   type CredentialRequest,
   type CredentialMaterial,
   type CredentialResult,
-  type HostActionPermitLike,
   type HostProfileRecord,
   type CredentialEffect,
 } from 'react-native-whip-ssh/src/credentialTransactions';
@@ -165,8 +164,8 @@ export function nativeHost(host: HostProfile): HostProfileRecord {
   return {
     id: host.id, name: host.name, host: host.host, port: host.port, username: host.username,
     authMode: toNativeHostAuthMode(host.authMode),
-    jumpHostId: host.jumpHostId, forwardAgent: !!host.forwardAgent, tailcatEnabled: !!host.tailcatEnabled,
-    tailcatSshServer: !!host.tailcatSshServer, herdrEnabled: host.herdrEnabled !== false,
+    jumpHostId: host.jumpHostId, forwardAgent: !!host.forwardAgent,
+    herdrEnabled: host.herdrEnabled !== false,
     herdrCommand: host.herdrCommand, herdrSocketPath: host.herdrSocketPath ?? '', sessionName: host.sessionName,
     herdrBackend: toNativeHerdrBackend(host.herdrBackend),
     agentInstructions: host.agentInstructions ?? '', createdAt: host.createdAt, updatedAt: host.updatedAt,
@@ -176,8 +175,8 @@ export function nativeHost(host: HostProfile): HostProfileRecord {
 export function hostProfile(host: HostProfileRecord): HostProfile {
   return { ...host, authMode: fromNativeHostAuthMode(host.authMode),herdrBackend:fromNativeHerdrBackend(host.herdrBackend) };
 }
-export function material(profile: Pick<ConnectionProfile, 'secret' | 'passphrase' | 'tailcatAddress' | 'tailcatPrivateKey' | 'tailcatPublicKey'>): CredentialMaterial {
-  return { secret: profile.secret, passphrase: profile.passphrase ?? '', tailcatAddress: profile.tailcatAddress, tailcatPrivateKey: profile.tailcatPrivateKey, tailcatPublicKey: profile.tailcatPublicKey };
+export function material(profile: Pick<ConnectionProfile, 'secret' | 'passphrase'>): CredentialMaterial {
+  return { secret: profile.secret, passphrase: profile.passphrase ?? '' };
 }
 
 export class CredentialTransactions {
@@ -192,8 +191,8 @@ export class CredentialTransactions {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   }
-  async run(command: CredentialRequest, guard?: HostActionPermitLike, signal?: AbortSignal): Promise<CredentialResult> {
-    const operation = this.native.begin(command, guard);
+  async run(command: CredentialRequest, signal?: AbortSignal): Promise<CredentialResult> {
+    const operation = this.native.begin(command);
     const cancel = () => operation.cancel();
     signal?.addEventListener('abort', cancel, { once: true });
     if (signal?.aborted) cancel();

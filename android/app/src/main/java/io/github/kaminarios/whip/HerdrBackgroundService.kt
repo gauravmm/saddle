@@ -21,7 +21,6 @@ class HerdrBackgroundService : Service() {
 
   override fun onCreate() {
     super.onCreate()
-    instance = this
     createNotificationChannel()
     acquireWakeLock()
   }
@@ -33,7 +32,6 @@ class HerdrBackgroundService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
-    if (intent?.action == ACTION_STOP_CHAT) SpeechPlayback.stop()
     val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
     hostCount = intent
       ?.getIntExtra(EXTRA_HOST_COUNT, 0)
@@ -56,8 +54,6 @@ class HerdrBackgroundService : Service() {
     active = false
     HostRuntimeMonitoring.setOwnerActive(this, false)
     Log.i(TAG, "Foreground monitoring disabled; SSH remains process-owned")
-    instance = null
-    SpeechPlayback.cancel()
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
     super.onDestroy()
@@ -82,8 +78,7 @@ class HerdrBackgroundService : Service() {
       startForeground(
         NOTIFICATION_ID,
         notification,
-        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
-          (if (SpeechPlayback.active) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0),
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
       )
     } else {
       startForeground(NOTIFICATION_ID, notification)
@@ -115,16 +110,7 @@ class HerdrBackgroundService : Service() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     builder.addAction(Notification.Action.Builder(null,
       getString(R.string.herdr_background_stop), stopService).build())
-    val listening = SpeechPlayback.label
-    if (listening != null) {
-      val stopIntent = Intent(this, HerdrBackgroundService::class.java).apply { action = ACTION_STOP_CHAT }
-      val stop = PendingIntent.getService(this, STOP_CHAT_REQUEST_ID, stopIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-      builder.addAction(Notification.Action.Builder(null,
-        getString(R.string.chat_speech_stop), stop).build())
-    }
-    val status = if (listening != null) getString(R.string.chat_speech_listening, listening)
-      else resources.getQuantityString(R.plurals.herdr_background_hosts, hostCount, hostCount)
+    val status = resources.getQuantityString(R.plurals.herdr_background_hosts, hostCount, hostCount)
     val content = "$status\n${getString(R.string.herdr_background_battery_tip)}"
     return builder
       .setSmallIcon(R.drawable.ic_notification_whip)
@@ -154,14 +140,10 @@ class HerdrBackgroundService : Service() {
 
   companion object {
     private const val TAG = "HerdrBackgroundService"
-    private var instance: HerdrBackgroundService? = null
     @Volatile var active = false
       private set
-    fun refreshNotification() { if (active) instance?.let { it.promoteToForeground(it.hostCount) } }
     private const val ACTION_STOP = "io.github.kaminarios.whip.action.STOP_BACKGROUND_MONITORING"
     private const val STOP_SERVICE_REQUEST_ID = 1939
-    private const val ACTION_STOP_CHAT = "io.github.kaminarios.whip.action.STOP_CHAT_SPEECH"
-    private const val STOP_CHAT_REQUEST_ID = 1938
     const val ACTION_START = "io.github.kaminarios.whip.action.START_BACKGROUND_MONITORING"
     const val EXTRA_HOST_COUNT = "host_count"
     private const val CHANNEL_ID = "herdr-background-monitoring"

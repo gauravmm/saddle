@@ -1,5 +1,5 @@
 import { chatCapability } from '../test-support/chatCapabilities';
-import { HerdrAgentKind, ReverseControlState } from 'react-native-whip-ssh';
+import { HerdrAgentKind } from 'react-native-whip-ssh';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
   act,
@@ -386,10 +386,6 @@ describe('Herd workspace selection intent', () => {
             terminalId: 'terminal-1',
             kind: HerdrAgentKind.Codex,
             sessionId: 'session-1',
-            reverseControl: false,
-            shizukuAccess: false,
-            connected: false,
-            reverseControlState: ReverseControlState.Off,
           },
         },
       ],
@@ -616,63 +612,6 @@ describe('Herd workspace selection intent', () => {
       );
     },
   );
-
-  test('agent cards show reverse-control recovery and a focus icon', () => {
-    const tray = agentTray();
-    tray.agents[0].agent.focused = true;
-    tray.agents[0].control = {
-      terminalId: 'terminal-1',
-      kind: HerdrAgentKind.Codex,
-      reverseControl: true,
-      shizukuAccess: false,
-      connected: false,
-      reverseControlState: ReverseControlState.Recovering,
-    };
-    act(() => {
-      renderer = create(<HerdScreen {...tray} />);
-    });
-    const texts = renderer.root.findAll(node => String(node.type) === 'Text');
-    expect(
-      texts.some(node =>
-        String(node.props.children).includes('herd.reverseControlRecovering'),
-      ),
-    ).toBe(true);
-    expect(
-      texts.some(node => String(node.props.children).includes('herd.focused')),
-    ).toBe(false);
-    expect(
-      renderer.root.findAll(
-        node => String(node.type) === 'Icon' && node.props.as === 'Focus',
-      ),
-    ).toHaveLength(1);
-    openAgentMenu();
-    expect(
-      renderer.root.findByType(AgentActionsPopup).props.preference
-        .reverseControlState,
-    ).toBe(ReverseControlState.Recovering);
-    act(() => {
-      renderer.update(
-        <HerdScreen
-          {...tray}
-          agents={tray.agents.map(item => ({
-            ...item,
-            control: {
-              ...item.control!,
-              connected: true,
-              reverseControlState: ReverseControlState.Connected,
-            },
-          }))}
-        />,
-      );
-    });
-    expect(
-      renderer.root
-        .findAll(node => String(node.type) === 'Text')
-        .some(node =>
-          String(node.props.children).includes('herd.reverseControlRecovering'),
-        ),
-    ).toBe(false);
-  });
 
   function findAgentTray() {
     return renderer.root.find(
@@ -1411,39 +1350,6 @@ describe('Herd workspace selection intent', () => {
       type: 'command',
       command: 'echo hello',
     });
-  });
-
-  test('Shizuku access changes apply to the selected agent session', async () => {
-    const onSetAgentReverseControl = jest.fn().mockResolvedValue(undefined);
-    const tray = agentTray({ onSetAgentReverseControl });
-    tray.agents[0].control!.reverseControl = true;
-    tray.agents[0].control!.shizukuAccess = false;
-    act(() => { renderer = create(<HerdScreen {...tray} />); });
-    openAgentMenu();
-    const toggle = renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' });
-    expect(toggle.props.checked).toBe(false);
-    await act(async () => toggle.props.onCheckedChange(true));
-    expect(onSetAgentReverseControl).toHaveBeenLastCalledWith('host-1', 'terminal-1', true, true);
-    const updated = { ...tray, agents: [{ ...tray.agents[0], control: { ...tray.agents[0].control!, shizukuAccess: true } }] };
-    act(() => { renderer.update(<HerdScreen {...updated} />); });
-    const enabled = renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' });
-    expect(enabled.props.checked).toBe(true);
-    await act(async () => enabled.props.onCheckedChange(false));
-    expect(onSetAgentReverseControl).toHaveBeenLastCalledWith('host-1', 'terminal-1', true, false);
-  });
-
-  test('iOS does not offer Shizuku access when Phone Use is enabled', async () => {
-    const original = Platform.OS;
-    Platform.OS = 'ios';
-    try {
-      act(() => { renderer = create(<HerdScreen {...props()} />); });
-      const open = renderer.root.find(node => String(node.type) === 'Button' && node.props.accessibilityLabel === 'herd.runCommand' && node.props.className.includes('px-4'));
-      await act(() => open.props.onPress());
-      await act(() => renderer.root.findByProps({ accessibilityLabel: 'herd.reverseControl' }).props.onCheckedChange(true));
-      expect(renderer.root.findAllByProps({ accessibilityLabel: 'shizuku.access' })).toHaveLength(0);
-    } finally {
-      Platform.OS = original;
-    }
   });
 
   test('Open forwards the selected workspace intent', async () => {

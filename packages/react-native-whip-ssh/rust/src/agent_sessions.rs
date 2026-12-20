@@ -11,8 +11,6 @@ pub(crate) mod ids;
 mod pi;
 mod presentation;
 use pi::{pi_transcript_find_command, resolve_pi_path, validate_pi_session};
-#[cfg(test)]
-mod automatic_speech_tests;
 mod opencode_v2;
 #[cfg(test)]
 mod row_restore_tests;
@@ -430,71 +428,6 @@ struct AgentSessionManagerInner {
     rows: Mutex<HashMap<TranscriptKey, Vec<Weak<crate::AgentChatRows>>>>,
 }
 
-impl Drop for AgentSessionManagerInner {
-    fn drop(&mut self) {
-        crate::realtime_voice::observer::unbound(&self.runtime_id, self.runtime_incarnation, None);
-        crate::automatic_speech::runtime_removed(&self.runtime_id, self.runtime_incarnation);
-    }
-}
-
-/// A weak, process-owned route to the authoritative baseline. Speech does not
-/// keep a host, connection, or transcript alive after its owner releases it.
-#[derive(Clone)]
-pub(crate) struct AutomaticSpeechSource {
-    manager: Weak<AgentSessionManagerInner>,
-    key: TranscriptKey,
-}
-
-impl AutomaticSpeechSource {
-    pub(crate) fn voice_baseline(
-        &self,
-        apply: impl FnOnce(u64, AgentTranscriptStatus, crate::realtime_voice::observer::Window<'_>),
-    ) {
-        let Some(manager) = self.manager.upgrade() else {
-            return;
-        };
-        let state = manager.state.lock();
-        let Some(session) = state.sessions.get(&self.key) else {
-            return;
-        };
-        apply(
-            session.continuity_epoch,
-            session.core.status(),
-            crate::realtime_voice::observer::Window::from_core(&session.core),
-        );
-        drop(state);
-    }
-    #[cfg(test)]
-    pub(crate) fn unavailable_for_test() -> Self {
-        Self {
-            manager: Weak::new(),
-            key: "test".into(),
-        }
-    }
-    pub(crate) fn baseline(
-        &self,
-        apply: impl FnOnce(u64, AgentTranscriptStatus, crate::AgentTranscriptView<'_>),
-    ) {
-        let Some(manager) = self.manager.upgrade() else {
-            return;
-        };
-        let state = manager.state.lock();
-        let Some(session) = state.sessions.get(&self.key) else {
-            return;
-        };
-        let snapshot;
-        let view = match session.core.projection_view() {
-            Some(view) => view,
-            None => {
-                snapshot = session.core.state();
-                (&snapshot).into()
-            }
-        };
-        apply(session.operation_epoch, session.core.status(), view);
-        drop(state);
-    }
-}
-
 #[derive(Clone)]
 pub(crate) struct AgentSessionManager {
     inner: Arc<AgentSessionManagerInner>,
@@ -515,20 +448,6 @@ enum SessionFailureKind {
 }
 
 impl AgentSessionManager {
-    pub(crate) fn observe_local_voice(
-        &self,
-        key: &TranscriptKey,
-        apply: impl FnOnce(u64, AgentTranscriptStatus, crate::realtime_voice::observer::Window<'_>),
-    ) {
-        let state = self.inner.state.lock();
-        if let Some(session) = state.sessions.get(key) {
-            apply(
-                session.operation_epoch,
-                session.core.status(),
-                crate::realtime_voice::observer::Window::from_core(&session.core),
-            );
-        }
-    }
     pub(crate) fn register_rows(&self, key: &TranscriptKey, owner: &Arc<crate::AgentChatRows>) {
         let mut registry = self.inner.rows.lock();
         let owners = registry.entry(key.to_owned()).or_default();
@@ -735,18 +654,6 @@ impl AgentSessionManager {
             } else {
                 None
             };
-            if let Some(old) = &old_binding {
-                crate::realtime_voice::observer::unbound(
-                    &self.inner.runtime_id,
-                    self.inner.runtime_incarnation,
-                    Some(identity.terminal_id.as_str()),
-                );
-                crate::automatic_speech::unbound(
-                    self.inner.runtime_incarnation,
-                    old.key.as_str(),
-                    identity.terminal_id.as_str(),
-                );
-            }
             let orphaned = old_binding.and_then(|old_binding| {
                 let old = state.sessions.get_mut(&old_binding.key)?;
                 old.terminals.remove(&identity.terminal_id);
@@ -807,43 +714,6 @@ impl AgentSessionManager {
             state
                 .terminal_bindings
                 .insert(identity.terminal_id.clone(), binding.clone());
-            let epoch = state
-                .sessions
-                .get(&key)
-                .map_or(0, |session| session.operation_epoch);
-            let continuity = state.sessions[&key].continuity_epoch;
-            crate::automatic_speech::bound(
-                &self.inner.runtime_id,
-                self.inner.runtime_incarnation,
-                key.as_str(),
-                epoch,
-                identity.terminal_id.as_str(),
-                identity.pane_id.as_str(),
-                &binding.token,
-                &state_snapshot,
-                AutomaticSpeechSource {
-                    manager: Arc::downgrade(&self.inner),
-                    key: key.clone(),
-                },
-            );
-            crate::realtime_voice::observer::bound(
-                crate::realtime_voice::observer::SourceId {
-                    host_id: self.inner.runtime_id.clone(),
-                    runtime_incarnation: self.inner.runtime_incarnation,
-                    transcript_key: key.as_str().into(),
-                    terminal_id: identity.terminal_id.as_str().into(),
-                    pane_id: identity.pane_id.as_str().into(),
-                    binding_token: binding.token.clone(),
-                    binding_generation: binding.generation,
-                },
-                identity.agent,
-                AutomaticSpeechSource {
-                    manager: Arc::downgrade(&self.inner),
-                    key: key.clone(),
-                },
-                continuity,
-                &state_snapshot,
-            );
             drop(state);
             (binding, state_snapshot, orphaned)
         };
@@ -1055,24 +925,6 @@ impl AgentSessionManager {
         Some((epoch, projected))
     }
 
-    /// Project bounded public history without materializing private payloads.
-    pub(crate) fn project_voice_transcript<T>(
-        &self,
-        key: &TranscriptKey,
-        project: impl FnOnce(&crate::realtime_voice::observer::Window<'_>) -> T,
-    ) -> Option<T> {
-        let state = self.inner.state.lock();
-        let session = state.sessions.get(key)?;
-        if session.core.status() != AgentTranscriptStatus::Live {
-            return None;
-        }
-        let result = project(&crate::realtime_voice::observer::Window::from_core(
-            &session.core,
-        ));
-        drop(state);
-        Some(result)
-    }
-
     /// Search only clones history when the native projection has changed.
     pub(crate) fn search_snapshot(
         &self,
@@ -1163,26 +1015,6 @@ impl AgentSessionManager {
         };
         for (key, epoch) in wake {
             self.restart_operation(key, "Chat input submitted".to_owned(), Some(epoch));
-        }
-    }
-
-    /// Wake a paused reader and read the same source immediately when terminal
-    /// status gets ahead of its persisted lifecycle events.
-    pub(crate) fn catch_up_voice_transcript(&self, key: &TranscriptKey) {
-        let epoch = {
-            let state = self.inner.state.lock();
-            state.sessions.get(key).and_then(|session| {
-                (session.core.status() == AgentTranscriptStatus::Live
-                    && session.core.kind() != AgentTranscriptKind::OpenCode)
-                    .then_some(session.operation_epoch)
-            })
-        };
-        if let Some(epoch) = epoch {
-            self.restart_operation(
-                key.clone(),
-                "Voice handoff transcript catch-up".into(),
-                Some(epoch),
-            );
         }
     }
 
@@ -1416,16 +1248,6 @@ impl AgentSessionManager {
         let close = {
             let mut state = self.inner.state.lock();
             let binding = state.terminal_bindings.remove(terminal_id)?;
-            crate::realtime_voice::observer::unbound(
-                &self.inner.runtime_id,
-                self.inner.runtime_incarnation,
-                Some(terminal_id.as_str()),
-            );
-            crate::automatic_speech::unbound(
-                self.inner.runtime_incarnation,
-                binding.key.as_str(),
-                terminal_id.as_str(),
-            );
             let key = binding.key;
             let session = state.sessions.get_mut(&key)?;
             session.terminals.remove(terminal_id);
@@ -1437,7 +1259,6 @@ impl AgentSessionManager {
             self.release_session(&key);
             return Some(key);
         }
-        crate::automatic_speech::wake();
         None
     }
 
@@ -1450,7 +1271,6 @@ impl AgentSessionManager {
             return;
         }
         session.operation_epoch = NEXT_OPERATION_EPOCH.fetch_add(1, Ordering::Relaxed);
-        let released_epoch = session.operation_epoch;
         session.retry_running = false;
         session.pending_cache_offset = None;
         if let Some(context) = session.stream_context.take() {
@@ -1469,11 +1289,6 @@ impl AgentSessionManager {
         // reopening creates a core and restores its persisted checkpoint.
         state.sessions.remove(key);
         drop(state);
-        crate::automatic_speech::removed(
-            self.inner.runtime_incarnation,
-            key.as_str(),
-            released_epoch,
-        );
     }
 
     pub(crate) fn reconcile_authoritative_bindings(
@@ -2069,14 +1884,6 @@ impl AgentSessionManager {
                 .then(|| AgentTranscriptUpdate::reset(core.state()));
             if binding.rebuilt {
                 session.invalidate_continuity();
-            }
-            if let Some(reset) = &reset {
-                crate::automatic_speech::source_replaced(
-                    self.inner.runtime_incarnation,
-                    key.as_str(),
-                    operation_epoch,
-                    reset.revision,
-                );
             }
             let context = NEXT_STREAM_CONTEXT.fetch_add(1, Ordering::Relaxed);
             streams().write().insert(
@@ -2762,124 +2569,11 @@ fn emit(
     update: AgentTranscriptUpdate,
 ) {
     let state = manager.state.lock();
-    let session = state
+    let current = state
         .sessions
         .get(&key)
-        .filter(|session| session.operation_epoch == operation_epoch);
-    let current = session.is_some();
-    if let Some(session) = session {
-        if crate::voice_chat::transcript::tracking() {
-            crate::voice_chat::transcript::accept(
-                &manager.runtime_id,
-                manager.runtime_incarnation,
-                key.as_str(),
-                operation_epoch,
-                session.core.status(),
-                &crate::realtime_voice::observer::Window::from_core(&session.core),
-            );
-        }
-
-        if update.deltas.iter().any(|delta| {
-            matches!(
-                delta,
-                AgentTranscriptDelta::MessageRemoved { .. }
-                    | AgentTranscriptDelta::MessagesTruncated { .. }
-            )
-        }) {
-            crate::automatic_speech::source_replaced(
-                manager.runtime_incarnation,
-                key.as_str(),
-                operation_epoch,
-                update.revision,
-            );
-        }
-        if crate::realtime_voice::observer::tracking() {
-            let recovery;
-            let view = if session.core.projection_view().is_none()
-                && session.core.revision() != update.revision
-            {
-                // A concurrent producer passed this event. A canonical snapshot
-                // is permitted only here to recover missed tool-result merges.
-                recovery = session.core.state();
-                crate::realtime_voice::observer::Window::from(crate::AgentTranscriptView::from(
-                    &recovery,
-                ))
-            } else {
-                crate::realtime_voice::observer::Window::from_core(&session.core)
-            };
-            crate::realtime_voice::observer::accept(
-                &manager.runtime_id,
-                manager.runtime_incarnation,
-                key.as_str(),
-                session.continuity_epoch,
-                session.core.status(),
-                &view,
-                &update,
-            );
-        }
-        let reset = crate::automatic_speech::needs_baseline(
-            manager.runtime_incarnation,
-            key.as_str(),
-            operation_epoch,
-            session.core.status(),
-        ) || update.deltas.iter().any(|delta| {
-            matches!(
-                delta,
-                AgentTranscriptDelta::Reset { .. }
-                    | AgentTranscriptDelta::MessageRemoved { .. }
-                    | AgentTranscriptDelta::MessagesTruncated { .. }
-            )
-        });
-        // Concurrent producers can emit after a newer revision committed. In
-        // that case borrow the latest authoritative view rather than lose an
-        // earlier delta or apply stale content over a newer message.
-        if !crate::automatic_speech::tracking_enabled() {
-            crate::automatic_speech::accept(
-                manager.runtime_incarnation,
-                key.as_str(),
-                operation_epoch,
-                session.core.revision(),
-                session.core.status(),
-                std::iter::empty(),
-                false,
-            );
-        } else if reset || session.core.revision() != update.revision {
-            let snapshot;
-            let view = match session.core.projection_view() {
-                Some(view) => view,
-                None => {
-                    snapshot = session.core.state();
-                    (&snapshot).into()
-                }
-            };
-            crate::automatic_speech::accept(
-                manager.runtime_incarnation,
-                key.as_str(),
-                operation_epoch,
-                view.revision,
-                session.core.status(),
-                view.messages.iter(),
-                reset,
-            );
-        } else {
-            crate::automatic_speech::accept(
-                manager.runtime_incarnation,
-                key.as_str(),
-                operation_epoch,
-                update.revision,
-                session.core.status(),
-                update.deltas.iter().filter_map(|delta| match delta {
-                    AgentTranscriptDelta::MessageUpserted { message, .. } => Some(message),
-                    _ => None,
-                }),
-                false,
-            );
-        }
-    }
+        .is_some_and(|session| session.operation_epoch == operation_epoch);
     drop(state);
-    if current {
-        crate::automatic_speech::wake();
-    }
     if current {
         let mut registry = manager.rows.lock();
         if let Some(owners) = registry.get_mut(&key) {

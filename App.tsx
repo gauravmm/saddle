@@ -10,13 +10,10 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useTranslation } from 'react-i18next';
 
 import { AppShell } from './src/components/AppShell';
-import { PhonePhotoCapture } from './src/browser/PhonePhotoCapture';
 import { ReducedMotionProvider } from './src/components/app-ui';
 import { guiFontAssets } from './src/services/guiFontAssets';
 import { reportBackgroundFailure } from './src/services/backgroundOperations';
 import { useAgentNotifications } from './src/hooks/useAgentNotifications';
-import { useAutomaticChatSpeech } from './src/hooks/useAutomaticChatSpeech';
-import { useUsageTracking } from './src/hooks/useUsageTracking';
 import { useAppNavigation } from './src/hooks/useAppNavigation';
 import { useApplicationSecurity } from './src/hooks/useApplicationSecurity';
 import { useDevicePreferences } from './src/hooks/useDevicePreferences';
@@ -25,7 +22,6 @@ import { DEFAULT_APP_FONT_SIZE_PERCENT } from './src/lib/appFontSize';
 import { useHostManagement } from './src/hooks/useHostManagement';
 import { useLiveHostTelemetry } from './src/hooks/useLiveHostTelemetry';
 import { useRemoteFilesController } from './src/hooks/useRemoteFilesController';
-import { useReverseControlHosts } from './src/hooks/useReverseControlHosts';
 import {
   useSessionRuntimeManager,
   type SessionRuntimeController,
@@ -33,7 +29,6 @@ import {
 import { useStartupStorage } from './src/hooks/useStartupStorage';
 import { useTerminalHistory } from './src/hooks/useTerminalHistory';
 import { useTerminalSessions } from './src/hooks/useTerminalSessions';
-import { useWhipEntitlements } from './src/billing/useWhipEntitlements';
 import { LAUNCH_BACKGROUND_COLOR } from './src/lib/launchScreen.cjs';
 import { appQueryClient } from './src/services/appQueryClient';
 import { useAppQueryLifecycle } from './src/hooks/useAppQueryLifecycle';
@@ -84,17 +79,10 @@ function AppLoadingScreen() {
 }
 
 function AppContent({ fontsReady }: { fontsReady: boolean }) {
-  useUsageTracking();
   const { t } = useTranslation();
   const startupStorage = useStartupStorage();
   const preferences = useDevicePreferences(startupStorage);
   const preferencesLoaded = preferences.hydration.status !== 'loading';
-  useAutomaticChatSpeech(preferences.value.ttsEnabled, preferencesLoaded, preferences.value.readAloudWhileLocked);
-  const entitlements = useWhipEntitlements(
-    preferencesLoaded,
-    preferences.value.developerOptionsEnabled,
-    preferences.value.developerMembershipState,
-  );
   const terminals = useTerminalSessions();
   const telemetry = useLiveHostTelemetry();
   const notifications = useAgentNotifications();
@@ -150,7 +138,6 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
     agentAlertLevel: preferences.value.agentAlertLevel,
     persistentAlertDurationSeconds:
       preferences.value.persistentAlertDurationSeconds,
-    ttsEnabled: preferences.value.ttsEnabled,
     appAccessLocked: security.locked,
     hostsVisible: navigation.state.tab === 'hosts',
     transcriptCacheCapacity: preferences.value.terminal.xtermCacheCapacity,
@@ -163,7 +150,6 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
     telemetry,
   });
   sessionsRef.current = sessions;
-  useReverseControlHosts(hosts, sessions, preferences, security);
 
   const remoteFiles = useRemoteFilesController({
     getSessions: sessions.getState,
@@ -196,7 +182,6 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
       }}>
         <AppShell
           preferences={preferences}
-          entitlements={entitlements}
           hosts={hosts}
           sessions={sessions}
           navigation={navigation}
@@ -208,7 +193,6 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
         />
       </View>
       <PortalHost />
-      <PhonePhotoCapture />
     </AppFontScaleContext.Provider>
   );
 }

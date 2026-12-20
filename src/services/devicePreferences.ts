@@ -1,10 +1,4 @@
 import { appStorage } from './appStorage';
-import { DEFAULT_VOICE_CONVERSATION_SETTINGS, parseVoiceConversationSettings, type VoiceConversationSettings } from '../lib/voiceConversationSettings';
-import {
-  DEFAULT_VAD_SENSITIVITY,
-  MIN_VAD_SENSITIVITY,
-  MAX_VAD_SENSITIVITY,
-} from '../lib/voiceVadSensitivity';
 import type { SupportedLanguage } from '../i18n';
 import {
   DEFAULT_APP_FONT_SIZE_PERCENT,
@@ -12,11 +6,6 @@ import {
   MIN_APP_FONT_SIZE_PERCENT,
 } from '../lib/appFontSize';
 
-import {
-  DEFAULT_DEVELOPER_MEMBERSHIP_STATE,
-  isDeveloperMembershipState,
-  type DeveloperMembershipState,
-} from '../billing/tiers';
 import {
   parseTerminalDoubleTapAction,
   type TerminalDoubleTapAction,
@@ -91,10 +80,6 @@ export interface DevicePreferences {
   alertsEnabled: boolean;
   agentAlertLevel: AgentAlertLevel;
   persistentAlertDurationSeconds: number;
-  ttsEnabled: boolean;
-  readAloudWhileLocked: boolean;
-  vadSensitivity: number;
-  voiceConversation: VoiceConversationSettings;
   biometricForKeys: boolean;
   biometricOnResume: boolean;
   appearance: AppearancePreference;
@@ -104,12 +89,10 @@ export interface DevicePreferences {
   appBackgroundDimming: number;
   appGlassEnabled: boolean;
   developerOptionsEnabled: boolean;
-  developerMembershipState: DeveloperMembershipState;
   language: LanguagePreference;
   keepScreenOn: boolean;
   reopenTerminalOnLaunch: boolean;
   agentCommand: string;
-  reverseControlInstructions: string;
   lastTab: AppTab;
   terminal: TerminalPreferences;
   terminalControlUsage: TerminalControlUsage;
@@ -119,10 +102,6 @@ export const defaultDevicePreferences: DevicePreferences = {
   alertsEnabled: true,
   agentAlertLevel: 'persistent',
   persistentAlertDurationSeconds: 30,
-  ttsEnabled: false,
-  readAloudWhileLocked: false,
-  vadSensitivity: DEFAULT_VAD_SENSITIVITY,
-  voiceConversation: DEFAULT_VOICE_CONVERSATION_SETTINGS,
   biometricForKeys: false,
   biometricOnResume: false,
   appearance: 'system',
@@ -132,12 +111,10 @@ export const defaultDevicePreferences: DevicePreferences = {
   appBackgroundDimming: 60,
   appGlassEnabled: false,
   developerOptionsEnabled: false,
-  developerMembershipState: DEFAULT_DEVELOPER_MEMBERSHIP_STATE,
   language: 'system',
   keepScreenOn: false,
   reopenTerminalOnLaunch: false,
   agentCommand: 'opencode',
-  reverseControlInstructions: 'Use Whip MCP',
   lastTab: 'hosts',
   terminal: {
     fullscreen: true,
@@ -276,15 +253,6 @@ function parseDevicePreferences(
         MAX_PERSISTENT_ALERT_DURATION_SECONDS,
         defaultDevicePreferences.persistentAlertDurationSeconds,
       ),
-      ttsEnabled: parsed.ttsEnabled ?? defaultDevicePreferences.ttsEnabled,
-      readAloudWhileLocked: parsed.readAloudWhileLocked === true,
-      voiceConversation: parseVoiceConversationSettings(parsed.voiceConversation),
-      vadSensitivity: clampNumber(
-        parsed.vadSensitivity,
-        MIN_VAD_SENSITIVITY,
-        MAX_VAD_SENSITIVITY,
-        DEFAULT_VAD_SENSITIVITY,
-      ),
       biometricForKeys: parsed.biometricForKeys === true,
       biometricOnResume: parsed.biometricOnResume === true,
       appearance: isAppearancePreference(parsed.appearance)
@@ -308,19 +276,11 @@ function parseDevicePreferences(
       ),
       appGlassEnabled: parsed.appGlassEnabled === true,
       developerOptionsEnabled: parsed.developerOptionsEnabled === true,
-      developerMembershipState: isDeveloperMembershipState(
-        parsed.developerMembershipState,
-      )
-        ? parsed.developerMembershipState
-        : DEFAULT_DEVELOPER_MEMBERSHIP_STATE,
       language: isLanguagePreference(parsed.language)
         ? parsed.language
         : defaultDevicePreferences.language,
       keepScreenOn: parsed.keepScreenOn === true,
       reopenTerminalOnLaunch: parsed.reopenTerminalOnLaunch === true,
-      reverseControlInstructions: typeof parsed.reverseControlInstructions === 'string'
-        ? parsed.reverseControlInstructions
-        : defaultDevicePreferences.reverseControlInstructions,
       agentCommand: typeof parsed.agentCommand === 'string' && parsed.agentCommand.trim()
         ? parsed.agentCommand
         : defaultDevicePreferences.agentCommand,

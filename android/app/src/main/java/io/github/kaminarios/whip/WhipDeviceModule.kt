@@ -30,7 +30,6 @@ class WhipDeviceModule(private val context: ReactApplicationContext) : ReactCont
   private val handler = Handler(Looper.getMainLooper())
   private val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
   private val requests = mutableMapOf<String, Fix>()
-  private val tools = WhipDeviceTools(context)
 
   init { context.addLifecycleEventListener(this) }
   override fun onHostResume() {}
@@ -57,12 +56,6 @@ class WhipDeviceModule(private val context: ReactApplicationContext) : ReactCont
   @ReactMethod fun setMotionBottom(angle: Double?) {
     handler.post { (reactApplicationContext.currentActivity as? MainActivity)?.externalViewport?.setBottom(angle?.toInt()) }
   }
-
-  @ReactMethod fun network(requestId: String, promise: Promise) { tools.network(promise) }
-  @ReactMethod fun speak(sessionId: String, requestId: String, text: String, language: String?, rate: Double, promise: Promise) { tools.speak(sessionId, requestId, text, language, rate, promise) }
-  @ReactMethod fun stopSpeaking(sessionId: String, promise: Promise) { tools.stopSpeaking(sessionId, promise) }
-  @ReactMethod fun cancelRequest(requestId: String) { tools.cancelRequest(requestId) }
-  @ReactMethod fun releaseSession(sessionId: String) { tools.releaseSession(sessionId) }
 
   @ReactMethod
   fun location(requestId: String, promise: Promise) {
@@ -142,7 +135,6 @@ class WhipDeviceModule(private val context: ReactApplicationContext) : ReactCont
   override fun invalidate() {
     context.removeLifecycleEventListener(this)
     cancelAll()
-    tools.close()
     super.invalidate()
   }
 

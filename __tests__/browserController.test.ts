@@ -9,7 +9,6 @@ import {
   BrowserRegistry,
   type BrowserSessionIdentity,
 } from '../src/browser/registry';
-import { offersReverseControl } from '../src/browser/launch';
 
 function htmlFixture(tunneled: boolean) {
   let port = 41000;
@@ -90,7 +89,7 @@ test('closing a browser session while an HTML server starts cleans up the server
 test('repeated HTML file opens reuse a tab, and hiding the browser keeps its preview alive', async () => {
   const { transport } = htmlFixture(false);
   const registry = new BrowserRegistry();
-  const entry = registry.ensure(identity('html-owner'), transport, false);
+  const entry = registry.ensure(identity('html-owner'), transport);
   await Promise.all([
     registry.openHtmlPreview(entry.identity.sessionId, '/repo/report.html'),
     registry.openHtmlPreview(entry.identity.sessionId, '/repo/report.html'),
@@ -689,55 +688,6 @@ test('closing a tab during its document probe rejects a late navigation result',
   await expect(pending).rejects.toThrow('closed');
 });
 
-test('legacy JSON browser calls do not invoke WebViews or fabricate MCP replies', async () => {
-    const { registry, driver } = fixture();
-    const runtime = {
-      runtimeId: 'host',
-      startWebPreview: jest.fn(),
-      stopPreview: jest.fn(),
-      reverseControlSessions: () => [identity('a')],
-      reverseControlReply: jest.fn(),
-    };
-    await registry.event(
-      {
-        session: identity('a'),
-        kind: 'action',
-        requestId: 'timeout',
-        action: 'evaluate',
-        argumentsJson: '{"js":"test"}',
-      },
-      runtime,
-    );
-    expect(runtime.reverseControlReply).not.toHaveBeenCalled();
-    expect(driver.evaluate).not.toHaveBeenCalled();
-    await expect(
-      registry.entries.get('a')!.controller.action('evaluate', { js: 'test' }),
-    ).resolves.toBeDefined();
-});
-
-test('launch offer supports Claude Code, Codex and OpenCode and checks platform capability', () => {
-  for (const command of [
-    'claude',
-    ' claude --resume conversation-a ',
-    'claude --model sonnet "explain this project"',
-    'codex --model test',
-    'opencode',
-    ' opencode --session ses_test ',
-    'opencode --standalone',
-  ]) {
-    expect(offersReverseControl(command, true)).toBe(true);
-    expect(offersReverseControl(command, false)).toBe(false);
-  }
-  for (const command of [
-    'claude-helper',
-    'echo codex',
-    'codex-helper',
-    'opencode-helper',
-  ])
-    expect(offersReverseControl(command, true)).toBe(false);
-  expect(offersReverseControl('codex', false)).toBe(false);
-});
-
 test('UI hide and reopen keep the same tab, driver and browser state', async () => {
   const { registry, controller, driver, tab } = fixture();
   await controller.action('navigate', { url: 'https://example.test/next' });
@@ -1103,73 +1053,6 @@ test('late preview completion after session cleanup is immediately stopped', asy
   finish({ id: 'late', url: 'http://127.0.0.1:5000/' });
   await expect(pending).rejects.toThrow('cancelled');
   expect(transport.stopPreview).toHaveBeenCalledWith('late');
-});
-
-test('unauthorized MCP events never invoke a browser and session cleanup cancels calls', async () => {
-  const { registry, controller, driver } = fixture();
-  const runtime = {
-    runtimeId: 'host',
-    startWebPreview: jest.fn(),
-    stopPreview: jest.fn(),
-    reverseControlSessions: () => [],
-    reverseControlReply: jest.fn(),
-  };
-  await registry.event(
-    {
-      session: identity('a'),
-      kind: 'action',
-      requestId: 'request',
-      action: 'snapshot',
-      argumentsJson: '{}',
-    },
-    runtime,
-  );
-  expect(driver.evaluate).not.toHaveBeenCalled();
-  expect(runtime.reverseControlReply).not.toHaveBeenCalled();
-  await registry.event(
-    {
-      session: identity('a'),
-      kind: 'closed',
-      requestId: '',
-      action: '',
-      argumentsJson: '{}',
-    },
-    runtime,
-  );
-  expect(controller.disposed).toBe(true);
-});
-
-test('manual preview browsers do not offer reverse-control agent UI', () => {
-  const registry = new BrowserRegistry();
-  registry.ensure(
-    identity('manual'),
-    { startWebPreview: jest.fn(), stopPreview: jest.fn() },
-    false,
-  );
-  expect(registry.forPane('host', 'pane-manual')).toBeUndefined();
-});
-
-test('a delayed opened event cannot recreate a revoked browser session', async () => {
-  const registry = new BrowserRegistry();
-  const runtime = {
-    runtimeId: 'host',
-    startWebPreview: jest.fn(),
-    stopPreview: jest.fn(),
-    reverseControlSessions: () => [],
-    reverseControlReply: jest.fn(),
-  };
-  await registry.event(
-    {
-      session: identity('revoked'),
-      kind: 'opened',
-      requestId: '',
-      action: '',
-      argumentsJson: '{}',
-    },
-    runtime,
-  );
-  expect(registry.entries.size).toBe(0);
-  expect(registry.forPane('host', 'pane-revoked')).toBeUndefined();
 });
 
 test('new sessions and tabs remain available beyond the live view budget', async () => {

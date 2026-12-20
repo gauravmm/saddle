@@ -101,7 +101,7 @@ export function SshKeyCopySheet({
                   >
                     <LocalSvg
                       asset={bundledAsset(
-                        require('../../assets/whip-cyborg-hand-concept.svg'),
+                        require('../../assets/saddle-logo.svg'),
                       )}
                       width="100%"
                       height="100%"

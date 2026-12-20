@@ -1,7 +1,6 @@
 import AlertCircle from 'lucide-react-native/icons/circle-alert';
 import Bell from 'lucide-react-native/icons/bell';
 import Bot from 'lucide-react-native/icons/bot';
-import Cat from 'lucide-react-native/icons/cat';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
 import Globe2 from 'lucide-react-native/icons/earth';
 import KeyRound from 'lucide-react-native/icons/key-round';
@@ -45,7 +44,6 @@ import { GlassSurface } from './GlassSurface';
 import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
-import { GlobalCallButton } from './GlobalCallButton';
 
 const HOST_FEATURE_ICON_SIZE = 13;
 const HOST_FEATURE_ICON_FRAME_CLASS_NAME = 'size-5 items-center justify-center';
@@ -107,12 +105,11 @@ export function HostsScreen({ hosts, connectingHostIds = [], error, activeHostId
   return (
     <View className="flex-1">
       <ScreenHeader
-        title="Whip"
+        title="Saddle"
         subtitle={t('hosts.subtitle')}
         left={<WhipMark size={40} />}
         right={
           <View className="flex-row items-center gap-2">
-            <GlobalCallButton />
             {supportsBrowserControl() && (
               <IconButton icon={Globe2} accessibilityLabel={t('terminal.openBrowser')} onPress={() => reportBackgroundFailure(browserRegistry.openLocal(), 'browser-open-local')} />
             )}
@@ -266,11 +263,6 @@ export function HostsScreen({ hosts, connectingHostIds = [], error, activeHostId
                                   : t('hosts.herdrProtocolValue', { version: runtime.protocol })}
                               </Text>
                             </View>
-                            {host.tailcatEnabled ? (
-                              <View accessible accessibilityLabel={t('connection.tailcat')} className={HOST_FEATURE_ICON_FRAME_CLASS_NAME}>
-                                <Icon as={Cat} className="text-muted-foreground" size={HOST_FEATURE_ICON_SIZE} />
-                              </View>
-                            ) : null}
                             {pushEnabled ? (
                               <View accessible accessibilityLabel={t('settings.notifications')} className={HOST_FEATURE_ICON_FRAME_CLASS_NAME}>
                                 <Icon as={Bell} className="text-muted-foreground" size={HOST_FEATURE_ICON_SIZE} />

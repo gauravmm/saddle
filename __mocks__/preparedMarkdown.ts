@@ -1,5 +1,5 @@
 import fixtures from '../packages/react-native-whip-ssh/rust/test-fixtures/prepared-markdown.json';
-import type { PreparedMarkdownView, PreparedSpeechProjection } from 'react-native-whip-ssh';
+import type { PreparedMarkdownView } from 'react-native-whip-ssh';
 
 // These are legacy behavior fixtures, verified by the real Rust owner. Jest
 // tests exercise UI effects/bridge wiring; native tests exercise transformations.
@@ -20,7 +20,6 @@ export function rewriteMarkdownImageTargets(input: string, uris: string): string
   }
   return input;
 }
-export const preparedSpeechProjection = jest.fn<((PreparedSpeechProjection | null)[] | null), unknown[]>();
 export const preparedMarkdownOwners: NativePreparedMarkdown[] = [];
 export class NativePreparedMarkdown {
   constructor() { preparedMarkdownOwners.push(this); }
@@ -33,6 +32,5 @@ export class NativePreparedMarkdown {
     ...view, parts: view.parts.map(part => part.type === 'markdown'
       ? { ...part, content: rewriteMarkdownImageTargets(part.content, JSON.stringify(replacements)) } : part),
   }));
-  project = preparedSpeechProjection;
   dispose = jest.fn();
 }

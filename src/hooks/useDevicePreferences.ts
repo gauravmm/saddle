@@ -2,7 +2,6 @@ import { AppState, Appearance } from 'react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocales } from 'expo-localization';
 
-import { applyDeveloperOptionsPolicy, getBillingRolloutPolicy } from '../billing/rollout';
 import i18n, { languageForLocale } from '../i18n';
 import type { TerminalControlId } from '../lib/terminalControls';
 import {
@@ -27,8 +26,6 @@ import {
 import type { StartupStorageSnapshot } from '../services/startupStorage';
 import type { AppTab } from '../types';
 import type { LoadState } from './useStartupStorage';
-import { useOpenAiVoiceCredentialStatus } from './useOpenAiVoiceCredentialStatus';
-import { speechBackendCommand } from '../services/speechPlayback';
 
 type PreferenceHydration =
   | { status: 'loading' }
@@ -74,7 +71,6 @@ export function useDevicePreferences(
   startupStorage: LoadState<StartupStorageSnapshot>,
 ): DevicePreferencesController {
   const locales = useLocales();
-  const credential = useOpenAiVoiceCredentialStatus();
   const hydrationStarted = useRef(false);
   const [persistence] = useState(
     () => new DevicePreferencesPersistence(saveDevicePreferences),
@@ -155,16 +151,12 @@ export function useDevicePreferences(
     });
   }, [resolvedLanguage]);
 
-  const { developerOptionsAvailable } = getBillingRolloutPolicy();
   // Pick up accumulated usage on ordinary renders without scheduling a render
   // for each press (or for a periodic persistence flush).
   const terminalControlUsage = persistence.terminalControlUsage;
   const effectiveValue = useMemo(
-    () => applyDeveloperOptionsPolicy(
-      { ...state.value, terminalControlUsage },
-      developerOptionsAvailable,
-    ),
-    [state.value, terminalControlUsage, developerOptionsAvailable],
+    () => ({ ...state.value, terminalControlUsage }),
+    [state.value, terminalControlUsage],
   );
 
   useEffect(() => {
@@ -196,14 +188,6 @@ export function useDevicePreferences(
     },
     [mutate],
   );
-
-  useEffect(() => {
-    if (!credential.missing || state.hydration.status !== 'loaded') return;
-    mutate(current => current.voiceConversation.provider === 'openai' || current.voiceConversation.sttProvider === 'openai'
-      ? { ...current, voiceConversation: { ...current.voiceConversation, provider: 'local', sttProvider: 'local' } }
-      : current);
-    reportBackgroundFailure(speechBackendCommand('system-if-openai'), 'missing-openai-key-fallback');
-  }, [credential.missing, state.hydration.status, mutate]);
 
   const setTerminalPreferences = useCallback(
     (

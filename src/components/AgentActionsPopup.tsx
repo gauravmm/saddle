@@ -5,10 +5,7 @@ import X from 'lucide-react-native/icons/x';
 import { Modal, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { supportsBrowserControl } from '../browser/native';
-import { supportsReverseControlAgent } from '../browser/launch';
 import { APP_FROSTED_GLASS_SURFACE_PROPS } from '../lib/appGlass';
-import { reverseControlStateLabel } from '../services/agentPreferences';
 import { copyTextWithHaptic } from '../services/interactionFeedback';
 import type { AgentSessionInfo } from '../types';
 import { hapticPress } from './app-ui';
@@ -17,7 +14,8 @@ import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Switch } from './ui/switch';
 import { Text } from './ui/text';
-import { ShizukuAccessToggle } from './ShizukuAccessToggle';
+
+const SUPPORTED_AGENTS = new Set(['claude', 'codex', 'opencode']);
 
 interface Props {
   corePinned?: boolean;
@@ -32,7 +30,6 @@ interface Props {
   onClose: () => void;
   onCopy?: () => void;
   onRestart?: () => void;
-  onReverseControlChange?: (enabled: boolean, shizukuAccess?: boolean) => void;
 }
 
 export function AgentActionsPopup({
@@ -48,16 +45,10 @@ export function AgentActionsPopup({
   onClose,
   onCopy,
   onRestart,
-  onReverseControlChange,
 }: Props) {
   const { t } = useTranslation();
-  const supported = supportsReverseControlAgent(kind);
+  const supported = SUPPORTED_AGENTS.has(kind || '');
   const sessionId = preference?.sessionId?.trim();
-  const showReverse =
-    supportsBrowserControl() &&
-    supported &&
-    !!preference &&
-    !!onReverseControlChange;
   const showRestart = supported && !!sessionId && !!onRestart;
   const showCopy = supported && !!onCopy;
   const sessionValue = sessionId || session?.value.trim();
@@ -142,33 +133,6 @@ export function AgentActionsPopup({
               <Button variant="ghost" disabled={busy} onPress={onMarkUnread}><Text>{t('herd.markUnread')}</Text></Button>
             </View>
           ) : null}
-          {showReverse ? (
-            <View className="mt-5 flex-row items-center gap-3">
-              <View className="min-w-0 flex-1">
-                <Text className="text-sm font-medium">
-                  {t('herd.reverseControl')}
-                </Text>
-                <Text className="mt-1 text-xs text-muted-foreground">
-                  {busy
-                    ? t('herd.applyingAgentAction')
-                    : reverseControlStateLabel(preference, t)}
-                </Text>
-              </View>
-              <Switch
-                accessibilityLabel={t('herd.reverseControl')}
-                checked={preference.reverseControl}
-                disabled={busy}
-                onCheckedChange={enabled => onReverseControlChange?.(enabled)}
-              />
-            </View>
-          ) : null}
-          {showReverse && preference.reverseControl ? (
-            <ShizukuAccessToggle
-              checked={preference.shizukuAccess}
-              disabled={busy}
-              onCheckedChange={enabled => onReverseControlChange?.(true, enabled)}
-            />
-          ) : null}
           {showRestart || showCopy ? (
             <View className="mt-5 flex-row justify-end gap-2">
               {showRestart ? (
@@ -195,7 +159,7 @@ export function AgentActionsPopup({
               ) : null}
             </View>
           ) : null}
-          {!sessionValue && !showReverse && !showRestart && !showCopy ? (
+          {!sessionValue && !showRestart && !showCopy ? (
             <Text className="mt-5 text-sm text-muted-foreground">
               {t('herd.noAgentActions')}
             </Text>

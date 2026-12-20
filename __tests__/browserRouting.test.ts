@@ -33,8 +33,6 @@ function fixture() {
     stopBrowserProxy: jest.fn(async () => undefined),
     startWebPreview: jest.fn(),
     stopPreview: jest.fn(),
-    reverseControlSessions: () => [],
-    reverseControlReply: jest.fn(),
   });
   const a = make('runtime-a', 9001);
   const b = make('runtime-b', 9002);
