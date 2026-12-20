@@ -3,6 +3,7 @@
 from base64 import b64encode
 from html import escape
 from pathlib import Path
+from struct import unpack
 
 
 def write_report(output_dir: Path, flows: list[dict]) -> None:
@@ -12,13 +13,17 @@ def write_report(output_dir: Path, flows: list[dict]) -> None:
     count = 0
     for number, flow in enumerate(flows, 1):
         title = escape(flow["title"])
-        links.append(f'<a href="#story-{number}">{number:02} &nbsp; {title}</a>')
+        label = escape(flow.get("nav", flow["title"]))
+        links.append(f'<a href="#story-{number}">{number:02} &nbsp; {label}</a>')
         cards = []
         for index, step in enumerate(flow["steps"], 1):
             path = (root / step["image"]).resolve()
             if not path.is_relative_to(root) or path.suffix.lower() != ".png":
                 raise ValueError("Expected a PNG inside the report directory")
-            image = b64encode(path.read_bytes()).decode("ascii")
+            png = path.read_bytes()
+            width, height = unpack(">II", png[16:24])
+            tall = height > 2.35 * width
+            image = b64encode(png).decode("ascii")
             action, description = escape(step["action"]), escape(step["description"])
             count += 1
             cards.append(f"""
@@ -27,14 +32,14 @@ def write_report(output_dir: Path, flows: list[dict]) -> None:
                   <span class="number">{index}</span>
                   <div><h3>{action}</h3><p>{description}</p></div>
                 </div>
-                <button class="frame" aria-label="Enlarge step {index} of {title}">
+                <button class="frame{' tall' if tall else ''}" data-name="{escape(path.name)}" aria-label="Enlarge step {index} of {title}">
                   <img loading="lazy" alt="{description}" src="data:image/png;base64,{image}">
-                  <span aria-hidden="true">⤢</span>
+                  <span aria-hidden="true">{'Full page ↓' if tall else '⤢'}</span>
                 </button>
               </li>""")
         sections.append(f"""
           <section id="story-{number}" data-id="{escape(flow['id'])}">
-            <small>Story {number:02} &nbsp; / &nbsp; {len(cards)} steps</small>
+            <small>Story {number:02} &nbsp; / &nbsp; {len(cards)} {'step' if len(cards) == 1 else 'steps'}</small>
             <h2>{title}</h2><p>{escape(flow['goal'])}</p>
             <ol>{''.join(cards)}</ol>
           </section>""")
@@ -93,11 +98,16 @@ li{display:flex;flex-direction:column;gap:1.2rem;padding:1rem;max-width:435px;
 .frame img{width:100%;max-width:282px;border-radius:.6rem;box-shadow:0 4px 12px #14254418}
 .frame span{position:absolute;bottom:.4rem;right:.4rem;background:white;color:var(--blue);
   border-radius:50%;font-size:1.15rem;width:1.8rem;box-shadow:0 2px 8px #14254425}
+.frame.tall img{aspect-ratio:9/20;object-fit:cover;object-position:top}
+.frame.tall span{width:auto;font-size:.8rem;padding:.24rem .6rem}
 dialog{border:0;border-radius:1rem;padding:1rem;color:inherit;
   max-width:min(96vw,1000px);max-height:96dvh;background:#f4f7fb}
 dialog::backdrop{background:#07182fd9}
 .viewer{display:flex;align-items:center;gap:1.4rem}
 .viewer img{display:block;max-width:60vw;max-height:88dvh;object-fit:contain;border-radius:.55rem}
+.screen{max-height:88dvh;overflow:auto;overscroll-behavior:contain}
+.screen.tall img{width:min(54vw,540px);max-height:none}
+.download{display:inline-block;margin-top:1rem;font-size:.85rem}
 aside{max-width:340px}
 aside h3{margin:.85rem 0 .35rem;font-size:1.35rem}
 .controls{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:1rem}
@@ -106,6 +116,8 @@ button:disabled{opacity:.4;cursor:default}
 @media(max-width:720px){
   .viewer{flex-direction:column;gap:.8rem}
   .viewer img{max-height:62dvh;max-width:85vw}
+  .screen{max-height:55dvh}
+  .screen.tall img{width:80vw}
   aside h3{font-size:1rem;margin:.25rem 0}
   .controls{margin-top:.5rem}
 }
@@ -122,7 +134,7 @@ button:disabled{opacity:.4;cursor:default}
 VIEWER = """
 <dialog aria-labelledby="story">
   <div class="viewer">
-    <img alt="">
+    <div class="screen" tabindex="0"><img alt=""></div>
     <aside>
       <small id="story"></small>
       <h3></h3><p></p>
@@ -131,6 +143,7 @@ VIEWER = """
         <button id="next">Next →</button>
         <button id="close" autofocus>Close</button>
       </div>
+      <a class="download">Save full screenshot</a>
     </aside>
   </div>
 </dialog>
@@ -150,6 +163,12 @@ function preview(index) {
   for (const tag of ['h3', 'p']) modal.querySelector(tag).textContent = card.querySelector(tag).textContent;
   const source = card.querySelector('img');
   const image = modal.querySelector('img');
+  const screen = image.parentElement;
+  screen.classList.toggle('tall', source.parentElement.classList.contains('tall'));
+  screen.scrollTop = 0;
+  const download = modal.querySelector('.download');
+  download.download = source.parentElement.dataset.name;
+  download.href = source.src;
   image.src = source.src;
   image.alt = source.alt;
   prev.disabled = index === 0;

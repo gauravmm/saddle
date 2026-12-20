@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import { HostSessionRecoveryScreen } from '../components/HostSessionRecoveryScreen';
 import { AgentConversation } from './Chat.stories';
+import { MainJourneys } from './MainJourneys';
+import SettingsJourney from './SettingsJourney';
 import { Terminal } from './Terminal.stories';
 import { XrPresentation } from './XrPresentation.stories';
 
@@ -24,6 +26,12 @@ function RecoverSession() {
 
 export default function JourneyApp({ flow }: { flow: string }) {
   switch (flow) {
+    case 'settings':
+      return <SettingsJourney />;
+    case 'main':
+    case 'search':
+    case 'add':
+      return <MainJourneys />;
     case 'hosts':
       return <RecoverSession />;
     case 'chat':

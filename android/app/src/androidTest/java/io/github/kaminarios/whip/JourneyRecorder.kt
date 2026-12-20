@@ -1,17 +1,26 @@
 package io.github.kaminarios.whip
 
+import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Base64
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.ScrollView
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -37,10 +46,17 @@ class JourneyRecorder {
       val directory = requireNotNull(context.getExternalFilesDir(null))
       for (i in 0 until steps.length()) {
         val step = steps.getJSONObject(i)
+        if (step.optBoolean("scrollToEnd")) {
+          instrumentation.runOnMainSync {
+            scrollContainer(activity)?.let { it.scrollTo(0, it.getChildAt(0).height) }
+          }
+          SystemClock.sleep(500)
+        }
         when {
+          step.has("start") -> find(step.getString("start"))
           step.has("tap") -> tap(find(step.getString("tap")))
           step.has("field") -> {
-            val editor = find(step.getString("field"))
+            val editor = find(step.getString("field"), editable = true)
             val text = Bundle().apply {
               putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.getString("text"))
             }
@@ -49,7 +65,14 @@ class JourneyRecorder {
           i == 0 -> find(steps.getJSONObject(1).let { it.optString("tap", it.optString("field")) })
         }
         SystemClock.sleep(step.optLong("settle", 850))
-        val image = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        if (step.optBoolean("hideKeyboard")) {
+          instrumentation.runOnMainSync {
+            activity.getSystemService(InputMethodManager::class.java)
+              .hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+          }
+          SystemClock.sleep(850)
+        }
+        val image = if (step.optBoolean("fullHeight")) capturePage(activity) else screenshot()
         File(directory, "frame-$i.png").outputStream().use {
           image.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
@@ -60,13 +83,95 @@ class JourneyRecorder {
     }
   }
 
-  private fun find(label: String): AccessibilityNodeInfo {
+  private fun screenshot() = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+
+  private fun View.descendants(): Sequence<View> = sequence {
+    yield(this@descendants)
+    if (this@descendants is ViewGroup) {
+      for (i in 0 until childCount) yieldAll(getChildAt(i).descendants())
+    }
+  }
+
+  private fun scrollContainer(activity: Activity) =
+    activity.window.decorView.descendants().filterIsInstance<ScrollView>()
+      .filter { it.isShown && it.height > 0 && it.childCount > 0 }
+      .maxByOrNull { it.width * it.height }
+
+  private fun settle(scroll: ScrollView) {
+    // A main-thread scroll can finish before its pixels reach the display.
+    SystemClock.sleep(350)
+    if (Build.VERSION.SDK_INT >= 29 && scroll.isHardwareAccelerated) {
+      val frame = CountDownLatch(1)
+      instrumentation.runOnMainSync {
+        scroll.viewTreeObserver.registerFrameCommitCallback { frame.countDown() }
+        scroll.invalidate()
+      }
+      frame.await(2, TimeUnit.SECONDS)
+    }
+    SystemClock.sleep(100)
+  }
+
+  // Keep the non-scrolling header from the first frame and floating navigation
+  // from the last. FlatList can revise its estimated height as new rows mount.
+  private fun capturePage(activity: Activity): Bitmap {
+    var view: ScrollView? = null
+    instrumentation.runOnMainSync { view = scrollContainer(activity) }
+    val scroll = view ?: return screenshot()
+    val bounds = Rect()
+    var original = 0
+    var scrollbar = false
+    instrumentation.runOnMainSync {
+      scroll.getGlobalVisibleRect(bounds)
+      original = scroll.scrollY
+      scrollbar = scroll.isVerticalScrollBarEnabled
+      scroll.isVerticalScrollBarEnabled = false
+      scroll.scrollTo(0, 0)
+    }
+    val strips = mutableListOf<Bitmap>()
+    try {
+      val stride = bounds.height() / 2
+      var offset = 0
+      while (true) {
+        settle(scroll)
+        val frame = screenshot()
+        var next = offset
+        instrumentation.runOnMainSync {
+          scroll.scrollTo(0, offset + stride)
+          next = scroll.scrollY
+        }
+        val last = next <= offset
+        val top = if (offset == 0) 0 else bounds.top
+        val bottom = if (last) frame.height else bounds.top + next - offset
+        if (last && strips.isEmpty()) return frame
+        strips += Bitmap.createBitmap(frame, 0, top, frame.width, bottom - top)
+        if (strips.last() !== frame) frame.recycle()
+        if (last) break
+        offset = next
+      }
+      val page = Bitmap.createBitmap(strips.first().width, strips.sumOf { it.height }, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(page)
+      var y = 0
+      for (strip in strips) {
+        canvas.drawBitmap(strip, null, Rect(0, y, page.width, y + strip.height), null)
+        y += strip.height
+      }
+      return page
+    } finally {
+      strips.forEach { it.recycle() }
+      instrumentation.runOnMainSync {
+        scroll.scrollTo(0, original)
+        scroll.isVerticalScrollBarEnabled = scrollbar
+      }
+    }
+  }
+
+  private fun find(label: String, editable: Boolean = false): AccessibilityNodeInfo {
     val deadline = SystemClock.elapsedRealtime() + 30000
     while (SystemClock.elapsedRealtime() < deadline) {
       val root = instrumentation.uiAutomation.rootInActiveWindow
       if (root?.packageName == context.packageName) {
         root.flatten().firstOrNull { node ->
-          node.isVisibleToUser && listOf(node.text, node.contentDescription).any {
+          node.isVisibleToUser && (!editable || node.isEditable) && listOf(node.text, node.contentDescription).any {
             it?.toString()?.trim()?.removeSuffix(",") == label
           }
         }?.let { return it }

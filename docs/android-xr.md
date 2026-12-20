@@ -25,12 +25,16 @@ Component names above are relative to `src/components`. Kotlin files live under 
 
 ### Record user journeys
 
-Open `artifacts/journeys/index.html` after recording. Each story starts with a goal and shows the steps in order. Select a screenshot to enlarge it and use the arrow keys to move between steps. The file embeds the screenshots and works offline. Captions are authored alongside the actions. Recording makes no judgments about whether the UI is correct.
+Open `artifacts/journeys/index.html` after recording. Each story starts with a goal and shows the steps in order. Select a screenshot to enlarge it and use the arrow keys to move between steps. The file embeds the screenshots and works offline. Open a **Full page** card to scroll through the enlarged image, or use **Save full screenshot** to keep the original PNG. The dedicated Settings capture is also available as `artifacts/journeys/settings-01.png`. Captions are authored alongside the actions. Recording makes no judgments about whether the UI is correct.
 
 The normal app has no catalog. A separate emulator build (`io.github.kaminarios.whip.xr.journeys`) starts at `index.journeys.js` and uses in-memory fixtures. Android instrumentation opens each story in a fresh process, performs the actions through Android accessibility and touch input, and captures the emulator display. The host script starts the recorder and packages the images. Use a dedicated unlocked English-language emulator without personal accounts or notifications. Screenshots include the system UI.
 
 | Story | What is shown | What is simulated |
 | --- | --- | --- |
+| Choose a server | HostsScreen, HerdScreen, space filter and open space | Saved hosts, agent states and shell |
+| Search across spaces | Search by tab name in Herd | A queue of sample tasks |
+| Save a server | ConnectionScreen and the updated Hosts list | Prefilled profile, saved in memory |
+| Settings | SettingsSection on its own, with expanded cards | Default preferences and unlocked features |
 | Recover a session | HostSessionRecoveryScreen, timeout and retry | SSH state and restored shell |
 | Find the current directory | Command entry, output and recall | A small command interpreter and shell toolbar using AnsiOutput |
 | Share notes | AgentChatView and MessageComposer | Local attachment and scripted conversation |
@@ -50,7 +54,7 @@ python3 scripts/record-android-journeys.py --serial emulator-5554 \
 
 Use the serial shown by `adb devices`. For WSL with a dedicated Windows server started by `adb.exe -P 5038 start-server`, append `--adb /mnt/c/Users/User/AppData/Local/Android/Sdk/platform-tools/adb.exe --port 5038`. Omit both APK arguments to record again with the installed fixture. Use `--flow xr --output artifacts/xr-only` for one story.
 
-Edit goals, captions and actions in `scripts/xr-journeys.json` and rerun without rebuilding. Each story starts with a frame and then a tap or text entry. The recorder waits for the first control before capturing the opening frame. Use `settle` in milliseconds for animations. Rebuild the fixture when changing React components or simulated behavior in `src/stories/JourneyApp.tsx` and its imports.
+Edit goals, captions and actions in `scripts/xr-journeys.json` and rerun without rebuilding. For a single image, set `start` to a visible accessibility label. Otherwise the recorder waits for the first control before taking the opening frame. Use `fullHeight: true` to capture a vertical page. The recorder scrolls the largest visible native scroll view, keeps fixed controls only at the ends, then restores its position. Use `scrollToEnd: true` before tapping a control at the bottom of a form and `hideKeyboard: true` to dismiss the IME before a scrolling capture. After recording individual stories, run `python3 scripts/record-android-journeys.py --report-only` to combine the existing PNGs into the complete storyboard. Use `settle` in milliseconds for animations. Rebuild the fixture when changing React components or simulated behavior in `src/stories/JourneyApp.tsx` and its imports.
 
 ### Existing viewport smoke test
 

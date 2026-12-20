@@ -1,6 +1,42 @@
 [
   {
+    "id": "main",
+    "nav": "Servers",
+    "title": "Choose a server and open a space",
+    "goal": "I want to find my work on a saved server and open the right terminal.",
+    "steps": [
+      {"action": "Browse saved servers", "fullHeight": true, "description": "The Hosts list shows my saved SSH connections and their status."},
+      {"action": "Choose Orchard", "tap": "Connect to Orchard", "settle": 4500, "fullHeight": true, "description": "Herd shows the spaces and agents on Orchard."},
+      {"action": "Select Whip", "tap": "Whip, blocked", "fullHeight": true, "description": "The queue narrows to this space. I can open it or start a command."},
+      {"action": "Open the space", "tap": "Open space", "description": "The shell opens with the recent output for this project."}
+    ]
+  },
+  {
+    "id": "search",
+    "nav": "Search",
+    "title": "Find a running task",
+    "goal": "I remember part of a task name but don't remember which space contains it.",
+    "steps": [
+      {"action": "Start in Hosts", "fullHeight": true, "description": "Choose the server that holds the session."},
+      {"action": "Select Orchard", "tap": "Connect to Orchard", "settle": 4500, "fullHeight": true, "description": "The attention queue includes work across several spaces."},
+      {"action": "Open Search", "tap": "Search tabs or paths", "settle": 3000, "hideKeyboard": true, "fullHeight": true, "description": "I can search by tab name or directory."},
+      {"action": "Enter viewport", "field": "Search tabs or paths", "text": "viewport", "description": "The matching tab appears in the Whip space."}
+    ]
+  },
+  {
+    "id": "add",
+    "nav": "Add host",
+    "title": "Save another server",
+    "goal": "I want to save a server now so I can connect to it later.",
+    "steps": [
+      {"action": "Start in Hosts", "fullHeight": true, "description": "The plus button opens the connection form."},
+      {"action": "Add Studio", "tap": "Add host", "fullHeight": true, "description": "Review the sample address and username in the prefilled form."},
+      {"action": "Save the host", "scrollToEnd": true, "tap": "Save host", "fullHeight": true, "description": "Studio joins the list of saved hosts in this demo."}
+    ]
+  },
+  {
     "id": "hosts",
+    "nav": "Reconnect",
     "title": "Get back to a disconnected session",
     "goal": "I want to resume work on Orchard without entering my host details again.",
     "steps": [
@@ -11,6 +47,7 @@
   },
   {
     "id": "terminal",
+    "nav": "Shell",
     "title": "Find my working directory",
     "goal": "Before running another command, I want to know which project directory is active.",
     "steps": [
@@ -22,6 +59,7 @@
   },
   {
     "id": "chat",
+    "nav": "Chat",
     "title": "Share notes with an agent",
     "goal": "I want the agent to compare a file with the conversation so I don't have to paste the notes.",
     "steps": [
@@ -32,6 +70,7 @@
   },
   {
     "id": "xr",
+    "nav": "Glasses",
     "title": "Read earlier output with a head tilt",
     "goal": "I want the prompt at my comfortable resting angle and earlier lines visible when I look up.",
     "steps": [
@@ -40,6 +79,14 @@
       {"action": "Set bottom here", "tap": "Set bottom here", "description": "The bottom angle is now −12°. The prompt stays in view."},
       {"action": "Look up", "tap": "Look up", "description": "Earlier output fills the viewport as the simulated pitch reaches +12°."},
       {"action": "Look down", "tap": "Look down", "description": "I return to the prompt at the saved resting angle."}
+    ]
+  },
+  {
+    "id": "settings",
+    "title": "Settings",
+    "goal": "Browse the settings available on Android in one continuous view.",
+    "steps": [
+      {"action": "Settings overview", "start": "Settings", "fullHeight": true, "settle": 1800, "description": "The expanded settings sections use sample preferences. Scroll the image to see all controls."}
     ]
   }
 ]
