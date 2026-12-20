@@ -1,0 +1,169 @@
+"""Render a portable storyboard from an Android journey run using only the standard library."""
+
+from base64 import b64encode
+from html import escape
+from pathlib import Path
+
+
+def write_report(output_dir: Path, flows: list[dict]) -> None:
+    """Write index.html with the ordered steps and their full-resolution PNGs embedded."""
+    root = Path(output_dir).resolve()
+    links, sections = [], []
+    count = 0
+    for number, flow in enumerate(flows, 1):
+        title = escape(flow["title"])
+        links.append(f'<a href="#story-{number}">{number:02} &nbsp; {title}</a>')
+        cards = []
+        for index, step in enumerate(flow["steps"], 1):
+            path = (root / step["image"]).resolve()
+            if not path.is_relative_to(root) or path.suffix.lower() != ".png":
+                raise ValueError("Expected a PNG inside the report directory")
+            image = b64encode(path.read_bytes()).decode("ascii")
+            action, description = escape(step["action"]), escape(step["description"])
+            count += 1
+            cards.append(f"""
+              <li>
+                <div class="caption">
+                  <span class="number">{index}</span>
+                  <div><h3>{action}</h3><p>{description}</p></div>
+                </div>
+                <button class="frame" aria-label="Enlarge step {index} of {title}">
+                  <img loading="lazy" alt="{description}" src="data:image/png;base64,{image}">
+                  <span aria-hidden="true">⤢</span>
+                </button>
+              </li>""")
+        sections.append(f"""
+          <section id="story-{number}" data-id="{escape(flow['id'])}">
+            <small>Story {number:02} &nbsp; / &nbsp; {len(cards)} steps</small>
+            <h2>{title}</h2><p>{escape(flow['goal'])}</p>
+            <ol>{''.join(cards)}</ol>
+          </section>""")
+    (root / "index.html").write_text(
+        HEAD
+        + f"""
+        <header>
+          <small>Whip XR &nbsp; / &nbsp; Android emulator</small>
+          <h1>User journeys</h1>
+          <p>{len(flows)} stories · {count} screens · Simulated backend</p>
+        </header>
+        <nav aria-label="Jump to a story">{''.join(links)}</nav>
+        <main>{''.join(sections)}</main>"""
+        + VIEWER,
+        encoding="utf-8",
+    )
+
+
+HEAD = """<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whip XR · User journeys</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142544;--quiet:#50617a;--blue:#1456c3;--edge:#d6dfeb}
+body{margin:auto;padding:0 4vw 6rem;max-width:1580px;background:#f4f7fb;
+  color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+header{padding:2.4rem 0 1rem}
+small{color:var(--blue);font-size:.74rem;font-weight:750;text-transform:uppercase;letter-spacing:.12em}
+h1,h2,h3,p{margin:0}
+h1,h2{letter-spacing:-.04em;line-height:1.12;margin:.32rem 0 .5rem}
+h1{font-size:clamp(2.25rem,5vw,3.6rem)}
+h2{font-size:clamp(1.65rem,3vw,2.3rem)}
+h3{font-size:1.02rem;line-height:1.35}
+p{color:var(--quiet);max-width:76ch}
+nav{display:flex;gap:.55rem;position:sticky;top:0;z-index:1;padding:.9rem 0;
+  overflow-x:auto;background:#f4f7fb;border-bottom:1px solid var(--edge)}
+a,button{cursor:pointer;color:inherit;background:white;border:1px solid var(--edge);
+  border-radius:.8rem;padding:.55rem 1rem;font:600 .9rem/1.45 system-ui,sans-serif}
+a{white-space:nowrap;text-decoration:none}
+a:hover,button:hover{border-color:var(--blue);color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+section{padding:2.35rem 0;scroll-margin-top:4.8rem}
+section+section{border-top:1px solid var(--edge)}
+ol{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));
+  gap:1.2rem;padding:0;margin:1.65rem 0 0}
+li{display:flex;flex-direction:column;gap:1.2rem;padding:1rem;max-width:435px;
+  background:white;border:1px solid var(--edge);border-radius:1.2rem;box-shadow:0 3px 9px #14254406}
+.caption{display:flex;gap:.75rem}
+.caption p{font-size:.93rem;margin-top:.35rem}
+.number{flex:none;display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:50%;
+  background:#e4efff;color:var(--blue);font-weight:700;font-size:.9rem}
+.frame{position:relative;cursor:zoom-in;margin-top:auto;background:#eaf0f7;
+  display:grid;place-items:center;padding:.85rem;border-radius:.9rem}
+.frame img{width:100%;max-width:282px;border-radius:.6rem;box-shadow:0 4px 12px #14254418}
+.frame span{position:absolute;bottom:.4rem;right:.4rem;background:white;color:var(--blue);
+  border-radius:50%;font-size:1.15rem;width:1.8rem;box-shadow:0 2px 8px #14254425}
+dialog{border:0;border-radius:1rem;padding:1rem;color:inherit;
+  max-width:min(96vw,1000px);max-height:96dvh;background:#f4f7fb}
+dialog::backdrop{background:#07182fd9}
+.viewer{display:flex;align-items:center;gap:1.4rem}
+.viewer img{display:block;max-width:60vw;max-height:88dvh;object-fit:contain;border-radius:.55rem}
+aside{max-width:340px}
+aside h3{margin:.85rem 0 .35rem;font-size:1.35rem}
+.controls{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:1rem}
+.controls button{padding:.55rem .8rem}
+button:disabled{opacity:.4;cursor:default}
+@media(max-width:720px){
+  .viewer{flex-direction:column;gap:.8rem}
+  .viewer img{max-height:62dvh;max-width:85vw}
+  aside h3{font-size:1rem;margin:.25rem 0}
+  .controls{margin-top:.5rem}
+}
+@media print{
+  nav,.frame span,dialog{display:none}
+  section,li{break-inside:avoid}
+  ol{grid-template-columns:repeat(3,1fr)}
+  .frame{padding:0}
+}
+</style>
+<body>"""
+
+
+VIEWER = """
+<dialog aria-labelledby="story">
+  <div class="viewer">
+    <img alt="">
+    <aside>
+      <small id="story"></small>
+      <h3></h3><p></p>
+      <div class="controls">
+        <button id="prev">← Back</button>
+        <button id="next">Next →</button>
+        <button id="close" autofocus>Close</button>
+      </div>
+    </aside>
+  </div>
+</dialog>
+<script>
+const modal = document.querySelector('dialog');
+const cards = [...document.querySelectorAll('li')];
+const prev = modal.querySelector('#prev');
+const next = modal.querySelector('#next');
+let current = 0;
+function preview(index) {
+  const card = cards[index];
+  if (!card) return;
+  current = index;
+  const title = card.closest('section').querySelector('h2').textContent;
+  const step = card.querySelector('.number').textContent;
+  modal.querySelector('small').textContent = title + ' · Step ' + step + ' of ' + card.parentElement.childElementCount;
+  for (const tag of ['h3', 'p']) modal.querySelector(tag).textContent = card.querySelector(tag).textContent;
+  const source = card.querySelector('img');
+  const image = modal.querySelector('img');
+  image.src = source.src;
+  image.alt = source.alt;
+  prev.disabled = index === 0;
+  next.disabled = index === cards.length - 1;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+}
+cards.forEach((card, index) => card.querySelector('button').onclick = () => preview(index));
+prev.onclick = () => preview(current - 1);
+next.onclick = () => preview(current + 1);
+modal.querySelector('#close').onclick = () => modal.close();
+modal.onkeydown = event => {
+  if (event.key === 'ArrowLeft') preview(current - 1);
+  if (event.key === 'ArrowRight') preview(current + 1);
+};
+</script>
+</body></html>"""

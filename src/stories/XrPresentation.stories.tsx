@@ -38,14 +38,16 @@ const sections = [
 
 type Layout = 'phone' | 'glasses';
 
-function XrPresentation({
+export function XrPresentation({
   initialLayout = 'glasses',
+  simulateTilt = false,
 }: {
   initialLayout?: Layout;
+  simulateTilt?: boolean;
 }) {
   const { colors } = useTheme();
   const [layout, setLayout] = useState(initialLayout);
-  const [pitch, setPitch] = useState(0);
+  const [pitch, setPitch] = useState(simulateTilt ? -12 : 0);
   const [bottomAngle, setBottomAngle] = useState(0);
   const [sensitivity, setSensitivity] = useState(100);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -176,10 +178,25 @@ function XrPresentation({
             onValueChange={setSensitivity}
             minimumTrackTintColor={colors.primary}
           />
-          <Button variant="secondary" onPress={() => setBottomAngle(pitch)}>
-            <ScanLine size={18} color={colors.text} />
-            <Text>Set bottom here</Text>
-          </Button>
+          <View className="flex-row gap-2">
+            <Button
+              className="flex-1"
+              variant="secondary"
+              onPress={() => setBottomAngle(pitch)}
+            >
+              <ScanLine size={18} color={colors.text} />
+              <Text>Set bottom here</Text>
+            </Button>
+            {simulateTilt && (
+              <Button
+                onPress={() =>
+                  setPitch(current => (current === -12 ? 12 : -12))
+                }
+              >
+                <Text>{pitch === -12 ? 'Look up' : 'Look down'}</Text>
+              </Button>
+            )}
+          </View>
           <Text
             accessibilityLiveRegion="polite"
             className="text-xs text-muted-foreground"

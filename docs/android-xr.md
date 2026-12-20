@@ -23,24 +23,38 @@ In **More → Settings → Terminal**, **Font size** controls the phone and **XR
 
 Component names above are relative to `src/components`. Kotlin files live under `android/app/src/main/java/io/github/kaminarios/whip`. Edit the asset generator to change the terminal HTML.
 
-### On-device Storybook
+### Record user journeys
 
-Open **More → Settings → Whip XR → Interface catalog**. The preview includes [React Native Storybook](https://github.com/storybookjs/react-native) with its Lite UI. The stories use local fixtures. You can exercise the host list, composer, chat, keyboard toolbar, mock shell, voice controls and phone/glasses viewport without connecting to a server or opening the microphone. In **XR → Presentation** drag the pitch slider, set a bottom angle and change sensitivity. The simulator uses the same crop and dead zone as the native display.
+Open `artifacts/journeys/index.html` after recording. Each story starts with a goal and shows the steps in order. Select a screenshot to enlarge it and use the arrow keys to move between steps. The file embeds the screenshots and works offline. Captions are authored alongside the actions. Recording makes no judgments about whether the UI is correct.
 
-Edit `src/stories/*.stories.tsx` and rebuild with `scripts/build-android-xr.sh`. For Metro development set `EXPO_PUBLIC_WHIP_XR_STORYBOOK=true` before starting the server. `.rnstorybook/main.ts` sets discovery. Metro regenerates `storybook.requires.ts`. Leave the switch unset for stock bundles. Use [Layout Inspector](https://developer.android.com/studio/debug/layout-inspector) on debuggable builds for native geometry.
+The normal app has no catalog. A separate emulator build (`io.github.kaminarios.whip.xr.journeys`) starts at `index.journeys.js` and uses in-memory fixtures. Android instrumentation opens each story in a fresh process, performs the actions through Android accessibility and touch input, and captures the emulator display. The host script starts the recorder and packages the images. Use a dedicated unlocked English-language emulator without personal accounts or notifications. Screenshots include the system UI.
 
-### Emulator
+| Story | What is shown | What is simulated |
+| --- | --- | --- |
+| Recover a session | HostSessionRecoveryScreen, timeout and retry | SSH state and restored shell |
+| Find the current directory | Command entry, output and recall | A small command interpreter and shell toolbar using AnsiOutput |
+| Share notes | AgentChatView and MessageComposer | Local attachment and scripted conversation |
+| Read earlier output | Phone fit, glasses crop, calibration and head movement | Pitch and display geometry in the XR simulator |
 
-Use an unlocked English-language AVD that lists `arm64-v8a` in `adb shell getprop ro.product.cpu.abilist`. On the Windows API 37 Google Play x86_64 Medium Phone, use the build below. It extracts native libraries so React Native can load them through ARM translation. The normal phone build fails to find `libreactnative.so` here.
+These are guided scenarios. They omit production navigation, network connections, physical keyboards and USB devices. The XR simulator shows the cropped view on the emulator display. A headset is unnecessary.
+
+Use an AVD supporting `arm64-v8a` directly or through translation. From the project root with JDK 17 and the Android SDK configured, run
 
 ```bash
-scripts/build-android-xr.sh -Pexpo.useLegacyPackaging=true -Pwhip.testBuildType=release :app:assembleReleaseAndroidTest
-python3 scripts/test-android-xr-ui.py --serial emulator-5554 \
+scripts/build-android-xr.sh -Pwhip.journeys=true -Pexpo.useLegacyPackaging=true \
+  -Pwhip.testBuildType=release :app:assembleReleaseAndroidTest
+python3 scripts/record-android-journeys.py --serial emulator-5554 \
   --apk android/app/build/outputs/apk/release/app-release.apk \
   --test-apk android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
 ```
 
-Use the serial shown by `adb devices`. From WSL, add `--adb /mnt/c/Users/User/AppData/Local/Android/Sdk/platform-tools/adb.exe --port 5038` if using a dedicated Windows ADB server started with `adb.exe -P 5038 start-server`. Omit both APK flags to rerun against installed packages. The script rejects physical devices. When installing APKs on Android 13 or later it grants notification permission on the emulator so the first-launch prompt cannot steal focus. It runs the virtual display test, opens Storybook from More, checks for a loaded story and returns to settings. USB permission, live motion and real keyboard behavior still need a phone and glasses.
+Use the serial shown by `adb devices`. For WSL with a dedicated Windows server started by `adb.exe -P 5038 start-server`, append `--adb /mnt/c/Users/User/AppData/Local/Android/Sdk/platform-tools/adb.exe --port 5038`. Omit both APK arguments to record again with the installed fixture. Use `--flow xr --output artifacts/xr-only` for one story.
+
+Edit goals, captions and actions in `scripts/xr-journeys.json` and rerun without rebuilding. Each story starts with a frame and then a tap or text entry. The recorder waits for the first control before capturing the opening frame. Use `settle` in milliseconds for animations. Rebuild the fixture when changing React components or simulated behavior in `src/stories/JourneyApp.tsx` and its imports.
+
+### Existing viewport smoke test
+
+For the native virtual display test, build without `-Pwhip.journeys=true` and use `scripts/test-android-xr-ui.py` with the same serial and APK arguments. The viewport test is independent of story recording. USB permission, live motion and real keyboard behavior still need a phone and glasses.
 
 ## Preview handoff
 

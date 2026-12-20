@@ -12,10 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { AppShell } from './src/components/AppShell';
 import { PhonePhotoCapture } from './src/browser/PhonePhotoCapture';
 import { ReducedMotionProvider } from './src/components/app-ui';
-import { chatCjkFontFamily, guiFontFamilies } from './src/lib/guiFonts';
-import { bundledAsset } from './src/lib/bundledAsset';
-import { chatCjkFontAsset } from './src/services/chatFontAsset';
-import { terminalFontFamily } from './src/lib/terminalFonts';
+import { guiFontAssets } from './src/services/guiFontAssets';
 import { reportBackgroundFailure } from './src/services/backgroundOperations';
 import { useAgentNotifications } from './src/hooks/useAgentNotifications';
 import { useAutomaticChatSpeech } from './src/hooks/useAutomaticChatSpeech';
@@ -43,17 +40,6 @@ import { useAppQueryLifecycle } from './src/hooks/useAppQueryLifecycle';
 import { beginAppPerformanceTrace, endAppPerformanceTrace } from './src/services/performanceTrace';
 
 const appLoadingStyle = { backgroundColor: LAUNCH_BACKGROUND_COLOR };
-
-const guiFontAssets = {
-  [chatCjkFontFamily]: chatCjkFontAsset,
-  [guiFontFamilies.regular]: bundledAsset(require('./assets/gui-fonts/Inter-Regular.ttf')),
-  [guiFontFamilies.medium]: bundledAsset(require('./assets/gui-fonts/Inter-Medium.ttf')),
-  [guiFontFamilies.semiBold]: bundledAsset(require('./assets/gui-fonts/Inter-SemiBold.ttf')),
-  [guiFontFamilies.bold]: bundledAsset(require('./assets/gui-fonts/Inter-Bold.ttf')),
-  [guiFontFamilies.extraBold]: bundledAsset(require('./assets/gui-fonts/Inter-ExtraBold.ttf')),
-  [guiFontFamilies.black]: bundledAsset(require('./assets/gui-fonts/Inter-Black.ttf')),
-  [terminalFontFamily]: bundledAsset(require('./assets/terminal-fonts/JetBrainsMono-Regular.ttf')),
-};
 
 function hideLaunchScreen() {
   (NativeModules.WhipLaunchScreen as { hide(): void } | undefined)?.hide();

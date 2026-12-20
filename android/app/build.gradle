@@ -27,8 +27,12 @@ ext.REACT_NATIVE_NODE_MODULES_DIR = reactNativeDirectory
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
+def recordJourneys = (findProperty('whip.journeys') ?: 'false').toBoolean()
+if (recordJourneys && !(findProperty('whip.xrPreview') ?: 'false').toBoolean()) {
+    throw new GradleException("Journey recording requires the local XR preview build")
+}
 react {
-    entryFile = file(nodeOutput(["-e", "require('expo/scripts/resolveAppEntry')", projectRoot, "android", "absolute"]))
+    entryFile = recordJourneys ? file("${projectRoot}/index.journeys.js") : file(nodeOutput(["-e", "require('expo/scripts/resolveAppEntry')", projectRoot, "android", "absolute"]))
     reactNativeDir = reactNativeDirectory
     hermesCommand = new File(nodeOutput(["--print", "require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })"])).getParentFile().getAbsolutePath() + "/hermesc/%OS-BIN%/hermesc"
     codegenDir = new File(nodeOutput(["--print", "require.resolve('@react-native/codegen/package.json', { paths: [require.resolve('react-native/package.json')] })"])).getParentFile().getAbsoluteFile()
@@ -155,8 +159,8 @@ android {
     defaultConfig {
         applicationId = "io.github.kaminarios.whip"
         if (xrPreview) {
-            applicationIdSuffix = ".xr"
-            manifestPlaceholders.whipLauncherLabel = "Whip XR"
+            applicationIdSuffix = recordJourneys ? ".xr.journeys" : ".xr"
+            manifestPlaceholders.whipLauncherLabel = recordJourneys ? "Whip Journeys" : "Whip XR"
         } else {
             manifestPlaceholders.whipLauncherLabel = "@string/app_name"
         }
@@ -226,13 +230,9 @@ android {
     }
 }
 
-// Track the generator's inputs and both output directories so clean builds,
-// dependency updates, and missing generated files all trigger regeneration.
-// Metro reads this switch outside the normal JS input graph. Never reuse a
-// catalog-enabled preview bundle for a stock release (or vice versa).
+// Keep the offline recorder and normal bundles separate across incremental builds.
 tasks.matching { it.name.startsWith('createBundle') && it.name.endsWith('JsAndAssets') }.configureEach {
-    inputs.property('xrStorybook', providers.environmentVariable('EXPO_PUBLIC_WHIP_XR_STORYBOOK').orElse('false'))
-    inputs.files(fileTree("${projectRoot}/.rnstorybook") { exclude 'storybook.requires.ts' })
+    inputs.property('recordJourneys', recordJourneys)
 }
 
 def syncTerminalAssets = tasks.register('syncTerminalAssets', Exec) {

@@ -12,7 +12,6 @@ export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
 export AR_aarch64_linux_android="$tools/llvm-ar"
 export CFLAGS_aarch64_linux_android="--target=aarch64-none-linux-android24"
 export NODE_ENV=production
-export EXPO_PUBLIC_WHIP_XR_STORYBOOK=true
 key="$HOME/.android/whip-xr.keystore"
 if [[ ! -f "$key" ]]; then
   (

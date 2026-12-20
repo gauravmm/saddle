@@ -1,0 +1,45 @@
+[
+  {
+    "id": "hosts",
+    "title": "Get back to a disconnected session",
+    "goal": "I want to resume work on Orchard without entering my host details again.",
+    "steps": [
+      {"action": "Return to Orchard", "description": "The session is disconnected. I can go back to Herd or reconnect."},
+      {"action": "Tap Reconnect", "tap": "Reconnect", "description": "The first attempt times out. I can retry from this screen."},
+      {"action": "Try again", "tap": "Reconnect", "description": "Orchard comes back online and the shell shows my earlier commands."}
+    ]
+  },
+  {
+    "id": "terminal",
+    "title": "Find my working directory",
+    "goal": "Before running another command, I want to know which project directory is active.",
+    "steps": [
+      {"action": "Open the shell", "description": "The prompt sits below recent output. The shortcut row is within reach."},
+      {"action": "Enter pwd", "field": "Demo command", "text": "pwd", "description": "I can review the command before sending it."},
+      {"action": "Tap Run", "tap": "Run", "description": "The shell prints /home/dev/whip and clears the input."},
+      {"action": "Tap the up arrow", "tap": "Up arrow", "description": "The previous command returns to the editor so I can reuse it."}
+    ]
+  },
+  {
+    "id": "chat",
+    "title": "Share notes with an agent",
+    "goal": "I want the agent to compare a file with the conversation so I don't have to paste the notes.",
+    "steps": [
+      {"action": "Open the conversation", "settle": 1600, "description": "The earlier messages explain the glasses viewport changes."},
+      {"action": "Attach the notes", "tap": "Attach sample file", "description": "The selected file appears above the draft. I can still remove it."},
+      {"action": "Send the attachment", "tap": "Send demo message", "settle": 1600, "description": "The message joins the conversation and the simulated agent replies about the saved angle."}
+    ]
+  },
+  {
+    "id": "xr",
+    "title": "Read earlier output with a head tilt",
+    "goal": "I want the prompt at my comfortable resting angle and earlier lines visible when I look up.",
+    "steps": [
+      {"action": "Start on the phone", "description": "The phone preview fits the full double-height terminal."},
+      {"action": "Switch to Glasses", "tap": "Glasses", "description": "The simulator shows a cropped view at my resting pitch of −12°."},
+      {"action": "Set bottom here", "tap": "Set bottom here", "description": "The bottom angle is now −12°. The prompt stays in view."},
+      {"action": "Look up", "tap": "Look up", "description": "Earlier output fills the viewport as the simulated pitch reaches +12°."},
+      {"action": "Look down", "tap": "Look down", "description": "I return to the prompt at the saved resting angle."}
+    ]
+  }
+]

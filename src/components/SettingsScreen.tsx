@@ -28,7 +28,7 @@ import Volume1 from 'lucide-react-native/icons/volume-1';
 import Volume2 from 'lucide-react-native/icons/volume-2';
 import X from 'lucide-react-native/icons/x';
 import type { LucideIcon } from 'lucide-react-native';
-import { lazy, Suspense, useContext, useEffect, useRef, useState, type Ref } from 'react';
+import { useContext, useEffect, useRef, useState, type Ref } from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { Alert, Image, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, {
@@ -226,9 +226,6 @@ type MotionDevice = {
   setMotionBottom(angle: number | null): void;
 };
 const motionDevice = NativeModules?.WhipDevice as MotionDevice | undefined;
-const Storybook = process.env.EXPO_PUBLIC_WHIP_XR_STORYBOOK === 'true'
-  ? lazy(() => import('../../.rnstorybook')) : null;
-
 const motionLabels: Record<string, string> = {
   disconnected: 'Connect your Air 2 Pro',
   permission: 'Allow USB access',
@@ -242,11 +239,9 @@ const motionLabels: Record<string, string> = {
 
 function XrSettings({ device }: { device: MotionDevice }) {
   const [expanded, setExpanded] = useState(true);
-  const [catalog, setCatalog] = useState(false);
   const [state, setState] = useState<MotionState | null>(null);
-  const { top, bottom } = useSafeAreaInsets();
   useEffect(() => {
-    if (!expanded || catalog) return;
+    if (!expanded) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     const read = async () => {
@@ -257,7 +252,7 @@ function XrSettings({ device }: { device: MotionDevice }) {
     };
     void read();
     return () => { alive = false; clearTimeout(timer); };
-  }, [device, expanded, catalog, state?.enabled]);
+  }, [device, expanded, state?.enabled]);
 
   const configure = (enabled: boolean, sensitivity: number, requestPermission = false) => {
     device.configureMotion(enabled, sensitivity, requestPermission);
@@ -287,19 +282,6 @@ function XrSettings({ device }: { device: MotionDevice }) {
             onChange={value => configure(true, value)} />
         </>}
       </>}
-      {Storybook && <ActionRow title="Interface catalog" copy="Explore phone and glasses layouts with sample data." icon={Palette}
-        value="Storybook" divided onPress={() => setCatalog(true)} />}
-      {catalog && Storybook && (
-        <Modal visible animationType="slide" onRequestClose={() => setCatalog(false)}>
-          <View className="flex-1 bg-background" style={{ paddingTop: top, paddingBottom: bottom }}>
-            <View className="flex-row items-center justify-between px-4">
-              <Text className="text-lg font-semibold">Interface catalog</Text>
-              <IconButton icon={X} accessibilityLabel="Close catalog" onPress={() => setCatalog(false)} />
-            </View>
-            <Suspense fallback={<Text className="p-4">Opening Storybook…</Text>}><Storybook /></Suspense>
-          </View>
-        </Modal>
-      )}
     </CollapsibleSectionCard>
   );
 }

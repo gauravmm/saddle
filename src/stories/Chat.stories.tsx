@@ -18,7 +18,7 @@ import { AgentChatView } from '../components/AgentChatView';
 import { ScreenHeader, StatusBadge } from '../components/app-ui';
 import { FixtureComposer } from './FixtureComposer';
 
-const sessionId = 'storybook-viewport-chat';
+const sessionId = 'fixture-viewport-chat';
 const user: TranscriptMessage = {
   id: 'request',
   role: 'user',
@@ -44,7 +44,8 @@ const assistant: TranscriptMessage = {
       state: {
         status: 'completed',
         input: { cmd: 'npm test -- viewport' },
-        output: 'PASS  viewport geometry\nPASS  keyboard inset\nPASS  bottom angle',
+        output:
+          'PASS  viewport geometry\nPASS  keyboard inset\nPASS  bottom angle',
         files: [],
         diagnostics: [],
         loaded: [],
@@ -97,7 +98,7 @@ function rowsForTurns(turns: readonly TranscriptTurn[]): AgentChatRow[] {
   });
 }
 
-function AgentConversation() {
+export function AgentConversation() {
   const [turns, setTurns] = useState(initialTurns);
   const revision = turns.length;
   const rows = useRef(rowsForTurns(turns));
@@ -182,7 +183,9 @@ function AgentConversation() {
                       {
                         type: 'text',
                         id: `${id}-reply`,
-                        text: 'Your message was added to the local demo conversation.',
+                        text: text.includes('Attached: viewport-notes.md')
+                          ? 'Three viewport checks passed. The notes confirm that the bottom angle stays saved after reconnecting the glasses.'
+                          : 'Attach viewport-notes.md and I can compare the notes with the test results.',
                       },
                     ],
                   },

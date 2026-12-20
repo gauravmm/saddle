@@ -48,7 +48,7 @@ const modifiersOff: Record<Modifier, TerminalModifierState> = {
   Shift: 'off',
 };
 
-function Terminal({ showKeyBytes = false }: { showKeyBytes?: boolean }) {
+export function Terminal({ showKeyBytes = false }: { showKeyBytes?: boolean }) {
   const [output, setOutput] = useState(initialOutput);
   const [command, setCommand] = useState('');
   const [activeModifiers, setModifiers] = useState(modifiersOff);

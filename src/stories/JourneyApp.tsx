@@ -1,0 +1,38 @@
+import { useState } from 'react';
+
+import { HostSessionRecoveryScreen } from '../components/HostSessionRecoveryScreen';
+import { AgentConversation } from './Chat.stories';
+import { Terminal } from './Terminal.stories';
+import { XrPresentation } from './XrPresentation.stories';
+
+// No host credentials or network. The first reconnect times out, the second
+// restores the same sandbox shell the terminal journey starts in.
+function RecoverSession() {
+  const [attempts, setAttempts] = useState(0);
+  if (attempts >= 2) return <Terminal />;
+
+  return (
+    <HostSessionRecoveryScreen
+      host="Orchard"
+      busy={false}
+      error={attempts === 1 ? 'Connection timed out' : null}
+      onReconnect={() => setAttempts(count => count + 1)}
+      onBack={() => setAttempts(0)}
+    />
+  );
+}
+
+export default function JourneyApp({ flow }: { flow: string }) {
+  switch (flow) {
+    case 'hosts':
+      return <RecoverSession />;
+    case 'chat':
+      return <AgentConversation />;
+    case 'terminal':
+      return <Terminal />;
+    case 'xr':
+      return <XrPresentation initialLayout="phone" simulateTilt />;
+    default:
+      throw new Error(`Unknown journey: ${flow}`);
+  }
+}

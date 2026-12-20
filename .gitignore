@@ -120,3 +120,6 @@ AGENTS.md
 /crates/voice-call-controls/target/
 /crates/phonon-local/target/
 /crates/speech-timeline/target/
+
+# Local Python tooling
+/scripts/__pycache__/
