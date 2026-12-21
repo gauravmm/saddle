@@ -65,7 +65,6 @@ const startupStorage: LoadState<StartupStorageSnapshot> = {
     knownHosts: null,
     liveHosts: null,
     terminalHistory: null,
-    herdrSocketPaths: null,
   },
 };
 const mockSetItem = jest.mocked(appStorage.setItem);

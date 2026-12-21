@@ -7,7 +7,7 @@ export const LEGACY_PROFILE_KEY = 'herdr.connection.v1';
 export const LEGACY_CREDENTIAL_SERVICE = 'io.github.kaminarios.whip.ssh';
 export const HOST_CREDENTIAL_SERVICE_PREFIX = 'io.github.kaminarios.whip.ssh.host.';
 export const DEFAULT_SSH_PORT = '22';
-export const DEFAULT_HERDR_COMMAND = 'herdr';
+export const DEFAULT_HERDR_COMMAND = 'hc';
 const profileNormalizer = new NativeHostProfileStore();
 
 export const emptyConnectionProfile = (): ConnectionProfile => {
@@ -24,7 +24,6 @@ export const emptyConnectionProfile = (): ConnectionProfile => {
     secret: '',
     passphrase: '',
     herdrEnabled: true,
-    herdrBackend: 'legacy',
     herdrCommand: DEFAULT_HERDR_COMMAND,
     herdrSocketPath: '',
     sessionName: '',
@@ -69,7 +68,6 @@ export function toHostProfile(profile: ConnectionProfile, previous?: HostProfile
     authMode: profile.authMode,
     herdrEnabled: profile.herdrEnabled !== false,
     herdrCommand: profile.herdrCommand,
-    herdrBackend: profile.herdrBackend,
     herdrSocketPath: profile.herdrSocketPath ?? '',
     sessionName: profile.sessionName,
     agentInstructions: profile.agentInstructions ?? '',

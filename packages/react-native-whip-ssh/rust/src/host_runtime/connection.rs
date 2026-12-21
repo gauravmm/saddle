@@ -8,12 +8,11 @@ use tokio::sync::watch;
 use zeroize::{Zeroize, Zeroizing};
 
 use super::{
-    HERDR_READINESS_ATTEMPT_TIMEOUT, HERDR_READINESS_INITIAL_BACKOFF, HERDR_READINESS_MAX_BACKOFF,
-    HERDR_READINESS_TIMEOUT, HostConnectionState, HostRuntime, HostRuntimeConfig, HostRuntimeError,
-    HostRuntimeEvent, HostRuntimeStatus, HostSshConfig, HostSshCredential,
-    INITIAL_PERSISTENT_RECONNECT_DELAY_MS, INITIAL_RECONNECT_DELAY_MS,
+    HERDR_READINESS_ATTEMPT_TIMEOUT, HERDR_READINESS_TIMEOUT, HostConnectionState, HostRuntime,
+    HostRuntimeConfig, HostRuntimeError, HostRuntimeEvent, HostRuntimeStatus, HostSshConfig,
+    HostSshCredential, INITIAL_PERSISTENT_RECONNECT_DELAY_MS, INITIAL_RECONNECT_DELAY_MS,
     MAX_PERSISTENT_RECONNECT_DELAY_MS, MAX_RECONNECT_ATTEMPTS, MAX_RECONNECT_DELAY_MS,
-    RuntimeDiagnosticOperation, RuntimeInner, agent_identity, agent_view, begin_host_state_sync,
+    RuntimeDiagnosticOperation, RuntimeInner, agent_identity, begin_host_state_sync,
     clear_latency_transport, emit, emit_diagnostic, emit_diagnostic_started, emit_host_state,
     emit_slow_or_failed_diagnostic, invalidate_remote_operations, log_lifecycle,
     measure_host_latency_inner, publish_lifecycle_status, reconcile_control_result,
@@ -24,12 +23,8 @@ use crate::herdr_api::{
     HerdrControlError, HerdrControlRequest, HerdrControlResult, HerdrSessionSnapshot,
     request_on_runtime,
 };
-use crate::herdr_codec::{MAX_PROTOCOL, MIN_PROTOCOL};
-use crate::herdr_connection::HerdrRequestReplay;
-use crate::herdr_events::close_herdr_event_subscription;
 use crate::herdr_terminal::close_all_herdr_terminal_bridges;
 use crate::host_state::{ApplyResult, HostSyncStatus, SnapshotToken, now_ms};
-use crate::remote_ops::shell_quote;
 use crate::ssh::{SshConnectionConfig, SshCredential, SshSession};
 
 impl HostSshConfig {
@@ -501,7 +496,6 @@ pub(super) fn begin_reconnect_for_generation(
         "SSH reconnect: runtime={} incarnation={} generation={} reason={}",
         inner.id, inner.incarnation, generation, reason
     ));
-    agent_view::stop(&inner);
     let ssh = inner.herdr.clear(generation);
     let jumps = std::mem::take(&mut *inner.jump_sessions.lock());
     invalidate_remote_operations(&inner, generation, &reason);
@@ -552,7 +546,6 @@ pub(super) async fn reconnect_loop(
     immediate: bool,
 ) {
     let started_at = Instant::now();
-    close_herdr_event_subscription(inner.id.clone());
     close_all_herdr_terminal_bridges(inner.id.clone());
     let mut cancellation = inner.cancellation.subscribe();
     let mut last_error = initial_reason;
@@ -780,19 +773,10 @@ pub(super) fn safe_control_replay(request: &HerdrControlRequest) -> bool {
             request,
             HerdrControlRequest::Ping
                 | HerdrControlRequest::SessionSnapshot
-                | HerdrControlRequest::IntegrationList
                 | HerdrControlRequest::PaneRead { .. }
                 | HerdrControlRequest::PaneReadVisible { .. }
                 | HerdrControlRequest::PaneGet { .. }
         )
-}
-
-pub(super) fn request_replay(request: &HerdrControlRequest) -> HerdrRequestReplay {
-    if safe_control_replay(request) {
-        HerdrRequestReplay::AfterSocketRediscovery
-    } else {
-        HerdrRequestReplay::Never
-    }
 }
 
 pub(super) fn update_server_from_result(inner: &RuntimeInner, result: &HerdrControlResult) {
@@ -811,12 +795,7 @@ pub(super) async fn ensure_herdr_server(inner: &Arc<RuntimeInner>) -> Result<(),
     if inner.state.lock().protocol.is_some() {
         return Ok(());
     }
-    let result = request_on_runtime(
-        inner.herdr.clone(),
-        HerdrControlRequest::Ping,
-        HerdrRequestReplay::AfterSocketRediscovery,
-    )
-    .await;
+    let result = request_on_runtime(inner.herdr.clone(), HerdrControlRequest::Ping).await;
     let result = result.map_err(|error| HostRuntimeError::HerdrUnavailable(error.to_string()))?;
     update_server_from_result(inner, &result);
     if inner.state.lock().protocol.is_none() {
@@ -858,17 +837,11 @@ pub(super) async fn control_request_inner(
     }
     let result = if let HerdrControlRequest::PaneGet { pane_id } = &request {
         agent_identity::read_pane_identity_using(inner.clone(), pane_id, |request| {
-            let replay = request_replay(&request);
-            request_on_runtime(inner.herdr.clone(), request, replay)
+            request_on_runtime(inner.herdr.clone(), request)
         })
         .await
     } else {
-        request_on_runtime(
-            inner.herdr.clone(),
-            request.clone(),
-            request_replay(&request),
-        )
-        .await
+        request_on_runtime(inner.herdr.clone(), request.clone()).await
     };
     emit_slow_or_failed_diagnostic(
         &inner,
@@ -880,13 +853,8 @@ pub(super) async fn control_request_inner(
         Ok(result) => {
             if matches!(request_for_state, HerdrControlRequest::TabCreate { .. }) {
                 log_lifecycle(format_args!(
-                    "tab-benchmark phase=rpc runtime={} backend={} duration_ms={:.3}",
+                    "tab-benchmark phase=rpc runtime={} backend=core duration_ms={:.3}",
                     inner.id,
-                    if inner.herdr.is_core() {
-                        "core"
-                    } else {
-                        "legacy"
-                    },
                     started_at.elapsed().as_secs_f64() * 1000.0
                 ));
             }
@@ -931,12 +899,7 @@ pub(super) async fn control_request_inner(
                         );
                     }
                     if recovered.is_ok() && idempotent_replay(&request) {
-                        let result = request_on_runtime(
-                            inner.herdr.clone(),
-                            request,
-                            request_replay(&request_for_state),
-                        )
-                        .await?;
+                        let result = request_on_runtime(inner.herdr.clone(), request).await?;
                         update_server_from_result(&inner, &result);
                         reconcile_control_result(
                             &inner,
@@ -961,12 +924,7 @@ pub(super) async fn control_request_inner(
                         wait_for_reconnect(status_rx).await.map_err(|error| {
                             HerdrControlError::TransportDisconnected(error.to_string())
                         })?;
-                        let result = request_on_runtime(
-                            inner.herdr.clone(),
-                            request,
-                            request_replay(&request_for_state),
-                        )
-                        .await?;
+                        let result = request_on_runtime(inner.herdr.clone(), request).await?;
                         update_server_from_result(&inner, &result);
                         reconcile_control_result(
                             &inner,
@@ -985,19 +943,6 @@ pub(super) async fn control_request_inner(
     }
 }
 
-pub(super) fn start_herdr_server_command(herdr_command: &str, session_name: &str) -> String {
-    let mut base = "\"$whip_herdr\"".to_owned();
-    if !session_name.trim().is_empty() {
-        base.push_str(" --session ");
-        base.push_str(&shell_quote(session_name.trim()));
-    }
-    let script = format!(
-        "{}\nnohup {base} server >/tmp/whip-herdr-server.log 2>&1 </dev/null &",
-        super::herdr_setup::resolve_executable_script(herdr_command)
-    );
-    super::herdr_setup::login_shell_command(&script)
-}
-
 pub(super) struct ReadyHerdrSnapshot {
     pub(super) snapshot: HerdrSessionSnapshot,
 }
@@ -1012,26 +957,10 @@ pub(super) enum HerdrReadinessPollError {
     Permanent(HostRuntimeError),
 }
 
-#[uniffi::export]
-pub fn herdr_protocol_label() -> String {
-    format!("{MIN_PROTOCOL}\u{2013}{MAX_PROTOCOL}")
-}
-
 pub(super) fn herdr_readiness_timeout(last_error: impl Into<String>) -> HostRuntimeError {
     HostRuntimeError::HerdrReadinessTimeout {
         timeout_ms: u64::try_from(HERDR_READINESS_TIMEOUT.as_millis()).unwrap_or(u64::MAX),
         last_error: last_error.into(),
-    }
-}
-
-pub(super) fn validate_herdr_protocol(protocol: u32) -> Result<(), HostRuntimeError> {
-    if (MIN_PROTOCOL..=MAX_PROTOCOL).contains(&protocol) {
-        Ok(())
-    } else {
-        Err(HostRuntimeError::HerdrProtocolMismatch {
-            expected: herdr_protocol_label(),
-            received: protocol,
-        })
     }
 }
 
@@ -1062,13 +991,7 @@ pub(super) async fn probe_herdr_readiness(
     generation: u64,
 ) -> Result<ReadyHerdrSnapshot, HerdrReadinessProbeError> {
     validate_generation(&inner, generation).map_err(HerdrReadinessProbeError::Permanent)?;
-    let request = HerdrControlRequest::SessionSnapshot;
-    let result = request_on_runtime(
-        inner.herdr.clone(),
-        request,
-        HerdrRequestReplay::AfterSocketRediscovery,
-    )
-    .await;
+    let result = request_on_runtime(inner.herdr.clone(), HerdrControlRequest::SessionSnapshot).await;
     validate_generation(&inner, generation).map_err(HerdrReadinessProbeError::Permanent)?;
     let result = result.map_err(|error| readiness_probe_error(&inner, generation, error))?;
     let HerdrControlResult::SessionSnapshot { snapshot } = result else {
@@ -1078,9 +1001,6 @@ pub(super) async fn probe_herdr_readiness(
             ),
         ));
     };
-    if !inner.herdr.is_core() {
-        validate_herdr_protocol(snapshot.protocol).map_err(HerdrReadinessProbeError::Permanent)?;
-    }
     Ok(ReadyHerdrSnapshot { snapshot })
 }
 
@@ -1215,79 +1135,19 @@ pub(super) async fn start_herdr_server_inner(
     }
 
     validate_generation(&inner, generation)?;
-    if inner.herdr.is_core() {
-        let error =
-            HostRuntimeError::HerdrUnavailable("herdr-core could not be reached or started".into());
-        fail_herdr_startup_sync(&inner, token, &error);
-        return Err(error);
-    }
-    let command =
-        start_herdr_server_command(&inner.config.herdr_command, &inner.config.session_name);
-    let ssh = current_ssh(&inner)?;
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    let output = match tokio::time::timeout(remaining, ssh.execute(&command)).await {
-        Ok(Ok(output)) => output,
-        Ok(Err(error)) => {
-            let error = current_ssh(&inner)
-                .err()
-                .unwrap_or_else(|| HostRuntimeError::from(error));
-            fail_herdr_startup_sync(&inner, token, &error);
-            return Err(error);
-        }
-        Err(_) => {
-            let error = herdr_readiness_timeout("Herdr server start command did not complete");
-            fail_herdr_startup_sync(&inner, token, &error);
-            return Err(error);
-        }
-    };
-    validate_generation(&inner, generation)?;
-    if output.exit_status.is_some_and(|status| status != 0) {
-        let detail = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        let error = HostRuntimeError::HerdrUnavailable(if detail.is_empty() {
-            format!(
-                "Herdr server start command exited with status {}",
-                output.exit_status.unwrap_or_default()
-            )
-        } else {
-            format!(
-                "Herdr server start command exited with status {}: {detail}",
-                output.exit_status.unwrap_or_default()
-            )
-        });
-        fail_herdr_startup_sync(&inner, token, &error);
-        return Err(error);
-    }
-
-    let readiness = poll_herdr_readiness(
-        deadline,
-        HERDR_READINESS_INITIAL_BACKOFF,
-        HERDR_READINESS_MAX_BACKOFF,
-        || bounded_readiness_probe(inner.clone(), generation, deadline),
-    )
-    .await;
-    match readiness {
-        Ok(ready) => complete_herdr_startup_sync(inner.clone(), generation, token, ready).await,
-        Err(HerdrReadinessPollError::Permanent(error)) => {
-            fail_herdr_startup_sync(&inner, token, &error);
-            Err(error)
-        }
-        Err(HerdrReadinessPollError::Timeout(last_error)) => {
-            let error = herdr_readiness_timeout(last_error);
-            fail_herdr_startup_sync(&inner, token, &error);
-            Err(error)
-        }
-    }
+    let error =
+        HostRuntimeError::HerdrUnavailable("herdr-core could not be reached or started".into());
+    fail_herdr_startup_sync(&inner, token, &error);
+    Err(error)
 }
 #[uniffi::export]
 impl HostRuntime {
     pub fn herdr_enabled(&self) -> bool {
         self.inner.config.herdr_enabled
     }
-    pub fn herdr_backend(&self) -> crate::HostHerdrBackend {
-        self.inner.config.herdr_backend
-    }
+
     pub fn local_terminal_scrollback(&self) -> bool {
-        self.inner.herdr.local_terminal_scrollback()
+        self.inner.config.herdr_enabled
     }
 
     pub fn matches_ssh_config(&self, config: HostSshConfig) -> bool {
@@ -1297,25 +1157,6 @@ impl HostRuntime {
 
     pub fn resolved_socket_path(&self) -> Option<String> {
         self.inner.herdr.resolved_socket_path()
-    }
-
-    pub async fn resolve_control_socket(&self) -> Result<String, HostRuntimeError> {
-        let inner = self.inner.clone();
-        crate::runtime()
-            .map_err(HostRuntimeError::SshTransportFailure)?
-            .spawn(async move {
-                inner
-                    .herdr
-                    .resolve_control_socket()
-                    .await
-                    .map_err(|error| HostRuntimeError::ControlConnectionFailure(error.to_string()))
-            })
-            .await
-            .map_err(|error| {
-                HostRuntimeError::SshTransportFailure(format!(
-                    "host socket resolution task failed: {error}"
-                ))
-            })?
     }
 
     pub async fn connect(&self) -> Result<(), HostRuntimeError> {
@@ -1355,8 +1196,6 @@ impl HostRuntime {
                 emit_host_state(&inner);
                 inner.terminal_settled.notify_waiters();
                 inner.agents.disconnected(true, "Host runtime disconnected");
-                close_herdr_event_subscription(inner.id.clone());
-                agent_view::stop(&inner);
                 clear_latency_transport(&inner).await;
                 close_all_herdr_terminal_bridges(inner.id.clone());
                 let ssh = inner.herdr.clear(generation);

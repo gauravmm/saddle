@@ -498,7 +498,13 @@ async fn report_resume_identity(
         "pane.report_agent_session",
         serde_json::json!({
             "pane_id": pane.pane_id,
-            "source": format!("herdr:{}", preference.kind.integration_target()),
+            "source": format!(
+                "herdr:{}",
+                match preference.kind {
+                    HerdrAgentKind::Agy => "antigravity_cli",
+                    kind => kind.as_str(),
+                }
+            ),
             "agent": preference.kind.as_str(),
             "agent_session_id": session,
             "session_start_source": "resume",

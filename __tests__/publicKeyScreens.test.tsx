@@ -170,24 +170,6 @@ test.each([true, false])('push settings belong only to the saved host detail (sa
   await act(async () => { view.unmount(); });
 });
 
-test.each([undefined, 'legacy', 'core'] as const)('push settings require a saved backend matching the selection (saved backend: %s)', async backend => {
-  const savedHost = { ...host, herdrBackend: backend };
-  let view!: ReactTestRenderer;
-  await act(async () => {
-    view = create(<ConnectionScreen {...route} hosts={[savedHost]} initialProfile={savedHost} connecting={false} connected error={null} onCancel={jest.fn()} onSave={jest.fn()} onConnect={jest.fn()} />);
-  });
-  const pushSettings = () => view.root.findAllByType('RemoteNotificationsSection' as never);
-  const selectBackend = (name: string) => view.root.findAllByProps({ accessibilityRole: 'radio' })
-    .find(node => node.findAllByType('Text' as never).some(text => text.props.children === `connection.herdrBackend.${name}`))!;
-  expect(pushSettings()).toHaveLength(1);
-  await act(async () => { selectBackend('core').props.onPress(); });
-  expect(pushSettings()).toHaveLength(backend === 'core' ? 1 : 0);
-  await act(async () => { selectBackend('legacy').props.onPress(); });
-  // Backend changes must be saved before managing the other backend's service.
-  expect(pushSettings()).toHaveLength(backend === 'core' ? 0 : 1);
-  await act(async () => { view.unmount(); });
-});
-
 test('credential edits preserve profile edits queued before the next render', async () => {
   const onSave = jest.fn();
   let view!: ReactTestRenderer;

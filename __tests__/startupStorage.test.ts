@@ -32,7 +32,6 @@ test('reads every startup value through one appStorage bridge call', async () =>
   expect(snapshot.knownHosts).toBe('value:herdr.known-hosts.v1');
   expect(snapshot.liveHosts).toBe('value:herdr.live.hosts.v1');
   expect(snapshot.terminalHistory).toBe('value:herdr.terminal.history.v1');
-  expect(snapshot.herdrSocketPaths).toBe('value:herdr.api-socket-paths.v1');
 });
 
 test('an older startup snapshot cannot resurrect trust absent from the native repository', async () => {

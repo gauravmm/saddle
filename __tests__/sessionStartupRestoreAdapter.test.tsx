@@ -2,7 +2,6 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { useSessionStartupRestore } from '../src/hooks/useSessionStartupRestore';
 import type { SessionRestorePlatform } from 'react-native-whip-ssh';
 import { loadConnectionProfile } from '../src/services/hostProfiles';
-import { hydrateHerdrSocketPathCache } from '../src/services/herdrSocketPathStorage';
 
 jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),
@@ -21,10 +20,6 @@ jest.mock('react-native-whip-ssh', () => ({
 }));
 jest.mock('../src/services/hostProfiles', () => ({
   loadConnectionProfile: jest.fn(),
-}));
-jest.mock('../src/services/herdrSocketPathStorage', () => ({
-  hydrateHerdrSocketPathCache: jest.fn().mockResolvedValue(undefined),
-  loadHerdrSocketPathCache: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('../src/services/performanceTrace', () => ({
   withAppPerformanceTrace: (_name: string, effect: () => unknown) =>
@@ -75,7 +70,6 @@ function setup() {
       status: 'loaded',
       value: {
         liveHosts: 'opaque native membership',
-        herdrSocketPaths: 'opaque socket hints',
       },
     },
     deferredHydrationReady: true,
@@ -132,9 +126,6 @@ test('submits opaque startup storage and metadata to the native owner', async ()
     }),
   );
   await f.platform().prepare();
-  expect(hydrateHerdrSocketPathCache).toHaveBeenCalledWith(
-    'opaque socket hints',
-  );
   expect(await f.platform().verifyKeys()).toBe(true);
   await act(() => f.platform().stateChanged());
   expect(f.commitAppCore).toHaveBeenCalled();

@@ -142,7 +142,6 @@ import { AppAlertPopup, type AppAlertContent } from './AppAlertPopup';
 import { AppBackground, FrostedAppBackground } from './AppBackground';
 import { AttachmentPasteSheet } from './AttachmentPasteSheet';
 import type { UploadedAttachment } from '../services/attachmentUpload';
-import { AgentIntegrationInstallSheet } from './AgentIntegrationInstallSheet';
 import {
   ResourceEditorField,
   ResourceEditorSheet,
@@ -1981,11 +1980,9 @@ function SessionContent({
               activeChatControl
                 ? {
                     accessibilityLabel: activeChatControl.loading
-                      ? chatOpen.installing
-                        ? `Installing ${chatAgentDisplayName(activeChatControl.agent)} integration`
-                        : `Preparing ${
-                            chatAgentDisplayName(activeChatControl.agent)
-                          } Chat`
+                      ? `Preparing ${
+                          chatAgentDisplayName(activeChatControl.agent)
+                        } Chat`
                       : chatVisible
                       ? 'Open Terminal view'
                       : `Open ${
@@ -2251,11 +2248,6 @@ function SessionContent({
           onClose={() => setAttachmentsOpen(false)}
           onUploadStart={(filename, cancel) => beginAttachmentUpload(attachmentTarget, filename, cancel)}
         />}
-        <AgentIntegrationInstallSheet
-          integration={chatOpen.notice?.type === 'integration' ? chatOpen.notice.integration : null}
-          onCancel={chatOpen.dismissNotice}
-          onInstall={chatOpen.install}
-        />
         <AgentIdentityWarningSheet
           warning={chatOpen.notice?.type === 'identity' ? chatOpen.notice : null}
           onClose={chatOpen.dismissNotice}

@@ -1,6 +1,5 @@
 import { NativeModules, Platform } from 'react-native';
 import { fromNativeHostAuthMode, toNativeHostAuthMode } from 'react-native-whip-ssh/src/hostAuthMode';
-import {toNativeHerdrBackend,fromNativeHerdrBackend} from 'react-native-whip-ssh/src/herdrBackend';
 import * as Keychain from 'react-native-keychain';
 import {
   CredentialCoordinator,
@@ -167,13 +166,12 @@ export function nativeHost(host: HostProfile): HostProfileRecord {
     jumpHostId: host.jumpHostId, forwardAgent: !!host.forwardAgent,
     herdrEnabled: host.herdrEnabled !== false,
     herdrCommand: host.herdrCommand, herdrSocketPath: host.herdrSocketPath ?? '', sessionName: host.sessionName,
-    herdrBackend: toNativeHerdrBackend(host.herdrBackend),
     agentInstructions: host.agentInstructions ?? '', createdAt: host.createdAt, updatedAt: host.updatedAt,
     lastConnectedAt: host.lastConnectedAt,
   };
 }
 export function hostProfile(host: HostProfileRecord): HostProfile {
-  return { ...host, authMode: fromNativeHostAuthMode(host.authMode),herdrBackend:fromNativeHerdrBackend(host.herdrBackend) };
+  return { ...host, authMode: fromNativeHostAuthMode(host.authMode) };
 }
 export function material(profile: Pick<ConnectionProfile, 'secret' | 'passphrase'>): CredentialMaterial {
   return { secret: profile.secret, passphrase: profile.passphrase ?? '' };

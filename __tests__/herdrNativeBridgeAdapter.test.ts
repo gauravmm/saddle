@@ -1,7 +1,6 @@
 jest.mock('../packages/react-native-whip-ssh/src/generated-entry', () => ({
   ...require('../test-support/nativeGithubEnums').nativeGithubEnums,
   closeHerdrEventSubscription: jest.fn(),
-  HostHerdrBackend:{Auto:0,Legacy:1,Core:2},
   closeAllHerdrTerminalBridges: jest.fn(),
   closeHerdrTerminalBridge: jest.fn(),
   herdrTerminalInput: jest.fn(),
@@ -26,13 +25,6 @@ jest.mock('../packages/react-native-whip-ssh/src/generated-entry', () => ({
     Addition: 3,
     Deletion: 4,
     Meta: 5,
-  },
-  AgentIntegrationStatus: {
-    NotInstalled: 0,
-    Current: 1,
-    Outdated: 2,
-    NeedsRepair: 3,
-    Unknown: 4,
   },
   HerdrInstallationStatus: { Installed: 0, Missing: 1, CustomCommandMissing: 2 },
   HerdrInstallOutcome: { Succeeded: 0, Cancelled: 1 },
@@ -115,7 +107,6 @@ jest.mock('../packages/react-native-whip-ssh/src/generated-entry', () => ({
   },
   RuntimeDiagnosticOutcome: { Succeeded: 0, Failed: 1, Started: 2 },
   HerdrControlRequest: {
-    IntegrationList: { new: jest.fn(() => ({ tag: 'IntegrationList' })) },
     PaneGet: { new: jest.fn(inner => ({ tag: 'PaneGet', inner })) },
     WorkspaceFocus: {
       new: jest.fn(inner => ({ tag: 'WorkspaceFocus', inner })),
@@ -134,18 +125,10 @@ jest.mock('../packages/react-native-whip-ssh/src/generated-entry', () => ({
     AgentStarted: 'AgentStarted',
     AgentInfo: 'AgentInfo',
     AgentPrompted: 'AgentPrompted',
-    IntegrationInstalled: 'IntegrationInstalled',
-    IntegrationList: 'IntegrationList',
     PaneZoom: 'PaneZoom',
     Ok: 'Ok',
   },
   HerdrAgentKind: { Claude: 0, Codex: 1, OpenCode: 2 },
-  HerdrIntegrationState: {
-    NotInstalled: 0,
-    Current: 1,
-    Outdated: 2,
-    NeedsRepair: 3,
-  },
   HerdrAgentSessionKind: { Id: 0, Path: 1 },
   HerdrAgentStatus: { Idle: 0, Working: 1, Blocked: 2, Done: 3, Unknown: 4 },
   HostSyncStatus: { Idle: 0, Syncing: 1, Synced: 2, Error: 3 },
@@ -191,19 +174,8 @@ jest.mock('../packages/react-native-whip-ssh/src/generated-entry', () => ({
     LaunchFailed: 'LaunchFailed',
   },
   HerdrTabLaunchStage: { AgentStart: 0, CommandInput: 1 },
-  HerdrTerminalAttachLaunchMode: { LegacyTerminalAttach: 0, TerminalAttach: 1 },
-  HerdrTerminalNotificationKind: { Sound: 0, Toast: 1, SystemToast: 2 },
   HerdrTerminalControlEvent_Tags: {
     Closed: 'Closed',
-    Notify: 'Notify',
-    Clipboard: 'Clipboard',
-    Title: 'Title',
-    ReloadSoundConfig: 'ReloadSoundConfig',
-    MouseCapture: 'MouseCapture',
-    KittyKeyboardReportAll: 'KittyKeyboardReportAll',
-    PrefixInputSource: 'PrefixInputSource',
-    TerminalBell: 'TerminalBell',
-    Ignored: 'Ignored',
   },
   HerdrEvent_Tags: {
     WorkspaceCreated: 'WorkspaceCreated',
@@ -430,81 +402,6 @@ describe('native HostRuntime adapter', () => {
     }
   });
 
-  it.each(['agentIntegrationStatus', 'installAgentIntegration'] as const)(
-    '%s preserves the host integration error message and code',
-    async operation => {
-      const rustRuntime = {
-        runtimeId: () => 'integration-error-runtime',
-        runtimeIncarnation: () => 1n,
-        [operation]: jest.fn().mockRejectedValue(Object.assign(
-          new Error('HerdrControlError.ProtocolError'),
-          {
-            tag: 'ProtocolError',
-            inner: Object.freeze([
-              'integration_install_failed',
-              'Could not update OpenCode config: permission denied',
-            ]),
-          },
-        )),
-      };
-      mockGenerated.createHostRuntime.mockReturnValueOnce(rustRuntime);
-      const runtime = createHostRuntime({
-        runtimeId: 'integration-error-runtime',
-        ssh: { host: 'host.test', port: 22, username: 'me', authMode: 'password', secret: 'secret' },
-        jumpHosts: [], sessionName: 'main', herdrCommand: 'herdr',
-      });
-      try {
-        await expect(runtime[operation]('opencode')).rejects.toMatchObject({
-          name: 'HerdrControlError',
-          code: 'integration_install_failed',
-          message: 'Could not update OpenCode config: permission denied',
-        });
-        expect(rustRuntime[operation]).toHaveBeenCalledWith(HerdrAgentKind.OpenCode);
-      } finally {
-        runtime.detach();
-      }
-    },
-  );
-
-  it('preserves repair status in integration lists and agent status lookups', async () => {
-    const rustRuntime = {
-      runtimeId: () => 'integration-repair-runtime',
-      runtimeIncarnation: () => 1n,
-      agentIntegrationStatus: jest.fn().mockResolvedValue(
-        mockGenerated.AgentIntegrationStatus.NeedsRepair,
-      ),
-      controlRequest: jest.fn().mockResolvedValue({
-        tag: 'IntegrationList',
-        inner: {
-          integrations: [{
-            target: 'codex', label: 'Codex', command: 'codex', available: true,
-            state: mockGenerated.HerdrIntegrationState.NeedsRepair,
-          }],
-        },
-      }),
-    };
-    mockGenerated.createHostRuntime.mockReturnValueOnce(rustRuntime);
-    const runtime = createHostRuntime({
-      runtimeId: 'integration-repair-runtime',
-      ssh: { host: 'host.test', port: 22, username: 'me', authMode: 'password', secret: 'secret' },
-      jumpHosts: [], sessionName: 'main', herdrCommand: 'herdr',
-    });
-    try {
-      await expect(runtime.agentIntegrationStatus('codex')).resolves.toBe('needs-repair');
-      expect(rustRuntime.agentIntegrationStatus).toHaveBeenCalledWith(HerdrAgentKind.Codex);
-      await expect(runtime.requestHerdrApi({ method: 'integration.list', params: {} })).resolves.toEqual({
-        type: 'integration_list',
-        integrations: [{
-          target: 'codex', label: 'Codex', command: 'codex', available: true,
-          state: 'needs_repair',
-        }],
-      });
-      expect(rustRuntime.controlRequest).toHaveBeenCalledWith({ tag: 'IntegrationList' });
-    } finally {
-      runtime.detach();
-    }
-  });
-
   it('gets one pane and its scroll metadata without refreshing host state', async () => {
     const rustRuntime = {
       runtimeId: () => 'pane-get-runtime',
@@ -567,7 +464,6 @@ describe('native HostRuntime adapter', () => {
       connect: jest.fn().mockResolvedValue(undefined),
       disconnect: jest.fn().mockResolvedValue(undefined),
       controlRequest: jest.fn().mockResolvedValue({ tag: 'Ok' }),
-      resolveControlSocket: jest.fn().mockResolvedValue('/tmp/herdr.sock'),
       hostState: jest.fn(() => nativeState),
       refreshState: jest.fn().mockResolvedValue(nativeState),
     };
@@ -591,9 +487,6 @@ describe('native HostRuntime adapter', () => {
     );
 
     await runtime.connect();
-    await expect(runtime.resolveHerdrSocketPath()).resolves.toBe(
-      '/tmp/herdr.sock',
-    );
     await expect(
       runtime.requestHerdrApi({
         method: 'workspace.focus',

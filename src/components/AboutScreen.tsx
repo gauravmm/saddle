@@ -16,7 +16,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { LocalSvg } from 'react-native-svg/css';
-import { herdrProtocolLabel } from 'react-native-whip-ssh';
 
 import terminalFonts from '@/assets/terminal-fonts/manifest.json';
 import { bundledAsset } from '@/src/lib/bundledAsset';
@@ -46,7 +45,6 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
   const [contentMounted, setContentMounted] = useState(false);
   const [contentMeasured, setContentMeasured] = useState(false);
   const { t } = useTranslation();
-  const supportedHerdrProtocols = herdrProtocolLabel();
   const fallbackFont = Platform.select({
     ios: terminalFonts.fallback.ios,
     default: terminalFonts.fallback.android,
@@ -298,7 +296,7 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
 
           <Text className="mb-3 mt-9 px-1 text-sm font-semibold text-muted-foreground">{t('about.compatibility')}</Text>
           <View className="border-t border-border">
-            <AboutRow label={t('about.supportedHerdr')} value={t('common.protocol', { version: supportedHerdrProtocols })} />
+            <AboutRow label={t('about.supportedHerdr')} value="Herdr Core (hc OpenRPC)" />
           </View>
 
           <Text className="mb-3 mt-8 px-1 text-sm font-semibold text-muted-foreground">{t('about.terminalFonts')}</Text>

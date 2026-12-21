@@ -60,7 +60,7 @@ test('passes only metadata to native normalization and returns its projection', 
   expect(native.normalizeProfile).toHaveBeenCalledWith({
     ...host, createdAt: previous.createdAt, lastConnectedAt: previous.lastConnectedAt,
     jumpHostId: 'bastion', forwardAgent: true, tailcatEnabled: false, tailcatSshServer: false,
-    herdrEnabled: true, herdrBackend: undefined, herdrSocketPath: '', agentInstructions: '',
+    herdrEnabled: true, herdrSocketPath: '', agentInstructions: '',
   }, previous.createdAt, NOW);
   const metadata = native.normalizeProfile.mock.calls[0][0];
   expect(metadata).not.toHaveProperty('secret');

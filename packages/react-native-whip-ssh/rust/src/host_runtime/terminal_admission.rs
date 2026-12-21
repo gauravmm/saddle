@@ -349,22 +349,14 @@ impl TerminalInputPermit {
                     )]
                 };
                 for (request, _) in requests {
-                    let bytes = request
-                        .encode(&uuid::Uuid::new_v4().to_string())
-                        .map_err(|e| HostRuntimeError::TerminalUnavailable(e.to_string()))?;
-                    let response = inner
-                        .herdr
-                        .submission_request(generation, &bytes, &|| {
-                            let state = inner.state.lock();
-                            state.generation == generation && self.active(&state)
-                        })
+                    {
+                        let state = inner.state.lock();
+                        if state.generation != generation || !self.active(&state) {
+                            return Err(stale());
+                        }
+                    }
+                    crate::herdr_api::request_on_runtime(inner.herdr.clone(), request)
                         .await
-                        .map_err(|_| {
-                            HostRuntimeError::TerminalUnavailable(
-                                "terminal paste failed; delivery may be ambiguous".into(),
-                            )
-                        })?;
-                    crate::herdr_api::parse_response(&request, &response)
                         .map_err(|e| HostRuntimeError::TerminalUnavailable(e.to_string()))?;
                 }
                 Ok(())

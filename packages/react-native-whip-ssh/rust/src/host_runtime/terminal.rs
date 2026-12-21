@@ -11,13 +11,12 @@ use super::{
     RuntimeDiagnosticOperation, RuntimeInner, RuntimeState, SshShellRuntime, TerminalRuntime,
     begin_reconnect_for_generation, current_ssh, emit, emit_diagnostic, emit_host_state,
     emit_slow_or_failed_diagnostic, ensure_herdr_server, log_lifecycle, reconnect_delay,
-    request_replay, runtime_jitter, schedule_event_retry, start_desired_events,
+    runtime_jitter, schedule_event_retry, start_desired_events,
 };
 use crate::herdr_api::{HerdrControlError, HerdrControlRequest, HerdrControlResult};
-use crate::herdr_events::close_herdr_event_subscription;
 use crate::herdr_terminal::{
-    HerdrBridgeError, HerdrBridgeId, HerdrTerminalAttachLaunchMode,
-    active_herdr_terminal_bridge_id, close_all_herdr_terminal_bridges, close_herdr_terminal_bridge,
+    HerdrBridgeError, HerdrBridgeId, active_herdr_terminal_bridge_id,
+    close_all_herdr_terminal_bridges, close_herdr_terminal_bridge,
     close_owned_herdr_terminal_bridge, herdr_terminal_input, herdr_terminal_resize,
     herdr_terminal_scroll, start_bridge_on_runtime,
 };
@@ -97,8 +96,7 @@ fn schedule_terminal_scroll_read(
                 |request| {
                     // Metadata reads must not initiate host recovery or invalidate
                     // readiness. The event stream owns ongoing scroll updates.
-                    let replay = request_replay(&request);
-                    crate::herdr_api::request_on_runtime(inner.herdr.clone(), request, replay)
+                    crate::herdr_api::request_on_runtime(inner.herdr.clone(), request)
                 },
             )
             .await;
@@ -257,37 +255,28 @@ pub(super) async fn open_terminal_inner(
         RuntimeDiagnosticOperation::TerminalAttach
     };
     ensure_herdr_server(&inner).await?;
-    let (protocol, terminal) = {
+    let terminal = {
         let state = inner.state.lock();
         if state.connection != HostConnectionState::Connected {
             return Err(HostRuntimeError::RuntimeDisconnected(
                 "host runtime is not connected".to_owned(),
             ));
         }
-        let terminal = state.terminals.get(&terminal_id).cloned().ok_or_else(|| {
+        state.terminals.get(&terminal_id).cloned().ok_or_else(|| {
             HostRuntimeError::TerminalUnavailable(format!(
                 "terminal {terminal_id} is not registered"
             ))
-        })?;
-        (
-            state.protocol.ok_or_else(|| {
-                HostRuntimeError::HerdrUnavailable("Herdr protocol is unknown".to_owned())
-            })?,
-            terminal,
-        )
+        })?
     };
     let claim_inner = inner.clone();
     let claim_terminal_id = terminal_id.clone();
     let mut result = start_bridge_on_runtime(
         inner.herdr.clone(),
-        protocol,
         terminal_id.clone(),
-        terminal.takeover,
         terminal.columns,
         terminal.rows,
         terminal.cell_width_px,
         terminal.cell_height_px,
-        HerdrTerminalAttachLaunchMode::for_protocol(protocol),
         move |bridge_id| {
             claim_terminal_bridge(
                 claim_inner.as_ref(),
@@ -987,7 +976,6 @@ pub(super) async fn restore_ssh_shells(inner: Arc<RuntimeInner>, epoch: u64) -> 
 pub(super) async fn restore_resources(inner: Arc<RuntimeInner>, epoch: u64) -> u32 {
     let event_requested = inner.state.lock().event.is_some();
     if event_requested {
-        close_herdr_event_subscription(inner.id.clone());
         if let Err(error) = start_desired_events(inner.clone(), epoch).await {
             emit(HostRuntimeEvent::EventSubscriptionClosed {
                 runtime_id: inner.id.clone(),

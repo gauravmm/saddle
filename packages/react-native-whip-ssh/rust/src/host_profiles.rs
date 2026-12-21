@@ -7,7 +7,7 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
 pub(crate) const DEFAULT_SSH_PORT: &str = "22";
-pub(crate) const DEFAULT_HERDR_COMMAND: &str = "herdr";
+pub(crate) const DEFAULT_HERDR_COMMAND: &str = "hc";
 const fn default_herdr_enabled() -> bool {
     true
 }
@@ -19,15 +19,6 @@ pub enum HostAuthMode {
     Password,
     Key,
     None,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
-#[serde(rename_all = "lowercase")]
-pub enum HostHerdrBackend {
-    Auto,
-    #[default]
-    Legacy,
-    Core,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
@@ -44,8 +35,6 @@ pub struct HostProfileRecord {
     pub auth_mode: HostAuthMode,
     #[serde(default = "default_herdr_enabled")]
     pub herdr_enabled: bool,
-    #[serde(default)]
-    pub herdr_backend: HostHerdrBackend,
     pub herdr_command: String,
     #[serde(default)]
     pub herdr_socket_path: String,
@@ -280,7 +269,6 @@ impl HostProfileStore {
                 forward_agent: false,
                 auth_mode: legacy.auth_mode.unwrap_or(HostAuthMode::Password),
                 herdr_enabled: default_herdr_enabled(),
-                herdr_backend: crate::HostHerdrBackend::Legacy,
                 herdr_command: legacy
                     .herdr_command
                     .unwrap_or_else(|| DEFAULT_HERDR_COMMAND.to_owned()),
@@ -749,8 +737,7 @@ mod tests {
             forward_agent: false,
             auth_mode: HostAuthMode::Key,
             herdr_enabled: default_herdr_enabled(),
-            herdr_backend: crate::HostHerdrBackend::Legacy,
-            herdr_command: "herdr".to_owned(),
+            herdr_command: "hc".to_owned(),
             herdr_socket_path: String::new(),
             session_name: String::new(),
             agent_instructions: String::new(),
@@ -846,5 +833,55 @@ mod tests {
         assert_eq!(view.hosts.len(), 1);
         assert_eq!(view.hosts[0].jump_host_id, None);
         assert_eq!(view.hosts[0].updated_at, "2026-02-01");
+    }
+
+    #[test]
+    fn hydrates_legacy_and_auto_herdr_backend_rows_without_failing() {
+        let store = HostProfileStore::new();
+        let persisted = serde_json::json!([
+            {
+                "id": "legacy-host",
+                "name": "Legacy",
+                "host": "legacy.example",
+                "port": "22",
+                "username": "user",
+                "jumpHostId": null,
+                "forwardAgent": false,
+                "authMode": "key",
+                "herdrEnabled": true,
+                "herdrBackend": "legacy",
+                "herdrCommand": "herdr",
+                "herdrSocketPath": "",
+                "sessionName": "",
+                "agentInstructions": "",
+                "createdAt": "2026-01-01",
+                "updatedAt": "2026-01-01",
+                "lastConnectedAt": null
+            },
+            {
+                "id": "auto-host",
+                "name": "Auto",
+                "host": "auto.example",
+                "port": "22",
+                "username": "user",
+                "jumpHostId": null,
+                "forwardAgent": false,
+                "authMode": "password",
+                "herdrEnabled": false,
+                "herdrBackend": "auto",
+                "herdrCommand": "",
+                "herdrSocketPath": "",
+                "sessionName": "",
+                "agentInstructions": "",
+                "createdAt": "2026-01-01",
+                "updatedAt": "2026-01-01",
+                "lastConnectedAt": null
+            }
+        ])
+        .to_string();
+        let view = store.hydrate(Some(persisted)).unwrap();
+        assert_eq!(view.hosts.len(), 2);
+        assert!(view.hosts.iter().any(|h| h.id == "legacy-host" && h.herdr_enabled));
+        assert!(view.hosts.iter().any(|h| h.id == "auto-host" && !h.herdr_enabled));
     }
 }

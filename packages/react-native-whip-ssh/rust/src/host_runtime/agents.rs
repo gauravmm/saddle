@@ -1,11 +1,10 @@
 //! Agent launch, paste submission, and integration behavior.
 
-use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
 use super::{
-    AgentIntegrationStatus, HostRuntime, HostRuntimeError, RuntimeInner,
+    HostRuntime, HostRuntimeError, RuntimeInner,
     authoritative_agent_chat_identity, control_request_inner,
 };
 use crate::agent_sessions::ids::TranscriptKey;
@@ -16,8 +15,7 @@ use crate::agent_sessions::{
 use crate::agent_transcript::AgentTranscriptState;
 use crate::herdr_api::{
     HerdrAgentKind, HerdrControlError, HerdrControlRequest, HerdrControlResult,
-    HerdrIntegrationInstallResult, HerdrIntegrationState, HerdrTabLaunch, HerdrTabLaunchResult,
-    HerdrTabLaunchStage,
+    HerdrTabLaunch, HerdrTabLaunchResult, HerdrTabLaunchStage,
 };
 use crate::host_state::{HostFreshness, HostSyncStatus};
 
@@ -95,55 +93,6 @@ pub(super) fn managed_agent_name(label: &str, kind: HerdrAgentKind, tab_number: 
     }
     normalized.truncate(normalized.len().min(32));
     normalized
-}
-
-pub(super) async fn integration_status_with_request<F, Fut>(
-    kind: HerdrAgentKind,
-    request: F,
-) -> Result<AgentIntegrationStatus, HerdrControlError>
-where
-    F: FnOnce(HerdrControlRequest) -> Fut,
-    Fut: Future<Output = Result<HerdrControlResult, HerdrControlError>>,
-{
-    match request(HerdrControlRequest::IntegrationList).await? {
-        HerdrControlResult::IntegrationList { integrations } => Ok(integrations
-            .iter()
-            .find(|integration| integration.target == kind.integration_target())
-            .map_or(
-                AgentIntegrationStatus::Unknown,
-                |integration| match integration.state {
-                    HerdrIntegrationState::NotInstalled => AgentIntegrationStatus::NotInstalled,
-                    HerdrIntegrationState::Current => AgentIntegrationStatus::Current,
-                    HerdrIntegrationState::Outdated => AgentIntegrationStatus::Outdated,
-                    HerdrIntegrationState::NeedsRepair => AgentIntegrationStatus::NeedsRepair,
-                },
-            )),
-        _ => Err(HerdrControlError::UnsupportedResponse(
-            "integration.list returned a non-integration result".to_owned(),
-        )),
-    }
-}
-
-pub(super) async fn install_integration_with_request<F, Fut>(
-    kind: HerdrAgentKind,
-    request: F,
-) -> Result<HerdrIntegrationInstallResult, HerdrControlError>
-where
-    F: FnOnce(HerdrControlRequest) -> Fut,
-    Fut: Future<Output = Result<HerdrControlResult, HerdrControlError>>,
-{
-    match request(HerdrControlRequest::IntegrationInstall { kind }).await? {
-        HerdrControlResult::IntegrationInstalled { install } if install.kind == kind => Ok(install),
-        HerdrControlResult::IntegrationInstalled { install } => {
-            Err(HerdrControlError::UnsupportedResponse(format!(
-                "integration.install returned {:?} for requested {:?}",
-                install.kind, kind
-            )))
-        }
-        _ => Err(HerdrControlError::UnsupportedResponse(
-            "integration.install returned a non-integration result".to_owned(),
-        )),
-    }
 }
 
 pub(super) fn has_shell_command_semantics(command: &str) -> bool {
@@ -263,8 +212,7 @@ pub(super) async fn create_tab_with_launch_inner(
         }
     })
     .await?;
-    if inner.herdr.is_core()
-        && let HerdrTabLaunchResult::Created { root_pane, .. } = &mut outcome
+    if let HerdrTabLaunchResult::Created { root_pane, .. } = &mut outcome
         && let HerdrControlResult::PaneInfo { pane } = control_request_inner(
             inner.clone(),
             HerdrControlRequest::PaneGet {
@@ -559,22 +507,5 @@ impl HostRuntime {
                     "pane submission task failed: {error}"
                 ))
             })?
-    }
-
-    pub async fn agent_integration_status(
-        &self,
-        kind: HerdrAgentKind,
-    ) -> Result<AgentIntegrationStatus, HerdrControlError> {
-        if self.inner.herdr.backend().await? == crate::HostHerdrBackend::Core {
-            return Ok(AgentIntegrationStatus::Current);
-        }
-        integration_status_with_request(kind, |request| self.control_request(request)).await
-    }
-
-    pub async fn install_agent_integration(
-        &self,
-        kind: HerdrAgentKind,
-    ) -> Result<HerdrIntegrationInstallResult, HerdrControlError> {
-        install_integration_with_request(kind, |request| self.control_request(request)).await
     }
 }

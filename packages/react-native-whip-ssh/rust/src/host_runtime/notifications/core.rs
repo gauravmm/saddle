@@ -45,14 +45,6 @@ fn download_script(socket: &str) -> String {
 }
 
 impl HostRuntime {
-    pub(super) async fn notify_uses_core(&self) -> Result<bool, HostRuntimeError> {
-        self.inner
-            .herdr
-            .backend()
-            .await
-            .map(|backend| backend == crate::HostHerdrBackend::Core)
-            .map_err(|error| HostRuntimeError::InvalidConfiguration(error.to_string()))
-    }
     fn notify_core_socket(&self) -> Result<String, HostRuntimeError> {
         self.inner
             .herdr

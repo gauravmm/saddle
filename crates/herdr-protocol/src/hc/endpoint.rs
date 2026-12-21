@@ -183,11 +183,3 @@ pub fn version_command(command: &str, posix: bool) -> Result<String, Error> {
 pub fn posix_command(script: &str) -> String {
     format!("/bin/sh -c {}", quote(script))
 }
-
-pub fn legacy_version_command() -> String {
-    posix_command(
-        r#"whip_legacy=herdr
-if ! command -v "$whip_legacy" >/dev/null 2>&1 && [ -x "$HOME/.local/bin/$whip_legacy" ]; then whip_legacy="$HOME/.local/bin/$whip_legacy"; fi
-exec "$whip_legacy" --version"#,
-    )
-}

@@ -64,7 +64,7 @@ async function connectRuntime(
     ssh,
     jumpHosts,
     sessionName: '',
-    herdrCommand: 'herdr',
+    herdrCommand: 'hc',
   });
   try {
     await runtime.connect();

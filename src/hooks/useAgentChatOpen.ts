@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RuntimeAgentIntegrationStatus } from 'react-native-whip-ssh';
 
 import {
   chatAgentForPane,
@@ -14,17 +13,7 @@ import {
 import { recordAgentChatDiagnostic } from '../services/agentChatDiagnostics';
 import type { PaneInfo } from '../types';
 
-export type InstallableAgentIntegrationStatus = Exclude<
-  RuntimeAgentIntegrationStatus,
-  'current' | 'unknown'
->;
-export interface PendingAgentIntegration {
-  paneId: string;
-  agent: ChatAgent;
-  status: InstallableAgentIntegrationStatus;
-}
 export type ChatOpenNotice =
-  | { type: 'integration'; integration: PendingAgentIntegration }
   | { type: 'identity'; agent: ChatAgent; title: string; message: string }
   | { type: 'error'; title: string; message: string };
 
@@ -45,15 +34,13 @@ export function useAgentChatOpen(options: Options) {
   const latest = useRef(options);
   latest.current = options;
   const generation = useRef(0);
-  const installingRef = useRef(false);
   const [operation, setOperation] = useState<{
     terminalId: string;
-    phase: 'opening' | 'installing';
+    phase: 'opening';
   } | null>(null);
   const [notice, setNotice] = useState<ChatOpenNotice | null>(null);
   const cancel = useCallback(() => {
     generation.current += 1;
-    installingRef.current = false;
     setOperation(null);
     setNotice(null);
   }, []);
@@ -65,10 +52,9 @@ export function useAgentChatOpen(options: Options) {
     };
   }, [hostSessionId, terminalId, pane?.pane_id, visible, client, cancel]);
 
-  const run = async (integration?: PendingAgentIntegration) => {
-    if (!client || !terminalId || !visible || (integration && installingRef.current))
+  const run = async () => {
+    if (!client || !terminalId || !visible)
       return;
-    installingRef.current = Boolean(integration);
     const request = ++generation.current;
     const isCurrent = () =>
       generation.current === request &&
@@ -80,17 +66,9 @@ export function useAgentChatOpen(options: Options) {
     const diagnose = (event: string, reason?: string) =>
       recordAgentChatDiagnostic(`chat-open-${event}`, { request, reason });
     setNotice(null);
-    setOperation({ terminalId, phase: integration ? 'installing' : 'opening' });
+    setOperation({ terminalId, phase: 'opening' });
     diagnose('requested');
     try {
-      // Installation is invoked only by the remediation sheet's Install action.
-      if (integration) {
-        await client.native.installAgentIntegration(integration.agent);
-        if (!isCurrent()) return;
-        await latest.current.onRefresh();
-        if (!isCurrent()) return;
-        setOperation({ terminalId, phase: 'opening' });
-      }
       let projection = agentTranscriptService.activate(
         hostSessionId,
         terminalId,
@@ -138,54 +116,25 @@ export function useAgentChatOpen(options: Options) {
         );
       }
       const name = chatAgentDisplayName(agent);
-      const status = await client.native.agentIntegrationStatus(agent);
-      if (!isCurrent()) return;
-      switch (status) {
-        case 'not-installed':
-        case 'outdated':
-        case 'needs-repair':
-          setNotice({
-            type: 'integration',
-            integration: { paneId: chatPane.pane_id, agent, status },
-          });
-          break;
-        case 'current':
-          setNotice({
-            type: 'identity',
-            agent,
-            title: integration
-              ? `Restart ${name} to enable Chat`
-              : `${name} Chat identity unavailable`,
-            message: integration
-              ? `The Herdr ${name} integration is installed, but the host still cannot open Chat for this process. Restart ${name} in this pane, then tap Chat again.`
-              : `The Herdr ${name} integration is current, but the host could not bind Chat to this process. If the process predates installation, restart it. Otherwise check the Herdr ${name} integration and its host dependencies, then try Chat again.`,
-          });
-          break;
-        case 'unknown':
-          setNotice({
-            type: 'identity',
-            agent,
-            title: `Could not verify ${name} integration`,
-            message: `Whip could not read the ${name} status from Herdr. Check that the host supports integration status and installation, then try Chat again.`,
-          });
-          break;
-      }
-      diagnose('remediation', status);
+      setNotice({
+        type: 'identity',
+        agent,
+        title: `${name} Chat identity unavailable`,
+        message: `The host could not bind Chat to this ${name} process. If the session has not started yet, wait a moment or restart ${name} in this pane, then try Chat again.`,
+      });
+      diagnose('remediation', 'identity-unavailable');
     } catch (error) {
       if (isCurrent()) {
         const message = error instanceof Error ? error.message : String(error);
         diagnose('failed', message);
         setNotice({
           type: 'error',
-          title: integration
-            ? `Could not set up ${chatAgentDisplayName(integration.agent)} Chat`
-            : 'Could not open Chat',
+          title: 'Could not open Chat',
           message,
         });
       }
     } finally {
       if (isCurrent()) {
-        installingRef.current = false;
         setOperation(null);
       } else diagnose('cancelled');
     }
@@ -193,14 +142,9 @@ export function useAgentChatOpen(options: Options) {
 
   return {
     pendingTerminalId: operation?.terminalId ?? null,
-    installing: operation?.phase === 'installing',
     notice,
     dismissNotice: () => setNotice(null),
     cancel,
     open: () => run(),
-    install: () =>
-      notice?.type === 'integration'
-        ? run(notice.integration)
-        : Promise.resolve(),
   };
 }

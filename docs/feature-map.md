@@ -31,13 +31,12 @@ Top-level tabs (`src/components/AppShell.tsx`, `BottomNavigation.tsx`):
 
 ### 2. Herdr Protocol & Multi-Host `AppCore` State
 - **User stories:**
-  - Connect to Herdr Core (`hc` OpenRPC multiplexed framing with `hc connect` fallback) or legacy Herdr (protocols 17–22 over Unix sockets via SSH stream-local channels).
+  - Connect to **Herdr Core (`hc` OpenRPC)** over multiplexed framing over SSH (with `hc connect` fallback).
   - Maintain authoritative per-host `HostState` (spaces/workspaces, tabs, panes, layouts, focus, agent session identity) and multi-host `AppCore` session restoration on startup.
 - **Key files & crates:**
-  - Crate: `crates/herdr-protocol` (MIT, transport-neutral `hc` + legacy codec/types/events)
-  - Rust: `rust/src/{app_core/, host_runtime/, host_state.rs, herdr_api.rs, herdr_codec.rs, herdr_connection.rs, herdr_events.rs, herdr_selection.rs, herdr_terminal.rs, hc_transport/}`
-  - Schemas: `protocol/herdr-api-v{17,18,19,20}.schema.json`
-  - TS: `src/services/{HerdrClient.ts, herdrSocketPathCache.ts, herdrSnapshotCache.ts}`, `src/hooks/{useAppCoreSessions.ts, useSessionRuntimeManager.ts}`
+  - Crate: `crates/herdr-protocol` (MIT, transport-neutral `hc` OpenRPC codec/types/events)
+  - Rust: `rust/src/{app_core/, host_runtime/, host_state.rs, herdr_api.rs, herdr_selection.rs, hc_transport/}`
+  - TS: `src/services/{HerdrClient.ts, herdrSnapshotCache.ts}`, `src/hooks/{useAppCoreSessions.ts, useSessionRuntimeManager.ts}`
 
 ### 3. Herd Attention Queue & Multi-Host Supervision
 - **User stories:**
@@ -109,14 +108,7 @@ Top-level tabs (`src/components/AppShell.tsx`, `BottomNavigation.tsx`):
 - **Why it is complex:** Bounded Rust→WebView direct byte delivery (JNI/ObjC++ bypassing RN JS), self-contained generated xterm.js HTML with CJK/symbol font-range fixes, custom Android `InputConnection` & iOS `UIKeyInput` workarounds, warm WebView LRU pool, and offline scrollback replay.
 - **Trade-off if dropped:** Saves ~20–23k LOC of high-maintenance plumbing, **but** you lose plain SSH shells, non-agent panes, TUI apps (`vim`, `htop`, interactive `sudo`, Herdr install shell), and **Android XR glasses presentation** (`TerminalScreen.tsx` is currently the only component exposing `whip-external-viewport` / `whip-panning-viewport`; XR would have to be re-targeted to Chat View).
 
-### 2. Legacy Herdr Protocols (v17–22) vs. Herdr Core (`hc` OpenRPC)
-- **Footprint:**
-  - Legacy removable code: **~5,900 LOC of hand-maintained Rust** (~3,710 LOC in `crates/herdr-protocol`, ~2,200 LOC in `packages/react-native-whip-ssh/rust/src/`) + **~39,900 LOC** of legacy JSON schema snapshots (`protocol/herdr-api-v17..v20.schema.json`) + 148 LOC of TS socket-path caching.
-  - `hc` OpenRPC (Gen 1): **~8,900 LOC** (`crates/herdr-protocol/src/hc/` + `hc_transport.rs` + core bridges).
-- **Why keeping both is complex:** Six shifting binary wire layouts (v17–v22), separate Unix socket discovery + raw JSONL event stream + per-terminal socket bridges alongside `hc`'s single multiplexed 9-byte-framed connection, and `HostHerdrBackend` (`Auto | Legacy | Core`) branching across 15+ files.
-- **Can legacy be dropped cleanly?** **Yes — very cleanly.** `hc` (`herdr-core 0.1.16`) already implements the entire `HerdrControlRequest` surface except legacy `IntegrationInstall` / `IntegrationList`. The only prerequisite is that remote hosts run `herdr-core` (`hc`) rather than legacy `herdr` (v0.7.5–v0.8.x), and `HostHerdrBackend` default is switched from `Legacy` to `Core`.
-
-### 3. In-App Browser
+### 2. In-App Browser
 - **Footprint:** **~8,600 LOC** total (TypeScript `src/browser/` ~5,500 LOC, Android `WhipBrowserModule.kt` + 7 helpers 1,119 LOC, iOS `WhipBrowser.{h,m}` 1,070 LOC, Rust `browser_library.rs` + `browser_search_history.rs` + `remote_preview.rs` + `ssh/browser_proxy.rs` 916 LOC). Moderate maintenance complexity (mainly native WebView proxy lifecycle, cookies, and downloads).
 - **Capabilities:**
   - **(a) Remote HTML files — Yes:** Opening an `.html`/`.htm` file from `RemoteFileManager` or a transcript link runs a one-shot `127.0.0.1:0` HTTP server on the remote host (preferring `python3` `ThreadingHTTPServer`, falling back to `node` `http.createServer`, 1-hour auto-shutdown) serving the **entire parent directory** so relative CSS, JS, and images load properly, tunneled over an SSH local port forward. Works **even when SSH Tunneling is OFF**, and stops the remote server when the tab closes.

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{HostConnectionState, HostRuntime, HostTerminalState, RuntimeInner};
-use crate::herdr_api::{HerdrControlError, request_json_on_runtime};
+use crate::herdr_api::HerdrControlError;
 
 const COPY_TIMEOUT_MS: u64 = 5_000;
 const MAX_VIEWPORT_CELLS: usize = 1_000_000;
@@ -198,33 +198,9 @@ impl HostRuntime {
         crate::runtime()
             .map_err(HerdrControlError::TransportDisconnected)?
             .spawn(async move {
-                let generation = selection_target(&inner, &terminal_id, &pane_id)?;
-                if inner.herdr.local_terminal_scrollback() {
-                    snapshot.range()?;
-                    return Ok(snapshot.text);
-                }
-                read_selection_using(&terminal_id, &pane_id, snapshot, |method, params| {
-                    let inner = inner.clone();
-                    let terminal_id = terminal_id.clone();
-                    let pane_id = pane_id.clone();
-                    async move {
-                        if selection_target(&inner, &terminal_id, &pane_id)? != generation {
-                            return Err(cancelled());
-                        }
-                        let result = request_json_on_runtime(
-                            inner.herdr.clone(),
-                            method,
-                            params,
-                            COPY_TIMEOUT_MS,
-                        )
-                        .await;
-                        if selection_target(&inner, &terminal_id, &pane_id)? != generation {
-                            return Err(cancelled());
-                        }
-                        result
-                    }
-                })
-                .await
+                let _generation = selection_target(&inner, &terminal_id, &pane_id)?;
+                snapshot.range()?;
+                Ok(snapshot.text)
             })
             .await
             .map_err(|error| HerdrControlError::RequestCancelled(error.to_string()))?

@@ -1,7 +1,6 @@
 import type { ChatRowsOwner } from './chatRows';
 import { decodeChatCapabilities, type ChatCapabilities, type PaneChatCapability } from './chatCapabilities';
 import { transcriptKinds, type RuntimeAgentKind } from './transcriptKinds';
-import {type HerdrBackend,toNativeHerdrBackend,fromNativeHerdrBackend} from './herdrBackend';
 export { NativeTranscriptCache, type NativeTranscriptCacheBinding, type NativeTranscriptCacheSnapshot } from './transcriptCache';
 import { type AuthMode, fromNativeHostAuthMode, toNativeHostAuthMode } from './hostAuthMode';
 export type { TerminalInputPermitLike } from './generated-entry';
@@ -14,7 +13,6 @@ import {
   AgentDiagnosticSeverity,
   AgentMessageRole,
   AgentNoticeLevel,
-  AgentIntegrationStatus,
   AgentInteractionKind,
   AgentToolStatus,
   type AgentQuestion,
@@ -33,14 +31,12 @@ import {
   HerdrAgentSessionKind,
   HerdrAgentKind,
   HerdrAgentStatus,
-  HerdrIntegrationState,
   HerdrInstallationStatus,
   HerdrInstallOutcome,
   HerdrSplitDirection,
   HerdrTabLaunch,
   HerdrTabLaunchResult_Tags,
   HerdrTabLaunchStage,
-  HerdrTerminalNotificationKind,
   HerdrTerminalControlEvent_Tags,
   HostConnectionState,
   GithubDiscoveryStatus,
@@ -168,7 +164,6 @@ export {
   convertRichTextHtml,
   type RichTextHtml,
   renderMarkdownSvg,
-  herdrProtocolLabel,
   HerdrAgentKind,
   type AgentControlView,
   BrowserSearchHistory,
@@ -512,17 +507,14 @@ export type RuntimeSshConfig = {
   forwardAgent?: boolean;
 };
 
-export {type HerdrBackend,toNativeHerdrBackend,fromNativeHerdrBackend} from './herdrBackend';
 export type RuntimeConfig = {
   runtimeId: string;
   ssh: RuntimeSshConfig;
   jumpHosts: RuntimeSshConfig[];
   herdrEnabled?: boolean;
-  herdrBackend?: HerdrBackend;
   sessionName: string;
   herdrCommand: string;
   socketPath?: string;
-  cachedSocketPath?: string;
 };
 
 export type RuntimeConnectionState =
@@ -539,13 +531,6 @@ export type RuntimeTabLaunch =
   | { type: 'shell' }
   | { type: 'agent'; kind: RuntimeAgentKind; args?: string[]; reverseControl?: boolean; shizukuAccess?: boolean }
   | { type: 'command'; command: string; reverseControl?: boolean; shizukuAccess?: boolean };
-
-export type RuntimeAgentIntegrationStatus =
-  | 'not-installed'
-  | 'current'
-  | 'outdated'
-  | 'needs-repair'
-  | 'unknown';
 
 export type RuntimeHerdrSetup = {
   status: 'installed' | 'missing' | 'custom-command-missing' | 'host-shell-unsupported';
@@ -995,7 +980,7 @@ export type WhipHostSnapshot = {
 
 export type RuntimeHerdrRequest =
   | {
-      method: 'ping' | 'session.snapshot' | 'integration.list';
+      method: 'ping' | 'session.snapshot';
       params: Record<string, never>;
     }
   | {
@@ -1073,21 +1058,6 @@ export type RuntimeHerdrResult =
   | { type: 'agent_started'; agent: WhipAgentInfo; argv: string[] }
   | { type: 'agent_info'; agent: WhipAgentInfo }
   | { type: 'agent_prompted'; agent: WhipAgentInfo }
-  | {
-      type: 'integration_install';
-      target: RuntimeAgentKind;
-      details: { messages: string[] };
-    }
-  | {
-      type: 'integration_list';
-      integrations: {
-        target: string;
-        label: string;
-        command: string;
-        available: boolean;
-        state: 'not_installed' | 'current' | 'outdated' | 'needs_repair';
-      }[];
-    }
   | { type: 'pane_zoom' }
   | { type: 'ok' };
 
@@ -1244,7 +1214,6 @@ export type NativeHostProfile = {
   forwardAgent: boolean;
   authMode: AuthMode;
   herdrEnabled: boolean;
-  herdrBackend?: HerdrBackend;
   herdrCommand: string;
   herdrSocketPath: string;
   sessionName: string;
@@ -1264,7 +1233,6 @@ function nativeHostProfile(value: NativeHostProfileRecord): NativeHostProfile {
   return {
     ...value,
     authMode: fromNativeHostAuthMode(value.authMode),
-    herdrBackend: fromNativeHerdrBackend(value.herdrBackend),
   };
 }
 
@@ -1274,7 +1242,6 @@ function rustHostProfile(value: NativeHostProfile): NativeHostProfileRecord {
     agentInstructions: value.agentInstructions ?? '',
     authMode:
       toNativeHostAuthMode(value.authMode),
-    herdrBackend: toNativeHerdrBackend(value.herdrBackend),
   };
 }
 
@@ -1991,19 +1958,6 @@ function agentSessionKind(value: HerdrAgentSessionKind): 'id' | 'path' {
   return value === HerdrAgentSessionKind.Path ? 'path' : 'id';
 }
 
-function terminalNotificationKind(
-  value: HerdrTerminalNotificationKind,
-): 0 | 1 | 2 {
-  switch (value) {
-    case HerdrTerminalNotificationKind.Sound:
-      return 0;
-    case HerdrTerminalNotificationKind.Toast:
-      return 1;
-    case HerdrTerminalNotificationKind.SystemToast:
-      return 2;
-  }
-}
-
 function controlRequest(request: RuntimeHerdrRequest): HerdrControlRequest {
   const params: Record<string, unknown> = { ...request.params };
   const text = (key: string): string => {
@@ -2019,8 +1973,6 @@ function controlRequest(request: RuntimeHerdrRequest): HerdrControlRequest {
       return HerdrControlRequest.Ping.new();
     case 'session.snapshot':
       return HerdrControlRequest.SessionSnapshot.new();
-    case 'integration.list':
-      return HerdrControlRequest.IntegrationList.new();
     case 'workspace.create':
       return HerdrControlRequest.WorkspaceCreate.new({
         label: optionalString(params.label),
@@ -2632,39 +2584,6 @@ function apiResult(value: HerdrControlResult): RuntimeHerdrResult {
       return { type: 'agent_info', agent: agent(value.inner.agent) };
     case HerdrControlResult_Tags.AgentPrompted:
       return { type: 'agent_prompted', agent: agent(value.inner.agent) };
-    case HerdrControlResult_Tags.IntegrationInstalled:
-      return {
-        type: 'integration_install',
-        target:
-          value.inner.install.kind === HerdrAgentKind.Claude
-            ? 'claude'
-            : value.inner.install.kind === HerdrAgentKind.Codex
-            ? 'codex'
-            : value.inner.install.kind === HerdrAgentKind.Agy
-            ? 'agy'
-            : value.inner.install.kind === HerdrAgentKind.Pi
-            ? 'pi'
-            : 'opencode',
-        details: { messages: [...value.inner.install.messages] },
-      };
-    case HerdrControlResult_Tags.IntegrationList: {
-      const states = {
-        [HerdrIntegrationState.NotInstalled]: 'not_installed',
-        [HerdrIntegrationState.Current]: 'current',
-        [HerdrIntegrationState.Outdated]: 'outdated',
-        [HerdrIntegrationState.NeedsRepair]: 'needs_repair',
-      } as const satisfies Record<HerdrIntegrationState, string>;
-      return {
-        type: 'integration_list',
-        integrations: value.inner.integrations.map(integration => ({
-          target: integration.target,
-          label: integration.label,
-          command: integration.command,
-          available: integration.available,
-          state: states[integration.state],
-        })),
-      };
-    }
     case HerdrControlResult_Tags.PaneZoom:
       return { type: 'pane_zoom' };
     case HerdrControlResult_Tags.Ok:
@@ -2679,38 +2598,6 @@ function controlEvent(
   switch (event.tag) {
     case HerdrTerminalControlEvent_Tags.Closed:
       return { type: 'closed', terminalId, text: event.inner.reason };
-    case HerdrTerminalControlEvent_Tags.Notify:
-      return {
-        type: 'notify',
-        terminalId,
-        text: event.inner.text,
-        body: event.inner.body,
-        kind: terminalNotificationKind(event.inner.kind),
-      };
-    case HerdrTerminalControlEvent_Tags.Clipboard:
-      return { type: 'clipboard', terminalId, text: event.inner.text };
-    case HerdrTerminalControlEvent_Tags.Title:
-      return { type: 'title', terminalId, text: event.inner.title };
-    case HerdrTerminalControlEvent_Tags.ReloadSoundConfig:
-      return { type: 'reload_sound_config', terminalId };
-    case HerdrTerminalControlEvent_Tags.MouseCapture:
-      return { type: 'mouse_capture', terminalId, flag: event.inner.enabled };
-    case HerdrTerminalControlEvent_Tags.KittyKeyboardReportAll:
-      return {
-        type: 'kitty_keyboard_report_all',
-        terminalId,
-        flag: event.inner.enabled,
-      };
-    case HerdrTerminalControlEvent_Tags.PrefixInputSource:
-      return {
-        type: 'prefix_input_source',
-        terminalId,
-        flag: event.inner.enabled,
-      };
-    case HerdrTerminalControlEvent_Tags.TerminalBell:
-      return { type: 'terminal_bell', terminalId, count: event.inner.count };
-    case HerdrTerminalControlEvent_Tags.Ignored:
-      return { type: 'ignored', terminalId };
   }
 }
 
@@ -2958,7 +2845,6 @@ export class NativeHostRuntime {
   get herdrEnabled(): boolean {
     return this.runtime.herdrEnabled();
   }
-  get herdrBackend(): HerdrBackend {return fromNativeHerdrBackend(this.runtime.herdrBackend());}
   get localTerminalScrollback(): boolean {return this.runtime.localTerminalScrollback();}
   matchesSshConfig(config: RuntimeSshConfig): boolean {
     return this.runtime.matchesSshConfig(runtimeSshConfig(config));
@@ -3130,43 +3016,6 @@ export class NativeHostRuntime {
       return result === HerdrInstallOutcome.Cancelled ? 'cancelled' : 'succeeded';
     } catch (error) {
       throw hostRuntimeError(error);
-    }
-  }
-
-  async agentIntegrationStatus(
-    kind: RuntimeAgentKind,
-  ): Promise<RuntimeAgentIntegrationStatus> {
-    let status;
-    try {
-      status = await this.runtime.agentIntegrationStatus(runtimeAgentKind(kind));
-    } catch (error) {
-      throw controlError(error);
-    }
-    switch (status) {
-      case AgentIntegrationStatus.Unknown:
-        return 'unknown';
-      case AgentIntegrationStatus.NotInstalled:
-        return 'not-installed';
-      case AgentIntegrationStatus.Current:
-        return 'current';
-      case AgentIntegrationStatus.Outdated:
-        return 'outdated';
-      case AgentIntegrationStatus.NeedsRepair:
-        return 'needs-repair';
-    }
-  }
-
-  async installAgentIntegration(kind: RuntimeAgentKind): Promise<{
-    kind: RuntimeAgentKind;
-    messages: string[];
-  }> {
-    try {
-      const installed = await this.runtime.installAgentIntegration(
-        runtimeAgentKind(kind),
-      );
-      return { kind, messages: [...installed.messages] };
-    } catch (error) {
-      throw controlError(error);
     }
   }
 
@@ -3398,10 +3247,6 @@ export class NativeHostRuntime {
 
   resolvedSocketPath(): string | undefined {
     return this.runtime.resolvedSocketPath();
-  }
-
-  resolveHerdrSocketPath(): Promise<string> {
-    return this.runtime.resolveControlSocket();
   }
 
   async requestHerdrApi(
@@ -4359,11 +4204,9 @@ export function createHostRuntime(
       ssh: runtimeSshConfig(config.ssh),
       jumpHosts: config.jumpHosts.map(runtimeSshConfig),
       herdrEnabled: config.herdrEnabled !== false,
-      herdrBackend: toNativeHerdrBackend(config.herdrBackend),
       sessionName: config.sessionName,
       herdrCommand: config.herdrCommand,
       socketPath: config.socketPath,
-      cachedSocketPath: config.cachedSocketPath,
     });
     return new NativeHostRuntime(runtime, handler);
   } catch (error) {
@@ -4437,7 +4280,6 @@ export type { SessionConnectionAttemptLike } from './generated-entry';
 export {
   AppConnectionStatus,
   HostAuthMode,
-  HostHerdrBackend,
 } from './generated-entry';
 export {
   rustHostProfile as toNativeHostProfileRecord,

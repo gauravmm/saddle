@@ -46,7 +46,7 @@ function createMockWhipSshModule() {
     let generation = 0;
     let protocol;
     let resolvedSocket;
-    let socketFromCache = Boolean(config.cachedSocketPath && !config.socketPath);
+    let socketFromCache = false;
     const bridges = new Map();
     const bridgeGeometries = new Map();
     const sshShells = new Map();
@@ -89,7 +89,7 @@ function createMockWhipSshModule() {
         }
         clients = opened;
         runtime.controlClient = opened[opened.length - 1];
-        resolvedSocket = config.socketPath || config.cachedSocketPath;
+        resolvedSocket = config.socketPath;
         generation += 1;
         hostState = {
           ...hostState,
@@ -111,8 +111,7 @@ function createMockWhipSshModule() {
     const runtime = {
       runtimeId: config.runtimeId,
       herdrEnabled: config.herdrEnabled !== false,
-      herdrBackend: config.herdrBackend ?? 'legacy',
-      localTerminalScrollback: config.herdrBackend === 'core',
+      localTerminalScrollback: true,
       herdrBridgeFocus:jest.fn(),
       tailcatEnabled: config.ssh.tailcatAddress !== undefined,
       matchesSshConfig: value => [...new Set([...Object.keys(config.ssh), ...Object.keys(value)])].every(key => config.ssh[key] === value[key]),
@@ -208,7 +207,6 @@ function createMockWhipSshModule() {
         return hostState;
       },
       resolvedSocketPath() { return resolvedSocket; },
-      resolveHerdrSocketPath() { return socketPath(); },
       async requestHerdrApi(request) {
         const call = async () => {
           const result = await runtime.controlClient.requestHerdrApi(await socketPath(), request);
@@ -376,12 +374,6 @@ function createMockWhipSshModule() {
       hasSshShell(terminalId) { return sshShells.has(terminalId); },
       createTabWithLaunch(workspaceId, label, launch) {
         return runtime.controlClient.createTabWithLaunch(workspaceId, label, launch);
-      },
-      agentIntegrationStatus(kind) {
-        return runtime.controlClient.agentIntegrationStatus(kind);
-      },
-      installAgentIntegration(kind) {
-        return runtime.controlClient.installAgentIntegration(kind);
       },
       submitPastes(paneId, parts) { return runtime.controlClient.submitPastes(paneId, parts); },
       startHerdrServer() { return runtime.controlClient.startHerdrServer(); },

@@ -1,6 +1,6 @@
 //! Coalesced Core model projection. Core owns a continuous, sequenced stream;
 //! changing the projected pane set does not replace that stream.
-use super::{HostConnectionState, RuntimeInner, agent_view, emit_host_state};
+use super::{HostConnectionState, RuntimeInner, emit_host_state};
 use crate::host_state::{ApplyResult, now_ms};
 use std::sync::Arc;
 
@@ -80,7 +80,6 @@ pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
                     match outcome {
                         ApplyResult::Applied => {
                             emit_host_state(&inner);
-                            agent_view::request_refresh(&inner);
                         }
                         ApplyResult::NeedsResync(reason) => {
                             super::events::schedule_state_resync(inner.clone(), reason);

@@ -45,9 +45,6 @@ impl Client {
             Command::SessionSnapshot => Ok(ResultValue::SessionSnapshot {
                 snapshot: p.snapshot,
             }),
-            Command::IntegrationInstall { .. } | Command::IntegrationList => {
-                Err(Error::Unsupported("legacy agent integration installation").into())
-            }
             Command::WorkspaceCreate { label, cwd } => {
                 let space = SpaceLocation {
                     key: DocumentKey {

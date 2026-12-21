@@ -106,30 +106,11 @@ impl SubmissionTransport for Transport {
                     WriteOutcome::Ambiguous(accepted)
                 };
             }
-            let Ok(bytes) = request.encode(&uuid::Uuid::new_v4().to_string()) else {
-                return if accepted == 0 {
-                    WriteOutcome::Unsent
-                } else {
-                    WriteOutcome::Ambiguous(accepted)
-                };
-            };
             self.runtime.inner.agents.wake_pane(&self.target.pane_id);
-            let result = self
-                .runtime
-                .inner
-                .herdr
-                .submission_request(self.generation, &bytes, &|| permit.active() && self.valid())
-                .await;
-            if matches!(
-                result,
-                Err(crate::herdr_connection::SubmissionRequestFailure::Unsent)
-            ) && accepted == 0
-            {
-                return WriteOutcome::Unsent;
-            }
-            if !result
-                .is_ok_and(|response| crate::herdr_api::parse_response(&request, &response).is_ok())
-            {
+            let result =
+                crate::herdr_api::request_on_runtime(self.runtime.inner.herdr.clone(), request)
+                    .await;
+            if result.is_err() {
                 // Dispatch has begun. A lost response, partial paste or rejected
                 // final Enter must never cause an automatic replay.
                 return WriteOutcome::Ambiguous(accepted);

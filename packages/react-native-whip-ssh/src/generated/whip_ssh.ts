@@ -12,7 +12,6 @@ import {
   type UniffiForeignFutureResultRustBuffer,
   type UniffiForeignFutureCompleterustBuffer,
   type UniffiVTableCallbackInterfaceWhipSshCredentialPlatform,
-  type UniffiVTableCallbackInterfaceWhipSshHerdrEventSink,
   type UniffiVTableCallbackInterfaceWhipSshHerdrTerminalEventSink,
   type UniffiVTableCallbackInterfaceWhipSshHostRuntimeEventSink,
   type UniffiForeignFutureResultVoid,
@@ -314,17 +313,6 @@ export function clearEventSink(): void {
   );
 }
 
-export function clearHerdrEventSink(): void {
-  uniffiCaller.rustCall(
-    /*caller:*/ callStatus => {
-      nativeModule().ubrn_uniffi_whip_ssh_fn_func_clear_herdr_event_sink(
-        callStatus,
-      );
-    },
-    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-  );
-}
-
 export function clearHerdrTerminalEventSink(): void {
   uniffiCaller.rustCall(
     /*caller:*/ callStatus => {
@@ -351,18 +339,6 @@ export function closeAllHerdrTerminalBridges(clientKey: string): void {
   uniffiCaller.rustCall(
     /*caller:*/ callStatus => {
       nativeModule().ubrn_uniffi_whip_ssh_fn_func_close_all_herdr_terminal_bridges(
-        FfiConverterString.lower(clientKey, nativeModule().rustbuffer_alloc),
-        callStatus,
-      );
-    },
-    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-  );
-}
-
-export function closeHerdrEventSubscription(clientKey: string): void {
-  uniffiCaller.rustCall(
-    /*caller:*/ callStatus => {
-      nativeModule().ubrn_uniffi_whip_ssh_fn_func_close_herdr_event_subscription(
         FfiConverterString.lower(clientKey, nativeModule().rustbuffer_alloc),
         callStatus,
       );
@@ -1167,77 +1143,6 @@ export async function githubFileDiff(
   }
 }
 
-export async function herdrControlRequest(
-  clientKey: string,
-  socketPath: string,
-  request: HerdrControlRequest,
-  asyncOpts_?: { signal: AbortSignal },
-): Promise<HerdrControlResult> /*throws*/ {
-  const __stack = uniffiIsDebug ? new Error().stack : undefined;
-  try {
-    return await uniffiRustCallAsync(
-      /*rustCaller:*/ uniffiCaller,
-      /*rustFutureFunc:*/ () => {
-        return nativeModule().ubrn_uniffi_whip_ssh_fn_func_herdr_control_request(
-          FfiConverterString.lower(clientKey, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(socketPath, nativeModule().rustbuffer_alloc),
-          FfiConverterTypeHerdrControlRequest.lower(
-            request,
-            nativeModule().rustbuffer_alloc,
-          ),
-        );
-      },
-      /*pollFunc:*/ nativeModule()
-        .ubrn_ffi_whip_ssh_rust_future_poll_rust_buffer,
-      /*cancelFunc:*/ nativeModule()
-        .ubrn_ffi_whip_ssh_rust_future_cancel_rust_buffer,
-      /*completeFunc:*/ nativeModule()
-        .ubrn_ffi_whip_ssh_rust_future_complete_rust_buffer,
-      /*freeFunc:*/ nativeModule()
-        .ubrn_ffi_whip_ssh_rust_future_free_rust_buffer,
-      // Async returns always go through the JS-side converter: the
-      // completed future's value is deserialized here by the
-      // per-callable return-type converter.
-      // Borrowed view over foreign memory: the call site owns the free,
-      // as on the sync paths. Unconditional — a no-op where buffers are
-      // already JS-owned.
-      /*liftFunc:*/ __rb => {
-        try {
-          return FfiConverterTypeHerdrControlResult.lift(__rb);
-        } finally {
-          nativeModule().rustbuffer_free(__rb);
-        }
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-      /*asyncOpts:*/ asyncOpts_,
-      /*errorHandler:*/ FfiConverterTypeHerdrControlError.lift.bind(
-        FfiConverterTypeHerdrControlError,
-      ),
-    );
-  } catch (__error: any) {
-    if (uniffiIsDebug && __error instanceof Error) {
-      __error.stack = __stack;
-    }
-    throw __error;
-  }
-}
-
-export function herdrProtocolLabel(): string {
-  const __rb: Uint8Array = uniffiCaller.rustCall(
-    /*caller:*/ callStatus => {
-      return nativeModule().ubrn_uniffi_whip_ssh_fn_func_herdr_protocol_label(
-        callStatus,
-      );
-    },
-    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-  );
-  try {
-    return FfiConverterString.lift(__rb);
-  } finally {
-    nativeModule().rustbuffer_free(__rb);
-  }
-}
-
 export function herdrTerminalInput(
   clientKey: string,
   terminalId: string,
@@ -1882,57 +1787,6 @@ export async function prepareChatDiff(
   }
 }
 
-export async function prepareHerdrTerminalBridge(
-  clientKey: string,
-  socketPath: string,
-  protocol: number,
-  columns: number,
-  rows: number,
-  cellWidthPx: number,
-  cellHeightPx: number,
-  asyncOpts_?: { signal: AbortSignal },
-): Promise<void> /*throws*/ {
-  const __stack = uniffiIsDebug ? new Error().stack : undefined;
-  try {
-    return await uniffiRustCallAsync(
-      /*rustCaller:*/ uniffiCaller,
-      /*rustFutureFunc:*/ () => {
-        return nativeModule().ubrn_uniffi_whip_ssh_fn_func_prepare_herdr_terminal_bridge(
-          FfiConverterString.lower(clientKey, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(socketPath, nativeModule().rustbuffer_alloc),
-          FfiConverterUInt32.lower(protocol, nativeModule().rustbuffer_alloc),
-          FfiConverterUInt32.lower(columns, nativeModule().rustbuffer_alloc),
-          FfiConverterUInt32.lower(rows, nativeModule().rustbuffer_alloc),
-          FfiConverterUInt32.lower(
-            cellWidthPx,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterUInt32.lower(
-            cellHeightPx,
-            nativeModule().rustbuffer_alloc,
-          ),
-        );
-      },
-      /*pollFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_poll_void,
-      /*cancelFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_cancel_void,
-      /*completeFunc:*/ nativeModule()
-        .ubrn_ffi_whip_ssh_rust_future_complete_void,
-      /*freeFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_free_void,
-      /*liftFunc:*/ _v => {},
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-      /*asyncOpts:*/ asyncOpts_,
-      /*errorHandler:*/ FfiConverterTypeHerdrBridgeError.lift.bind(
-        FfiConverterTypeHerdrBridgeError,
-      ),
-    );
-  } catch (__error: any) {
-    if (uniffiIsDebug && __error instanceof Error) {
-      __error.stack = __stack;
-    }
-    throw __error;
-  }
-}
-
 /**
  * Lifecycle configuration only; output waits for the native document handshake.
  */
@@ -2365,21 +2219,6 @@ export function setEventSink(sink: WhipSshEventSink): void {
   );
 }
 
-export function setHerdrEventSink(sink: HerdrEventSink): void {
-  uniffiCaller.rustCall(
-    /*caller:*/ callStatus => {
-      nativeModule().ubrn_uniffi_whip_ssh_fn_func_set_herdr_event_sink(
-        FfiConverterTypeHerdrEventSink.lower(
-          sink,
-          nativeModule().rustbuffer_alloc,
-        ),
-        callStatus,
-      );
-    },
-    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-  );
-}
-
 export function setHerdrTerminalEventSink(sink: HerdrTerminalEventSink): void {
   uniffiCaller.rustCall(
     /*caller:*/ callStatus => {
@@ -2511,108 +2350,6 @@ export function splitMarkdownDiagrams(value: string): string {
     return FfiConverterString.lift(__rb);
   } finally {
     nativeModule().rustbuffer_free(__rb);
-  }
-}
-
-export async function startHerdrEventSubscription(
-  clientKey: string,
-  socketPath: string,
-  protocol: number,
-  paneIds: Array<string>,
-  asyncOpts_?: { signal: AbortSignal },
-): Promise<void> /*throws*/ {
-  const __stack = uniffiIsDebug ? new Error().stack : undefined;
-  try {
-    return await uniffiRustCallAsync(
-      /*rustCaller:*/ uniffiCaller,
-      /*rustFutureFunc:*/ () => {
-        return nativeModule().ubrn_uniffi_whip_ssh_fn_func_start_herdr_event_subscription(
-          FfiConverterString.lower(clientKey, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(socketPath, nativeModule().rustbuffer_alloc),
-          FfiConverterUInt32.lower(protocol, nativeModule().rustbuffer_alloc),
-          FfiConverterSequenceString.lower(
-            paneIds,
-            nativeModule().rustbuffer_alloc,
-          ),
-        );
-      },
-      /*pollFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_poll_void,
-      /*cancelFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_cancel_void,
-      /*completeFunc:*/ nativeModule()
-        .ubrn_ffi_whip_ssh_rust_future_complete_void,
-      /*freeFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_free_void,
-      /*liftFunc:*/ _v => {},
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-      /*asyncOpts:*/ asyncOpts_,
-      /*errorHandler:*/ FfiConverterTypeHerdrEventError.lift.bind(
-        FfiConverterTypeHerdrEventError,
-      ),
-    );
-  } catch (__error: any) {
-    if (uniffiIsDebug && __error instanceof Error) {
-      __error.stack = __stack;
-    }
-    throw __error;
-  }
-}
-
-export async function startHerdrTerminalBridge(
-  clientKey: string,
-  socketPath: string,
-  protocol: number,
-  terminalId: string,
-  takeover: boolean,
-  columns: number,
-  rows: number,
-  cellWidthPx: number,
-  cellHeightPx: number,
-  terminalAttachLaunchMode: HerdrTerminalAttachLaunchMode,
-  asyncOpts_?: { signal: AbortSignal },
-): Promise<void> /*throws*/ {
-  const __stack = uniffiIsDebug ? new Error().stack : undefined;
-  try {
-    return await uniffiRustCallAsync(
-      /*rustCaller:*/ uniffiCaller,
-      /*rustFutureFunc:*/ () => {
-        return nativeModule().ubrn_uniffi_whip_ssh_fn_func_start_herdr_terminal_bridge(
-          FfiConverterString.lower(clientKey, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(socketPath, nativeModule().rustbuffer_alloc),
-          FfiConverterUInt32.lower(protocol, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(terminalId, nativeModule().rustbuffer_alloc),
-          FfiConverterBool.lower(takeover, nativeModule().rustbuffer_alloc),
-          FfiConverterUInt32.lower(columns, nativeModule().rustbuffer_alloc),
-          FfiConverterUInt32.lower(rows, nativeModule().rustbuffer_alloc),
-          FfiConverterUInt32.lower(
-            cellWidthPx,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterUInt32.lower(
-            cellHeightPx,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterTypeHerdrTerminalAttachLaunchMode.lower(
-            terminalAttachLaunchMode,
-            nativeModule().rustbuffer_alloc,
-          ),
-        );
-      },
-      /*pollFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_poll_void,
-      /*cancelFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_cancel_void,
-      /*completeFunc:*/ nativeModule()
-        .ubrn_ffi_whip_ssh_rust_future_complete_void,
-      /*freeFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_free_void,
-      /*liftFunc:*/ _v => {},
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-      /*asyncOpts:*/ asyncOpts_,
-      /*errorHandler:*/ FfiConverterTypeHerdrBridgeError.lift.bind(
-        FfiConverterTypeHerdrBridgeError,
-      ),
-    );
-  } catch (__error: any) {
-    if (uniffiIsDebug && __error instanceof Error) {
-      __error.stack = __stack;
-    }
-    throw __error;
   }
 }
 
@@ -9959,44 +9696,6 @@ const FfiConverterTypeHostAuthMode = (() => {
   return new FFIConverter();
 })();
 
-export enum HostHerdrBackend {
-  Auto,
-  Legacy,
-  Core,
-}
-
-const FfiConverterTypeHostHerdrBackend = (() => {
-  type TypeName = HostHerdrBackend;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      switch (c.readI32()) {
-        case 1:
-          return HostHerdrBackend.Auto;
-        case 2:
-          return HostHerdrBackend.Legacy;
-        case 3:
-          return HostHerdrBackend.Core;
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      switch (value) {
-        case HostHerdrBackend.Auto:
-          return c.writeI32(1);
-        case HostHerdrBackend.Legacy:
-          return c.writeI32(2);
-        case HostHerdrBackend.Core:
-          return c.writeI32(3);
-      }
-    }
-    allocationSize(value: TypeName): number {
-      return 4;
-    }
-  }
-  return new FFIConverter();
-})();
-
 export type HostProfileRecord = {
   id: string;
   name: string;
@@ -10007,7 +9706,6 @@ export type HostProfileRecord = {
   forwardAgent: boolean;
   authMode: HostAuthMode;
   herdrEnabled: boolean;
-  herdrBackend: HostHerdrBackend;
   herdrCommand: string;
   herdrSocketPath: string;
   sessionName: string;
@@ -10048,7 +9746,6 @@ const FfiConverterTypeHostProfileRecord = (() => {
         forwardAgent: FfiConverterBool.readFromCursor(c),
         authMode: FfiConverterTypeHostAuthMode.readFromCursor(c),
         herdrEnabled: FfiConverterBool.readFromCursor(c),
-        herdrBackend: FfiConverterTypeHostHerdrBackend.readFromCursor(c),
         herdrCommand: FfiConverterString.readFromCursor(c),
         herdrSocketPath: FfiConverterString.readFromCursor(c),
         sessionName: FfiConverterString.readFromCursor(c),
@@ -10068,7 +9765,6 @@ const FfiConverterTypeHostProfileRecord = (() => {
       FfiConverterBool.writeIntoCursor(value.forwardAgent, c);
       FfiConverterTypeHostAuthMode.writeIntoCursor(value.authMode, c);
       FfiConverterBool.writeIntoCursor(value.herdrEnabled, c);
-      FfiConverterTypeHostHerdrBackend.writeIntoCursor(value.herdrBackend, c);
       FfiConverterString.writeIntoCursor(value.herdrCommand, c);
       FfiConverterString.writeIntoCursor(value.herdrSocketPath, c);
       FfiConverterString.writeIntoCursor(value.sessionName, c);
@@ -10088,7 +9784,6 @@ const FfiConverterTypeHostProfileRecord = (() => {
         FfiConverterBool.allocationSize(value.forwardAgent) +
         FfiConverterTypeHostAuthMode.allocationSize(value.authMode) +
         FfiConverterBool.allocationSize(value.herdrEnabled) +
-        FfiConverterTypeHostHerdrBackend.allocationSize(value.herdrBackend) +
         FfiConverterString.allocationSize(value.herdrCommand) +
         FfiConverterString.allocationSize(value.herdrSocketPath) +
         FfiConverterString.allocationSize(value.sessionName) +
@@ -12317,154 +12012,6 @@ const FfiConverterTypeHerdrControlFailure = (() => {
   return new FFIConverter();
 })();
 
-export enum HerdrIntegrationState {
-  NotInstalled,
-  Current,
-  Outdated,
-  NeedsRepair,
-}
-
-const FfiConverterTypeHerdrIntegrationState = (() => {
-  type TypeName = HerdrIntegrationState;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      switch (c.readI32()) {
-        case 1:
-          return HerdrIntegrationState.NotInstalled;
-        case 2:
-          return HerdrIntegrationState.Current;
-        case 3:
-          return HerdrIntegrationState.Outdated;
-        case 4:
-          return HerdrIntegrationState.NeedsRepair;
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      switch (value) {
-        case HerdrIntegrationState.NotInstalled:
-          return c.writeI32(1);
-        case HerdrIntegrationState.Current:
-          return c.writeI32(2);
-        case HerdrIntegrationState.Outdated:
-          return c.writeI32(3);
-        case HerdrIntegrationState.NeedsRepair:
-          return c.writeI32(4);
-      }
-    }
-    allocationSize(value: TypeName): number {
-      return 4;
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type HerdrIntegrationInfo = {
-  target: string;
-  label: string;
-  command: string;
-  available: boolean;
-  state: HerdrIntegrationState;
-};
-
-/**
- * Generated factory for {@link HerdrIntegrationInfo} record objects.
- */
-export const HerdrIntegrationInfo = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      HerdrIntegrationInfo,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<HerdrIntegrationInfo>,
-  });
-})();
-
-const FfiConverterTypeHerdrIntegrationInfo = (() => {
-  type TypeName = HerdrIntegrationInfo;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        target: FfiConverterString.readFromCursor(c),
-        label: FfiConverterString.readFromCursor(c),
-        command: FfiConverterString.readFromCursor(c),
-        available: FfiConverterBool.readFromCursor(c),
-        state: FfiConverterTypeHerdrIntegrationState.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterString.writeIntoCursor(value.target, c);
-      FfiConverterString.writeIntoCursor(value.label, c);
-      FfiConverterString.writeIntoCursor(value.command, c);
-      FfiConverterBool.writeIntoCursor(value.available, c);
-      FfiConverterTypeHerdrIntegrationState.writeIntoCursor(value.state, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterString.allocationSize(value.target) +
-        FfiConverterString.allocationSize(value.label) +
-        FfiConverterString.allocationSize(value.command) +
-        FfiConverterBool.allocationSize(value.available) +
-        FfiConverterTypeHerdrIntegrationState.allocationSize(value.state)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type HerdrIntegrationInstallResult = {
-  kind: HerdrAgentKind;
-  messages: Array<string>;
-};
-
-/**
- * Generated factory for {@link HerdrIntegrationInstallResult} record objects.
- */
-export const HerdrIntegrationInstallResult = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      HerdrIntegrationInstallResult,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () =>
-      Object.freeze(defaults()) as Partial<HerdrIntegrationInstallResult>,
-  });
-})();
-
-const FfiConverterTypeHerdrIntegrationInstallResult = (() => {
-  type TypeName = HerdrIntegrationInstallResult;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        kind: FfiConverterTypeHerdrAgentKind.readFromCursor(c),
-        messages: FfiConverterSequenceString.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterTypeHerdrAgentKind.writeIntoCursor(value.kind, c);
-      FfiConverterSequenceString.writeIntoCursor(value.messages, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterTypeHerdrAgentKind.allocationSize(value.kind) +
-        FfiConverterSequenceString.allocationSize(value.messages)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
 export enum HerdrPaneReadSource {
   Visible,
   Recent,
@@ -13317,11 +12864,9 @@ export type HostRuntimeConfig = {
   ssh: HostSshConfig;
   jumpHosts: Array<HostSshConfig>;
   herdrEnabled: boolean;
-  herdrBackend: HostHerdrBackend;
   sessionName: string;
   herdrCommand: string;
   socketPath?: string;
-  cachedSocketPath?: string;
 };
 
 /**
@@ -13350,11 +12895,9 @@ const FfiConverterTypeHostRuntimeConfig = (() => {
         ssh: FfiConverterTypeHostSshConfig.readFromCursor(c),
         jumpHosts: FfiConverterSequenceTypeHostSshConfig.readFromCursor(c),
         herdrEnabled: FfiConverterBool.readFromCursor(c),
-        herdrBackend: FfiConverterTypeHostHerdrBackend.readFromCursor(c),
         sessionName: FfiConverterString.readFromCursor(c),
         herdrCommand: FfiConverterString.readFromCursor(c),
         socketPath: FfiConverterOptionalString.readFromCursor(c),
-        cachedSocketPath: FfiConverterOptionalString.readFromCursor(c),
       };
     }
     writeIntoCursor(value: TypeName, c: UniffiCursor): void {
@@ -13362,11 +12905,9 @@ const FfiConverterTypeHostRuntimeConfig = (() => {
       FfiConverterTypeHostSshConfig.writeIntoCursor(value.ssh, c);
       FfiConverterSequenceTypeHostSshConfig.writeIntoCursor(value.jumpHosts, c);
       FfiConverterBool.writeIntoCursor(value.herdrEnabled, c);
-      FfiConverterTypeHostHerdrBackend.writeIntoCursor(value.herdrBackend, c);
       FfiConverterString.writeIntoCursor(value.sessionName, c);
       FfiConverterString.writeIntoCursor(value.herdrCommand, c);
       FfiConverterOptionalString.writeIntoCursor(value.socketPath, c);
-      FfiConverterOptionalString.writeIntoCursor(value.cachedSocketPath, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -13374,11 +12915,9 @@ const FfiConverterTypeHostRuntimeConfig = (() => {
         FfiConverterTypeHostSshConfig.allocationSize(value.ssh) +
         FfiConverterSequenceTypeHostSshConfig.allocationSize(value.jumpHosts) +
         FfiConverterBool.allocationSize(value.herdrEnabled) +
-        FfiConverterTypeHostHerdrBackend.allocationSize(value.herdrBackend) +
         FfiConverterString.allocationSize(value.sessionName) +
         FfiConverterString.allocationSize(value.herdrCommand) +
-        FfiConverterOptionalString.allocationSize(value.socketPath) +
-        FfiConverterOptionalString.allocationSize(value.cachedSocketPath)
+        FfiConverterOptionalString.allocationSize(value.socketPath)
       );
     }
   }
@@ -17773,54 +17312,6 @@ const FfiConverterTypeAgentChatStartResult = (() => {
   return new FFIConverter();
 })();
 
-export enum AgentIntegrationStatus {
-  NotInstalled,
-  Current,
-  Outdated,
-  NeedsRepair,
-  Unknown,
-}
-
-const FfiConverterTypeAgentIntegrationStatus = (() => {
-  type TypeName = AgentIntegrationStatus;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      switch (c.readI32()) {
-        case 1:
-          return AgentIntegrationStatus.NotInstalled;
-        case 2:
-          return AgentIntegrationStatus.Current;
-        case 3:
-          return AgentIntegrationStatus.Outdated;
-        case 4:
-          return AgentIntegrationStatus.NeedsRepair;
-        case 5:
-          return AgentIntegrationStatus.Unknown;
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      switch (value) {
-        case AgentIntegrationStatus.NotInstalled:
-          return c.writeI32(1);
-        case AgentIntegrationStatus.Current:
-          return c.writeI32(2);
-        case AgentIntegrationStatus.Outdated:
-          return c.writeI32(3);
-        case AgentIntegrationStatus.NeedsRepair:
-          return c.writeI32(4);
-        case AgentIntegrationStatus.Unknown:
-          return c.writeI32(5);
-      }
-    }
-    allocationSize(value: TypeName): number {
-      return 4;
-    }
-  }
-  return new FFIConverter();
-})();
-
 // Error type: AppStorageError
 export enum AppStorageError_Tags {
   Unavailable = 'Unavailable',
@@ -21770,54 +21261,12 @@ const FfiConverterTypeGithubSection = (() => {
 
 // Error type: HerdrBridgeError
 export enum HerdrBridgeError_Tags {
-  UnsupportedProtocol = 'UnsupportedProtocol',
   MalformedServerFrame = 'MalformedServerFrame',
-  WelcomeTimeout = 'WelcomeTimeout',
-  WelcomeProtocolMismatch = 'WelcomeProtocolMismatch',
-  UnsupportedEncoding = 'UnsupportedEncoding',
-  ServerRejectedWelcome = 'ServerRejectedWelcome',
-  ClosedBeforeHandshake = 'ClosedBeforeHandshake',
   BridgeUnavailable = 'BridgeUnavailable',
   TransportUnavailable = 'TransportUnavailable',
   BridgeClosed = 'BridgeClosed',
 }
 export const HerdrBridgeError = (() => {
-  type UnsupportedProtocol__interface = {
-    tag: HerdrBridgeError_Tags.UnsupportedProtocol;
-    inner: Readonly<[string]>;
-  };
-  class UnsupportedProtocol_
-    extends UniffiError
-    implements UnsupportedProtocol__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrBridgeError';
-    readonly tag = HerdrBridgeError_Tags.UnsupportedProtocol;
-    readonly inner: Readonly<[string]>;
-    constructor(v0: string) {
-      super('HerdrBridgeError', 'UnsupportedProtocol');
-
-      this.inner = Object.freeze([v0]);
-    }
-    static new(v0: string): UnsupportedProtocol_ {
-      return new UnsupportedProtocol_(v0);
-    }
-
-    static instanceOf(obj: any): obj is UnsupportedProtocol_ {
-      return obj.tag === HerdrBridgeError_Tags.UnsupportedProtocol;
-    }
-    static hasInner(obj: any): obj is UnsupportedProtocol_ {
-      return UnsupportedProtocol_.instanceOf(obj);
-    }
-
-    static getInner(obj: UnsupportedProtocol_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
   type MalformedServerFrame__interface = {
     tag: HerdrBridgeError_Tags.MalformedServerFrame;
     inner: Readonly<[string]>;
@@ -21850,186 +21299,6 @@ export const HerdrBridgeError = (() => {
     }
 
     static getInner(obj: MalformedServerFrame_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
-  type WelcomeTimeout__interface = {
-    tag: HerdrBridgeError_Tags.WelcomeTimeout;
-    inner: Readonly<[string]>;
-  };
-  class WelcomeTimeout_
-    extends UniffiError
-    implements WelcomeTimeout__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrBridgeError';
-    readonly tag = HerdrBridgeError_Tags.WelcomeTimeout;
-    readonly inner: Readonly<[string]>;
-    constructor(v0: string) {
-      super('HerdrBridgeError', 'WelcomeTimeout');
-
-      this.inner = Object.freeze([v0]);
-    }
-    static new(v0: string): WelcomeTimeout_ {
-      return new WelcomeTimeout_(v0);
-    }
-
-    static instanceOf(obj: any): obj is WelcomeTimeout_ {
-      return obj.tag === HerdrBridgeError_Tags.WelcomeTimeout;
-    }
-    static hasInner(obj: any): obj is WelcomeTimeout_ {
-      return WelcomeTimeout_.instanceOf(obj);
-    }
-
-    static getInner(obj: WelcomeTimeout_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
-  type WelcomeProtocolMismatch__interface = {
-    tag: HerdrBridgeError_Tags.WelcomeProtocolMismatch;
-    inner: Readonly<[string]>;
-  };
-  class WelcomeProtocolMismatch_
-    extends UniffiError
-    implements WelcomeProtocolMismatch__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrBridgeError';
-    readonly tag = HerdrBridgeError_Tags.WelcomeProtocolMismatch;
-    readonly inner: Readonly<[string]>;
-    constructor(v0: string) {
-      super('HerdrBridgeError', 'WelcomeProtocolMismatch');
-
-      this.inner = Object.freeze([v0]);
-    }
-    static new(v0: string): WelcomeProtocolMismatch_ {
-      return new WelcomeProtocolMismatch_(v0);
-    }
-
-    static instanceOf(obj: any): obj is WelcomeProtocolMismatch_ {
-      return obj.tag === HerdrBridgeError_Tags.WelcomeProtocolMismatch;
-    }
-    static hasInner(obj: any): obj is WelcomeProtocolMismatch_ {
-      return WelcomeProtocolMismatch_.instanceOf(obj);
-    }
-
-    static getInner(obj: WelcomeProtocolMismatch_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
-  type UnsupportedEncoding__interface = {
-    tag: HerdrBridgeError_Tags.UnsupportedEncoding;
-    inner: Readonly<[string]>;
-  };
-  class UnsupportedEncoding_
-    extends UniffiError
-    implements UnsupportedEncoding__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrBridgeError';
-    readonly tag = HerdrBridgeError_Tags.UnsupportedEncoding;
-    readonly inner: Readonly<[string]>;
-    constructor(v0: string) {
-      super('HerdrBridgeError', 'UnsupportedEncoding');
-
-      this.inner = Object.freeze([v0]);
-    }
-    static new(v0: string): UnsupportedEncoding_ {
-      return new UnsupportedEncoding_(v0);
-    }
-
-    static instanceOf(obj: any): obj is UnsupportedEncoding_ {
-      return obj.tag === HerdrBridgeError_Tags.UnsupportedEncoding;
-    }
-    static hasInner(obj: any): obj is UnsupportedEncoding_ {
-      return UnsupportedEncoding_.instanceOf(obj);
-    }
-
-    static getInner(obj: UnsupportedEncoding_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
-  type ServerRejectedWelcome__interface = {
-    tag: HerdrBridgeError_Tags.ServerRejectedWelcome;
-    inner: Readonly<[string]>;
-  };
-  class ServerRejectedWelcome_
-    extends UniffiError
-    implements ServerRejectedWelcome__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrBridgeError';
-    readonly tag = HerdrBridgeError_Tags.ServerRejectedWelcome;
-    readonly inner: Readonly<[string]>;
-    constructor(v0: string) {
-      super('HerdrBridgeError', 'ServerRejectedWelcome');
-
-      this.inner = Object.freeze([v0]);
-    }
-    static new(v0: string): ServerRejectedWelcome_ {
-      return new ServerRejectedWelcome_(v0);
-    }
-
-    static instanceOf(obj: any): obj is ServerRejectedWelcome_ {
-      return obj.tag === HerdrBridgeError_Tags.ServerRejectedWelcome;
-    }
-    static hasInner(obj: any): obj is ServerRejectedWelcome_ {
-      return ServerRejectedWelcome_.instanceOf(obj);
-    }
-
-    static getInner(obj: ServerRejectedWelcome_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
-  type ClosedBeforeHandshake__interface = {
-    tag: HerdrBridgeError_Tags.ClosedBeforeHandshake;
-    inner: Readonly<[string]>;
-  };
-  class ClosedBeforeHandshake_
-    extends UniffiError
-    implements ClosedBeforeHandshake__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrBridgeError';
-    readonly tag = HerdrBridgeError_Tags.ClosedBeforeHandshake;
-    readonly inner: Readonly<[string]>;
-    constructor(v0: string) {
-      super('HerdrBridgeError', 'ClosedBeforeHandshake');
-
-      this.inner = Object.freeze([v0]);
-    }
-    static new(v0: string): ClosedBeforeHandshake_ {
-      return new ClosedBeforeHandshake_(v0);
-    }
-
-    static instanceOf(obj: any): obj is ClosedBeforeHandshake_ {
-      return obj.tag === HerdrBridgeError_Tags.ClosedBeforeHandshake;
-    }
-    static hasInner(obj: any): obj is ClosedBeforeHandshake_ {
-      return ClosedBeforeHandshake_.instanceOf(obj);
-    }
-
-    static getInner(obj: ClosedBeforeHandshake_): Readonly<[string]> {
       return obj.inner;
     }
   }
@@ -22138,13 +21407,7 @@ export const HerdrBridgeError = (() => {
 
   return Object.freeze({
     instanceOf,
-    UnsupportedProtocol: UnsupportedProtocol_,
     MalformedServerFrame: MalformedServerFrame_,
-    WelcomeTimeout: WelcomeTimeout_,
-    WelcomeProtocolMismatch: WelcomeProtocolMismatch_,
-    UnsupportedEncoding: UnsupportedEncoding_,
-    ServerRejectedWelcome: ServerRejectedWelcome_,
-    ClosedBeforeHandshake: ClosedBeforeHandshake_,
     BridgeUnavailable: BridgeUnavailable_,
     TransportUnavailable: TransportUnavailable_,
     BridgeClosed: BridgeClosed_,
@@ -22152,13 +21415,7 @@ export const HerdrBridgeError = (() => {
 })();
 export type HerdrBridgeError = InstanceType<
   (typeof HerdrBridgeError)[
-    | 'UnsupportedProtocol'
     | 'MalformedServerFrame'
-    | 'WelcomeTimeout'
-    | 'WelcomeProtocolMismatch'
-    | 'UnsupportedEncoding'
-    | 'ServerRejectedWelcome'
-    | 'ClosedBeforeHandshake'
     | 'BridgeUnavailable'
     | 'TransportUnavailable'
     | 'BridgeClosed']
@@ -22171,40 +21428,16 @@ const FfiConverterTypeHerdrBridgeError = (() => {
     readFromCursor(c: UniffiCursor): TypeName {
       switch (c.readI32()) {
         case 1:
-          return new HerdrBridgeError.UnsupportedProtocol(
-            FfiConverterString.readFromCursor(c),
-          );
-        case 2:
           return new HerdrBridgeError.MalformedServerFrame(
             FfiConverterString.readFromCursor(c),
           );
-        case 3:
-          return new HerdrBridgeError.WelcomeTimeout(
-            FfiConverterString.readFromCursor(c),
-          );
-        case 4:
-          return new HerdrBridgeError.WelcomeProtocolMismatch(
-            FfiConverterString.readFromCursor(c),
-          );
-        case 5:
-          return new HerdrBridgeError.UnsupportedEncoding(
-            FfiConverterString.readFromCursor(c),
-          );
-        case 6:
-          return new HerdrBridgeError.ServerRejectedWelcome(
-            FfiConverterString.readFromCursor(c),
-          );
-        case 7:
-          return new HerdrBridgeError.ClosedBeforeHandshake(
-            FfiConverterString.readFromCursor(c),
-          );
-        case 8:
+        case 2:
           return new HerdrBridgeError.BridgeUnavailable(
             FfiConverterString.readFromCursor(c),
           );
-        case 9:
+        case 3:
           return new HerdrBridgeError.TransportUnavailable();
-        case 10:
+        case 4:
           return new HerdrBridgeError.BridgeClosed(
             FfiConverterString.readFromCursor(c),
           );
@@ -22214,60 +21447,24 @@ const FfiConverterTypeHerdrBridgeError = (() => {
     }
     writeIntoCursor(value: TypeName, c: UniffiCursor): void {
       switch (value.tag) {
-        case HerdrBridgeError_Tags.UnsupportedProtocol: {
+        case HerdrBridgeError_Tags.MalformedServerFrame: {
           c.writeI32(1);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
-        case HerdrBridgeError_Tags.MalformedServerFrame: {
+        case HerdrBridgeError_Tags.BridgeUnavailable: {
           c.writeI32(2);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
-        case HerdrBridgeError_Tags.WelcomeTimeout: {
-          c.writeI32(3);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner[0], c);
-          return;
-        }
-        case HerdrBridgeError_Tags.WelcomeProtocolMismatch: {
-          c.writeI32(4);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner[0], c);
-          return;
-        }
-        case HerdrBridgeError_Tags.UnsupportedEncoding: {
-          c.writeI32(5);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner[0], c);
-          return;
-        }
-        case HerdrBridgeError_Tags.ServerRejectedWelcome: {
-          c.writeI32(6);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner[0], c);
-          return;
-        }
-        case HerdrBridgeError_Tags.ClosedBeforeHandshake: {
-          c.writeI32(7);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner[0], c);
-          return;
-        }
-        case HerdrBridgeError_Tags.BridgeUnavailable: {
-          c.writeI32(8);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner[0], c);
-          return;
-        }
         case HerdrBridgeError_Tags.TransportUnavailable: {
-          c.writeI32(9);
+          c.writeI32(3);
           return;
         }
         case HerdrBridgeError_Tags.BridgeClosed: {
-          c.writeI32(10);
+          c.writeI32(4);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
@@ -22279,43 +21476,7 @@ const FfiConverterTypeHerdrBridgeError = (() => {
     }
     allocationSize(value: TypeName): number {
       switch (value.tag) {
-        case HerdrBridgeError_Tags.UnsupportedProtocol: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner[0]);
-          return size;
-        }
         case HerdrBridgeError_Tags.MalformedServerFrame: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner[0]);
-          return size;
-        }
-        case HerdrBridgeError_Tags.WelcomeTimeout: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner[0]);
-          return size;
-        }
-        case HerdrBridgeError_Tags.WelcomeProtocolMismatch: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner[0]);
-          return size;
-        }
-        case HerdrBridgeError_Tags.UnsupportedEncoding: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner[0]);
-          return size;
-        }
-        case HerdrBridgeError_Tags.ServerRejectedWelcome: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner[0]);
-          return size;
-        }
-        case HerdrBridgeError_Tags.ClosedBeforeHandshake: {
           const inner = value.inner;
           let size = 4;
           size += FfiConverterString.allocationSize(inner[0]);
@@ -22795,8 +21956,6 @@ export enum HerdrControlRequest_Tags {
   AgentStart = 'AgentStart',
   AgentFocus = 'AgentFocus',
   AgentPrompt = 'AgentPrompt',
-  IntegrationInstall = 'IntegrationInstall',
-  IntegrationList = 'IntegrationList',
 }
 export const HerdrControlRequest = (() => {
   type Ping__interface = {
@@ -23472,61 +22631,6 @@ export const HerdrControlRequest = (() => {
     }
   }
 
-  type IntegrationInstall__interface = {
-    tag: HerdrControlRequest_Tags.IntegrationInstall;
-    inner: Readonly<{ kind: HerdrAgentKind }>;
-  };
-  class IntegrationInstall_
-    extends UniffiEnum
-    implements IntegrationInstall__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrControlRequest';
-    readonly tag = HerdrControlRequest_Tags.IntegrationInstall;
-    readonly inner: Readonly<{ kind: HerdrAgentKind }>;
-    constructor(inner: { kind: HerdrAgentKind }) {
-      super('HerdrControlRequest', 'IntegrationInstall');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { kind: HerdrAgentKind }): IntegrationInstall_ {
-      return new IntegrationInstall_(inner);
-    }
-
-    static instanceOf(obj: any): obj is IntegrationInstall_ {
-      return obj.tag === HerdrControlRequest_Tags.IntegrationInstall;
-    }
-  }
-
-  type IntegrationList__interface = {
-    tag: HerdrControlRequest_Tags.IntegrationList;
-  };
-  class IntegrationList_
-    extends UniffiEnum
-    implements IntegrationList__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrControlRequest';
-    readonly tag = HerdrControlRequest_Tags.IntegrationList;
-    constructor() {
-      super('HerdrControlRequest', 'IntegrationList');
-    }
-
-    static new(): IntegrationList_ {
-      return new IntegrationList_();
-    }
-
-    static instanceOf(obj: any): obj is IntegrationList_ {
-      return obj.tag === HerdrControlRequest_Tags.IntegrationList;
-    }
-  }
-
   function instanceOf(obj: any): obj is HerdrControlRequest {
     return obj[uniffiTypeNameSymbol] === 'HerdrControlRequest';
   }
@@ -23557,8 +22661,6 @@ export const HerdrControlRequest = (() => {
     AgentStart: AgentStart_,
     AgentFocus: AgentFocus_,
     AgentPrompt: AgentPrompt_,
-    IntegrationInstall: IntegrationInstall_,
-    IntegrationList: IntegrationList_,
   });
 })();
 export type HerdrControlRequest = InstanceType<
@@ -23586,9 +22688,7 @@ export type HerdrControlRequest = InstanceType<
     | 'PaneSendKeys'
     | 'AgentStart'
     | 'AgentFocus'
-    | 'AgentPrompt'
-    | 'IntegrationInstall'
-    | 'IntegrationList']
+    | 'AgentPrompt']
 >;
 
 // FfiConverter for enum HerdrControlRequest
@@ -23704,12 +22804,6 @@ const FfiConverterTypeHerdrControlRequest = (() => {
             target: FfiConverterString.readFromCursor(c),
             text: FfiConverterString.readFromCursor(c),
           });
-        case 25:
-          return new HerdrControlRequest.IntegrationInstall({
-            kind: FfiConverterTypeHerdrAgentKind.readFromCursor(c),
-          });
-        case 26:
-          return new HerdrControlRequest.IntegrationList();
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
       }
@@ -23874,16 +22968,6 @@ const FfiConverterTypeHerdrControlRequest = (() => {
           FfiConverterString.writeIntoCursor(inner.text, c);
           return;
         }
-        case HerdrControlRequest_Tags.IntegrationInstall: {
-          c.writeI32(25);
-          const inner = value.inner;
-          FfiConverterTypeHerdrAgentKind.writeIntoCursor(inner.kind, c);
-          return;
-        }
-        case HerdrControlRequest_Tags.IntegrationList: {
-          c.writeI32(26);
-          return;
-        }
         default:
           // Throwing from here means that HerdrControlRequest_Tags hasn't matched an ordinal.
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -24046,15 +23130,6 @@ const FfiConverterTypeHerdrControlRequest = (() => {
           size += FfiConverterString.allocationSize(inner.text);
           return size;
         }
-        case HerdrControlRequest_Tags.IntegrationInstall: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrAgentKind.allocationSize(inner.kind);
-          return size;
-        }
-        case HerdrControlRequest_Tags.IntegrationList: {
-          return 4;
-        }
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
       }
@@ -24076,8 +23151,6 @@ export enum HerdrControlResult_Tags {
   AgentStarted = 'AgentStarted',
   AgentInfo = 'AgentInfo',
   AgentPrompted = 'AgentPrompted',
-  IntegrationInstalled = 'IntegrationInstalled',
-  IntegrationList = 'IntegrationList',
   PaneZoom = 'PaneZoom',
   Ok = 'Ok',
 }
@@ -24396,68 +23469,6 @@ export const HerdrControlResult = (() => {
     }
   }
 
-  type IntegrationInstalled__interface = {
-    tag: HerdrControlResult_Tags.IntegrationInstalled;
-    inner: Readonly<{ install: HerdrIntegrationInstallResult }>;
-  };
-  class IntegrationInstalled_
-    extends UniffiEnum
-    implements IntegrationInstalled__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrControlResult';
-    readonly tag = HerdrControlResult_Tags.IntegrationInstalled;
-    readonly inner: Readonly<{ install: HerdrIntegrationInstallResult }>;
-    constructor(inner: { install: HerdrIntegrationInstallResult }) {
-      super('HerdrControlResult', 'IntegrationInstalled');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      install: HerdrIntegrationInstallResult;
-    }): IntegrationInstalled_ {
-      return new IntegrationInstalled_(inner);
-    }
-
-    static instanceOf(obj: any): obj is IntegrationInstalled_ {
-      return obj.tag === HerdrControlResult_Tags.IntegrationInstalled;
-    }
-  }
-
-  type IntegrationList__interface = {
-    tag: HerdrControlResult_Tags.IntegrationList;
-    inner: Readonly<{ integrations: Array<HerdrIntegrationInfo> }>;
-  };
-  class IntegrationList_
-    extends UniffiEnum
-    implements IntegrationList__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrControlResult';
-    readonly tag = HerdrControlResult_Tags.IntegrationList;
-    readonly inner: Readonly<{ integrations: Array<HerdrIntegrationInfo> }>;
-    constructor(inner: { integrations: Array<HerdrIntegrationInfo> }) {
-      super('HerdrControlResult', 'IntegrationList');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      integrations: Array<HerdrIntegrationInfo>;
-    }): IntegrationList_ {
-      return new IntegrationList_(inner);
-    }
-
-    static instanceOf(obj: any): obj is IntegrationList_ {
-      return obj.tag === HerdrControlResult_Tags.IntegrationList;
-    }
-  }
-
   type PaneZoom__interface = {
     tag: HerdrControlResult_Tags.PaneZoom;
     inner: Readonly<{ zoom: HerdrPaneZoomResult }>;
@@ -24524,8 +23535,6 @@ export const HerdrControlResult = (() => {
     AgentStarted: AgentStarted_,
     AgentInfo: AgentInfo_,
     AgentPrompted: AgentPrompted_,
-    IntegrationInstalled: IntegrationInstalled_,
-    IntegrationList: IntegrationList_,
     PaneZoom: PaneZoom_,
     Ok: Ok_,
   });
@@ -24543,8 +23552,6 @@ export type HerdrControlResult = InstanceType<
     | 'AgentStarted'
     | 'AgentInfo'
     | 'AgentPrompted'
-    | 'IntegrationInstalled'
-    | 'IntegrationList'
     | 'PaneZoom'
     | 'Ok']
 >;
@@ -24605,20 +23612,10 @@ const FfiConverterTypeHerdrControlResult = (() => {
             agent: FfiConverterTypeHerdrAgentInfo.readFromCursor(c),
           });
         case 12:
-          return new HerdrControlResult.IntegrationInstalled({
-            install:
-              FfiConverterTypeHerdrIntegrationInstallResult.readFromCursor(c),
-          });
-        case 13:
-          return new HerdrControlResult.IntegrationList({
-            integrations:
-              FfiConverterSequenceTypeHerdrIntegrationInfo.readFromCursor(c),
-          });
-        case 14:
           return new HerdrControlResult.PaneZoom({
             zoom: FfiConverterTypeHerdrPaneZoomResult.readFromCursor(c),
           });
-        case 15:
+        case 13:
           return new HerdrControlResult.Ok();
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -24706,32 +23703,14 @@ const FfiConverterTypeHerdrControlResult = (() => {
           FfiConverterTypeHerdrAgentInfo.writeIntoCursor(inner.agent, c);
           return;
         }
-        case HerdrControlResult_Tags.IntegrationInstalled: {
-          c.writeI32(12);
-          const inner = value.inner;
-          FfiConverterTypeHerdrIntegrationInstallResult.writeIntoCursor(
-            inner.install,
-            c,
-          );
-          return;
-        }
-        case HerdrControlResult_Tags.IntegrationList: {
-          c.writeI32(13);
-          const inner = value.inner;
-          FfiConverterSequenceTypeHerdrIntegrationInfo.writeIntoCursor(
-            inner.integrations,
-            c,
-          );
-          return;
-        }
         case HerdrControlResult_Tags.PaneZoom: {
-          c.writeI32(14);
+          c.writeI32(12);
           const inner = value.inner;
           FfiConverterTypeHerdrPaneZoomResult.writeIntoCursor(inner.zoom, c);
           return;
         }
         case HerdrControlResult_Tags.Ok: {
-          c.writeI32(15);
+          c.writeI32(13);
           return;
         }
         default:
@@ -24820,22 +23799,6 @@ const FfiConverterTypeHerdrControlResult = (() => {
           size += FfiConverterTypeHerdrAgentInfo.allocationSize(inner.agent);
           return size;
         }
-        case HerdrControlResult_Tags.IntegrationInstalled: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrIntegrationInstallResult.allocationSize(
-            inner.install,
-          );
-          return size;
-        }
-        case HerdrControlResult_Tags.IntegrationList: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterSequenceTypeHerdrIntegrationInfo.allocationSize(
-            inner.integrations,
-          );
-          return size;
-        }
         case HerdrControlResult_Tags.PaneZoom: {
           const inner = value.inner;
           let size = 4;
@@ -24846,2086 +23809,6 @@ const FfiConverterTypeHerdrControlResult = (() => {
         }
         case HerdrControlResult_Tags.Ok: {
           return 4;
-        }
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-  }
-  return new FFIConverter();
-})();
-
-// Enum: HerdrEvent
-export enum HerdrEvent_Tags {
-  WorkspaceCreated = 'WorkspaceCreated',
-  WorkspaceUpdated = 'WorkspaceUpdated',
-  WorkspaceMetadataUpdated = 'WorkspaceMetadataUpdated',
-  WorkspaceClosed = 'WorkspaceClosed',
-  WorkspaceRenamed = 'WorkspaceRenamed',
-  WorkspaceMoved = 'WorkspaceMoved',
-  WorkspaceReordered = 'WorkspaceReordered',
-  WorkspaceFocused = 'WorkspaceFocused',
-  WorktreeCreated = 'WorktreeCreated',
-  WorktreeOpened = 'WorktreeOpened',
-  WorktreeRemoved = 'WorktreeRemoved',
-  TabCreated = 'TabCreated',
-  TabClosed = 'TabClosed',
-  TabFocused = 'TabFocused',
-  TabRenamed = 'TabRenamed',
-  TabMoved = 'TabMoved',
-  PaneCreated = 'PaneCreated',
-  PaneUpdated = 'PaneUpdated',
-  PaneClosed = 'PaneClosed',
-  PaneFocused = 'PaneFocused',
-  PaneExited = 'PaneExited',
-  PaneMoved = 'PaneMoved',
-  PaneOutputChanged = 'PaneOutputChanged',
-  PaneScrollChanged = 'PaneScrollChanged',
-  PaneAgentDetected = 'PaneAgentDetected',
-  PaneAgentStatusChanged = 'PaneAgentStatusChanged',
-  LayoutUpdated = 'LayoutUpdated',
-  ProtocolUnknown = 'ProtocolUnknown',
-  ProtocolInvalid = 'ProtocolInvalid',
-}
-export const HerdrEvent = (() => {
-  type WorkspaceCreated__interface = {
-    tag: HerdrEvent_Tags.WorkspaceCreated;
-    inner: Readonly<{ workspace: HerdrWorkspaceInfo }>;
-  };
-  class WorkspaceCreated_
-    extends UniffiEnum
-    implements WorkspaceCreated__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorkspaceCreated;
-    readonly inner: Readonly<{ workspace: HerdrWorkspaceInfo }>;
-    constructor(inner: { workspace: HerdrWorkspaceInfo }) {
-      super('HerdrEvent', 'WorkspaceCreated');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { workspace: HerdrWorkspaceInfo }): WorkspaceCreated_ {
-      return new WorkspaceCreated_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorkspaceCreated_ {
-      return obj.tag === HerdrEvent_Tags.WorkspaceCreated;
-    }
-  }
-
-  type WorkspaceUpdated__interface = {
-    tag: HerdrEvent_Tags.WorkspaceUpdated;
-    inner: Readonly<{ workspace: HerdrWorkspaceInfo }>;
-  };
-  class WorkspaceUpdated_
-    extends UniffiEnum
-    implements WorkspaceUpdated__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorkspaceUpdated;
-    readonly inner: Readonly<{ workspace: HerdrWorkspaceInfo }>;
-    constructor(inner: { workspace: HerdrWorkspaceInfo }) {
-      super('HerdrEvent', 'WorkspaceUpdated');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { workspace: HerdrWorkspaceInfo }): WorkspaceUpdated_ {
-      return new WorkspaceUpdated_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorkspaceUpdated_ {
-      return obj.tag === HerdrEvent_Tags.WorkspaceUpdated;
-    }
-  }
-
-  type WorkspaceMetadataUpdated__interface = {
-    tag: HerdrEvent_Tags.WorkspaceMetadataUpdated;
-    inner: Readonly<{ workspace: HerdrWorkspaceInfo }>;
-  };
-  class WorkspaceMetadataUpdated_
-    extends UniffiEnum
-    implements WorkspaceMetadataUpdated__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorkspaceMetadataUpdated;
-    readonly inner: Readonly<{ workspace: HerdrWorkspaceInfo }>;
-    constructor(inner: { workspace: HerdrWorkspaceInfo }) {
-      super('HerdrEvent', 'WorkspaceMetadataUpdated');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspace: HerdrWorkspaceInfo;
-    }): WorkspaceMetadataUpdated_ {
-      return new WorkspaceMetadataUpdated_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorkspaceMetadataUpdated_ {
-      return obj.tag === HerdrEvent_Tags.WorkspaceMetadataUpdated;
-    }
-  }
-
-  type WorkspaceClosed__interface = {
-    tag: HerdrEvent_Tags.WorkspaceClosed;
-    inner: Readonly<{ workspaceId: string; workspace?: HerdrWorkspaceInfo }>;
-  };
-  class WorkspaceClosed_
-    extends UniffiEnum
-    implements WorkspaceClosed__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorkspaceClosed;
-    readonly inner: Readonly<{
-      workspaceId: string;
-      workspace?: HerdrWorkspaceInfo;
-    }>;
-    constructor(inner: {
-      workspaceId: string;
-      workspace?: HerdrWorkspaceInfo;
-    }) {
-      super('HerdrEvent', 'WorkspaceClosed');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      workspace?: HerdrWorkspaceInfo;
-    }): WorkspaceClosed_ {
-      return new WorkspaceClosed_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorkspaceClosed_ {
-      return obj.tag === HerdrEvent_Tags.WorkspaceClosed;
-    }
-  }
-
-  type WorkspaceRenamed__interface = {
-    tag: HerdrEvent_Tags.WorkspaceRenamed;
-    inner: Readonly<{ workspaceId: string; label: string }>;
-  };
-  class WorkspaceRenamed_
-    extends UniffiEnum
-    implements WorkspaceRenamed__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorkspaceRenamed;
-    readonly inner: Readonly<{ workspaceId: string; label: string }>;
-    constructor(inner: { workspaceId: string; label: string }) {
-      super('HerdrEvent', 'WorkspaceRenamed');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      label: string;
-    }): WorkspaceRenamed_ {
-      return new WorkspaceRenamed_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorkspaceRenamed_ {
-      return obj.tag === HerdrEvent_Tags.WorkspaceRenamed;
-    }
-  }
-
-  type WorkspaceMoved__interface = {
-    tag: HerdrEvent_Tags.WorkspaceMoved;
-    inner: Readonly<{
-      workspaceId: string;
-      insertIndex: number;
-      workspaces: Array<HerdrWorkspaceInfo>;
-    }>;
-  };
-  class WorkspaceMoved_
-    extends UniffiEnum
-    implements WorkspaceMoved__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorkspaceMoved;
-    readonly inner: Readonly<{
-      workspaceId: string;
-      insertIndex: number;
-      workspaces: Array<HerdrWorkspaceInfo>;
-    }>;
-    constructor(inner: {
-      workspaceId: string;
-      insertIndex: number;
-      workspaces: Array<HerdrWorkspaceInfo>;
-    }) {
-      super('HerdrEvent', 'WorkspaceMoved');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      insertIndex: number;
-      workspaces: Array<HerdrWorkspaceInfo>;
-    }): WorkspaceMoved_ {
-      return new WorkspaceMoved_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorkspaceMoved_ {
-      return obj.tag === HerdrEvent_Tags.WorkspaceMoved;
-    }
-  }
-
-  type WorkspaceReordered__interface = {
-    tag: HerdrEvent_Tags.WorkspaceReordered;
-    inner: Readonly<{
-      workspaceIds: Array<string>;
-      workspaces: Array<HerdrWorkspaceInfo>;
-      beforeWorkspaceId?: string;
-    }>;
-  };
-  class WorkspaceReordered_
-    extends UniffiEnum
-    implements WorkspaceReordered__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorkspaceReordered;
-    readonly inner: Readonly<{
-      workspaceIds: Array<string>;
-      workspaces: Array<HerdrWorkspaceInfo>;
-      beforeWorkspaceId?: string;
-    }>;
-    constructor(inner: {
-      workspaceIds: Array<string>;
-      workspaces: Array<HerdrWorkspaceInfo>;
-      beforeWorkspaceId?: string;
-    }) {
-      super('HerdrEvent', 'WorkspaceReordered');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceIds: Array<string>;
-      workspaces: Array<HerdrWorkspaceInfo>;
-      beforeWorkspaceId?: string;
-    }): WorkspaceReordered_ {
-      return new WorkspaceReordered_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorkspaceReordered_ {
-      return obj.tag === HerdrEvent_Tags.WorkspaceReordered;
-    }
-  }
-
-  type WorkspaceFocused__interface = {
-    tag: HerdrEvent_Tags.WorkspaceFocused;
-    inner: Readonly<{ workspaceId: string }>;
-  };
-  class WorkspaceFocused_
-    extends UniffiEnum
-    implements WorkspaceFocused__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorkspaceFocused;
-    readonly inner: Readonly<{ workspaceId: string }>;
-    constructor(inner: { workspaceId: string }) {
-      super('HerdrEvent', 'WorkspaceFocused');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { workspaceId: string }): WorkspaceFocused_ {
-      return new WorkspaceFocused_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorkspaceFocused_ {
-      return obj.tag === HerdrEvent_Tags.WorkspaceFocused;
-    }
-  }
-
-  type WorktreeCreated__interface = {
-    tag: HerdrEvent_Tags.WorktreeCreated;
-    inner: Readonly<{
-      workspace: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-    }>;
-  };
-  class WorktreeCreated_
-    extends UniffiEnum
-    implements WorktreeCreated__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorktreeCreated;
-    readonly inner: Readonly<{
-      workspace: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-    }>;
-    constructor(inner: {
-      workspace: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-    }) {
-      super('HerdrEvent', 'WorktreeCreated');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspace: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-    }): WorktreeCreated_ {
-      return new WorktreeCreated_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorktreeCreated_ {
-      return obj.tag === HerdrEvent_Tags.WorktreeCreated;
-    }
-  }
-
-  type WorktreeOpened__interface = {
-    tag: HerdrEvent_Tags.WorktreeOpened;
-    inner: Readonly<{
-      workspace: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-      alreadyOpen: boolean;
-    }>;
-  };
-  class WorktreeOpened_
-    extends UniffiEnum
-    implements WorktreeOpened__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorktreeOpened;
-    readonly inner: Readonly<{
-      workspace: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-      alreadyOpen: boolean;
-    }>;
-    constructor(inner: {
-      workspace: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-      alreadyOpen: boolean;
-    }) {
-      super('HerdrEvent', 'WorktreeOpened');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspace: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-      alreadyOpen: boolean;
-    }): WorktreeOpened_ {
-      return new WorktreeOpened_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorktreeOpened_ {
-      return obj.tag === HerdrEvent_Tags.WorktreeOpened;
-    }
-  }
-
-  type WorktreeRemoved__interface = {
-    tag: HerdrEvent_Tags.WorktreeRemoved;
-    inner: Readonly<{
-      workspaceId: string;
-      workspace?: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-      forced: boolean;
-    }>;
-  };
-  class WorktreeRemoved_
-    extends UniffiEnum
-    implements WorktreeRemoved__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.WorktreeRemoved;
-    readonly inner: Readonly<{
-      workspaceId: string;
-      workspace?: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-      forced: boolean;
-    }>;
-    constructor(inner: {
-      workspaceId: string;
-      workspace?: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-      forced: boolean;
-    }) {
-      super('HerdrEvent', 'WorktreeRemoved');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      workspace?: HerdrWorkspaceInfo;
-      worktree: HerdrWorktreeInfo;
-      forced: boolean;
-    }): WorktreeRemoved_ {
-      return new WorktreeRemoved_(inner);
-    }
-
-    static instanceOf(obj: any): obj is WorktreeRemoved_ {
-      return obj.tag === HerdrEvent_Tags.WorktreeRemoved;
-    }
-  }
-
-  type TabCreated__interface = {
-    tag: HerdrEvent_Tags.TabCreated;
-    inner: Readonly<{ tab: HerdrTabInfo }>;
-  };
-  class TabCreated_ extends UniffiEnum implements TabCreated__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.TabCreated;
-    readonly inner: Readonly<{ tab: HerdrTabInfo }>;
-    constructor(inner: { tab: HerdrTabInfo }) {
-      super('HerdrEvent', 'TabCreated');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { tab: HerdrTabInfo }): TabCreated_ {
-      return new TabCreated_(inner);
-    }
-
-    static instanceOf(obj: any): obj is TabCreated_ {
-      return obj.tag === HerdrEvent_Tags.TabCreated;
-    }
-  }
-
-  type TabClosed__interface = {
-    tag: HerdrEvent_Tags.TabClosed;
-    inner: Readonly<{ workspaceId: string; tabId: string }>;
-  };
-  class TabClosed_ extends UniffiEnum implements TabClosed__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.TabClosed;
-    readonly inner: Readonly<{ workspaceId: string; tabId: string }>;
-    constructor(inner: { workspaceId: string; tabId: string }) {
-      super('HerdrEvent', 'TabClosed');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { workspaceId: string; tabId: string }): TabClosed_ {
-      return new TabClosed_(inner);
-    }
-
-    static instanceOf(obj: any): obj is TabClosed_ {
-      return obj.tag === HerdrEvent_Tags.TabClosed;
-    }
-  }
-
-  type TabFocused__interface = {
-    tag: HerdrEvent_Tags.TabFocused;
-    inner: Readonly<{ workspaceId: string; tabId: string }>;
-  };
-  class TabFocused_ extends UniffiEnum implements TabFocused__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.TabFocused;
-    readonly inner: Readonly<{ workspaceId: string; tabId: string }>;
-    constructor(inner: { workspaceId: string; tabId: string }) {
-      super('HerdrEvent', 'TabFocused');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { workspaceId: string; tabId: string }): TabFocused_ {
-      return new TabFocused_(inner);
-    }
-
-    static instanceOf(obj: any): obj is TabFocused_ {
-      return obj.tag === HerdrEvent_Tags.TabFocused;
-    }
-  }
-
-  type TabRenamed__interface = {
-    tag: HerdrEvent_Tags.TabRenamed;
-    inner: Readonly<{ workspaceId: string; tabId: string; label: string }>;
-  };
-  class TabRenamed_ extends UniffiEnum implements TabRenamed__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.TabRenamed;
-    readonly inner: Readonly<{
-      workspaceId: string;
-      tabId: string;
-      label: string;
-    }>;
-    constructor(inner: { workspaceId: string; tabId: string; label: string }) {
-      super('HerdrEvent', 'TabRenamed');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      tabId: string;
-      label: string;
-    }): TabRenamed_ {
-      return new TabRenamed_(inner);
-    }
-
-    static instanceOf(obj: any): obj is TabRenamed_ {
-      return obj.tag === HerdrEvent_Tags.TabRenamed;
-    }
-  }
-
-  type TabMoved__interface = {
-    tag: HerdrEvent_Tags.TabMoved;
-    inner: Readonly<{
-      workspaceId: string;
-      tabId: string;
-      insertIndex: number;
-      tabs: Array<HerdrTabInfo>;
-    }>;
-  };
-  class TabMoved_ extends UniffiEnum implements TabMoved__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.TabMoved;
-    readonly inner: Readonly<{
-      workspaceId: string;
-      tabId: string;
-      insertIndex: number;
-      tabs: Array<HerdrTabInfo>;
-    }>;
-    constructor(inner: {
-      workspaceId: string;
-      tabId: string;
-      insertIndex: number;
-      tabs: Array<HerdrTabInfo>;
-    }) {
-      super('HerdrEvent', 'TabMoved');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      tabId: string;
-      insertIndex: number;
-      tabs: Array<HerdrTabInfo>;
-    }): TabMoved_ {
-      return new TabMoved_(inner);
-    }
-
-    static instanceOf(obj: any): obj is TabMoved_ {
-      return obj.tag === HerdrEvent_Tags.TabMoved;
-    }
-  }
-
-  type PaneCreated__interface = {
-    tag: HerdrEvent_Tags.PaneCreated;
-    inner: Readonly<{ pane: HerdrPaneInfo }>;
-  };
-  class PaneCreated_ extends UniffiEnum implements PaneCreated__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneCreated;
-    readonly inner: Readonly<{ pane: HerdrPaneInfo }>;
-    constructor(inner: { pane: HerdrPaneInfo }) {
-      super('HerdrEvent', 'PaneCreated');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { pane: HerdrPaneInfo }): PaneCreated_ {
-      return new PaneCreated_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneCreated_ {
-      return obj.tag === HerdrEvent_Tags.PaneCreated;
-    }
-  }
-
-  type PaneUpdated__interface = {
-    tag: HerdrEvent_Tags.PaneUpdated;
-    inner: Readonly<{ pane: HerdrPaneInfo }>;
-  };
-  class PaneUpdated_ extends UniffiEnum implements PaneUpdated__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneUpdated;
-    readonly inner: Readonly<{ pane: HerdrPaneInfo }>;
-    constructor(inner: { pane: HerdrPaneInfo }) {
-      super('HerdrEvent', 'PaneUpdated');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { pane: HerdrPaneInfo }): PaneUpdated_ {
-      return new PaneUpdated_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneUpdated_ {
-      return obj.tag === HerdrEvent_Tags.PaneUpdated;
-    }
-  }
-
-  type PaneClosed__interface = {
-    tag: HerdrEvent_Tags.PaneClosed;
-    inner: Readonly<{ workspaceId: string; paneId: string }>;
-  };
-  class PaneClosed_ extends UniffiEnum implements PaneClosed__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneClosed;
-    readonly inner: Readonly<{ workspaceId: string; paneId: string }>;
-    constructor(inner: { workspaceId: string; paneId: string }) {
-      super('HerdrEvent', 'PaneClosed');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { workspaceId: string; paneId: string }): PaneClosed_ {
-      return new PaneClosed_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneClosed_ {
-      return obj.tag === HerdrEvent_Tags.PaneClosed;
-    }
-  }
-
-  type PaneFocused__interface = {
-    tag: HerdrEvent_Tags.PaneFocused;
-    inner: Readonly<{ workspaceId: string; paneId: string }>;
-  };
-  class PaneFocused_ extends UniffiEnum implements PaneFocused__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneFocused;
-    readonly inner: Readonly<{ workspaceId: string; paneId: string }>;
-    constructor(inner: { workspaceId: string; paneId: string }) {
-      super('HerdrEvent', 'PaneFocused');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { workspaceId: string; paneId: string }): PaneFocused_ {
-      return new PaneFocused_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneFocused_ {
-      return obj.tag === HerdrEvent_Tags.PaneFocused;
-    }
-  }
-
-  type PaneExited__interface = {
-    tag: HerdrEvent_Tags.PaneExited;
-    inner: Readonly<{ workspaceId: string; paneId: string }>;
-  };
-  class PaneExited_ extends UniffiEnum implements PaneExited__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneExited;
-    readonly inner: Readonly<{ workspaceId: string; paneId: string }>;
-    constructor(inner: { workspaceId: string; paneId: string }) {
-      super('HerdrEvent', 'PaneExited');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { workspaceId: string; paneId: string }): PaneExited_ {
-      return new PaneExited_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneExited_ {
-      return obj.tag === HerdrEvent_Tags.PaneExited;
-    }
-  }
-
-  type PaneMoved__interface = {
-    tag: HerdrEvent_Tags.PaneMoved;
-    inner: Readonly<{
-      previousPaneId: string;
-      previousWorkspaceId: string;
-      previousTabId: string;
-      pane: HerdrPaneInfo;
-      createdWorkspace?: HerdrWorkspaceInfo;
-      createdTab?: HerdrTabInfo;
-      closedWorkspaceId?: string;
-      closedTabId?: string;
-    }>;
-  };
-  class PaneMoved_ extends UniffiEnum implements PaneMoved__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneMoved;
-    readonly inner: Readonly<{
-      previousPaneId: string;
-      previousWorkspaceId: string;
-      previousTabId: string;
-      pane: HerdrPaneInfo;
-      createdWorkspace?: HerdrWorkspaceInfo;
-      createdTab?: HerdrTabInfo;
-      closedWorkspaceId?: string;
-      closedTabId?: string;
-    }>;
-    constructor(inner: {
-      previousPaneId: string;
-      previousWorkspaceId: string;
-      previousTabId: string;
-      pane: HerdrPaneInfo;
-      createdWorkspace?: HerdrWorkspaceInfo;
-      createdTab?: HerdrTabInfo;
-      closedWorkspaceId?: string;
-      closedTabId?: string;
-    }) {
-      super('HerdrEvent', 'PaneMoved');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      previousPaneId: string;
-      previousWorkspaceId: string;
-      previousTabId: string;
-      pane: HerdrPaneInfo;
-      createdWorkspace?: HerdrWorkspaceInfo;
-      createdTab?: HerdrTabInfo;
-      closedWorkspaceId?: string;
-      closedTabId?: string;
-    }): PaneMoved_ {
-      return new PaneMoved_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneMoved_ {
-      return obj.tag === HerdrEvent_Tags.PaneMoved;
-    }
-  }
-
-  type PaneOutputChanged__interface = {
-    tag: HerdrEvent_Tags.PaneOutputChanged;
-    inner: Readonly<{ workspaceId: string; paneId: string; revision: number }>;
-  };
-  class PaneOutputChanged_
-    extends UniffiEnum
-    implements PaneOutputChanged__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneOutputChanged;
-    readonly inner: Readonly<{
-      workspaceId: string;
-      paneId: string;
-      revision: number;
-    }>;
-    constructor(inner: {
-      workspaceId: string;
-      paneId: string;
-      revision: number;
-    }) {
-      super('HerdrEvent', 'PaneOutputChanged');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      paneId: string;
-      revision: number;
-    }): PaneOutputChanged_ {
-      return new PaneOutputChanged_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneOutputChanged_ {
-      return obj.tag === HerdrEvent_Tags.PaneOutputChanged;
-    }
-  }
-
-  type PaneScrollChanged__interface = {
-    tag: HerdrEvent_Tags.PaneScrollChanged;
-    inner: Readonly<{
-      workspaceId: string;
-      paneId: string;
-      scroll: HerdrPaneScrollInfo;
-    }>;
-  };
-  class PaneScrollChanged_
-    extends UniffiEnum
-    implements PaneScrollChanged__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneScrollChanged;
-    readonly inner: Readonly<{
-      workspaceId: string;
-      paneId: string;
-      scroll: HerdrPaneScrollInfo;
-    }>;
-    constructor(inner: {
-      workspaceId: string;
-      paneId: string;
-      scroll: HerdrPaneScrollInfo;
-    }) {
-      super('HerdrEvent', 'PaneScrollChanged');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      paneId: string;
-      scroll: HerdrPaneScrollInfo;
-    }): PaneScrollChanged_ {
-      return new PaneScrollChanged_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneScrollChanged_ {
-      return obj.tag === HerdrEvent_Tags.PaneScrollChanged;
-    }
-  }
-
-  type PaneAgentDetected__interface = {
-    tag: HerdrEvent_Tags.PaneAgentDetected;
-    inner: Readonly<{
-      workspaceId: string;
-      paneId: string;
-      agent?: string;
-      released: boolean;
-      finalStatus?: HerdrAgentStatus;
-    }>;
-  };
-  class PaneAgentDetected_
-    extends UniffiEnum
-    implements PaneAgentDetected__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneAgentDetected;
-    readonly inner: Readonly<{
-      workspaceId: string;
-      paneId: string;
-      agent?: string;
-      released: boolean;
-      finalStatus?: HerdrAgentStatus;
-    }>;
-    constructor(inner: {
-      workspaceId: string;
-      paneId: string;
-      agent?: string;
-      released: boolean;
-      finalStatus?: HerdrAgentStatus;
-    }) {
-      super('HerdrEvent', 'PaneAgentDetected');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      paneId: string;
-      agent?: string;
-      released: boolean;
-      finalStatus?: HerdrAgentStatus;
-    }): PaneAgentDetected_ {
-      return new PaneAgentDetected_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneAgentDetected_ {
-      return obj.tag === HerdrEvent_Tags.PaneAgentDetected;
-    }
-  }
-
-  type PaneAgentStatusChanged__interface = {
-    tag: HerdrEvent_Tags.PaneAgentStatusChanged;
-    inner: Readonly<{
-      workspaceId: string;
-      paneId: string;
-      agentStatus: HerdrAgentStatus;
-      agent?: string;
-      title?: string;
-      displayAgent?: string;
-      stateLabels?: Map<string, string>;
-    }>;
-  };
-  class PaneAgentStatusChanged_
-    extends UniffiEnum
-    implements PaneAgentStatusChanged__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.PaneAgentStatusChanged;
-    readonly inner: Readonly<{
-      workspaceId: string;
-      paneId: string;
-      agentStatus: HerdrAgentStatus;
-      agent?: string;
-      title?: string;
-      displayAgent?: string;
-      stateLabels?: Map<string, string>;
-    }>;
-    constructor(inner: {
-      workspaceId: string;
-      paneId: string;
-      agentStatus: HerdrAgentStatus;
-      agent?: string;
-      title?: string;
-      displayAgent?: string;
-      stateLabels?: Map<string, string>;
-    }) {
-      super('HerdrEvent', 'PaneAgentStatusChanged');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      workspaceId: string;
-      paneId: string;
-      agentStatus: HerdrAgentStatus;
-      agent?: string;
-      title?: string;
-      displayAgent?: string;
-      stateLabels?: Map<string, string>;
-    }): PaneAgentStatusChanged_ {
-      return new PaneAgentStatusChanged_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PaneAgentStatusChanged_ {
-      return obj.tag === HerdrEvent_Tags.PaneAgentStatusChanged;
-    }
-  }
-
-  type LayoutUpdated__interface = {
-    tag: HerdrEvent_Tags.LayoutUpdated;
-    inner: Readonly<{ layout: HerdrPaneLayoutSnapshot }>;
-  };
-  class LayoutUpdated_ extends UniffiEnum implements LayoutUpdated__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.LayoutUpdated;
-    readonly inner: Readonly<{ layout: HerdrPaneLayoutSnapshot }>;
-    constructor(inner: { layout: HerdrPaneLayoutSnapshot }) {
-      super('HerdrEvent', 'LayoutUpdated');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { layout: HerdrPaneLayoutSnapshot }): LayoutUpdated_ {
-      return new LayoutUpdated_(inner);
-    }
-
-    static instanceOf(obj: any): obj is LayoutUpdated_ {
-      return obj.tag === HerdrEvent_Tags.LayoutUpdated;
-    }
-  }
-
-  type ProtocolUnknown__interface = {
-    tag: HerdrEvent_Tags.ProtocolUnknown;
-    inner: Readonly<{ rawEvent: string }>;
-  };
-  class ProtocolUnknown_
-    extends UniffiEnum
-    implements ProtocolUnknown__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.ProtocolUnknown;
-    readonly inner: Readonly<{ rawEvent: string }>;
-    constructor(inner: { rawEvent: string }) {
-      super('HerdrEvent', 'ProtocolUnknown');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { rawEvent: string }): ProtocolUnknown_ {
-      return new ProtocolUnknown_(inner);
-    }
-
-    static instanceOf(obj: any): obj is ProtocolUnknown_ {
-      return obj.tag === HerdrEvent_Tags.ProtocolUnknown;
-    }
-  }
-
-  type ProtocolInvalid__interface = {
-    tag: HerdrEvent_Tags.ProtocolInvalid;
-    inner: Readonly<{ rawEvent: string; reason: string }>;
-  };
-  class ProtocolInvalid_
-    extends UniffiEnum
-    implements ProtocolInvalid__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEvent';
-    readonly tag = HerdrEvent_Tags.ProtocolInvalid;
-    readonly inner: Readonly<{ rawEvent: string; reason: string }>;
-    constructor(inner: { rawEvent: string; reason: string }) {
-      super('HerdrEvent', 'ProtocolInvalid');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { rawEvent: string; reason: string }): ProtocolInvalid_ {
-      return new ProtocolInvalid_(inner);
-    }
-
-    static instanceOf(obj: any): obj is ProtocolInvalid_ {
-      return obj.tag === HerdrEvent_Tags.ProtocolInvalid;
-    }
-  }
-
-  function instanceOf(obj: any): obj is HerdrEvent {
-    return obj[uniffiTypeNameSymbol] === 'HerdrEvent';
-  }
-
-  return Object.freeze({
-    instanceOf,
-    WorkspaceCreated: WorkspaceCreated_,
-    WorkspaceUpdated: WorkspaceUpdated_,
-    WorkspaceMetadataUpdated: WorkspaceMetadataUpdated_,
-    WorkspaceClosed: WorkspaceClosed_,
-    WorkspaceRenamed: WorkspaceRenamed_,
-    WorkspaceMoved: WorkspaceMoved_,
-    WorkspaceReordered: WorkspaceReordered_,
-    WorkspaceFocused: WorkspaceFocused_,
-    WorktreeCreated: WorktreeCreated_,
-    WorktreeOpened: WorktreeOpened_,
-    WorktreeRemoved: WorktreeRemoved_,
-    TabCreated: TabCreated_,
-    TabClosed: TabClosed_,
-    TabFocused: TabFocused_,
-    TabRenamed: TabRenamed_,
-    TabMoved: TabMoved_,
-    PaneCreated: PaneCreated_,
-    PaneUpdated: PaneUpdated_,
-    PaneClosed: PaneClosed_,
-    PaneFocused: PaneFocused_,
-    PaneExited: PaneExited_,
-    PaneMoved: PaneMoved_,
-    PaneOutputChanged: PaneOutputChanged_,
-    PaneScrollChanged: PaneScrollChanged_,
-    PaneAgentDetected: PaneAgentDetected_,
-    PaneAgentStatusChanged: PaneAgentStatusChanged_,
-    LayoutUpdated: LayoutUpdated_,
-    ProtocolUnknown: ProtocolUnknown_,
-    ProtocolInvalid: ProtocolInvalid_,
-  });
-})();
-export type HerdrEvent = InstanceType<
-  (typeof HerdrEvent)[
-    | 'WorkspaceCreated'
-    | 'WorkspaceUpdated'
-    | 'WorkspaceMetadataUpdated'
-    | 'WorkspaceClosed'
-    | 'WorkspaceRenamed'
-    | 'WorkspaceMoved'
-    | 'WorkspaceReordered'
-    | 'WorkspaceFocused'
-    | 'WorktreeCreated'
-    | 'WorktreeOpened'
-    | 'WorktreeRemoved'
-    | 'TabCreated'
-    | 'TabClosed'
-    | 'TabFocused'
-    | 'TabRenamed'
-    | 'TabMoved'
-    | 'PaneCreated'
-    | 'PaneUpdated'
-    | 'PaneClosed'
-    | 'PaneFocused'
-    | 'PaneExited'
-    | 'PaneMoved'
-    | 'PaneOutputChanged'
-    | 'PaneScrollChanged'
-    | 'PaneAgentDetected'
-    | 'PaneAgentStatusChanged'
-    | 'LayoutUpdated'
-    | 'ProtocolUnknown'
-    | 'ProtocolInvalid']
->;
-
-// FfiConverter for enum HerdrEvent
-const FfiConverterTypeHerdrEvent = (() => {
-  type TypeName = HerdrEvent;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      switch (c.readI32()) {
-        case 1:
-          return new HerdrEvent.WorkspaceCreated({
-            workspace: FfiConverterTypeHerdrWorkspaceInfo.readFromCursor(c),
-          });
-        case 2:
-          return new HerdrEvent.WorkspaceUpdated({
-            workspace: FfiConverterTypeHerdrWorkspaceInfo.readFromCursor(c),
-          });
-        case 3:
-          return new HerdrEvent.WorkspaceMetadataUpdated({
-            workspace: FfiConverterTypeHerdrWorkspaceInfo.readFromCursor(c),
-          });
-        case 4:
-          return new HerdrEvent.WorkspaceClosed({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            workspace:
-              FfiConverterOptionalTypeHerdrWorkspaceInfo.readFromCursor(c),
-          });
-        case 5:
-          return new HerdrEvent.WorkspaceRenamed({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            label: FfiConverterString.readFromCursor(c),
-          });
-        case 6:
-          return new HerdrEvent.WorkspaceMoved({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            insertIndex: FfiConverterFloat64.readFromCursor(c),
-            workspaces:
-              FfiConverterSequenceTypeHerdrWorkspaceInfo.readFromCursor(c),
-          });
-        case 7:
-          return new HerdrEvent.WorkspaceReordered({
-            workspaceIds: FfiConverterSequenceString.readFromCursor(c),
-            workspaces:
-              FfiConverterSequenceTypeHerdrWorkspaceInfo.readFromCursor(c),
-            beforeWorkspaceId: FfiConverterOptionalString.readFromCursor(c),
-          });
-        case 8:
-          return new HerdrEvent.WorkspaceFocused({
-            workspaceId: FfiConverterString.readFromCursor(c),
-          });
-        case 9:
-          return new HerdrEvent.WorktreeCreated({
-            workspace: FfiConverterTypeHerdrWorkspaceInfo.readFromCursor(c),
-            worktree: FfiConverterTypeHerdrWorktreeInfo.readFromCursor(c),
-          });
-        case 10:
-          return new HerdrEvent.WorktreeOpened({
-            workspace: FfiConverterTypeHerdrWorkspaceInfo.readFromCursor(c),
-            worktree: FfiConverterTypeHerdrWorktreeInfo.readFromCursor(c),
-            alreadyOpen: FfiConverterBool.readFromCursor(c),
-          });
-        case 11:
-          return new HerdrEvent.WorktreeRemoved({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            workspace:
-              FfiConverterOptionalTypeHerdrWorkspaceInfo.readFromCursor(c),
-            worktree: FfiConverterTypeHerdrWorktreeInfo.readFromCursor(c),
-            forced: FfiConverterBool.readFromCursor(c),
-          });
-        case 12:
-          return new HerdrEvent.TabCreated({
-            tab: FfiConverterTypeHerdrTabInfo.readFromCursor(c),
-          });
-        case 13:
-          return new HerdrEvent.TabClosed({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            tabId: FfiConverterString.readFromCursor(c),
-          });
-        case 14:
-          return new HerdrEvent.TabFocused({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            tabId: FfiConverterString.readFromCursor(c),
-          });
-        case 15:
-          return new HerdrEvent.TabRenamed({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            tabId: FfiConverterString.readFromCursor(c),
-            label: FfiConverterString.readFromCursor(c),
-          });
-        case 16:
-          return new HerdrEvent.TabMoved({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            tabId: FfiConverterString.readFromCursor(c),
-            insertIndex: FfiConverterFloat64.readFromCursor(c),
-            tabs: FfiConverterSequenceTypeHerdrTabInfo.readFromCursor(c),
-          });
-        case 17:
-          return new HerdrEvent.PaneCreated({
-            pane: FfiConverterTypeHerdrPaneInfo.readFromCursor(c),
-          });
-        case 18:
-          return new HerdrEvent.PaneUpdated({
-            pane: FfiConverterTypeHerdrPaneInfo.readFromCursor(c),
-          });
-        case 19:
-          return new HerdrEvent.PaneClosed({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            paneId: FfiConverterString.readFromCursor(c),
-          });
-        case 20:
-          return new HerdrEvent.PaneFocused({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            paneId: FfiConverterString.readFromCursor(c),
-          });
-        case 21:
-          return new HerdrEvent.PaneExited({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            paneId: FfiConverterString.readFromCursor(c),
-          });
-        case 22:
-          return new HerdrEvent.PaneMoved({
-            previousPaneId: FfiConverterString.readFromCursor(c),
-            previousWorkspaceId: FfiConverterString.readFromCursor(c),
-            previousTabId: FfiConverterString.readFromCursor(c),
-            pane: FfiConverterTypeHerdrPaneInfo.readFromCursor(c),
-            createdWorkspace:
-              FfiConverterOptionalTypeHerdrWorkspaceInfo.readFromCursor(c),
-            createdTab: FfiConverterOptionalTypeHerdrTabInfo.readFromCursor(c),
-            closedWorkspaceId: FfiConverterOptionalString.readFromCursor(c),
-            closedTabId: FfiConverterOptionalString.readFromCursor(c),
-          });
-        case 23:
-          return new HerdrEvent.PaneOutputChanged({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            paneId: FfiConverterString.readFromCursor(c),
-            revision: FfiConverterFloat64.readFromCursor(c),
-          });
-        case 24:
-          return new HerdrEvent.PaneScrollChanged({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            paneId: FfiConverterString.readFromCursor(c),
-            scroll: FfiConverterTypeHerdrPaneScrollInfo.readFromCursor(c),
-          });
-        case 25:
-          return new HerdrEvent.PaneAgentDetected({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            paneId: FfiConverterString.readFromCursor(c),
-            agent: FfiConverterOptionalString.readFromCursor(c),
-            released: FfiConverterBool.readFromCursor(c),
-            finalStatus:
-              FfiConverterOptionalTypeHerdrAgentStatus.readFromCursor(c),
-          });
-        case 26:
-          return new HerdrEvent.PaneAgentStatusChanged({
-            workspaceId: FfiConverterString.readFromCursor(c),
-            paneId: FfiConverterString.readFromCursor(c),
-            agentStatus: FfiConverterTypeHerdrAgentStatus.readFromCursor(c),
-            agent: FfiConverterOptionalString.readFromCursor(c),
-            title: FfiConverterOptionalString.readFromCursor(c),
-            displayAgent: FfiConverterOptionalString.readFromCursor(c),
-            stateLabels: FfiConverterOptionalMapStringString.readFromCursor(c),
-          });
-        case 27:
-          return new HerdrEvent.LayoutUpdated({
-            layout: FfiConverterTypeHerdrPaneLayoutSnapshot.readFromCursor(c),
-          });
-        case 28:
-          return new HerdrEvent.ProtocolUnknown({
-            rawEvent: FfiConverterString.readFromCursor(c),
-          });
-        case 29:
-          return new HerdrEvent.ProtocolInvalid({
-            rawEvent: FfiConverterString.readFromCursor(c),
-            reason: FfiConverterString.readFromCursor(c),
-          });
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      switch (value.tag) {
-        case HerdrEvent_Tags.WorkspaceCreated: {
-          c.writeI32(1);
-          const inner = value.inner;
-          FfiConverterTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.workspace,
-            c,
-          );
-          return;
-        }
-        case HerdrEvent_Tags.WorkspaceUpdated: {
-          c.writeI32(2);
-          const inner = value.inner;
-          FfiConverterTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.workspace,
-            c,
-          );
-          return;
-        }
-        case HerdrEvent_Tags.WorkspaceMetadataUpdated: {
-          c.writeI32(3);
-          const inner = value.inner;
-          FfiConverterTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.workspace,
-            c,
-          );
-          return;
-        }
-        case HerdrEvent_Tags.WorkspaceClosed: {
-          c.writeI32(4);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterOptionalTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.workspace,
-            c,
-          );
-          return;
-        }
-        case HerdrEvent_Tags.WorkspaceRenamed: {
-          c.writeI32(5);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.label, c);
-          return;
-        }
-        case HerdrEvent_Tags.WorkspaceMoved: {
-          c.writeI32(6);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterFloat64.writeIntoCursor(inner.insertIndex, c);
-          FfiConverterSequenceTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.workspaces,
-            c,
-          );
-          return;
-        }
-        case HerdrEvent_Tags.WorkspaceReordered: {
-          c.writeI32(7);
-          const inner = value.inner;
-          FfiConverterSequenceString.writeIntoCursor(inner.workspaceIds, c);
-          FfiConverterSequenceTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.workspaces,
-            c,
-          );
-          FfiConverterOptionalString.writeIntoCursor(
-            inner.beforeWorkspaceId,
-            c,
-          );
-          return;
-        }
-        case HerdrEvent_Tags.WorkspaceFocused: {
-          c.writeI32(8);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          return;
-        }
-        case HerdrEvent_Tags.WorktreeCreated: {
-          c.writeI32(9);
-          const inner = value.inner;
-          FfiConverterTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.workspace,
-            c,
-          );
-          FfiConverterTypeHerdrWorktreeInfo.writeIntoCursor(inner.worktree, c);
-          return;
-        }
-        case HerdrEvent_Tags.WorktreeOpened: {
-          c.writeI32(10);
-          const inner = value.inner;
-          FfiConverterTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.workspace,
-            c,
-          );
-          FfiConverterTypeHerdrWorktreeInfo.writeIntoCursor(inner.worktree, c);
-          FfiConverterBool.writeIntoCursor(inner.alreadyOpen, c);
-          return;
-        }
-        case HerdrEvent_Tags.WorktreeRemoved: {
-          c.writeI32(11);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterOptionalTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.workspace,
-            c,
-          );
-          FfiConverterTypeHerdrWorktreeInfo.writeIntoCursor(inner.worktree, c);
-          FfiConverterBool.writeIntoCursor(inner.forced, c);
-          return;
-        }
-        case HerdrEvent_Tags.TabCreated: {
-          c.writeI32(12);
-          const inner = value.inner;
-          FfiConverterTypeHerdrTabInfo.writeIntoCursor(inner.tab, c);
-          return;
-        }
-        case HerdrEvent_Tags.TabClosed: {
-          c.writeI32(13);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.tabId, c);
-          return;
-        }
-        case HerdrEvent_Tags.TabFocused: {
-          c.writeI32(14);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.tabId, c);
-          return;
-        }
-        case HerdrEvent_Tags.TabRenamed: {
-          c.writeI32(15);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.tabId, c);
-          FfiConverterString.writeIntoCursor(inner.label, c);
-          return;
-        }
-        case HerdrEvent_Tags.TabMoved: {
-          c.writeI32(16);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.tabId, c);
-          FfiConverterFloat64.writeIntoCursor(inner.insertIndex, c);
-          FfiConverterSequenceTypeHerdrTabInfo.writeIntoCursor(inner.tabs, c);
-          return;
-        }
-        case HerdrEvent_Tags.PaneCreated: {
-          c.writeI32(17);
-          const inner = value.inner;
-          FfiConverterTypeHerdrPaneInfo.writeIntoCursor(inner.pane, c);
-          return;
-        }
-        case HerdrEvent_Tags.PaneUpdated: {
-          c.writeI32(18);
-          const inner = value.inner;
-          FfiConverterTypeHerdrPaneInfo.writeIntoCursor(inner.pane, c);
-          return;
-        }
-        case HerdrEvent_Tags.PaneClosed: {
-          c.writeI32(19);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.paneId, c);
-          return;
-        }
-        case HerdrEvent_Tags.PaneFocused: {
-          c.writeI32(20);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.paneId, c);
-          return;
-        }
-        case HerdrEvent_Tags.PaneExited: {
-          c.writeI32(21);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.paneId, c);
-          return;
-        }
-        case HerdrEvent_Tags.PaneMoved: {
-          c.writeI32(22);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.previousPaneId, c);
-          FfiConverterString.writeIntoCursor(inner.previousWorkspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.previousTabId, c);
-          FfiConverterTypeHerdrPaneInfo.writeIntoCursor(inner.pane, c);
-          FfiConverterOptionalTypeHerdrWorkspaceInfo.writeIntoCursor(
-            inner.createdWorkspace,
-            c,
-          );
-          FfiConverterOptionalTypeHerdrTabInfo.writeIntoCursor(
-            inner.createdTab,
-            c,
-          );
-          FfiConverterOptionalString.writeIntoCursor(
-            inner.closedWorkspaceId,
-            c,
-          );
-          FfiConverterOptionalString.writeIntoCursor(inner.closedTabId, c);
-          return;
-        }
-        case HerdrEvent_Tags.PaneOutputChanged: {
-          c.writeI32(23);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.paneId, c);
-          FfiConverterFloat64.writeIntoCursor(inner.revision, c);
-          return;
-        }
-        case HerdrEvent_Tags.PaneScrollChanged: {
-          c.writeI32(24);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.paneId, c);
-          FfiConverterTypeHerdrPaneScrollInfo.writeIntoCursor(inner.scroll, c);
-          return;
-        }
-        case HerdrEvent_Tags.PaneAgentDetected: {
-          c.writeI32(25);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.paneId, c);
-          FfiConverterOptionalString.writeIntoCursor(inner.agent, c);
-          FfiConverterBool.writeIntoCursor(inner.released, c);
-          FfiConverterOptionalTypeHerdrAgentStatus.writeIntoCursor(
-            inner.finalStatus,
-            c,
-          );
-          return;
-        }
-        case HerdrEvent_Tags.PaneAgentStatusChanged: {
-          c.writeI32(26);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.workspaceId, c);
-          FfiConverterString.writeIntoCursor(inner.paneId, c);
-          FfiConverterTypeHerdrAgentStatus.writeIntoCursor(
-            inner.agentStatus,
-            c,
-          );
-          FfiConverterOptionalString.writeIntoCursor(inner.agent, c);
-          FfiConverterOptionalString.writeIntoCursor(inner.title, c);
-          FfiConverterOptionalString.writeIntoCursor(inner.displayAgent, c);
-          FfiConverterOptionalMapStringString.writeIntoCursor(
-            inner.stateLabels,
-            c,
-          );
-          return;
-        }
-        case HerdrEvent_Tags.LayoutUpdated: {
-          c.writeI32(27);
-          const inner = value.inner;
-          FfiConverterTypeHerdrPaneLayoutSnapshot.writeIntoCursor(
-            inner.layout,
-            c,
-          );
-          return;
-        }
-        case HerdrEvent_Tags.ProtocolUnknown: {
-          c.writeI32(28);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.rawEvent, c);
-          return;
-        }
-        case HerdrEvent_Tags.ProtocolInvalid: {
-          c.writeI32(29);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.rawEvent, c);
-          FfiConverterString.writeIntoCursor(inner.reason, c);
-          return;
-        }
-        default:
-          // Throwing from here means that HerdrEvent_Tags hasn't matched an ordinal.
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    allocationSize(value: TypeName): number {
-      switch (value.tag) {
-        case HerdrEvent_Tags.WorkspaceCreated: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrWorkspaceInfo.allocationSize(
-            inner.workspace,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.WorkspaceUpdated: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrWorkspaceInfo.allocationSize(
-            inner.workspace,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.WorkspaceMetadataUpdated: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrWorkspaceInfo.allocationSize(
-            inner.workspace,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.WorkspaceClosed: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterOptionalTypeHerdrWorkspaceInfo.allocationSize(
-            inner.workspace,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.WorkspaceRenamed: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.label);
-          return size;
-        }
-        case HerdrEvent_Tags.WorkspaceMoved: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterFloat64.allocationSize(inner.insertIndex);
-          size += FfiConverterSequenceTypeHerdrWorkspaceInfo.allocationSize(
-            inner.workspaces,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.WorkspaceReordered: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterSequenceString.allocationSize(inner.workspaceIds);
-          size += FfiConverterSequenceTypeHerdrWorkspaceInfo.allocationSize(
-            inner.workspaces,
-          );
-          size += FfiConverterOptionalString.allocationSize(
-            inner.beforeWorkspaceId,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.WorkspaceFocused: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          return size;
-        }
-        case HerdrEvent_Tags.WorktreeCreated: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrWorkspaceInfo.allocationSize(
-            inner.workspace,
-          );
-          size += FfiConverterTypeHerdrWorktreeInfo.allocationSize(
-            inner.worktree,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.WorktreeOpened: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrWorkspaceInfo.allocationSize(
-            inner.workspace,
-          );
-          size += FfiConverterTypeHerdrWorktreeInfo.allocationSize(
-            inner.worktree,
-          );
-          size += FfiConverterBool.allocationSize(inner.alreadyOpen);
-          return size;
-        }
-        case HerdrEvent_Tags.WorktreeRemoved: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterOptionalTypeHerdrWorkspaceInfo.allocationSize(
-            inner.workspace,
-          );
-          size += FfiConverterTypeHerdrWorktreeInfo.allocationSize(
-            inner.worktree,
-          );
-          size += FfiConverterBool.allocationSize(inner.forced);
-          return size;
-        }
-        case HerdrEvent_Tags.TabCreated: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrTabInfo.allocationSize(inner.tab);
-          return size;
-        }
-        case HerdrEvent_Tags.TabClosed: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.tabId);
-          return size;
-        }
-        case HerdrEvent_Tags.TabFocused: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.tabId);
-          return size;
-        }
-        case HerdrEvent_Tags.TabRenamed: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.tabId);
-          size += FfiConverterString.allocationSize(inner.label);
-          return size;
-        }
-        case HerdrEvent_Tags.TabMoved: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.tabId);
-          size += FfiConverterFloat64.allocationSize(inner.insertIndex);
-          size += FfiConverterSequenceTypeHerdrTabInfo.allocationSize(
-            inner.tabs,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.PaneCreated: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrPaneInfo.allocationSize(inner.pane);
-          return size;
-        }
-        case HerdrEvent_Tags.PaneUpdated: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrPaneInfo.allocationSize(inner.pane);
-          return size;
-        }
-        case HerdrEvent_Tags.PaneClosed: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.paneId);
-          return size;
-        }
-        case HerdrEvent_Tags.PaneFocused: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.paneId);
-          return size;
-        }
-        case HerdrEvent_Tags.PaneExited: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.paneId);
-          return size;
-        }
-        case HerdrEvent_Tags.PaneMoved: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.previousPaneId);
-          size += FfiConverterString.allocationSize(inner.previousWorkspaceId);
-          size += FfiConverterString.allocationSize(inner.previousTabId);
-          size += FfiConverterTypeHerdrPaneInfo.allocationSize(inner.pane);
-          size += FfiConverterOptionalTypeHerdrWorkspaceInfo.allocationSize(
-            inner.createdWorkspace,
-          );
-          size += FfiConverterOptionalTypeHerdrTabInfo.allocationSize(
-            inner.createdTab,
-          );
-          size += FfiConverterOptionalString.allocationSize(
-            inner.closedWorkspaceId,
-          );
-          size += FfiConverterOptionalString.allocationSize(inner.closedTabId);
-          return size;
-        }
-        case HerdrEvent_Tags.PaneOutputChanged: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.paneId);
-          size += FfiConverterFloat64.allocationSize(inner.revision);
-          return size;
-        }
-        case HerdrEvent_Tags.PaneScrollChanged: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.paneId);
-          size += FfiConverterTypeHerdrPaneScrollInfo.allocationSize(
-            inner.scroll,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.PaneAgentDetected: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.paneId);
-          size += FfiConverterOptionalString.allocationSize(inner.agent);
-          size += FfiConverterBool.allocationSize(inner.released);
-          size += FfiConverterOptionalTypeHerdrAgentStatus.allocationSize(
-            inner.finalStatus,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.PaneAgentStatusChanged: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.workspaceId);
-          size += FfiConverterString.allocationSize(inner.paneId);
-          size += FfiConverterTypeHerdrAgentStatus.allocationSize(
-            inner.agentStatus,
-          );
-          size += FfiConverterOptionalString.allocationSize(inner.agent);
-          size += FfiConverterOptionalString.allocationSize(inner.title);
-          size += FfiConverterOptionalString.allocationSize(inner.displayAgent);
-          size += FfiConverterOptionalMapStringString.allocationSize(
-            inner.stateLabels,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.LayoutUpdated: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrPaneLayoutSnapshot.allocationSize(
-            inner.layout,
-          );
-          return size;
-        }
-        case HerdrEvent_Tags.ProtocolUnknown: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.rawEvent);
-          return size;
-        }
-        case HerdrEvent_Tags.ProtocolInvalid: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.rawEvent);
-          size += FfiConverterString.allocationSize(inner.reason);
-          return size;
-        }
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-  }
-  return new FFIConverter();
-})();
-
-// Error type: HerdrEventError
-export enum HerdrEventError_Tags {
-  UnsupportedProtocol = 'UnsupportedProtocol',
-  TransportDisconnected = 'TransportDisconnected',
-  SubscriptionUnavailable = 'SubscriptionUnavailable',
-}
-export const HerdrEventError = (() => {
-  type UnsupportedProtocol__interface = {
-    tag: HerdrEventError_Tags.UnsupportedProtocol;
-    inner: Readonly<[string]>;
-  };
-  class UnsupportedProtocol_
-    extends UniffiError
-    implements UnsupportedProtocol__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEventError';
-    readonly tag = HerdrEventError_Tags.UnsupportedProtocol;
-    readonly inner: Readonly<[string]>;
-    constructor(v0: string) {
-      super('HerdrEventError', 'UnsupportedProtocol');
-
-      this.inner = Object.freeze([v0]);
-    }
-    static new(v0: string): UnsupportedProtocol_ {
-      return new UnsupportedProtocol_(v0);
-    }
-
-    static instanceOf(obj: any): obj is UnsupportedProtocol_ {
-      return obj.tag === HerdrEventError_Tags.UnsupportedProtocol;
-    }
-    static hasInner(obj: any): obj is UnsupportedProtocol_ {
-      return UnsupportedProtocol_.instanceOf(obj);
-    }
-
-    static getInner(obj: UnsupportedProtocol_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
-  type TransportDisconnected__interface = {
-    tag: HerdrEventError_Tags.TransportDisconnected;
-    inner: Readonly<[string]>;
-  };
-  class TransportDisconnected_
-    extends UniffiError
-    implements TransportDisconnected__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEventError';
-    readonly tag = HerdrEventError_Tags.TransportDisconnected;
-    readonly inner: Readonly<[string]>;
-    constructor(v0: string) {
-      super('HerdrEventError', 'TransportDisconnected');
-
-      this.inner = Object.freeze([v0]);
-    }
-    static new(v0: string): TransportDisconnected_ {
-      return new TransportDisconnected_(v0);
-    }
-
-    static instanceOf(obj: any): obj is TransportDisconnected_ {
-      return obj.tag === HerdrEventError_Tags.TransportDisconnected;
-    }
-    static hasInner(obj: any): obj is TransportDisconnected_ {
-      return TransportDisconnected_.instanceOf(obj);
-    }
-
-    static getInner(obj: TransportDisconnected_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
-  type SubscriptionUnavailable__interface = {
-    tag: HerdrEventError_Tags.SubscriptionUnavailable;
-    inner: Readonly<[string]>;
-  };
-  class SubscriptionUnavailable_
-    extends UniffiError
-    implements SubscriptionUnavailable__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrEventError';
-    readonly tag = HerdrEventError_Tags.SubscriptionUnavailable;
-    readonly inner: Readonly<[string]>;
-    constructor(v0: string) {
-      super('HerdrEventError', 'SubscriptionUnavailable');
-
-      this.inner = Object.freeze([v0]);
-    }
-    static new(v0: string): SubscriptionUnavailable_ {
-      return new SubscriptionUnavailable_(v0);
-    }
-
-    static instanceOf(obj: any): obj is SubscriptionUnavailable_ {
-      return obj.tag === HerdrEventError_Tags.SubscriptionUnavailable;
-    }
-    static hasInner(obj: any): obj is SubscriptionUnavailable_ {
-      return SubscriptionUnavailable_.instanceOf(obj);
-    }
-
-    static getInner(obj: SubscriptionUnavailable_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
-  function instanceOf(obj: any): obj is HerdrEventError {
-    return obj[uniffiTypeNameSymbol] === 'HerdrEventError';
-  }
-
-  return Object.freeze({
-    instanceOf,
-    UnsupportedProtocol: UnsupportedProtocol_,
-    TransportDisconnected: TransportDisconnected_,
-    SubscriptionUnavailable: SubscriptionUnavailable_,
-  });
-})();
-export type HerdrEventError = InstanceType<
-  (typeof HerdrEventError)[
-    'UnsupportedProtocol' | 'TransportDisconnected' | 'SubscriptionUnavailable']
->;
-
-// FfiConverter for enum HerdrEventError
-const FfiConverterTypeHerdrEventError = (() => {
-  type TypeName = HerdrEventError;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      switch (c.readI32()) {
-        case 1:
-          return new HerdrEventError.UnsupportedProtocol(
-            FfiConverterString.readFromCursor(c),
-          );
-        case 2:
-          return new HerdrEventError.TransportDisconnected(
-            FfiConverterString.readFromCursor(c),
-          );
-        case 3:
-          return new HerdrEventError.SubscriptionUnavailable(
-            FfiConverterString.readFromCursor(c),
-          );
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      switch (value.tag) {
-        case HerdrEventError_Tags.UnsupportedProtocol: {
-          c.writeI32(1);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner[0], c);
-          return;
-        }
-        case HerdrEventError_Tags.TransportDisconnected: {
-          c.writeI32(2);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner[0], c);
-          return;
-        }
-        case HerdrEventError_Tags.SubscriptionUnavailable: {
-          c.writeI32(3);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner[0], c);
-          return;
-        }
-        default:
-          // Throwing from here means that HerdrEventError_Tags hasn't matched an ordinal.
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    allocationSize(value: TypeName): number {
-      switch (value.tag) {
-        case HerdrEventError_Tags.UnsupportedProtocol: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner[0]);
-          return size;
-        }
-        case HerdrEventError_Tags.TransportDisconnected: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner[0]);
-          return size;
-        }
-        case HerdrEventError_Tags.SubscriptionUnavailable: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner[0]);
-          return size;
         }
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -27339,92 +24222,9 @@ const FfiConverterTypeHerdrTabLaunchResult = (() => {
   return new FFIConverter();
 })();
 
-/**
- * Protocol 20 moved terminal attach from discriminant 1 to 2.
- */
-export enum HerdrTerminalAttachLaunchMode {
-  LegacyTerminalAttach,
-  TerminalAttach,
-}
-
-const FfiConverterTypeHerdrTerminalAttachLaunchMode = (() => {
-  type TypeName = HerdrTerminalAttachLaunchMode;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      switch (c.readI32()) {
-        case 1:
-          return HerdrTerminalAttachLaunchMode.LegacyTerminalAttach;
-        case 2:
-          return HerdrTerminalAttachLaunchMode.TerminalAttach;
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      switch (value) {
-        case HerdrTerminalAttachLaunchMode.LegacyTerminalAttach:
-          return c.writeI32(1);
-        case HerdrTerminalAttachLaunchMode.TerminalAttach:
-          return c.writeI32(2);
-      }
-    }
-    allocationSize(value: TypeName): number {
-      return 4;
-    }
-  }
-  return new FFIConverter();
-})();
-
-export enum HerdrTerminalNotificationKind {
-  Sound,
-  Toast,
-  SystemToast,
-}
-
-const FfiConverterTypeHerdrTerminalNotificationKind = (() => {
-  type TypeName = HerdrTerminalNotificationKind;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      switch (c.readI32()) {
-        case 1:
-          return HerdrTerminalNotificationKind.Sound;
-        case 2:
-          return HerdrTerminalNotificationKind.Toast;
-        case 3:
-          return HerdrTerminalNotificationKind.SystemToast;
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      switch (value) {
-        case HerdrTerminalNotificationKind.Sound:
-          return c.writeI32(1);
-        case HerdrTerminalNotificationKind.Toast:
-          return c.writeI32(2);
-        case HerdrTerminalNotificationKind.SystemToast:
-          return c.writeI32(3);
-      }
-    }
-    allocationSize(value: TypeName): number {
-      return 4;
-    }
-  }
-  return new FFIConverter();
-})();
-
 // Enum: HerdrTerminalControlEvent
 export enum HerdrTerminalControlEvent_Tags {
   Closed = 'Closed',
-  Notify = 'Notify',
-  Clipboard = 'Clipboard',
-  Title = 'Title',
-  ReloadSoundConfig = 'ReloadSoundConfig',
-  MouseCapture = 'MouseCapture',
-  KittyKeyboardReportAll = 'KittyKeyboardReportAll',
-  PrefixInputSource = 'PrefixInputSource',
-  TerminalBell = 'TerminalBell',
-  Ignored = 'Ignored',
 }
 export const HerdrTerminalControlEvent = (() => {
   type Closed__interface = {
@@ -27453,259 +24253,6 @@ export const HerdrTerminalControlEvent = (() => {
     }
   }
 
-  type Notify__interface = {
-    tag: HerdrTerminalControlEvent_Tags.Notify;
-    inner: Readonly<{
-      kind: HerdrTerminalNotificationKind;
-      text: string;
-      body?: string;
-    }>;
-  };
-  class Notify_ extends UniffiEnum implements Notify__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrTerminalControlEvent';
-    readonly tag = HerdrTerminalControlEvent_Tags.Notify;
-    readonly inner: Readonly<{
-      kind: HerdrTerminalNotificationKind;
-      text: string;
-      body?: string;
-    }>;
-    constructor(inner: {
-      kind: HerdrTerminalNotificationKind;
-      text: string;
-      body?: string;
-    }) {
-      super('HerdrTerminalControlEvent', 'Notify');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      kind: HerdrTerminalNotificationKind;
-      text: string;
-      body?: string;
-    }): Notify_ {
-      return new Notify_(inner);
-    }
-
-    static instanceOf(obj: any): obj is Notify_ {
-      return obj.tag === HerdrTerminalControlEvent_Tags.Notify;
-    }
-  }
-
-  type Clipboard__interface = {
-    tag: HerdrTerminalControlEvent_Tags.Clipboard;
-    inner: Readonly<{ text: string }>;
-  };
-  class Clipboard_ extends UniffiEnum implements Clipboard__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrTerminalControlEvent';
-    readonly tag = HerdrTerminalControlEvent_Tags.Clipboard;
-    readonly inner: Readonly<{ text: string }>;
-    constructor(inner: { text: string }) {
-      super('HerdrTerminalControlEvent', 'Clipboard');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { text: string }): Clipboard_ {
-      return new Clipboard_(inner);
-    }
-
-    static instanceOf(obj: any): obj is Clipboard_ {
-      return obj.tag === HerdrTerminalControlEvent_Tags.Clipboard;
-    }
-  }
-
-  type Title__interface = {
-    tag: HerdrTerminalControlEvent_Tags.Title;
-    inner: Readonly<{ title?: string }>;
-  };
-  class Title_ extends UniffiEnum implements Title__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrTerminalControlEvent';
-    readonly tag = HerdrTerminalControlEvent_Tags.Title;
-    readonly inner: Readonly<{ title?: string }>;
-    constructor(inner: { title?: string }) {
-      super('HerdrTerminalControlEvent', 'Title');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { title?: string }): Title_ {
-      return new Title_(inner);
-    }
-
-    static instanceOf(obj: any): obj is Title_ {
-      return obj.tag === HerdrTerminalControlEvent_Tags.Title;
-    }
-  }
-
-  type ReloadSoundConfig__interface = {
-    tag: HerdrTerminalControlEvent_Tags.ReloadSoundConfig;
-  };
-  class ReloadSoundConfig_
-    extends UniffiEnum
-    implements ReloadSoundConfig__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrTerminalControlEvent';
-    readonly tag = HerdrTerminalControlEvent_Tags.ReloadSoundConfig;
-    constructor() {
-      super('HerdrTerminalControlEvent', 'ReloadSoundConfig');
-    }
-
-    static new(): ReloadSoundConfig_ {
-      return new ReloadSoundConfig_();
-    }
-
-    static instanceOf(obj: any): obj is ReloadSoundConfig_ {
-      return obj.tag === HerdrTerminalControlEvent_Tags.ReloadSoundConfig;
-    }
-  }
-
-  type MouseCapture__interface = {
-    tag: HerdrTerminalControlEvent_Tags.MouseCapture;
-    inner: Readonly<{ enabled: boolean }>;
-  };
-  class MouseCapture_ extends UniffiEnum implements MouseCapture__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrTerminalControlEvent';
-    readonly tag = HerdrTerminalControlEvent_Tags.MouseCapture;
-    readonly inner: Readonly<{ enabled: boolean }>;
-    constructor(inner: { enabled: boolean }) {
-      super('HerdrTerminalControlEvent', 'MouseCapture');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { enabled: boolean }): MouseCapture_ {
-      return new MouseCapture_(inner);
-    }
-
-    static instanceOf(obj: any): obj is MouseCapture_ {
-      return obj.tag === HerdrTerminalControlEvent_Tags.MouseCapture;
-    }
-  }
-
-  type KittyKeyboardReportAll__interface = {
-    tag: HerdrTerminalControlEvent_Tags.KittyKeyboardReportAll;
-    inner: Readonly<{ enabled: boolean }>;
-  };
-  class KittyKeyboardReportAll_
-    extends UniffiEnum
-    implements KittyKeyboardReportAll__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrTerminalControlEvent';
-    readonly tag = HerdrTerminalControlEvent_Tags.KittyKeyboardReportAll;
-    readonly inner: Readonly<{ enabled: boolean }>;
-    constructor(inner: { enabled: boolean }) {
-      super('HerdrTerminalControlEvent', 'KittyKeyboardReportAll');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { enabled: boolean }): KittyKeyboardReportAll_ {
-      return new KittyKeyboardReportAll_(inner);
-    }
-
-    static instanceOf(obj: any): obj is KittyKeyboardReportAll_ {
-      return obj.tag === HerdrTerminalControlEvent_Tags.KittyKeyboardReportAll;
-    }
-  }
-
-  type PrefixInputSource__interface = {
-    tag: HerdrTerminalControlEvent_Tags.PrefixInputSource;
-    inner: Readonly<{ enabled: boolean }>;
-  };
-  class PrefixInputSource_
-    extends UniffiEnum
-    implements PrefixInputSource__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrTerminalControlEvent';
-    readonly tag = HerdrTerminalControlEvent_Tags.PrefixInputSource;
-    readonly inner: Readonly<{ enabled: boolean }>;
-    constructor(inner: { enabled: boolean }) {
-      super('HerdrTerminalControlEvent', 'PrefixInputSource');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { enabled: boolean }): PrefixInputSource_ {
-      return new PrefixInputSource_(inner);
-    }
-
-    static instanceOf(obj: any): obj is PrefixInputSource_ {
-      return obj.tag === HerdrTerminalControlEvent_Tags.PrefixInputSource;
-    }
-  }
-
-  type TerminalBell__interface = {
-    tag: HerdrTerminalControlEvent_Tags.TerminalBell;
-    inner: Readonly<{ count: number }>;
-  };
-  class TerminalBell_ extends UniffiEnum implements TerminalBell__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrTerminalControlEvent';
-    readonly tag = HerdrTerminalControlEvent_Tags.TerminalBell;
-    readonly inner: Readonly<{ count: number }>;
-    constructor(inner: { count: number }) {
-      super('HerdrTerminalControlEvent', 'TerminalBell');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: { count: number }): TerminalBell_ {
-      return new TerminalBell_(inner);
-    }
-
-    static instanceOf(obj: any): obj is TerminalBell_ {
-      return obj.tag === HerdrTerminalControlEvent_Tags.TerminalBell;
-    }
-  }
-
-  type Ignored__interface = {
-    tag: HerdrTerminalControlEvent_Tags.Ignored;
-  };
-  class Ignored_ extends UniffiEnum implements Ignored__interface {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HerdrTerminalControlEvent';
-    readonly tag = HerdrTerminalControlEvent_Tags.Ignored;
-    constructor() {
-      super('HerdrTerminalControlEvent', 'Ignored');
-    }
-
-    static new(): Ignored_ {
-      return new Ignored_();
-    }
-
-    static instanceOf(obj: any): obj is Ignored_ {
-      return obj.tag === HerdrTerminalControlEvent_Tags.Ignored;
-    }
-  }
-
   function instanceOf(obj: any): obj is HerdrTerminalControlEvent {
     return obj[uniffiTypeNameSymbol] === 'HerdrTerminalControlEvent';
   }
@@ -27713,29 +24260,10 @@ export const HerdrTerminalControlEvent = (() => {
   return Object.freeze({
     instanceOf,
     Closed: Closed_,
-    Notify: Notify_,
-    Clipboard: Clipboard_,
-    Title: Title_,
-    ReloadSoundConfig: ReloadSoundConfig_,
-    MouseCapture: MouseCapture_,
-    KittyKeyboardReportAll: KittyKeyboardReportAll_,
-    PrefixInputSource: PrefixInputSource_,
-    TerminalBell: TerminalBell_,
-    Ignored: Ignored_,
   });
 })();
 export type HerdrTerminalControlEvent = InstanceType<
-  (typeof HerdrTerminalControlEvent)[
-    | 'Closed'
-    | 'Notify'
-    | 'Clipboard'
-    | 'Title'
-    | 'ReloadSoundConfig'
-    | 'MouseCapture'
-    | 'KittyKeyboardReportAll'
-    | 'PrefixInputSource'
-    | 'TerminalBell'
-    | 'Ignored']
+  (typeof HerdrTerminalControlEvent)['Closed']
 >;
 
 // FfiConverter for enum HerdrTerminalControlEvent
@@ -27748,42 +24276,6 @@ const FfiConverterTypeHerdrTerminalControlEvent = (() => {
           return new HerdrTerminalControlEvent.Closed({
             reason: FfiConverterOptionalString.readFromCursor(c),
           });
-        case 2:
-          return new HerdrTerminalControlEvent.Notify({
-            kind: FfiConverterTypeHerdrTerminalNotificationKind.readFromCursor(
-              c,
-            ),
-            text: FfiConverterString.readFromCursor(c),
-            body: FfiConverterOptionalString.readFromCursor(c),
-          });
-        case 3:
-          return new HerdrTerminalControlEvent.Clipboard({
-            text: FfiConverterString.readFromCursor(c),
-          });
-        case 4:
-          return new HerdrTerminalControlEvent.Title({
-            title: FfiConverterOptionalString.readFromCursor(c),
-          });
-        case 5:
-          return new HerdrTerminalControlEvent.ReloadSoundConfig();
-        case 6:
-          return new HerdrTerminalControlEvent.MouseCapture({
-            enabled: FfiConverterBool.readFromCursor(c),
-          });
-        case 7:
-          return new HerdrTerminalControlEvent.KittyKeyboardReportAll({
-            enabled: FfiConverterBool.readFromCursor(c),
-          });
-        case 8:
-          return new HerdrTerminalControlEvent.PrefixInputSource({
-            enabled: FfiConverterBool.readFromCursor(c),
-          });
-        case 9:
-          return new HerdrTerminalControlEvent.TerminalBell({
-            count: FfiConverterUInt16.readFromCursor(c),
-          });
-        case 10:
-          return new HerdrTerminalControlEvent.Ignored();
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
       }
@@ -27794,61 +24286,6 @@ const FfiConverterTypeHerdrTerminalControlEvent = (() => {
           c.writeI32(1);
           const inner = value.inner;
           FfiConverterOptionalString.writeIntoCursor(inner.reason, c);
-          return;
-        }
-        case HerdrTerminalControlEvent_Tags.Notify: {
-          c.writeI32(2);
-          const inner = value.inner;
-          FfiConverterTypeHerdrTerminalNotificationKind.writeIntoCursor(
-            inner.kind,
-            c,
-          );
-          FfiConverterString.writeIntoCursor(inner.text, c);
-          FfiConverterOptionalString.writeIntoCursor(inner.body, c);
-          return;
-        }
-        case HerdrTerminalControlEvent_Tags.Clipboard: {
-          c.writeI32(3);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.text, c);
-          return;
-        }
-        case HerdrTerminalControlEvent_Tags.Title: {
-          c.writeI32(4);
-          const inner = value.inner;
-          FfiConverterOptionalString.writeIntoCursor(inner.title, c);
-          return;
-        }
-        case HerdrTerminalControlEvent_Tags.ReloadSoundConfig: {
-          c.writeI32(5);
-          return;
-        }
-        case HerdrTerminalControlEvent_Tags.MouseCapture: {
-          c.writeI32(6);
-          const inner = value.inner;
-          FfiConverterBool.writeIntoCursor(inner.enabled, c);
-          return;
-        }
-        case HerdrTerminalControlEvent_Tags.KittyKeyboardReportAll: {
-          c.writeI32(7);
-          const inner = value.inner;
-          FfiConverterBool.writeIntoCursor(inner.enabled, c);
-          return;
-        }
-        case HerdrTerminalControlEvent_Tags.PrefixInputSource: {
-          c.writeI32(8);
-          const inner = value.inner;
-          FfiConverterBool.writeIntoCursor(inner.enabled, c);
-          return;
-        }
-        case HerdrTerminalControlEvent_Tags.TerminalBell: {
-          c.writeI32(9);
-          const inner = value.inner;
-          FfiConverterUInt16.writeIntoCursor(inner.count, c);
-          return;
-        }
-        case HerdrTerminalControlEvent_Tags.Ignored: {
-          c.writeI32(10);
           return;
         }
         default:
@@ -27863,58 +24300,6 @@ const FfiConverterTypeHerdrTerminalControlEvent = (() => {
           let size = 4;
           size += FfiConverterOptionalString.allocationSize(inner.reason);
           return size;
-        }
-        case HerdrTerminalControlEvent_Tags.Notify: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterTypeHerdrTerminalNotificationKind.allocationSize(
-            inner.kind,
-          );
-          size += FfiConverterString.allocationSize(inner.text);
-          size += FfiConverterOptionalString.allocationSize(inner.body);
-          return size;
-        }
-        case HerdrTerminalControlEvent_Tags.Clipboard: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.text);
-          return size;
-        }
-        case HerdrTerminalControlEvent_Tags.Title: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterOptionalString.allocationSize(inner.title);
-          return size;
-        }
-        case HerdrTerminalControlEvent_Tags.ReloadSoundConfig: {
-          return 4;
-        }
-        case HerdrTerminalControlEvent_Tags.MouseCapture: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterBool.allocationSize(inner.enabled);
-          return size;
-        }
-        case HerdrTerminalControlEvent_Tags.KittyKeyboardReportAll: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterBool.allocationSize(inner.enabled);
-          return size;
-        }
-        case HerdrTerminalControlEvent_Tags.PrefixInputSource: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterBool.allocationSize(inner.enabled);
-          return size;
-        }
-        case HerdrTerminalControlEvent_Tags.TerminalBell: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterUInt16.allocationSize(inner.count);
-          return size;
-        }
-        case HerdrTerminalControlEvent_Tags.Ignored: {
-          return 4;
         }
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -36652,10 +33037,6 @@ export interface HostRuntimeLike {
   ): boolean;
   agentChatRows(key: string): AgentChatRowsLike;
   agentControlViews(): Array<AgentControlView>;
-  agentIntegrationStatus(
-    kind: HerdrAgentKind,
-    asyncOpts_?: { signal: AbortSignal },
-  ) /*throws*/ : Promise<AgentIntegrationStatus>;
   agentInteractionPrompt(
     terminalId: string,
     bindingToken: string,
@@ -36829,16 +33210,11 @@ export interface HostRuntimeLike {
   ) /*throws*/ : Promise<GithubPage>;
   hasSshShell(terminalId: string): boolean;
   hasTerminal(terminalId: string): boolean;
-  herdrBackend(): HostHerdrBackend;
   herdrEnabled(): boolean;
   herdrSetup(asyncOpts_?: {
     signal: AbortSignal;
   }) /*throws*/ : Promise<HerdrSetup>;
   hostState(): HostStateSnapshot;
-  installAgentIntegration(
-    kind: HerdrAgentKind,
-    asyncOpts_?: { signal: AbortSignal },
-  ) /*throws*/ : Promise<HerdrIntegrationInstallResult>;
   installHerdr(
     terminalId: string,
     asyncOpts_?: { signal: AbortSignal },
@@ -36953,9 +33329,6 @@ export interface HostRuntimeLike {
     cellHeightPx: number,
     forceDispatch: boolean,
   ) /*throws*/ : HostTerminalResizeOutcome;
-  resolveControlSocket(asyncOpts_?: {
-    signal: AbortSignal;
-  }) /*throws*/ : Promise<string>;
   resolvedSocketPath(): string | undefined;
   respondAgentInteraction(
     terminalId: string,
@@ -37042,10 +33415,6 @@ export interface HostRuntimeLike {
     parts: Array<string>,
     asyncOpts_?: { signal: AbortSignal },
   ) /*throws*/ : Promise<void>;
-  subscribeEvents(
-    paneIds: Array<string>,
-    asyncOpts_?: { signal: AbortSignal },
-  ) /*throws*/ : Promise<void>;
   /**
    * Release transport ownership in the background without forgetting local
    * displacement churn. Explicit logical close uses close_terminal instead.
@@ -37056,7 +33425,6 @@ export interface HostRuntimeLike {
   terminalInput(terminalId: string, text: string) /*throws*/ : void;
   terminalKittyKeyboardReportAll(terminalId: string): boolean;
   transferProgress(transferId: string): TransferProgress | undefined;
-  unsubscribeEvents(): void;
   updateTerminalRenderer(
     terminalId: string,
     renderer: string,
@@ -37164,58 +33532,6 @@ export class HostRuntime
       return FfiConverterSequenceTypeAgentControlView.lift(__rb);
     } finally {
       nativeModule().rustbuffer_free(__rb);
-    }
-  }
-
-  async agentIntegrationStatus(
-    kind: HerdrAgentKind,
-    asyncOpts_?: { signal: AbortSignal },
-  ): Promise<AgentIntegrationStatus> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-      return await uniffiRustCallAsync(
-        /*rustCaller:*/ uniffiCaller,
-        /*rustFutureFunc:*/ () => {
-          return nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_integration_status(
-            uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-            FfiConverterTypeHerdrAgentKind.lower(
-              kind,
-              nativeModule().rustbuffer_alloc,
-            ),
-          );
-        },
-        /*pollFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_poll_rust_buffer,
-        /*cancelFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_cancel_rust_buffer,
-        /*completeFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_complete_rust_buffer,
-        /*freeFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_free_rust_buffer,
-        // Async returns always go through the JS-side converter: the
-        // completed future's value is deserialized here by the
-        // per-callable return-type converter.
-        // Borrowed view over foreign memory: the call site owns the free,
-        // as on the sync paths. Unconditional — a no-op where buffers are
-        // already JS-owned.
-        /*liftFunc:*/ __rb => {
-          try {
-            return FfiConverterTypeAgentIntegrationStatus.lift(__rb);
-          } finally {
-            nativeModule().rustbuffer_free(__rb);
-          }
-        },
-        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-        /*asyncOpts:*/ asyncOpts_,
-        /*errorHandler:*/ FfiConverterTypeHerdrControlError.lift.bind(
-          FfiConverterTypeHerdrControlError,
-        ),
-      );
-    } catch (__error: any) {
-      if (uniffiIsDebug && __error instanceof Error) {
-        __error.stack = __stack;
-      }
-      throw __error;
     }
   }
 
@@ -38998,23 +35314,6 @@ export class HostRuntime
     );
   }
 
-  herdrBackend(): HostHerdrBackend {
-    const __rb: Uint8Array = uniffiCaller.rustCall(
-      /*caller:*/ callStatus => {
-        return nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_herdr_backend(
-          uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    );
-    try {
-      return FfiConverterTypeHostHerdrBackend.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
-  }
-
   herdrEnabled(): boolean {
     return FfiConverterBool.lift(
       uniffiCaller.rustCall(
@@ -39090,58 +35389,6 @@ export class HostRuntime
       return FfiConverterTypeHostStateSnapshot.lift(__rb);
     } finally {
       nativeModule().rustbuffer_free(__rb);
-    }
-  }
-
-  async installAgentIntegration(
-    kind: HerdrAgentKind,
-    asyncOpts_?: { signal: AbortSignal },
-  ): Promise<HerdrIntegrationInstallResult> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-      return await uniffiRustCallAsync(
-        /*rustCaller:*/ uniffiCaller,
-        /*rustFutureFunc:*/ () => {
-          return nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_install_agent_integration(
-            uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-            FfiConverterTypeHerdrAgentKind.lower(
-              kind,
-              nativeModule().rustbuffer_alloc,
-            ),
-          );
-        },
-        /*pollFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_poll_rust_buffer,
-        /*cancelFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_cancel_rust_buffer,
-        /*completeFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_complete_rust_buffer,
-        /*freeFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_free_rust_buffer,
-        // Async returns always go through the JS-side converter: the
-        // completed future's value is deserialized here by the
-        // per-callable return-type converter.
-        // Borrowed view over foreign memory: the call site owns the free,
-        // as on the sync paths. Unconditional — a no-op where buffers are
-        // already JS-owned.
-        /*liftFunc:*/ __rb => {
-          try {
-            return FfiConverterTypeHerdrIntegrationInstallResult.lift(__rb);
-          } finally {
-            nativeModule().rustbuffer_free(__rb);
-          }
-        },
-        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-        /*asyncOpts:*/ asyncOpts_,
-        /*errorHandler:*/ FfiConverterTypeHerdrControlError.lift.bind(
-          FfiConverterTypeHerdrControlError,
-        ),
-      );
-    } catch (__error: any) {
-      if (uniffiIsDebug && __error instanceof Error) {
-        __error.stack = __stack;
-      }
-      throw __error;
     }
   }
 
@@ -40132,53 +36379,6 @@ export class HostRuntime
     }
   }
 
-  async resolveControlSocket(asyncOpts_?: {
-    signal: AbortSignal;
-  }): Promise<string> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-      return await uniffiRustCallAsync(
-        /*rustCaller:*/ uniffiCaller,
-        /*rustFutureFunc:*/ () => {
-          return nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_resolve_control_socket(
-            uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-          );
-        },
-        /*pollFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_poll_rust_buffer,
-        /*cancelFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_cancel_rust_buffer,
-        /*completeFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_complete_rust_buffer,
-        /*freeFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_free_rust_buffer,
-        // Async returns always go through the JS-side converter: the
-        // completed future's value is deserialized here by the
-        // per-callable return-type converter.
-        // Borrowed view over foreign memory: the call site owns the free,
-        // as on the sync paths. Unconditional — a no-op where buffers are
-        // already JS-owned.
-        /*liftFunc:*/ __rb => {
-          try {
-            return FfiConverterString.lift(__rb);
-          } finally {
-            nativeModule().rustbuffer_free(__rb);
-          }
-        },
-        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-        /*asyncOpts:*/ asyncOpts_,
-        /*errorHandler:*/ FfiConverterTypeHostRuntimeError.lift.bind(
-          FfiConverterTypeHostRuntimeError,
-        ),
-      );
-    } catch (__error: any) {
-      if (uniffiIsDebug && __error instanceof Error) {
-        __error.stack = __stack;
-      }
-      throw __error;
-    }
-  }
-
   resolvedSocketPath(): string | undefined {
     const __rb: Uint8Array = uniffiCaller.rustCall(
       /*caller:*/ callStatus => {
@@ -41026,44 +37226,6 @@ export class HostRuntime
     }
   }
 
-  async subscribeEvents(
-    paneIds: Array<string>,
-    asyncOpts_?: { signal: AbortSignal },
-  ): Promise<void> /*throws*/ {
-    const __stack = uniffiIsDebug ? new Error().stack : undefined;
-    try {
-      return await uniffiRustCallAsync(
-        /*rustCaller:*/ uniffiCaller,
-        /*rustFutureFunc:*/ () => {
-          return nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_subscribe_events(
-            uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-            FfiConverterSequenceString.lower(
-              paneIds,
-              nativeModule().rustbuffer_alloc,
-            ),
-          );
-        },
-        /*pollFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_poll_void,
-        /*cancelFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_cancel_void,
-        /*completeFunc:*/ nativeModule()
-          .ubrn_ffi_whip_ssh_rust_future_complete_void,
-        /*freeFunc:*/ nativeModule().ubrn_ffi_whip_ssh_rust_future_free_void,
-        /*liftFunc:*/ _v => {},
-        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-        /*asyncOpts:*/ asyncOpts_,
-        /*errorHandler:*/ FfiConverterTypeHerdrEventError.lift.bind(
-          FfiConverterTypeHerdrEventError,
-        ),
-      );
-    } catch (__error: any) {
-      if (uniffiIsDebug && __error instanceof Error) {
-        __error.stack = __stack;
-      }
-      throw __error;
-    }
-  }
-
   /**
    * Release transport ownership in the background without forgetting local
    * displacement churn. Explicit logical close uses close_terminal instead.
@@ -41168,18 +37330,6 @@ export class HostRuntime
     } finally {
       nativeModule().rustbuffer_free(__rb);
     }
-  }
-
-  unsubscribeEvents(): void {
-    uniffiCaller.rustCall(
-      /*caller:*/ callStatus => {
-        nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_unsubscribe_events(
-          uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    );
   }
 
   updateTerminalRenderer(
@@ -46401,213 +42551,6 @@ const uniffiCallbackInterfaceCredentialPlatform: {
   register: () => {
     nativeModule().ubrn_uniffi_whip_ssh_fn_init_callback_vtable_credentialplatform(
       uniffiCallbackInterfaceCredentialPlatform.vtable,
-    );
-  },
-};
-
-export interface HerdrEventSink {
-  event(clientKey: string, event: HerdrEvent): void;
-  closed(clientKey: string, reason: string): void;
-}
-
-export class HerdrEventSinkImpl
-  extends UniffiAbstractObject
-  implements HerdrEventSink
-{
-  readonly [uniffiTypeNameSymbol] = 'HerdrEventSinkImpl';
-  readonly [destructorGuardSymbol]: UniffiGcObject;
-  readonly [pointerLiteralSymbol]: UniffiHandle;
-  // No primary constructor declared for this class.
-  private constructor(pointer: UniffiHandle) {
-    super();
-    this[pointerLiteralSymbol] = pointer;
-    this[destructorGuardSymbol] =
-      uniffiTypeHerdrEventSinkImplObjectFactory.bless(pointer);
-  }
-
-  event(clientKey: string, event: HerdrEvent): void {
-    uniffiCaller.rustCall(
-      /*caller:*/ callStatus => {
-        nativeModule().ubrn_uniffi_whip_ssh_fn_method_herdreventsink_event(
-          uniffiTypeHerdrEventSinkImplObjectFactory.clonePointer(this),
-          FfiConverterString.lower(clientKey, nativeModule().rustbuffer_alloc),
-          FfiConverterTypeHerdrEvent.lower(
-            event,
-            nativeModule().rustbuffer_alloc,
-          ),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    );
-  }
-
-  closed(clientKey: string, reason: string): void {
-    uniffiCaller.rustCall(
-      /*caller:*/ callStatus => {
-        nativeModule().ubrn_uniffi_whip_ssh_fn_method_herdreventsink_closed(
-          uniffiTypeHerdrEventSinkImplObjectFactory.clonePointer(this),
-          FfiConverterString.lower(clientKey, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(reason, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    );
-  }
-
-  uniffiDestroy(): void {
-    const ptr = (this as any)[destructorGuardSymbol];
-    if (ptr !== undefined) {
-      const pointer = uniffiTypeHerdrEventSinkImplObjectFactory.pointer(this);
-      uniffiTypeHerdrEventSinkImplObjectFactory.freePointer(pointer);
-      uniffiTypeHerdrEventSinkImplObjectFactory.unbless(ptr);
-      delete (this as any)[destructorGuardSymbol];
-    }
-  }
-
-  static instanceOf(obj_: any): obj_ is HerdrEventSinkImpl {
-    return uniffiTypeHerdrEventSinkImplObjectFactory.isConcreteType(obj_);
-  }
-}
-
-const uniffiTypeHerdrEventSinkImplObjectFactory: UniffiObjectFactory<HerdrEventSink> =
-  (() => {
-    return {
-      create(pointer: UniffiHandle): HerdrEventSink {
-        const instance = Object.create(HerdrEventSinkImpl.prototype);
-        instance[pointerLiteralSymbol] = pointer;
-        instance[destructorGuardSymbol] = this.bless(pointer);
-        instance[uniffiTypeNameSymbol] = 'HerdrEventSinkImpl';
-        return instance;
-      },
-
-      bless(p: UniffiHandle): UniffiGcObject {
-        return uniffiCaller.rustCall(
-          /*caller:*/ status =>
-            nativeModule().ubrn_uniffi_internal_fn_method_herdreventsink_ffi__bless_pointer(
-              p,
-              status,
-            ),
-          /*liftString:*/ FfiConverterString.lift,
-        );
-      },
-
-      unbless(ptr_: UniffiGcObject) {
-        ptr_.markDestroyed();
-      },
-
-      pointer(obj_: HerdrEventSink): UniffiHandle {
-        if ((obj_ as any)[destructorGuardSymbol] === undefined) {
-          throw new UniffiInternalError.UnexpectedNullPointer();
-        }
-        return (obj_ as any)[pointerLiteralSymbol];
-      },
-
-      clonePointer(obj_: HerdrEventSink): UniffiHandle {
-        const pointer = this.pointer(obj_);
-        return uniffiCaller.rustCall(
-          /*caller:*/ callStatus =>
-            nativeModule().ubrn_uniffi_whip_ssh_fn_clone_herdreventsink(
-              pointer,
-              callStatus,
-            ),
-          /*liftString:*/ FfiConverterString.lift,
-        );
-      },
-
-      freePointer(pointer: UniffiHandle): void {
-        uniffiCaller.rustCall(
-          /*caller:*/ callStatus =>
-            nativeModule().ubrn_uniffi_whip_ssh_fn_free_herdreventsink(
-              pointer,
-              callStatus,
-            ),
-          /*liftString:*/ FfiConverterString.lift,
-        );
-      },
-
-      isConcreteType(obj_: any): obj_ is HerdrEventSink {
-        return (
-          obj_[destructorGuardSymbol] &&
-          obj_[uniffiTypeNameSymbol] === 'HerdrEventSinkImpl'
-        );
-      },
-    };
-  })();
-const FfiConverterTypeHerdrEventSink = new FfiConverterObjectWithCallbacks(
-  uniffiTypeHerdrEventSinkImplObjectFactory,
-);
-
-// Add a vtable for the callbacks that go in HerdrEventSink.
-
-// Put the implementation in a struct so we don't pollute the top-level namespace
-const uniffiCallbackInterfaceHerdrEventSink: {
-  vtable: any;
-  register: () => void;
-} = {
-  // Create the VTable using a series of closures.
-  // ts automatically converts these into C callback functions.
-  vtable: {
-    event: (uniffiHandle: bigint, clientKey: Uint8Array, event: Uint8Array) => {
-      const uniffiMakeCall = (): void => {
-        const jsCallback = FfiConverterTypeHerdrEventSink.lift(uniffiHandle);
-        return jsCallback.event(
-          FfiConverterString.lift(clientKey),
-          FfiConverterTypeHerdrEvent.lift(event),
-        );
-      };
-      const uniffiResult = UniffiResult.ready<void>();
-      const uniffiHandleSuccess = (obj: any) => {};
-      const uniffiHandleError = (code: number, errBuf: UniffiByteArray) => {
-        UniffiResult.writeError(uniffiResult, code, errBuf);
-      };
-      uniffiTraitInterfaceCall(
-        /*makeCall:*/ uniffiMakeCall,
-        /*handleSuccess:*/ uniffiHandleSuccess,
-        /*handleError:*/ uniffiHandleError,
-        /*lowerString:*/ FfiConverterString.lower.bind(FfiConverterString),
-        /*alloc:*/ nativeModule().rustbuffer_alloc,
-      );
-      return uniffiResult;
-    },
-    closed: (
-      uniffiHandle: bigint,
-      clientKey: Uint8Array,
-      reason: Uint8Array,
-    ) => {
-      const uniffiMakeCall = (): void => {
-        const jsCallback = FfiConverterTypeHerdrEventSink.lift(uniffiHandle);
-        return jsCallback.closed(
-          FfiConverterString.lift(clientKey),
-          FfiConverterString.lift(reason),
-        );
-      };
-      const uniffiResult = UniffiResult.ready<void>();
-      const uniffiHandleSuccess = (obj: any) => {};
-      const uniffiHandleError = (code: number, errBuf: UniffiByteArray) => {
-        UniffiResult.writeError(uniffiResult, code, errBuf);
-      };
-      uniffiTraitInterfaceCall(
-        /*makeCall:*/ uniffiMakeCall,
-        /*handleSuccess:*/ uniffiHandleSuccess,
-        /*handleError:*/ uniffiHandleError,
-        /*lowerString:*/ FfiConverterString.lower.bind(FfiConverterString),
-        /*alloc:*/ nativeModule().rustbuffer_alloc,
-      );
-      return uniffiResult;
-    },
-    uniffi_free: (uniffiHandle: UniffiHandle): void => {
-      // this will throw a stale handle error if the handle isn't found.
-      FfiConverterTypeHerdrEventSink.drop(uniffiHandle);
-    },
-    uniffi_clone: (uniffiHandle: UniffiHandle): UniffiHandle => {
-      return FfiConverterTypeHerdrEventSink.clone(uniffiHandle);
-    },
-  },
-  register: () => {
-    nativeModule().ubrn_uniffi_whip_ssh_fn_init_callback_vtable_herdreventsink(
-      uniffiCallbackInterfaceHerdrEventSink.vtable,
     );
   },
 };
@@ -53053,21 +48996,6 @@ const FfiConverterSequenceTypeGlobalKeyMaterial = new FfiConverterArray(
   FfiConverterTypeGlobalKeyMaterial,
 );
 
-// FfiConverter for Array<HerdrIntegrationInfo>
-const FfiConverterSequenceTypeHerdrIntegrationInfo = new FfiConverterArray(
-  FfiConverterTypeHerdrIntegrationInfo,
-);
-
-// FfiConverter for HerdrWorkspaceInfo | undefined
-const FfiConverterOptionalTypeHerdrWorkspaceInfo = new FfiConverterOptional(
-  FfiConverterTypeHerdrWorkspaceInfo,
-);
-
-// FfiConverter for HerdrTabInfo | undefined
-const FfiConverterOptionalTypeHerdrTabInfo = new FfiConverterOptional(
-  FfiConverterTypeHerdrTabInfo,
-);
-
 // FfiConverter for Array<AgentStatusTransition>
 const FfiConverterSequenceTypeAgentStatusTransition = new FfiConverterArray(
   FfiConverterTypeAgentStatusTransition,
@@ -53359,14 +49287,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_func_clear_herdr_event_sink() !==
-    35187
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_func_clear_herdr_event_sink',
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_func_clear_herdr_terminal_event_sink() !==
     57772
   ) {
@@ -53388,14 +49308,6 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_func_close_all_herdr_terminal_bridges',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_func_close_herdr_event_subscription() !==
-    1017
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_func_close_herdr_event_subscription',
     );
   }
   if (
@@ -53613,22 +49525,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_func_herdr_control_request() !==
-    30384
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_func_herdr_control_request',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_func_herdr_protocol_label() !==
-    31966
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_func_herdr_protocol_label',
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_func_herdr_terminal_input() !==
     38968
   ) {
@@ -53646,7 +49542,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_func_herdr_terminal_scroll() !==
-    52695
+    17430
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_func_herdr_terminal_scroll',
@@ -53772,14 +49668,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_func_prepare_herdr_terminal_bridge() !==
-    21564
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_func_prepare_herdr_terminal_bridge',
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_func_prepare_native_terminal_delivery() !==
     64867
   ) {
@@ -53882,14 +49770,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_func_set_herdr_event_sink() !==
-    53728
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_func_set_herdr_event_sink',
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_func_set_herdr_terminal_event_sink() !==
     152
   ) {
@@ -53955,22 +49835,6 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_func_split_markdown_diagrams',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_func_start_herdr_event_subscription() !==
-    36264
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_func_start_herdr_event_subscription',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_func_start_herdr_terminal_bridge() !==
-    19019
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_func_start_herdr_terminal_bridge',
     );
   }
   if (
@@ -54668,22 +50532,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_herdreventsink_event() !==
-    60721
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_herdreventsink_event',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_herdreventsink_closed() !==
-    9830
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_herdreventsink_closed',
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_herdrterminaleventsink_terminal_frame() !==
     10189
   ) {
@@ -54817,14 +50665,6 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_agent_control_views',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_integration_status() !==
-    39271
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_agent_integration_status',
     );
   }
   if (
@@ -55180,14 +51020,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_herdr_backend() !==
-    55056
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_herdr_backend',
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_herdr_enabled() !==
     28144
   ) {
@@ -55209,14 +51041,6 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_host_state',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_install_agent_integration() !==
-    24375
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_install_agent_integration',
     );
   }
   if (
@@ -55417,14 +51241,6 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_resize_terminal',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_resolve_control_socket() !==
-    15164
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_resolve_control_socket',
     );
   }
   if (
@@ -55652,14 +51468,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_subscribe_events() !==
-    52920
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_subscribe_events',
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_suspend_terminal() !==
     9295
   ) {
@@ -55705,14 +51513,6 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_transfer_progress',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_unsubscribe_events() !==
-    5580
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_unsubscribe_events',
     );
   }
   if (
@@ -56768,7 +52568,6 @@ function uniffiEnsureInitialized() {
   uniffiCallbackInterfaceSessionConnectionPlatform.register();
   uniffiCallbackInterfaceSessionRestorePlatform.register();
   uniffiCallbackInterfaceCredentialPlatform.register();
-  uniffiCallbackInterfaceHerdrEventSink.register();
   uniffiCallbackInterfaceHerdrTerminalEventSink.register();
   uniffiCallbackInterfaceHostRuntimeEventSink.register();
   uniffiCallbackInterfaceNotificationPlatform.register();
@@ -56801,7 +52600,6 @@ export default Object.freeze({
     FfiConverterTypeAgentDiagnosticSeverity,
     FfiConverterTypeAgentField,
     FfiConverterTypeAgentFileDiff,
-    FfiConverterTypeAgentIntegrationStatus,
     FfiConverterTypeAgentInteractionChoice,
     FfiConverterTypeAgentInteractionKind,
     FfiConverterTypeAgentInteractionPrompt,
@@ -56918,14 +52716,8 @@ export default Object.freeze({
     FfiConverterTypeHerdrControlFailureKind,
     FfiConverterTypeHerdrControlRequest,
     FfiConverterTypeHerdrControlResult,
-    FfiConverterTypeHerdrEvent,
-    FfiConverterTypeHerdrEventError,
-    FfiConverterTypeHerdrEventSink,
     FfiConverterTypeHerdrInstallOutcome,
     FfiConverterTypeHerdrInstallationStatus,
-    FfiConverterTypeHerdrIntegrationInfo,
-    FfiConverterTypeHerdrIntegrationInstallResult,
-    FfiConverterTypeHerdrIntegrationState,
     FfiConverterTypeHerdrPaneInfo,
     FfiConverterTypeHerdrPaneLayoutPane,
     FfiConverterTypeHerdrPaneLayoutRect,
@@ -56944,17 +52736,14 @@ export default Object.freeze({
     FfiConverterTypeHerdrTabLaunch,
     FfiConverterTypeHerdrTabLaunchResult,
     FfiConverterTypeHerdrTabLaunchStage,
-    FfiConverterTypeHerdrTerminalAttachLaunchMode,
     FfiConverterTypeHerdrTerminalControlEvent,
     FfiConverterTypeHerdrTerminalEventSink,
-    FfiConverterTypeHerdrTerminalNotificationKind,
     FfiConverterTypeHerdrWorkspaceInfo,
     FfiConverterTypeHerdrWorkspaceWorktreeInfo,
     FfiConverterTypeHerdrWorktreeInfo,
     FfiConverterTypeHostAuthMode,
     FfiConverterTypeHostConnectionState,
     FfiConverterTypeHostFreshness,
-    FfiConverterTypeHostHerdrBackend,
     FfiConverterTypeHostKeyChallenge,
     FfiConverterTypeHostLatencyMeasurement,
     FfiConverterTypeHostOfflineCache,

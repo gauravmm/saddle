@@ -11,7 +11,6 @@ use crate::herdr_api::{
     HerdrAgentInfo, HerdrAgentStatus, HerdrControlRequest, HerdrControlResult, HerdrPaneInfo,
     HerdrPaneLayoutSnapshot, HerdrSessionSnapshot, HerdrTabInfo, HerdrWorkspaceInfo,
 };
-use crate::herdr_events::HerdrEvent;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum HostSyncStatus {
@@ -84,7 +83,6 @@ pub(crate) struct PaneScrollToken {
 #[derive(Clone, Debug)]
 struct ActiveSync {
     token: SnapshotToken,
-    buffered_events: Vec<HerdrEvent>,
 }
 
 #[derive(Clone, Debug)]
@@ -339,10 +337,7 @@ impl HostState {
             connection_generation,
             sync_generation: self.sync_generation,
         };
-        self.active_sync = Some(ActiveSync {
-            token,
-            buffered_events: Vec::new(),
-        });
+        self.active_sync = Some(ActiveSync { token });
         self.sync_status = HostSyncStatus::Syncing;
         self.error = None;
         self.freshness = if self.snapshot.is_some() {
@@ -386,40 +381,19 @@ impl HostState {
                 }
             }
         }
-        // A full snapshot is the authoritative status baseline. Events received
-        // while it was in flight were also projected onto the old snapshot for
-        // the UI, but only their replay against this baseline can establish a
-        // live status transition.
         self.agent_statuses = agent_statuses_from_snapshot(&snapshot);
         self.bump_revision();
-        let mut replay_error = None;
-        for event in active.buffered_events {
-            if let HerdrEvent::PaneClosed { pane_id, .. } = &event {
-                self.locally_closed_pane_ids.remove(pane_id);
-            } else if event_references_closed_pane(&event, &self.locally_closed_pane_ids) {
-                continue;
-            }
-            if let Err(reason) = apply_event_transactional(&mut snapshot, &event) {
-                replay_error.get_or_insert(reason);
-            } else {
-                self.capture_agent_status_transitions(agent_statuses_from_snapshot(&snapshot));
-            }
-        }
         self.locally_closed_pane_ids.clear();
         self.snapshot = Some(snapshot);
         self.pane_scroll_revisions.clear();
         self.sync_status = HostSyncStatus::Synced;
-        self.connection_ready |= replay_error.is_none();
+        self.connection_ready = true;
         self.last_synced_at_ms = Some(now_ms);
-        self.error.clone_from(&replay_error);
-        self.needs_resync = replay_error.is_some();
+        self.error = None;
+        self.needs_resync = false;
         self.resync_running = false;
-        self.freshness = if replay_error.is_some() {
-            HostFreshness::Stale
-        } else {
-            HostFreshness::Fresh
-        };
-        replay_error.map_or(ApplyResult::Applied, ApplyResult::NeedsResync)
+        self.freshness = HostFreshness::Fresh;
+        ApplyResult::Applied
     }
 
     /// An exact projection of Core's acknowledged documents and sequenced model.
@@ -500,115 +474,6 @@ impl HostState {
         };
         self.bump_revision();
         ApplyResult::NeedsResync(reason)
-    }
-
-    pub(crate) fn apply_event(
-        &mut self,
-        connection_generation: u64,
-        event: HerdrEvent,
-        now_ms: u64,
-    ) -> ApplyResult {
-        if connection_generation != self.connection_generation {
-            return ApplyResult::IgnoredStale;
-        }
-        if let HerdrEvent::PaneClosed { pane_id, .. } = &event {
-            self.locally_closed_pane_ids.remove(pane_id);
-        } else if event_references_closed_pane(&event, &self.locally_closed_pane_ids) {
-            return ApplyResult::IgnoredStale;
-        }
-        if let HerdrEvent::PaneScrollChanged {
-            workspace_id,
-            pane_id,
-            scroll,
-        } = &event
-            && let Some(pane) = self.snapshot.as_mut().and_then(|snapshot| {
-                snapshot
-                    .panes
-                    .iter_mut()
-                    .find(|pane| pane.pane_id == *pane_id && pane.workspace_id == *workspace_id)
-            })
-        {
-            pane.scroll = Some(scroll.clone());
-            let pane_id = pane_id.clone();
-            if let Some(active) = self.active_sync.as_mut() {
-                active.buffered_events.push(event);
-            }
-            self.last_event_at_ms = Some(now_ms);
-            self.bump_revision();
-            self.pane_scroll_revisions.insert(pane_id, self.revision);
-            return ApplyResult::Applied;
-        }
-        if let HerdrEvent::PaneOutputChanged { pane_id, .. } = &event {
-            let pane_exists = self
-                .snapshot
-                .as_ref()
-                .is_some_and(|snapshot| snapshot.panes.iter().any(|pane| pane.pane_id == *pane_id));
-            if pane_exists {
-                // Output bytes and activity travel over the terminal/transcript streams. This
-                // notification must not mutate or emit the full HostState projection.
-                return ApplyResult::Applied;
-            }
-            self.last_event_at_ms = Some(now_ms);
-            let reason = format!("pane output references unknown pane {pane_id}");
-            self.needs_resync = true;
-            self.error = Some(reason.clone());
-            self.freshness = if self.snapshot.is_some() {
-                HostFreshness::Stale
-            } else {
-                HostFreshness::Unavailable
-            };
-            self.bump_revision();
-            return ApplyResult::NeedsResync(reason);
-        }
-        if let Some(active) = self.active_sync.as_mut() {
-            active.buffered_events.push(event.clone());
-        }
-        let scroll_pane_id = match &event {
-            HerdrEvent::PaneScrollChanged { pane_id, .. } => Some(pane_id.clone()),
-            HerdrEvent::PaneCreated { pane } | HerdrEvent::PaneUpdated { pane } => {
-                Some(pane.pane_id.clone())
-            }
-            HerdrEvent::PaneMoved { pane, .. } => Some(pane.pane_id.clone()),
-            _ => None,
-        };
-        self.last_event_at_ms = Some(now_ms);
-        let result = match self.snapshot.as_mut() {
-            Some(snapshot) => match apply_event_transactional(snapshot, &event) {
-                Ok(()) => ApplyResult::Applied,
-                Err(reason) => ApplyResult::NeedsResync(reason),
-            },
-            None => ApplyResult::NeedsResync(
-                "Herdr event arrived before the initial host snapshot".to_owned(),
-            ),
-        };
-        match &result {
-            ApplyResult::Applied => {
-                if self.sync_status != HostSyncStatus::Syncing {
-                    self.freshness = HostFreshness::Fresh;
-                }
-            }
-            ApplyResult::NeedsResync(reason) => {
-                self.needs_resync = true;
-                self.error = Some(reason.clone());
-                self.freshness = if self.snapshot.is_some() {
-                    HostFreshness::Stale
-                } else {
-                    HostFreshness::Unavailable
-                };
-            }
-            ApplyResult::IgnoredStale => {}
-        }
-        if self.active_sync.is_some() {
-            self.bump_revision();
-        } else {
-            self.bump_revision_with_agent_transitions();
-        }
-        if matches!(result, ApplyResult::Applied)
-            && let Some(pane_id) = scroll_pane_id
-        {
-            self.pane_scroll_revisions.insert(pane_id, self.revision);
-        }
-        result
     }
 
     pub(crate) fn begin_pane_scroll_read(&self, terminal_id: &str) -> Option<PaneScrollToken> {
@@ -1376,268 +1241,6 @@ fn upsert_agent(
     Ok(())
 }
 
-fn event_references_closed_pane(event: &HerdrEvent, closed_pane_ids: &HashSet<String>) -> bool {
-    let is_closed = |pane_id: &str| closed_pane_ids.contains(pane_id);
-    match event {
-        HerdrEvent::PaneCreated { pane } | HerdrEvent::PaneUpdated { pane } => {
-            is_closed(&pane.pane_id)
-        }
-        HerdrEvent::PaneFocused { pane_id, .. }
-        | HerdrEvent::PaneExited { pane_id, .. }
-        | HerdrEvent::PaneOutputChanged { pane_id, .. }
-        | HerdrEvent::PaneScrollChanged { pane_id, .. }
-        | HerdrEvent::PaneAgentDetected { pane_id, .. }
-        | HerdrEvent::PaneAgentStatusChanged { pane_id, .. } => is_closed(pane_id),
-        HerdrEvent::PaneMoved {
-            previous_pane_id,
-            pane,
-            ..
-        } => is_closed(previous_pane_id) || is_closed(&pane.pane_id),
-        HerdrEvent::LayoutUpdated { layout } => {
-            layout.panes.iter().any(|pane| is_closed(&pane.pane_id))
-        }
-        HerdrEvent::WorkspaceCreated { .. }
-        | HerdrEvent::WorkspaceUpdated { .. }
-        | HerdrEvent::WorkspaceMetadataUpdated { .. }
-        | HerdrEvent::WorkspaceRenamed { .. }
-        | HerdrEvent::WorkspaceMoved { .. }
-        | HerdrEvent::WorkspaceReordered { .. }
-        | HerdrEvent::WorkspaceClosed { .. }
-        | HerdrEvent::WorkspaceFocused { .. }
-        | HerdrEvent::WorktreeCreated { .. }
-        | HerdrEvent::WorktreeOpened { .. }
-        | HerdrEvent::WorktreeRemoved { .. }
-        | HerdrEvent::TabCreated { .. }
-        | HerdrEvent::TabClosed { .. }
-        | HerdrEvent::TabFocused { .. }
-        | HerdrEvent::TabRenamed { .. }
-        | HerdrEvent::TabMoved { .. }
-        | HerdrEvent::PaneClosed { .. }
-        | HerdrEvent::ProtocolUnknown { .. }
-        | HerdrEvent::ProtocolInvalid { .. } => false,
-    }
-}
-
-fn apply_event_to_snapshot(
-    snapshot: &mut HerdrSessionSnapshot,
-    event: &HerdrEvent,
-) -> Result<(), String> {
-    match event {
-        HerdrEvent::WorkspaceCreated { workspace }
-        | HerdrEvent::WorkspaceUpdated { workspace }
-        | HerdrEvent::WorkspaceMetadataUpdated { workspace }
-        | HerdrEvent::WorktreeCreated { workspace, .. }
-        | HerdrEvent::WorktreeOpened { workspace, .. } => {
-            upsert_workspace(snapshot, workspace.clone());
-        }
-        HerdrEvent::WorkspaceClosed { workspace_id, .. } => {
-            remove_workspace(snapshot, workspace_id);
-        }
-        HerdrEvent::WorkspaceRenamed {
-            workspace_id,
-            label,
-        } => {
-            let workspace = snapshot
-                .workspaces
-                .iter_mut()
-                .find(|item| item.workspace_id == *workspace_id)
-                .ok_or_else(|| format!("rename references unknown workspace {workspace_id}"))?;
-            workspace.label.clone_from(label);
-        }
-        HerdrEvent::WorkspaceMoved { workspaces, .. }
-        | HerdrEvent::WorkspaceReordered { workspaces, .. } => {
-            let known = snapshot
-                .workspaces
-                .iter()
-                .map(|item| item.workspace_id.as_str())
-                .collect::<HashSet<_>>();
-            if workspaces
-                .iter()
-                .any(|item| !known.contains(item.workspace_id.as_str()))
-            {
-                return Err("workspace ordering references unknown workspace".to_owned());
-            }
-            let order = workspaces
-                .iter()
-                .enumerate()
-                .map(|(index, item)| (item.workspace_id.as_str(), index))
-                .collect::<HashMap<_, _>>();
-            for workspace in workspaces {
-                upsert_workspace(snapshot, workspace.clone());
-            }
-            snapshot.workspaces.sort_by_key(|item| {
-                order
-                    .get(item.workspace_id.as_str())
-                    .copied()
-                    .unwrap_or(usize::MAX)
-            });
-        }
-        HerdrEvent::WorkspaceFocused { workspace_id } => focus_workspace(snapshot, workspace_id)?,
-        HerdrEvent::WorktreeRemoved {
-            workspace_id,
-            workspace,
-            ..
-        } => {
-            if let Some(workspace) = workspace {
-                upsert_workspace(snapshot, workspace.clone());
-            } else if !snapshot
-                .workspaces
-                .iter()
-                .any(|item| item.workspace_id == *workspace_id)
-            {
-                return Err(format!(
-                    "worktree removal references unknown workspace {workspace_id}"
-                ));
-            }
-        }
-        HerdrEvent::TabCreated { tab } => upsert_tab(snapshot, tab.clone())?,
-        HerdrEvent::TabClosed { tab_id, .. } => remove_tab(snapshot, tab_id),
-        HerdrEvent::TabFocused { tab_id, .. } => focus_tab(snapshot, tab_id)?,
-        HerdrEvent::TabRenamed { tab_id, label, .. } => {
-            let tab = snapshot
-                .tabs
-                .iter_mut()
-                .find(|item| item.tab_id == *tab_id)
-                .ok_or_else(|| format!("rename references unknown tab {tab_id}"))?;
-            tab.label.clone_from(label);
-            tab.label_is_custom = Some(!label.trim().is_empty());
-        }
-        HerdrEvent::TabMoved {
-            workspace_id, tabs, ..
-        } => {
-            if !snapshot
-                .workspaces
-                .iter()
-                .any(|workspace| workspace.workspace_id == *workspace_id)
-            {
-                return Err(format!(
-                    "tab move references unknown workspace {workspace_id}"
-                ));
-            }
-            snapshot
-                .tabs
-                .retain(|tab| tab.workspace_id != *workspace_id);
-            for tab in tabs {
-                upsert_tab(snapshot, tab.clone())?;
-            }
-        }
-        HerdrEvent::PaneCreated { pane } | HerdrEvent::PaneUpdated { pane } => {
-            upsert_pane(snapshot, pane.clone())?;
-        }
-        HerdrEvent::PaneClosed { pane_id, .. } => remove_pane(snapshot, pane_id),
-        HerdrEvent::PaneFocused { pane_id, .. } => focus_pane(snapshot, pane_id)?,
-        HerdrEvent::PaneExited { pane_id, .. } => {
-            if !snapshot.panes.iter().any(|pane| pane.pane_id == *pane_id) {
-                return Err(format!("pane exit references unknown pane {pane_id}"));
-            }
-            return Err(format!(
-                "pane {pane_id} exited; a snapshot resync is required"
-            ));
-        }
-        HerdrEvent::PaneMoved {
-            previous_pane_id,
-            pane,
-            created_workspace,
-            created_tab,
-            closed_workspace_id,
-            closed_tab_id,
-            ..
-        } => {
-            if let Some(workspace) = created_workspace {
-                upsert_workspace(snapshot, workspace.clone());
-            }
-            if let Some(tab) = created_tab {
-                upsert_tab(snapshot, tab.clone())?;
-            }
-            if previous_pane_id != &pane.pane_id {
-                remove_pane(snapshot, previous_pane_id);
-            }
-            upsert_pane(snapshot, pane.clone())?;
-            if let Some(tab_id) = closed_tab_id {
-                remove_tab(snapshot, tab_id);
-            }
-            if let Some(workspace_id) = closed_workspace_id {
-                remove_workspace(snapshot, workspace_id);
-            }
-        }
-        HerdrEvent::PaneOutputChanged { pane_id, .. } => {
-            if !snapshot.panes.iter().any(|pane| pane.pane_id == *pane_id) {
-                return Err(format!("pane output references unknown pane {pane_id}"));
-            }
-        }
-        HerdrEvent::PaneScrollChanged {
-            workspace_id,
-            pane_id,
-            scroll,
-        } => {
-            let pane = snapshot
-                .panes
-                .iter_mut()
-                .find(|pane| pane.pane_id == *pane_id && pane.workspace_id == *workspace_id)
-                .ok_or_else(|| format!("pane scroll references unknown pane {pane_id}"))?;
-            pane.scroll = Some(scroll.clone());
-        }
-        HerdrEvent::PaneAgentDetected {
-            pane_id,
-            agent,
-            final_status,
-            ..
-        } => {
-            let pane = snapshot
-                .panes
-                .iter_mut()
-                .find(|pane| pane.pane_id == *pane_id)
-                .ok_or_else(|| format!("agent detection references unknown pane {pane_id}"))?;
-            if let Some(agent) = agent {
-                pane.agent = Some(agent.clone());
-            }
-            if let Some(status) = final_status {
-                pane.agent_status = *status;
-            }
-            return Err(format!(
-                "agent detection for pane {pane_id} requires a snapshot resync"
-            ));
-        }
-        HerdrEvent::PaneAgentStatusChanged {
-            pane_id,
-            agent_status,
-            agent,
-            title,
-            display_agent,
-            state_labels,
-            ..
-        } => update_agent_status(
-            snapshot,
-            pane_id,
-            *agent_status,
-            agent.as_ref(),
-            title.as_ref(),
-            display_agent.as_ref(),
-            state_labels.as_ref(),
-        )?,
-        HerdrEvent::LayoutUpdated { layout } => upsert_layout(snapshot, layout.clone())?,
-        HerdrEvent::ProtocolUnknown { raw_event } => {
-            return Err(format!("unknown Herdr event {raw_event} requires a resync"));
-        }
-        HerdrEvent::ProtocolInvalid { raw_event, reason } => {
-            return Err(format!("malformed Herdr event {raw_event}: {reason}"));
-        }
-    }
-    Ok(())
-}
-
-fn apply_event_transactional(
-    snapshot: &mut HerdrSessionSnapshot,
-    event: &HerdrEvent,
-) -> Result<(), String> {
-    let mut candidate = snapshot.clone();
-    apply_event_to_snapshot(&mut candidate, event)?;
-    validate_snapshot(&candidate)?;
-    normalize_snapshot(&mut candidate);
-    *snapshot = candidate;
-    Ok(())
-}
-
 fn apply_control_to_snapshot(
     snapshot: &mut HerdrSessionSnapshot,
     request: &HerdrControlRequest,
@@ -1798,8 +1401,6 @@ fn apply_control_to_snapshot(
         },
         HerdrControlResult::Pong { .. }
         | HerdrControlResult::SessionSnapshot { .. }
-        | HerdrControlResult::IntegrationInstalled { .. }
-        | HerdrControlResult::IntegrationList { .. }
         | HerdrControlResult::PaneRead { .. } => Ok(ControlProjection::Unchanged),
     }
 }

@@ -63,7 +63,6 @@ fn same_target(a: &HostProfileRecord, b: &HostProfileRecord) -> bool {
         && a.jump_host_id == b.jump_host_id
         && a.forward_agent == b.forward_agent
         && a.herdr_enabled == b.herdr_enabled
-        && a.herdr_backend == b.herdr_backend
         && a.herdr_command == b.herdr_command
         && a.herdr_socket_path == b.herdr_socket_path
         && a.session_name == b.session_name
@@ -552,7 +551,6 @@ impl Workflow {
             .ok_or_else(|| platform_failure(SessionConnectionFailureKind::Platform))?;
         if runtime.runtime_id() != host_id
             || runtime.herdr_enabled() != profile.host.herdr_enabled
-            || runtime.herdr_backend() != profile.host.herdr_backend
         {
             return Err(platform_failure(SessionConnectionFailureKind::StaleProfile));
         }

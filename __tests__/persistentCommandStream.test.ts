@@ -1,9 +1,6 @@
 import { createHostRuntime } from 'react-native-whip-ssh';
 
-import {
-  clearHerdrSocketPathCache,
-  HerdrClient,
-} from '../src/services/HerdrClient';
+import { HerdrClient } from '../src/services/HerdrClient';
 import type { ConnectionProfile } from '../src/types';
 
 jest.mock('react-native-whip-ssh', () => (
@@ -91,7 +88,6 @@ describe('direct Herdr API requests', () => {
   beforeEach(() => {
     connectWithPassword.mockReset();
     jest.mocked(createHostRuntime).mockClear();
-    clearHerdrSocketPathCache();
   });
 
   test('reuses the failed native runtime after trusting an SSH host key', async () => {
@@ -731,95 +727,12 @@ describe('direct Herdr API requests', () => {
     expect(native.requestHerdrApi).toHaveBeenCalledTimes(2);
     expect(native.disconnect).not.toHaveBeenCalled();
   });
-
-  test('reuses a resolved socket path for later connections to the same host', async () => {
-    const snapshot = {
-      type: 'session_snapshot',
-      snapshot: {
-        version: '0.7.4',
-        protocol: 17,
-        focused_workspace_id: null,
-        focused_tab_id: null,
-        focused_pane_id: null,
-        workspaces: [],
-        tabs: [],
-        panes: [],
-        layouts: [],
-        agents: [],
-      },
-    };
-    const firstNative = apiClient(() => snapshot);
-    const secondNative = apiClient(() => snapshot);
-    connectWithPassword.mockResolvedValueOnce(firstNative).mockResolvedValueOnce(secondNative);
-
-    const first = new HerdrClient();
-    await first.connect(profile);
-    await first.initialSnapshot();
-    const second = new HerdrClient();
-    await second.connect(profile);
-    await second.initialSnapshot();
-
-    expect(firstNative.getRemoteHome).toHaveBeenCalledTimes(1);
-    expect(secondNative.getRemoteHome).not.toHaveBeenCalled();
-    expect(secondNative.requestHerdrApi).toHaveBeenCalledWith(
-      '/home/herdr/.config/herdr/sessions/main/herdr.sock',
-      expect.objectContaining({ method: 'session.snapshot' }),
-    );
-  });
-
-  test('invalidates a stale cached socket path and resolves it through the current SSH session', async () => {
-    const snapshot = {
-      type: 'session_snapshot',
-      snapshot: {
-        version: '0.7.4',
-        protocol: 17,
-        focused_workspace_id: null,
-        focused_tab_id: null,
-        focused_pane_id: null,
-        workspaces: [],
-        tabs: [],
-        panes: [],
-        layouts: [],
-        agents: [],
-      },
-    };
-    const firstNative = apiClient(() => snapshot);
-    connectWithPassword.mockResolvedValueOnce(firstNative);
-    const first = new HerdrClient();
-    await first.connect(profile);
-    await first.initialSnapshot();
-
-    const secondNative = {
-      requestHerdrApi: jest.fn(async (socketPath: string, _request: object) => {
-        if (socketPath.startsWith('/home/herdr/')) throw 'channel is not opened.';
-        return snapshot;
-      }),
-      getRemoteHome: jest.fn(async () => '/srv/herdr'),
-      closeAllHerdrBridges: jest.fn(),
-      off: jest.fn(),
-      disconnect: jest.fn(),
-    };
-    connectWithPassword.mockResolvedValueOnce(secondNative);
-    const second = new HerdrClient();
-    await second.connect(profile);
-
-    await expect(second.initialSnapshot()).resolves.toMatchObject({
-      server: { running: true, socket: '/srv/herdr/.config/herdr/sessions/main/herdr.sock' },
-    });
-    expect(secondNative.getRemoteHome).toHaveBeenCalledTimes(1);
-    expect(secondNative.requestHerdrApi).toHaveBeenNthCalledWith(
-      2,
-      '/srv/herdr/.config/herdr/sessions/main/herdr.sock',
-      expect.objectContaining({ method: 'session.snapshot' }),
-    );
-  });
 });
 
 test('a recreated HerdrClient adopts a live native runtime without reconnecting SSH', async () => {
   const { getHostRuntime } = require('react-native-whip-ssh');
   const runtime = {
     herdrEnabled: true,
-    herdrBackend: 'legacy',
     tailcatEnabled: false,
     matchesSshConfig: jest.fn(() => true),
     runtimeIncarnation: 7,

@@ -17,10 +17,6 @@ import {
   networkErrorMessage,
   recordNetworkDiagnostic,
 } from './networkDiagnostics';
-import {
-  persistedHerdrSocketPathHint,
-  persistHerdrSocketPathHint,
-} from './herdrSocketPathCache';
 import { TerminalBridgeController } from './TerminalBridgeController';
 import { agentTranscriptService } from './NativeTranscriptService';
 import { reportBackgroundFailure } from './backgroundOperations';
@@ -36,8 +32,6 @@ function isHostKeyChallenge(error: unknown): boolean {
   const code = errorCode(error);
   return code !== null && HOST_KEY_CHALLENGE_CODES.has(code);
 }
-
-export { clearHerdrSocketPathCache } from './herdrSocketPathCache';
 
 /** UI attachment to a process-owned native host runtime. */
 export class HerdrClient {
@@ -79,9 +73,6 @@ export class HerdrClient {
       forwardAgent: value.forwardAgent,
     } as const);
     const herdrEnabled = profile.herdrEnabled !== false;
-    const cachedSocketPath = !herdrEnabled || profile.herdrSocketPath?.trim()
-      ? undefined
-      : persistedHerdrSocketPathHint(profile.id) || undefined;
     const endpoint = profile.host.trim();
     recordNetworkDiagnostic('info', 'host-runtime-connect-started', {
       sessionId: profile.id,
@@ -93,7 +84,6 @@ export class HerdrClient {
       authMode: profile.authMode,
       jumpHostCount: jumpProfiles.length,
       explicitSocketPath: Boolean(profile.herdrSocketPath?.trim()),
-      cachedSocketPath: Boolean(cachedSocketPath),
     });
     const retryRuntime = this.runtimeAwaitingHostKeyTrust && this.profile?.id === profile.id
       && this.runtime?.matchesSshConfig(sshConfig(profile))
@@ -121,7 +111,6 @@ export class HerdrClient {
     };
     let existingRuntime = retryRuntime ?? getHostRuntime(profile.id, handleEvent);
     if (existingRuntime && (existingRuntime.herdrEnabled !== herdrEnabled
-      || existingRuntime.herdrBackend !== (profile.herdrBackend ?? 'legacy')
       || !existingRuntime.matchesSshConfig(sshConfig(profile)))) {
       await existingRuntime.disconnect();
       if (attachmentEpoch !== this.attachmentEpoch || !isCurrent()) return;
@@ -132,11 +121,9 @@ export class HerdrClient {
       ssh: sshConfig(profile),
       jumpHosts: jumpProfiles.map(sshConfig),
       herdrEnabled,
-      herdrBackend:profile.herdrBackend,
       sessionName: profile.sessionName.trim(),
       herdrCommand: profile.herdrCommand.trim() || DEFAULT_HERDR_COMMAND,
       socketPath: herdrEnabled ? profile.herdrSocketPath?.trim() || undefined : undefined,
-      cachedSocketPath,
     }, handleEvent);
     this.runtime = runtime;
     this.profile = { id: profile.id, herdrSocketPath: profile.herdrSocketPath };
@@ -239,9 +226,6 @@ export class HerdrClient {
     const raw = state.snapshot;
     const socket = this.runtime?.resolvedSocketPath();
     if (!raw) return offlineSnapshot({ running: false, socket });
-    if (socket && !this.requireProfile().herdrSocketPath?.trim()) {
-      persistHerdrSocketPathHint(this.requireProfile().id, socket);
-    }
     const server: ServerInfo = {
       running: true,
       version: raw.version,
@@ -284,11 +268,6 @@ export class HerdrClient {
     accessLocked: boolean,
   ): void {
     this.native.setMonitoringState(appActive, hostsVisible, accessLocked);
-  }
-
-  private requireProfile(): Pick<HostProfile, 'id' | 'herdrSocketPath'> {
-    if (!this.profile) throw new Error('SSH connection is not active');
-    return this.profile;
   }
 }
 

@@ -119,10 +119,7 @@ function setup() {
     chat: chatCapability('codex-label'),
   };
   const snapshot = { panes: [pane], agents: [], workspaces: [], tabs: [], layouts: [], server: { running: true } };
-  const native = {
-    agentIntegrationStatus: jest.fn(async () => 'current'),
-    installAgentIntegration: jest.fn(),
-  };
+  const native = {};
   let finishRefresh!: (value: typeof snapshot) => void;
   const client = {
     native,
@@ -457,11 +454,10 @@ test.each([
   }
 });
 
-test.each(['current', 'not-installed'] as const)(
-  'a Chat refresh preserves the connected SSH client and shows %s remediation without installing',
-  async status => {
+test(
+  'a Chat refresh preserves the connected SSH client and shows identity remediation',
+  async () => {
     const host = setup();
-    host.native.agentIntegrationStatus.mockResolvedValue(status);
     jest.spyOn(console, 'info').mockImplementation(() => {});
     const activate = jest
       .spyOn(agentTranscriptService, 'activate')
@@ -508,14 +504,11 @@ test.each(['current', 'not-installed'] as const)(
         await opening;
       });
       expect(activate).toHaveBeenCalledTimes(2);
-      expect(host.native.agentIntegrationStatus).toHaveBeenCalledWith('codex');
       expect(mockChatOpen.pendingTerminalId).toBeNull();
-      expect(mockChatOpen.notice).toMatchObject(
-        status === 'not-installed'
-          ? { type: 'integration', integration: { agent: 'codex', status } }
-          : { type: 'identity', agent: 'codex' },
-      );
-      expect(host.native.installAgentIntegration).not.toHaveBeenCalled();
+      expect(mockChatOpen.notice).toMatchObject({
+        type: 'identity',
+        agent: 'codex',
+      });
     } finally {
       act(() => renderer?.unmount());
       jest.restoreAllMocks();

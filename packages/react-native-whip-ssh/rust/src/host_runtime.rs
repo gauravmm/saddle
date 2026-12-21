@@ -4,12 +4,10 @@ mod actions;
 mod agent_controls;
 pub use agent_controls::AgentControlView;
 mod agent_identity;
-mod agent_view;
 mod agents;
 mod connection;
 mod core_attention;
 mod core_projection;
-pub use connection::herdr_protocol_label;
 pub(crate) mod diagnostics;
 mod directory_cache;
 mod download_execution;
@@ -68,7 +66,7 @@ use agents::*;
 use connection::{
     begin_reconnect, begin_reconnect_for_generation, connect_chain_until_cancelled,
     control_request_inner, current_generation, current_ssh, ensure_herdr_server,
-    is_transport_control_error, reconnect_delay, request_replay, runtime_jitter, validate_config,
+    is_transport_control_error, reconnect_delay, runtime_jitter, validate_config,
     validate_generation,
 };
 pub(crate) use connection::{disconnect_sessions, ssh_config};
@@ -81,8 +79,7 @@ use events::{
     refresh_host_state_inner, schedule_event_retry, start_desired_events,
 };
 pub(crate) use events::{
-    core_state_changed, deliver_herdr_events, event_subscription_closed, terminal_bridge_closed,
-    terminal_bridge_received_output, terminal_kitty_keyboard_report_all_changed,
+    core_state_changed, event_subscription_closed, terminal_bridge_closed,
 };
 use host_latency::{
     clear_latency_transport, measure_application_latency_inner, measure_host_latency_inner,
@@ -154,20 +151,9 @@ pub struct HostRuntimeConfig {
     pub ssh: HostSshConfig,
     pub jump_hosts: Vec<HostSshConfig>,
     pub herdr_enabled: bool,
-    pub herdr_backend: crate::host_profiles::HostHerdrBackend,
     pub session_name: String,
     pub herdr_command: String,
     pub socket_path: Option<String>,
-    pub cached_socket_path: Option<String>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
-pub enum AgentIntegrationStatus {
-    NotInstalled,
-    Current,
-    Outdated,
-    NeedsRepair,
-    Unknown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -623,10 +609,6 @@ struct RuntimeInner {
     directory_cache: Mutex<directory_cache::DirectoryCache>,
     agent_preferences: Mutex<agent_controls::AgentPreferences>,
     agent_control_operation: AsyncMutex<()>,
-    agent_view: Mutex<Option<Arc<agent_view::Follower>>>,
-    agent_view_start: AsyncMutex<()>,
-    agent_view_task: Mutex<Option<tokio::task::AbortHandle>>,
-    agent_view_refresh: Arc<Notify>,
     latency_transport: AsyncMutex<Option<host_latency::LatencyTransport>>,
     herdr_startup: AsyncMutex<()>,
     herdr_installation: Mutex<Option<herdr_setup::Installation>>,
@@ -649,7 +631,6 @@ impl Drop for RuntimeInner {
             "runtime destroyed: {} incarnation={}",
             self.id, self.incarnation
         ));
-        agent_view::stop(self);
         self.monitoring_changed.notify_one();
         self.reconnect_wakeup.notify_one();
     }
@@ -771,7 +752,6 @@ pub extern "C" fn whip_detach_runtime_ui() {
     crate::terminal_delivery::clear();
     clear_host_runtime_event_sink();
     crate::clear_herdr_terminal_event_sink();
-    crate::clear_herdr_event_sink();
     crate::clear_agent_transcript_event_sink();
     crate::ssh::clear_event_sink();
     let registered: Vec<_> = runtimes().read().values().cloned().collect();
@@ -846,10 +826,9 @@ pub fn create_host_runtime(
         id.clone(),
         config.session_name.clone(),
         config.socket_path.clone(),
-        config.cached_socket_path.clone(),
         config.herdr_enabled,
     );
-    herdr.configure_backend(config.herdr_backend, config.herdr_command.clone());
+    herdr.configure_command(config.herdr_command.clone());
     let inner = Arc::new(RuntimeInner {
         interaction_response: AsyncMutex::new(HashMap::new()),
         id: id.clone(),
@@ -862,10 +841,6 @@ pub fn create_host_runtime(
         directory_cache: Mutex::new(directory_cache::DirectoryCache::default()),
         agent_preferences: Mutex::new(agent_controls::AgentPreferences::default()),
         agent_control_operation: AsyncMutex::new(()),
-        agent_view: Mutex::new(None),
-        agent_view_start: AsyncMutex::new(()),
-        agent_view_task: Mutex::new(None),
-        agent_view_refresh: Arc::new(Notify::new()),
         latency_transport: AsyncMutex::new(None),
         herdr,
         jump_sessions: Mutex::new(Vec::new()),
@@ -949,7 +924,7 @@ impl HostRuntime {
         (state.connection, projection, agents)
     }
     pub(crate) fn core_backend(&self) -> bool {
-        self.inner.herdr.is_core()
+        self.inner.config.herdr_enabled
     }
 }
 

@@ -29,36 +29,6 @@ pub enum HerdrAgentKind {
 }
 
         );
-        $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct HerdrIntegrationInstallResult {
-    pub kind: HerdrAgentKind,
-    pub messages: Vec<String>,
-}
-
-        );
-        $apply!(Enum,
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum HerdrIntegrationState {
-    NotInstalled,
-    Current,
-    Outdated,
-    NeedsRepair,
-}
-
-        );
-        $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct HerdrIntegrationInfo {
-    pub target: String,
-    pub label: String,
-    pub command: String,
-    pub available: bool,
-    pub state: HerdrIntegrationState,
-}
-
-        );
         $apply!(Enum,
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -108,7 +78,7 @@ pub enum HerdrPaneZoomReason {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrAgentSessionInfo {
     pub source: String,
     pub agent: String,
@@ -118,7 +88,7 @@ pub struct HerdrAgentSessionInfo {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrPaneScrollInfo {
     pub offset_from_bottom: f64,
     pub max_offset_from_bottom: f64,
@@ -127,7 +97,7 @@ pub struct HerdrPaneScrollInfo {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrWorkspaceWorktreeInfo {
     pub repo_key: String,
     pub repo_name: String,
@@ -138,7 +108,7 @@ pub struct HerdrWorkspaceWorktreeInfo {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrWorkspaceInfo {
     pub workspace_id: String,
     pub number: f64,
@@ -170,7 +140,7 @@ pub struct HerdrWorktreeInfo {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrTabInfo {
     pub tab_id: String,
     pub workspace_id: String,
@@ -186,7 +156,7 @@ pub struct HerdrTabInfo {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrPaneInfo {
     pub pane_id: String,
     pub terminal_id: String,
@@ -223,7 +193,7 @@ pub struct HerdrPaneInfo {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrAgentInfo {
     pub pane_id: String,
     pub terminal_id: String,
@@ -266,7 +236,7 @@ pub struct HerdrAgentInfo {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrPaneLayoutRect {
     pub x: f64,
     pub y: f64,
@@ -276,7 +246,7 @@ pub struct HerdrPaneLayoutRect {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrPaneLayoutPane {
     pub pane_id: String,
     pub focused: bool,
@@ -285,7 +255,7 @@ pub struct HerdrPaneLayoutPane {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrPaneLayoutSplit {
     pub id: String,
     pub direction: HerdrSplitDirection,
@@ -295,7 +265,7 @@ pub struct HerdrPaneLayoutSplit {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrPaneLayoutSnapshot {
     pub workspace_id: String,
     pub tab_id: String,
@@ -308,7 +278,7 @@ pub struct HerdrPaneLayoutSnapshot {
 
         );
         $apply!(Record,
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HerdrSessionSnapshot {
     pub version: String,
     pub protocol: u32,
@@ -401,12 +371,6 @@ pub enum HerdrControlResult {
     },
     AgentPrompted {
         agent: HerdrAgentInfo,
-    },
-    IntegrationInstalled {
-        install: HerdrIntegrationInstallResult,
-    },
-    IntegrationList {
-        integrations: Vec<HerdrIntegrationInfo>,
     },
     PaneZoom {
         zoom: HerdrPaneZoomResult,
@@ -502,10 +466,6 @@ pub enum HerdrControlRequest {
         target: String,
         text: String,
     },
-    IntegrationInstall {
-        kind: HerdrAgentKind,
-    },
-    IntegrationList,
 }
 
         );

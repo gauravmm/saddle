@@ -27,7 +27,6 @@ export interface HostProfile {
   forwardAgent?: boolean;
   authMode: AuthMode;
   herdrEnabled?: boolean;
-  herdrBackend?: 'auto' | 'legacy' | 'core';
   herdrCommand: string;
   herdrSocketPath?: string;
   sessionName: string;

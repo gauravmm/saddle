@@ -16,7 +16,7 @@ fn visible(inner: &RuntimeInner) -> bool {
     monitoring.app_active && !monitoring.access_locked
 }
 pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
-    if !inner.herdr.is_core() {
+    if !inner.config.herdr_enabled {
         return;
     }
     let mut state = inner.core_attention.lock();
@@ -103,7 +103,7 @@ async fn update(
     terminal: String,
     pinned: Option<bool>,
 ) -> Result<(), HerdrControlError> {
-    if !inner.herdr.is_core() {
+    if !inner.config.herdr_enabled {
         return Err(HerdrControlError::UnsupportedResponse(
             "Shared attention requires Herdr Core".into(),
         ));

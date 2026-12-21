@@ -22,7 +22,6 @@ import type {
   NativeAgentChatOpenResult,
   NativeAgentChatStartResult,
   NativeAgentTranscriptUpdate,
-  RuntimeAgentIntegrationStatus,
 } from 'react-native-whip-ssh';
 
 jest.mock('react-native', () => ({
@@ -132,9 +131,6 @@ const mockGithubDiscovery: ReturnType<typeof import('../src/hooks/useGithubRepos
 };
 jest.mock('../src/hooks/useGithubRepository', () => ({
   useGithubRepository: () => mockGithubDiscovery,
-}));
-jest.mock('../src/components/AgentIntegrationInstallSheet', () => ({
-  AgentIntegrationInstallSheet: 'IntegrationSheet',
 }));
 jest.mock('../src/components/AgentIdentityWarningSheet', () => ({
   AgentIdentityWarningSheet: 'IdentitySheet',
@@ -275,13 +271,6 @@ function setup(agent: ChatAgent) {
       bindings.delete(terminalId);
       return undefined as { namespace: string; key: string; blob: ArrayBuffer } | undefined;
     }),
-    agentIntegrationStatus: jest.fn(
-      async (): Promise<RuntimeAgentIntegrationStatus> => 'current',
-    ),
-    installAgentIntegration: jest.fn(async () => ({
-      kind: agent,
-      messages: [],
-    })),
   };
   const client = {
     native,
@@ -1525,11 +1514,9 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
     expect(ui('TerminalScreen').props.chatViewEnabled).toBe(false);
     expect(ui('TerminalScreen').props.renderViewportOverlay).toBeUndefined();
     expect(ui('Alert').props.visible).toBe(false);
-    expect(ui('IntegrationSheet').props.integration).toBeNull();
     expect(ui('IdentitySheet').props.warning).toBeNull();
     expect(host.client.snapshot).not.toHaveBeenCalled();
     expect(host.props.onRefresh).not.toHaveBeenCalled();
-    expect(host.native.agentIntegrationStatus).not.toHaveBeenCalled();
 
     if (readyBeforePress) {
       await act(async () => { restore(); });
@@ -1863,15 +1850,13 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
     await act(async () => { renderer = create(<SessionScreen {...host.props} />); });
     expect(ui('Alert').props.visible).toBe(false);
     expect(ui('IdentitySheet').props.warning).toBeNull();
-    expect(ui('IntegrationSheet').props.integration).toBeNull();
     expect(control()).toMatchObject({ loading: false, disabled: false });
     expect(ui('TerminalScreen').props.chatViewEnabled).toBe(false);
     expect(host.client.snapshot).not.toHaveBeenCalled();
     host.bindings.clear();
     host.availableBindings.clear();
-    host.native.agentIntegrationStatus.mockResolvedValue('not-installed');
     await act(async () => { await control().onPress(); });
-    expect(ui('IntegrationSheet').props.integration.agent).toBe(agent);
+    expect(ui('IdentitySheet').props.warning.agent).toBe(agent);
     expect(host.client.snapshot).toHaveBeenCalledTimes(1);
   });
 
@@ -2373,7 +2358,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
       await opening;
     });
     expect(host.native.openAgentChat).toHaveBeenCalledTimes(3);
-    expect(host.native.agentIntegrationStatus).toHaveBeenCalledWith(agent);
     expect(ui('IdentitySheet').props.warning).toMatchObject({
       agent,
       title: expect.stringContaining('identity unavailable'),
@@ -2429,25 +2413,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent =>
     expect(ui('TerminalScreen').props.chatViewEnabled).toBe(true);
     expect(control().loading).toBe(false);
     expect(ui('Alert').props.visible).toBe(false);
-  });
-
-  test('integration remediation installs the actual agent and settles into a restart warning', async () => {
-    const host = setup(agent);
-    host.native.agentIntegrationStatus.mockResolvedValueOnce('not-installed');
-    act(() => {
-      renderer = create(<SessionScreen {...host.props} />);
-    });
-    await act(async () => {
-      await control().onPress();
-    });
-    expect(ui('IntegrationSheet').props.integration.agent).toBe(agent);
-    expect(control().loading).toBe(false);
-    await act(async () => {
-      await ui('IntegrationSheet').props.onInstall();
-    });
-    expect(host.native.installAgentIntegration).toHaveBeenCalledWith(agent);
-    expect(ui('IdentitySheet').props.warning.title).toContain('Restart');
-    expect(control().loading).toBe(false);
   });
 
   test('a confirmed agent-to-shell transition during cache restoration closes quietly', async () => {

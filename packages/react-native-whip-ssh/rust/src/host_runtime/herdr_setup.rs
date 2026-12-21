@@ -12,25 +12,10 @@ use super::{HostRuntime, HostRuntimeError, RuntimeInner};
 use crate::remote_ops::shell_quote;
 use crate::ssh::CommandOutput;
 
-pub(super) const DEFAULT_HERDR_COMMAND: &str = "herdr";
-const MISSING_EXIT_STATUS: u32 = 3;
-const CUSTOM_COMMAND_MISSING_EXIT_STATUS: u32 = 4;
 const SETUP_TIMEOUT: Duration = Duration::from_secs(15);
 static NEXT_INSTALLATION_ID: AtomicU64 = AtomicU64::new(1);
 // This exact script is returned to the confirmation UI before it can be run.
-const INSTALL_COMMAND: &str = "curl -fsSL https://herdr.dev/install.sh | sh";
-fn install_command(inner: &RuntimeInner) -> &'static str {
-    if inner.herdr.is_core() || inner.config.herdr_backend == crate::HostHerdrBackend::Auto {
-        herdr_protocol::hc::endpoint::INSTALL_COMMAND
-    } else {
-        INSTALL_COMMAND
-    }
-}
-// The probe prints this before it inspects anything, so a POSIX login shell always
-// echoes it. Its absence identifies a host whose shell cannot run the setup scripts
-// at all. Matching on the shell's own error text would not work, because that text
-// is localized.
-const POSIX_SHELL_MARKER: &str = "whip-posix-shell-ok";
+const INSTALL_COMMAND: &str = herdr_protocol::hc::endpoint::INSTALL_COMMAND;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum HerdrInstallationStatus {
@@ -244,24 +229,6 @@ async fn finish_installation(
     Ok(HerdrInstallOutcome::Succeeded)
 }
 
-pub(super) fn resolve_executable_script(configured: &str) -> String {
-    let configured = configured.trim();
-    let command = if configured.is_empty() {
-        DEFAULT_HERDR_COMMAND
-    } else {
-        configured
-    };
-    let fallback = if command == DEFAULT_HERDR_COMMAND {
-        r#"
-if ! command -v "$whip_herdr" >/dev/null 2>&1 && [ -x "$HOME/.local/bin/herdr" ]; then
-    whip_herdr="$HOME/.local/bin/herdr"
-fi"#
-    } else {
-        ""
-    };
-    format!("whip_herdr={}{}", shell_quote(command), fallback)
-}
-
 // Login-shell PATH discovery also works when the user's shell is fish: all
 // actual setup scripts execute in an explicit POSIX shell.
 pub(super) fn login_shell_command(script: &str) -> String {
@@ -276,25 +243,6 @@ fn in_login_shell(command: &str) -> String {
         shell_quote(bootstrap),
         shell_quote(command)
     )
-}
-
-fn probe_script(configured: &str) -> String {
-    let missing = if configured.trim().is_empty() || configured.trim() == DEFAULT_HERDR_COMMAND {
-        MISSING_EXIT_STATUS
-    } else {
-        CUSTOM_COMMAND_MISSING_EXIT_STATUS
-    };
-    format!(
-        "printf '%s\\n' {}\n{}\nif command -v \"$whip_herdr\" >/dev/null 2>&1; then exit 0; else exit {missing}; fi",
-        shell_quote(POSIX_SHELL_MARKER),
-        resolve_executable_script(configured)
-    )
-}
-
-/// A POSIX shell reaches the marker whatever the probe then concludes, so the
-/// marker separates "Herdr is missing" from "this host has no POSIX shell".
-fn reached_posix_shell(output: &CommandOutput) -> bool {
-    String::from_utf8_lossy(&output.stdout).contains(POSIX_SHELL_MARKER)
 }
 
 async fn execute_setup(
@@ -317,77 +265,39 @@ async fn execute_setup(
     Ok(output)
 }
 
-fn command_failed(output: &CommandOutput) -> HostRuntimeError {
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let status = output
-        .exit_status
-        .map_or_else(|| "unknown".to_owned(), |status| status.to_string());
-    HostRuntimeError::HerdrUnavailable(format!(
-        "Herdr setup exited with status {status}.\n{}\n{}",
-        stdout.trim(),
-        stderr.trim()
-    ))
-}
-
 async fn check_installation(
     inner: &RuntimeInner,
     generation: u64,
 ) -> Result<HerdrInstallationStatus, HostRuntimeError> {
     super::connection::require_herdr_enabled(inner)?;
-    let backend = inner
-        .herdr
-        .backend()
-        .await
-        .map_err(|e| HostRuntimeError::HerdrUnavailable(e.to_string()))?;
-    if backend == crate::HostHerdrBackend::Core {
-        let command = inner.herdr.core_command();
-        let script = herdr_protocol::hc::endpoint::discover_command(
-            &command,
-            &inner.config.session_name,
-            inner.config.socket_path.as_deref(),
-        )
-        .map_err(|e| HostRuntimeError::InvalidConfiguration(e.to_string()))?;
-        let output = execute_setup(inner, generation, &script, SETUP_TIMEOUT).await?;
-        let endpoint = herdr_protocol::hc::endpoint::parse_discovery(&output.stdout)
-            .map_err(|e| HostRuntimeError::HerdrUnavailable(e.to_string()))?;
-        return match endpoint {
-            Some(endpoint) if endpoint.installed => Ok(HerdrInstallationStatus::Installed),
-            Some(_) if command == "hc" => Ok(HerdrInstallationStatus::Missing),
-            Some(_) => Ok(HerdrInstallationStatus::CustomCommandMissing),
-            None => {
-                let command = herdr_protocol::hc::endpoint::version_command(&command, false)
-                    .map_err(|e| HostRuntimeError::InvalidConfiguration(e.to_string()))?;
-                let output = inner
-                    .herdr
-                    .execute(&command)
-                    .await
-                    .map_err(|e| HostRuntimeError::HerdrUnavailable(e.to_string()))?;
-                Ok(if output.exit_status == Some(0) {
-                    HerdrInstallationStatus::Installed
-                } else {
-                    HerdrInstallationStatus::HostShellUnsupported
-                })
-            }
-        };
-    }
-    let output = execute_setup(
-        inner,
-        generation,
-        &probe_script(&inner.config.herdr_command),
-        SETUP_TIMEOUT,
+    let command = inner.herdr.core_command();
+    let script = herdr_protocol::hc::endpoint::discover_command(
+        &command,
+        &inner.config.session_name,
+        inner.config.socket_path.as_deref(),
     )
-    .await?;
-    if !reached_posix_shell(&output) {
-        return Ok(HerdrInstallationStatus::HostShellUnsupported);
-    }
-    match output.exit_status {
-        Some(0) => Ok(HerdrInstallationStatus::Installed),
-        Some(MISSING_EXIT_STATUS) => Ok(HerdrInstallationStatus::Missing),
-        Some(CUSTOM_COMMAND_MISSING_EXIT_STATUS) => {
-            Ok(HerdrInstallationStatus::CustomCommandMissing)
+    .map_err(|e| HostRuntimeError::InvalidConfiguration(e.to_string()))?;
+    let output = execute_setup(inner, generation, &script, SETUP_TIMEOUT).await?;
+    let endpoint = herdr_protocol::hc::endpoint::parse_discovery(&output.stdout)
+        .map_err(|e| HostRuntimeError::HerdrUnavailable(e.to_string()))?;
+    match endpoint {
+        Some(endpoint) if endpoint.installed => Ok(HerdrInstallationStatus::Installed),
+        Some(_) if command == "hc" => Ok(HerdrInstallationStatus::Missing),
+        Some(_) => Ok(HerdrInstallationStatus::CustomCommandMissing),
+        None => {
+            let command = herdr_protocol::hc::endpoint::version_command(&command, false)
+                .map_err(|e| HostRuntimeError::InvalidConfiguration(e.to_string()))?;
+            let output = inner
+                .herdr
+                .execute(&command)
+                .await
+                .map_err(|e| HostRuntimeError::HerdrUnavailable(e.to_string()))?;
+            Ok(if output.exit_status == Some(0) {
+                HerdrInstallationStatus::Installed
+            } else {
+                HerdrInstallationStatus::HostShellUnsupported
+            })
         }
-        _ => Err(command_failed(&output)),
     }
 }
 
@@ -403,9 +313,7 @@ impl HostRuntime {
                 "Herdr installation is already in progress on this host".to_owned(),
             ));
         }
-        let mut prepared = Installation::new(terminal_id);
-        prepared.install_command = install_command(&self.inner).into();
-        *installation = Some(prepared);
+        *installation = Some(Installation::new(terminal_id));
         drop(installation);
         Ok(())
     }
@@ -430,7 +338,7 @@ impl HostRuntime {
                 let generation = current_generation(&inner)?;
                 Ok(HerdrSetup {
                     status: check_installation(&inner, generation).await?,
-                    install_command: install_command(&inner).to_owned(),
+                    install_command: INSTALL_COMMAND.to_owned(),
                 })
             })
             .await
@@ -444,20 +352,11 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
-    use std::process::{Command, Output};
+    use std::process::Command;
 
     fn executable(path: &Path, script: &str) {
         fs::write(path, script).unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
-    }
-
-    fn probe(home: &Path, command: &str) -> Output {
-        Command::new("/bin/sh")
-            .args(["-c", &probe_script(command)])
-            .env("HOME", home)
-            .env("PATH", home.join("empty-path"))
-            .output()
-            .unwrap()
     }
 
     #[test]
@@ -667,134 +566,5 @@ mod tests {
             *installation.completion.borrow(),
             InstallationCompletion::Exited(130)
         );
-    }
-
-    #[test]
-    fn probe_marks_a_posix_shell_whatever_it_concludes_about_herdr() {
-        let home = tempfile::tempdir().unwrap();
-        let absent = probe(home.path(), "herdr");
-        assert_eq!(absent.status.code(), Some(3));
-        assert!(String::from_utf8_lossy(&absent.stdout).contains(POSIX_SHELL_MARKER));
-
-        fs::create_dir_all(home.path().join(".local/bin")).unwrap();
-        executable(&home.path().join(".local/bin/herdr"), "#!/bin/sh\nexit 0\n");
-        let present = probe(home.path(), "herdr");
-        assert!(present.status.success());
-        assert!(String::from_utf8_lossy(&present.stdout).contains(POSIX_SHELL_MARKER));
-    }
-
-    #[test]
-    fn a_host_that_never_reaches_a_posix_shell_is_unsupported_rather_than_offline() {
-        // What a Windows sshd whose DefaultShell is PowerShell actually returns.
-        let powershell = CommandOutput {
-            stdout: Vec::new(),
-            stderr: b"exec: The term 'exec' is not recognized as a name of a cmdlet, \
-function, script file, or executable program."
-                .to_vec(),
-            exit_status: Some(1),
-            stdout_truncated: false,
-            timings: crate::ssh::CommandTimings::default(),
-        };
-        assert!(!reached_posix_shell(&powershell));
-
-        let posix = CommandOutput {
-            stdout: format!("{POSIX_SHELL_MARKER}\n").into_bytes(),
-            stderr: Vec::new(),
-            exit_status: Some(MISSING_EXIT_STATUS),
-            stdout_truncated: false,
-            timings: crate::ssh::CommandTimings::default(),
-        };
-        assert!(reached_posix_shell(&posix));
-    }
-
-    #[test]
-    fn probe_finds_local_installation_without_path_and_preserves_custom_paths() {
-        let home = tempfile::tempdir().unwrap();
-        assert_eq!(probe(home.path(), "herdr").status.code(), Some(3));
-        fs::create_dir_all(home.path().join(".local/bin")).unwrap();
-        executable(&home.path().join(".local/bin/herdr"), "#!/bin/sh\nexit 0\n");
-        assert!(probe(home.path(), "herdr").status.success());
-        assert!(probe(home.path(), " ").status.success());
-        assert_eq!(
-            probe(home.path(), "/missing/custom-herdr").status.code(),
-            Some(4)
-        );
-        let custom = home.path().join("custom herdr's binary");
-        executable(&custom, "#!/bin/sh\nexit 0\n");
-        assert!(
-            probe(home.path(), custom.to_str().unwrap())
-                .status
-                .success()
-        );
-        let malicious = format!("missing; touch {}", home.path().join("injected").display());
-        assert_eq!(probe(home.path(), &malicious).status.code(), Some(4));
-        assert!(!home.path().join("injected").exists());
-    }
-
-    #[test]
-    fn confirmed_command_reports_download_failure_and_leaves_host_uninstalled() {
-        let fixture = tempfile::tempdir().unwrap();
-        executable(
-            &fixture.path().join("curl"),
-            "#!/bin/sh\nprintf 'download failed\\n' >&2\nexit 22\n",
-        );
-        let path = format!(
-            "{}:{}",
-            fixture.path().display(),
-            std::env::var("PATH").unwrap()
-        );
-        let output = Command::new("/bin/sh")
-            .args(["-c", INSTALL_COMMAND])
-            .env("PATH", path)
-            .env("HOME", fixture.path())
-            .env("TMPDIR", fixture.path())
-            .output()
-            .unwrap();
-        // POSIX pipelines report the last command's status. The native install
-        // flow therefore verifies executable discovery before starting Herdr.
-        assert!(output.status.success());
-        assert_eq!(String::from_utf8_lossy(&output.stderr), "download failed\n");
-        assert!(!fixture.path().join(".local").exists());
-        assert_eq!(probe(fixture.path(), "herdr").status.code(), Some(3));
-        assert_eq!(fs::read_dir(fixture.path()).unwrap().count(), 1);
-    }
-
-    #[test]
-    fn confirmed_command_runs_the_installer_with_its_default_directory() {
-        let fixture = tempfile::tempdir().unwrap();
-        executable(
-            &fixture.path().join("curl"),
-            r#"#!/bin/sh
-cat <<'INSTALLER'
-set -eu
-INSTALL_DIR="${HERDR_INSTALL_DIR:-$HOME/.local/bin}"
-mkdir -p "$INSTALL_DIR"
-printf '#!/bin/sh\nexit 0\n' > "$INSTALL_DIR/herdr"
-chmod +x "$INSTALL_DIR/herdr"
-printf 'Installed Herdr\n'
-INSTALLER
-"#,
-        );
-        let path = format!(
-            "{}:{}",
-            fixture.path().display(),
-            std::env::var("PATH").unwrap()
-        );
-        let output = Command::new("/bin/sh")
-            .args(["-c", INSTALL_COMMAND])
-            .env("PATH", path)
-            .env("HOME", fixture.path())
-            .env("TMPDIR", fixture.path())
-            .env_remove("HERDR_INSTALL_DIR")
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        assert_eq!(String::from_utf8_lossy(&output.stdout), "Installed Herdr\n");
-        assert!(probe(fixture.path(), "herdr").status.success());
-        assert_eq!(fs::read_dir(fixture.path()).unwrap().count(), 2);
     }
 }

@@ -4,7 +4,6 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type {
   NativeAgentChatOpenResult,
   NativeAgentTranscriptState,
-  RuntimeAgentIntegrationStatus,
 } from 'react-native-whip-ssh';
 
 import { useAgentChatOpen } from '../src/hooks/useAgentChatOpen';
@@ -63,14 +62,6 @@ function remote(agent: ChatAgent) {
         reason: 'unsupported-pane',
       }),
     ),
-    agentIntegrationStatus: jest.fn(
-      async (_kind: ChatAgent): Promise<RuntimeAgentIntegrationStatus> =>
-        'current',
-    ),
-    installAgentIntegration: jest.fn(async (kind: ChatAgent) => ({
-      kind,
-      messages: ['Installed'],
-    })),
     startAgentChat: jest.fn(),
   };
   const refresh = jest.fn(async () => snapshot);
@@ -131,7 +122,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)(
       });
       expect(host.native.openAgentChat).toHaveBeenCalledTimes(2);
       expect(host.refresh).toHaveBeenCalledTimes(1);
-      expect(host.native.agentIntegrationStatus).toHaveBeenCalledWith(agent);
       expect(controller.notice).toMatchObject({
         type: 'identity',
         agent,
@@ -141,29 +131,8 @@ describe.each(['codex', 'opencode', 'pi'] as const)(
       expect(props.onBound).not.toHaveBeenCalled();
     });
 
-    test.each(['not-installed', 'outdated', 'needs-repair'] as const)(
-      '%s integration uses the shared install sheet outcome',
-      async status => {
-        const host = remote(agent);
-        host.native.agentIntegrationStatus.mockResolvedValue(status);
-        mount(host);
-        await act(async () => {
-          await controller.open();
-        });
-        expect(controller.notice).toEqual({
-          type: 'integration',
-          integration: { agent, paneId: 'pane-1', status },
-        });
-        expect(controller.pendingTerminalId).toBeNull();
-        expect(host.native.installAgentIntegration).not.toHaveBeenCalled();
-        act(() => controller.dismissNotice());
-        expect(controller.notice).toBeNull();
-        expect(host.native.installAgentIntegration).not.toHaveBeenCalled();
-      },
-    );
-
     test.each(['host-state-unavailable', 'terminal-not-found'] as const)(
-      '%s reports an error after one retry without attempting installation',
+      '%s reports an error after one retry',
       async reason => {
         const host = remote(agent);
         host.native.openAgentChat.mockReturnValue({
@@ -180,81 +149,9 @@ describe.each(['codex', 'opencode', 'pi'] as const)(
           title: 'Could not open Chat',
         });
         expect(host.native.openAgentChat).toHaveBeenCalledTimes(2);
-        expect(host.native.agentIntegrationStatus).not.toHaveBeenCalled();
         expect(controller.pendingTerminalId).toBeNull();
       },
     );
-
-    test('unknown integration status remains visible without a blind install', async () => {
-      const host = remote(agent);
-      host.native.agentIntegrationStatus.mockResolvedValue('unknown');
-      mount(host);
-      await act(async () => {
-        await controller.open();
-      });
-      expect(controller.notice).toMatchObject({
-        type: 'identity',
-        title: expect.stringContaining('Could not verify'),
-      });
-      expect(controller.pendingTerminalId).toBeNull();
-    });
-
-    test('install is guarded, refreshes, retries Chat, and shows restart remediation if identity is still unavailable', async () => {
-      const host = remote(agent);
-      host.native.agentIntegrationStatus.mockResolvedValueOnce('outdated');
-      mount(host);
-      await act(async () => {
-        await controller.open();
-      });
-      const installation = deferred<{ kind: ChatAgent; messages: string[] }>();
-      host.native.installAgentIntegration.mockReturnValueOnce(
-        installation.promise,
-      );
-      let installing!: Promise<void>;
-      act(() => {
-        installing = controller.install();
-        void controller.install();
-      });
-      expect(controller.installing).toBe(true);
-      expect(controller.notice).toBeNull();
-      expect(host.native.installAgentIntegration).toHaveBeenCalledTimes(1);
-      expect(host.native.installAgentIntegration).toHaveBeenCalledWith(agent);
-      await act(async () => {
-        installation.resolve({ kind: agent, messages: [] });
-        await installing;
-      });
-      expect(controller.installing).toBe(false);
-      expect(controller.pendingTerminalId).toBeNull();
-      expect(controller.notice).toMatchObject({
-        type: 'identity',
-        agent,
-        title: expect.stringContaining('Restart'),
-      });
-    });
-
-    test('install failure is visible and stops loading', async () => {
-      const host = remote(agent);
-      host.native.agentIntegrationStatus.mockResolvedValueOnce('needs-repair');
-      host.native.installAgentIntegration.mockRejectedValueOnce(
-        new Error('Install failed'),
-      );
-      mount(host);
-      await act(async () => {
-        await controller.open();
-      });
-      await act(async () => {
-        await controller.install();
-      });
-      expect(controller.notice).toMatchObject({
-        type: 'error',
-        message: 'Install failed',
-      });
-      expect(console.info).toHaveBeenCalledWith(
-        expect.stringContaining('"reason":"Install failed"'),
-      );
-      expect(controller.pendingTerminalId).toBeNull();
-      expect(controller.installing).toBe(false);
-    });
 
     test('successful binding hands off to presentation without TS identity validation', async () => {
       const host = remote(agent);
@@ -292,7 +189,6 @@ describe.each(['codex', 'opencode', 'pi'] as const)(
         }),
       );
       expect(host.refresh).not.toHaveBeenCalled();
-      expect(host.native.agentIntegrationStatus).not.toHaveBeenCalled();
       expect(controller.pendingTerminalId).toBeNull();
       expect(controller.notice).toBeNull();
     });

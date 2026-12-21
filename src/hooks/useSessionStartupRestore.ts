@@ -14,11 +14,6 @@ import type {
   SessionRuntimeStore,
 } from './sessionRuntimeTypes';
 import { hostDisplayName } from '../lib/hostProfiles';
-import {
-  hydrateHerdrSocketPathCache,
-  loadHerdrSocketPathCache,
-} from '../services/herdrSocketPathStorage';
-import { reportBackgroundFailure } from '../services/backgroundOperations';
 import { withAppPerformanceTrace } from '../services/performanceTrace';
 import type { StartupStorageSnapshot } from '../services/startupStorage';
 import type { HostProfile } from '../types';
@@ -66,15 +61,7 @@ export function useSessionStartupRestore({
       appCore.cancelSessionRestore();
     };
   }, [appCore]);
-  const prepare = useEffectEvent(async () => {
-    const loading = Promise.resolve(
-      startupStorage.status === 'loaded'
-        ? hydrateHerdrSocketPathCache(startupStorage.value.herdrSocketPaths)
-        : loadHerdrSocketPathCache(),
-    );
-    reportBackgroundFailure(loading, 'socket-path-cache-hydration');
-    await Promise.allSettled([loading]);
-  });
+  const prepare = useEffectEvent(async () => {});
   const verify = useEffectEvent(() =>
     withAppPerformanceTrace(
       'Whip startup restore: biometric',
