@@ -21,7 +21,6 @@ import { terminalRendererKey, type ChatAttentionTarget, type TerminalRenderTarge
 import type { PaneInfo } from '../types';
 import { shouldEnableAppGlass } from '../lib/appGlass';
 import { hostDisplayName } from '../lib/hostProfiles';
-import { hostRuntimeSummary } from '../lib/hostRuntimeSummary';
 import {
   isLiveHostSshConnected,
   visibleLiveHostLatency,

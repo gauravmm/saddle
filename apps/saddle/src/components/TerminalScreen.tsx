@@ -1,14 +1,10 @@
 import { usePresentationSize } from '../hooks/usePresentationSize';
 import { ChatSearchBar } from './ChatSearchBar';
-import { prepareTerminalPaste } from '../lib/terminalPaste';
-import { recordDiagnostic } from '../services/diagnosticFormatting';
 import { FLOATING_WARNING_BANNER_HEIGHT, FloatingWarningBanner, FloatingWarningOffsetContext } from './FloatingWarningBanner';
 import { GitHubMark } from './GitHubMark';
 import { EMPTY_TERMINAL_SEARCH } from '../lib/terminalSearch';
 import {
   forwardRef,
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useImperativeHandle,

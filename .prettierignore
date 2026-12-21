@@ -1,19 +1,21 @@
+# Markdown is formatted by the markdown-hygiene pipeline, not Prettier
+*.md
+
 # Generated bindings, license assets, and registries
 **/generated/
-packages/react-native-whip-ssh/src/generated-entry.tsx
-src/licenses/generated.ts
-feedback-worker/worker-configuration.d.ts
-nativewind-env.d.ts
+packages/react-native-saddle-ssh/src/generated-entry.tsx
+apps/saddle/src/licenses/generated.ts
+apps/saddle/nativewind-env.d.ts
 
 # Synced terminal assets
-android/app/src/main/assets/
-modules/whip-terminal-assets/ios/TerminalAssets/
+apps/saddle/android/app/src/main/assets/
 
 # Build and tool output
 **/build/
 **/dist/
 **/target/
 **/Pods/
+**/.cxx/
 coverage/
 .expo/
-.wrangler/
+artifacts/

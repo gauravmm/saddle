@@ -18,8 +18,6 @@ import {
 } from '../lib/notificationNavigation';
 import {
   transitionAgentAlert,
-  retainAgentAlertSpeech,
-  setAgentAlertSpeechEnabled,
 } from '../services/alerts';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
 import {

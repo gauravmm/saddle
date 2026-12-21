@@ -7,8 +7,6 @@ import { Input } from '../components/ui/input';
 import { Text } from '../components/ui/text';
 import { useTheme } from '../theme';
 
-const voiceSample = 'Summarize the viewport behavior for the release notes.';
-
 export function FixtureComposer({
   initialDraft = '',
   onSend,

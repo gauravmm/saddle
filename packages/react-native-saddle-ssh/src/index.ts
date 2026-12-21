@@ -2595,6 +2595,7 @@ function controlEvent(
   terminalId: string,
   event: HerdrTerminalControlEvent,
 ): BridgeEvent {
+  // eslint-disable-next-line sonarjs/no-small-switch -- exhaustive switch over a generated tagged union; switch-exhaustiveness-check flags new variants.
   switch (event.tag) {
     case HerdrTerminalControlEvent_Tags.Closed:
       return { type: 'closed', terminalId, text: event.inner.reason };

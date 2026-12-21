@@ -17,12 +17,15 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
-    "nativewind-env.d.ts"
+    "nativewind-env.d.ts",
+    "../../packages/expo-saddle-terminal-input/src/**/*.ts",
+    "../../packages/expo-saddle-terminal-input/src/**/*.tsx",
+    "../../packages/react-native-saddle-ssh/src/**/*.ts",
+    "../../packages/react-native-saddle-ssh/src/**/*.tsx"
   ],
   "exclude": [
     "artifacts",
     "build",
-    "scripts",
     "**/node_modules",
     "**/target"
   ]

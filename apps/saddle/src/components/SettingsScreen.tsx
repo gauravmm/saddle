@@ -8,7 +8,6 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import Code2 from 'lucide-react-native/icons/code-xml';
 import Fingerprint from 'lucide-react-native/icons/fingerprint-pattern';
-import Gamepad2 from 'lucide-react-native/icons/gamepad-2';
 import History from 'lucide-react-native/icons/rotate-ccw-clock';
 import ImageIcon from 'lucide-react-native/icons/image';
 import ImagePlus from 'lucide-react-native/icons/image-plus';
@@ -28,9 +27,9 @@ import Volume1 from 'lucide-react-native/icons/volume-1';
 import Volume2 from 'lucide-react-native/icons/volume-2';
 import X from 'lucide-react-native/icons/x';
 import type { LucideIcon } from 'lucide-react-native';
-import { useContext, useEffect, useRef, useState, type Ref } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { Alert, Image, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, View, type ViewInstance } from 'react-native';
+import { Alert, Image, Modal, NativeModules, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,

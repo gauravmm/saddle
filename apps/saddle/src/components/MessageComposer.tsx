@@ -25,7 +25,7 @@ import {
 } from '../services/attachmentPaste';
 import { useTheme } from '../theme';
 import { GlassSurface } from './GlassSurface';
-import { Button, type ButtonProps } from './ui/button';
+import { Button } from './ui/button';
 import { Input } from './ui/input';
 
 const COMPOSER_LINE_HEIGHT = 24;

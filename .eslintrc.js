@@ -1,7 +1,148 @@
+// Import matrix (TS overrides below; JS has no restricted surfaces).
+//
+//   Importer                                   Specifier                                   static  type  require/import()
+//   apps/saddle/App.tsx                        react-native-saddle-ssh, .../*              no      no    no
+//   apps/saddle/App.tsx                        **/services/HerdrClient*                    no      no    no
+//   App.tsx + apps/saddle/src/components/**    wire contracts (**/generated/**,            no      no    no
+//                                              **/*herdrApiBridge*)
+//   apps/saddle/src/components/**              react-native-saddle-ssh/src/generated-entry,no      yes   no
+//                                              react-native-saddle-ssh/src/NativeWhipSsh
+//                                              (raw native bridge; use the package root)
+//   apps/saddle/src/components/**              react-native-saddle-ssh { generateKeyPair,  no      yes   no
+//                                              getKeyDetails } -- key material handling
+//   PaneDetail, HerdScreen, SessionScreen      react-native { Alert }                      no      yes   no
+//
+// Exception: ConnectionScreen.tsx, GlobalKeychainScreen.tsx and
+// InstallPublicKeySheet.tsx are the key-management screens and may import
+// generateKeyPair/getKeyDetails directly from react-native-saddle-ssh; no
+// service wraps these synchronous native calls.
+//
+// require()/import() policy: a literal require('<spec>') or import('<spec>')
+// of any restricted specifier above is rejected outright in the restricted
+// files, even where static imports of other names are allowed, because named
+// bindings cannot be checked through these forms. Computed (non-literal)
+// require()/import() specifiers are rejected in App.tsx and components;
+// Metro cannot bundle them anyway. `typeof import('<spec>')` type queries of
+// specifiers with no type-import allowance are rejected too.
+
 const wireContractImports = {
   group: ['**/generated/**', '**/*herdrApiBridge*'],
   message: 'Keep generated wire contracts behind application services.',
 };
+// Regexes over module specifiers mirroring the restricted import patterns,
+// used by the no-restricted-syntax require()/import() selectors.
+const wireContractSpecifier = String.raw`/(^|\/)generated\/|herdrApiBridge/`;
+const nativePackageSpecifier = String.raw`/^react-native-saddle-ssh(\/|$)/`;
+const nativePackageRootSpecifier = String.raw`/^react-native-saddle-ssh$/`;
+const nativeBridgeSpecifier = String.raw`/^react-native-saddle-ssh\/src\/(generated-entry|NativeWhipSsh)(\.tsx?)?$/`;
+const herdrClientSpecifier = String.raw`/(^|\/)services\/HerdrClient/`;
+const reactNativeSpecifier = String.raw`/^react-native$/`;
+
+const baseRestrictedSyntax = [
+  {
+    selector: "CallExpression[callee.type='MemberExpression'][callee.property.name='catch'] > ArrowFunctionExpression[body.type='Identifier'][body.name='undefined']",
+    message: 'Use an explicit background-operation, cleanup, cancellation, or settlement helper.',
+  },
+  {
+    selector: "CallExpression[callee.type='MemberExpression'][callee.property.name='catch'] > ArrowFunctionExpression[body.type='BlockStatement'][body.body.length=0]",
+    message: 'Use an explicit background-operation, cleanup, cancellation, or settlement helper.',
+  },
+];
+
+const computedModuleLoads = [
+  {
+    selector: "CallExpression[callee.type='Identifier'][callee.name='require'][arguments.0.type!='Literal']",
+    message: 'require() needs a literal module specifier so the import matrix can be enforced.',
+  },
+  {
+    selector: "ImportExpression[source.type!='Literal']",
+    message: 'import() needs a literal module specifier so the import matrix can be enforced.',
+  },
+];
+
+// Selectors rejecting literal require()/import() (and, unless types are
+// allowed, `typeof import()`) of specifiers matching `pattern`.
+function moduleLoadRestrictions(pattern, message, { typeQueries = true } = {}) {
+  const rules = [
+    {
+      selector: `CallExpression[callee.type='Identifier'][callee.name='require'][arguments.0.value=${pattern}]`,
+      message,
+    },
+    { selector: `ImportExpression[source.value=${pattern}]`, message },
+  ];
+  if (typeQueries) {
+    rules.push({ selector: `TSImportType[argument.literal.value=${pattern}]`, message });
+  }
+  return rules;
+}
+
+const wireContractLoads = moduleLoadRestrictions(wireContractSpecifier, wireContractImports.message);
+
+const nativeBridgeImports = {
+  group: [
+    'react-native-saddle-ssh/src/generated-entry',
+    'react-native-saddle-ssh/src/generated-entry.*',
+    'react-native-saddle-ssh/src/NativeWhipSsh',
+    'react-native-saddle-ssh/src/NativeWhipSsh.*',
+  ],
+  allowTypeImports: true,
+  message: 'Import native APIs from the react-native-saddle-ssh package root, not its raw bridge modules.',
+};
+const keyGenerationMessage =
+  'Key generation and private-key inspection belong to the key-management screens (ConnectionScreen, GlobalKeychainScreen, InstallPublicKeySheet).';
+const keyGenerationImports = {
+  name: 'react-native-saddle-ssh',
+  importNames: ['generateKeyPair', 'getKeyDetails'],
+  allowTypeImports: true,
+  message: keyGenerationMessage,
+};
+const alertImports = {
+  name: 'react-native',
+  importNames: ['Alert'],
+  allowTypeImports: true,
+  message: 'Use app-styled errors instead of the native Alert API.',
+};
+
+// Builds the rule pair for apps/saddle/src/components/** files. Later
+// overrides replace earlier rule options, so every component override is
+// generated here with the full set of restrictions it must keep.
+function componentImportRules({ allowKeyGeneration = false, forbidAlert = false } = {}) {
+  const paths = [];
+  if (!allowKeyGeneration) paths.push(keyGenerationImports);
+  if (forbidAlert) paths.push(alertImports);
+  const syntax = [
+    ...baseRestrictedSyntax,
+    ...computedModuleLoads,
+    ...wireContractLoads,
+    ...moduleLoadRestrictions(nativeBridgeSpecifier, nativeBridgeImports.message, { typeQueries: false }),
+  ];
+  if (!allowKeyGeneration) {
+    syntax.push(...moduleLoadRestrictions(nativePackageRootSpecifier, keyGenerationMessage, { typeQueries: false }));
+  }
+  if (forbidAlert) {
+    syntax.push(...moduleLoadRestrictions(reactNativeSpecifier, alertImports.message, { typeQueries: false }));
+  }
+  return {
+    'no-restricted-imports': 'off',
+    '@typescript-eslint/no-restricted-imports': [
+      'error',
+      { paths, patterns: [wireContractImports, nativeBridgeImports] },
+    ],
+    'no-restricted-syntax': ['error', ...syntax],
+  };
+}
+
+const componentFiles = ['apps/saddle/src/components/**/*.ts', 'apps/saddle/src/components/**/*.tsx'];
+const keyManagementScreens = [
+  'apps/saddle/src/components/ConnectionScreen.tsx',
+  'apps/saddle/src/components/GlobalKeychainScreen.tsx',
+  'apps/saddle/src/components/InstallPublicKeySheet.tsx',
+];
+const nativeAlertFreeScreens = [
+  'apps/saddle/src/components/PaneDetail.tsx',
+  'apps/saddle/src/components/HerdScreen.tsx',
+  'apps/saddle/src/components/SessionScreen.tsx',
+];
 
 module.exports = {
   root: true,
@@ -17,7 +158,11 @@ module.exports = {
       ],
       parser: '@typescript-eslint/parser',
       parserOptions: {
-        project: './tsconfig.json',
+        project: [
+          './apps/saddle/tsconfig.json',
+          './tools/tsconfig.json',
+          './packages/webview-assets/tsconfig.json',
+        ],
         tsconfigRootDir: __dirname,
       },
       rules: {
@@ -118,11 +263,8 @@ module.exports = {
       },
     },
     {
-      files: ['scripts/**/*.ts'],
+      files: ['tools/**/*.ts'],
       env: { node: true },
-      parserOptions: {
-        project: './scripts/tsconfig.json',
-      },
       rules: {
         // Developer tools intentionally resolve cargo, npx, and image tools
         // from the user's development environment.
@@ -130,9 +272,37 @@ module.exports = {
       },
     },
     {
-      files: ['App.tsx'],
+      // Root tooling, app configs, and WebView runtime scripts are plain JS;
+      // parse them with the React Native preset instead of searching for a
+      // project-wide babel.config.js (apps/saddle/babel.config.js is
+      // app-relative and pulls in Expo/NativeWind plugins).
+      files: ['**/*.js', '**/*.jsx', '**/*.cjs'],
+      parser: '@babel/eslint-parser',
+      parserOptions: {
+        requireConfigFile: false,
+        babelOptions: {
+          babelrc: false,
+          configFile: false,
+          presets: ['@react-native/babel-preset'],
+        },
+      },
+    },
+    {
+      files: ['tools/**/*.js', 'tools/**/*.cjs'],
+      env: { node: true, es2022: true },
+    },
+    {
+      // WebView runtimes run in the page but are also required by Node tools
+      // and tests; terminal runtimes match ANSI/OSC control sequences.
+      files: ['packages/webview-assets/**/*.js', 'packages/webview-assets/**/*.cjs'],
+      env: { browser: true, commonjs: true },
+      rules: { 'no-control-regex': 'off' },
+    },
+    {
+      files: ['apps/saddle/App.tsx'],
       rules: {
-        'no-restricted-imports': [
+        'no-restricted-imports': 'off',
+        '@typescript-eslint/no-restricted-imports': [
           'error',
           {
             paths: [
@@ -142,6 +312,10 @@ module.exports = {
               },
             ],
             patterns: [
+              {
+                group: ['react-native-saddle-ssh/*'],
+                message: 'Use application services instead of native transport in the composition root.',
+              },
               wireContractImports,
               {
                 group: ['**/services/HerdrClient*'],
@@ -150,41 +324,36 @@ module.exports = {
             ],
           },
         ],
-      },
-    },
-    {
-      files: ['src/components/**/*.ts', 'src/components/**/*.tsx'],
-      rules: {
-        'no-restricted-imports': [
+        'no-restricted-syntax': [
           'error',
-          { patterns: [wireContractImports] },
+          ...baseRestrictedSyntax,
+          ...computedModuleLoads,
+          ...wireContractLoads,
+          ...moduleLoadRestrictions(
+            nativePackageSpecifier,
+            'Use application services instead of native transport in the composition root.',
+          ),
+          ...moduleLoadRestrictions(
+            herdrClientSpecifier,
+            'Use application hooks instead of HerdrClient in the composition root.',
+          ),
         ],
       },
     },
     {
-      files: [
-        'src/components/PaneDetail.tsx',
-        'src/components/HerdScreen.tsx',
-        'src/components/SessionScreen.tsx',
-      ],
-      rules: {
-        'no-restricted-imports': [
-          'error',
-          {
-            patterns: [wireContractImports],
-            paths: [
-              {
-                name: 'react-native',
-                importNames: ['Alert'],
-                message: 'Use app-styled errors instead of the native Alert API.',
-              },
-            ],
-          },
-        ],
-      },
+      files: componentFiles,
+      rules: componentImportRules(),
     },
     {
-      files: ['__tests__/**/*.ts', '__tests__/**/*.tsx'],
+      files: keyManagementScreens,
+      rules: componentImportRules({ allowKeyGeneration: true }),
+    },
+    {
+      files: nativeAlertFreeScreens,
+      rules: componentImportRules({ forbidAlert: true }),
+    },
+    {
+      files: ['apps/saddle/__tests__/**/*.ts', 'apps/saddle/__tests__/**/*.tsx'],
       rules: {
         // Jest mocks and matchers intentionally expose dynamic call surfaces;
         // production code remains covered by all unsafe-value rules.
@@ -208,16 +377,6 @@ module.exports = {
   rules: {
     // Dynamic theme and safe-area values are intentionally supplied inline.
     'react-native/no-inline-styles': 'off',
-    'no-restricted-syntax': [
-      'error',
-      {
-        selector: "CallExpression[callee.type='MemberExpression'][callee.property.name='catch'] > ArrowFunctionExpression[body.type='Identifier'][body.name='undefined']",
-        message: 'Use an explicit background-operation, cleanup, cancellation, or settlement helper.',
-      },
-      {
-        selector: "CallExpression[callee.type='MemberExpression'][callee.property.name='catch'] > ArrowFunctionExpression[body.type='BlockStatement'][body.body.length=0]",
-        message: 'Use an explicit background-operation, cleanup, cancellation, or settlement helper.',
-      },
-    ],
+    'no-restricted-syntax': ['error', ...baseRestrictedSyntax],
   },
 };

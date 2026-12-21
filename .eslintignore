@@ -1,24 +1,20 @@
-android/app/src/main/assets/
-android/app/build/
-android/build/
-build/
+# Build and tool output
+**/build/
+**/dist/
+**/target/
+**/Pods/
+**/.cxx/
 coverage/
 .expo/
-modules/whip-terminal-assets/ios/TerminalAssets/
-dist/
-launch-videos/
-feedback-worker/
-legal-site/
-packages/react-native-whip-ssh/build/
-packages/react-native-whip-ssh/src/generated/
-packages/react-native-whip-ssh/src/generated-entry.tsx
-src/generated/
-src/licenses/generated.ts
-nativewind-env.d.ts
-.codex-*
 artifacts/
 .worktrees/
+.codex-*
 
-notify-relay/
-whip-notify/target/
-**/target/
+# Generated WebView assets (tools/sync-terminal-assets.ts)
+apps/saddle/android/app/src/main/assets/
+
+# Generated UniFFI bindings and license registry
+packages/react-native-saddle-ssh/src/generated/
+packages/react-native-saddle-ssh/src/generated-entry.tsx
+apps/saddle/src/licenses/generated.ts
+apps/saddle/nativewind-env.d.ts

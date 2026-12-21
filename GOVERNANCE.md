@@ -179,7 +179,15 @@ Per `.agents/skills/minimal-risk-tests/SKILL.md`, remove **only** pure literal/c
 | Repeated `jest.mock('react-native-css-interop/jsx-runtime', ...)` across **83 test files** (~250 LOC) | Safe opt-in consolidation | Extract an **opt-in shared mock helper** under `apps/saddle/test-support/` for the 83 participating suites. Do **not** move this mock globally into `apps/saddle/jest.setup.js` unless equivalence with the NativeWind Babel transform (`apps/saddle/babel.config.js:4-7`) is proven for the remaining ~165 suites. |
 | 5 mega-test files (`agentChatViewport.test.tsx` 3,548 LOC, `sessionChatOpen.test.tsx` 2,488 LOC, `terminalRendererHost.test.tsx` 2,325 LOC, `remoteFileManagerLoading.test.tsx` 2,116 LOC, `terminalComposerKeyboard.test.tsx` 2,100 LOC — 12,577 LOC total) | Iterative tranche pruning | Audit one file per tranche per `.agents/skills/minimal-risk-tests/SKILL.md`, validate refined rules on a fresh tranche, reconcile the per-file ledger, and split alongside god-component extraction. |
 
-### 6.4 Needs Product-Owner Decisions
+### 6.4 Product-Owner Decisions
+
+Decided 2026-12-22:
+
+- **Localization:** (A) permanent English-only.
+- **Legacy secret import recovery (H1):** exclude the affected stores via Android backup rules; no scrub, no write rejection for `tailcatPrivateKey` / `tailcatAddress`. The stores and residual exposure are recorded with the backup-rule change.
+- **iOS support tier (P0.5):** compatibility-only; full support is tracked in [gauravmm/whip#2](https://github.com/gauravmm/whip/issues/2).
+
+The options considered were:
 
 1. **Localization & Android Locale Config (`tools/check-ui-localization.cjs`, `tools/ui-localization-baseline.json`, `apps/saddle/__tests__/uiLocalization.test.js`, `apps/saddle/android/app/src/main/res/xml/locales_config.xml`):** `apps/saddle/src/locales/` contains only `en.ts`, while `locales_config.xml` still advertises `en`, `zh-Hant`, and `fr`. Decide jointly for JS and Android whether to **(A)** confirm permanent English-only (retire `check-ui-localization.cjs` + 13 KB baseline + `uiLocalization.test.js` AND trim `locales_config.xml` to `en`), or **(B)** keep localization readiness (exclude `src/stories/**` or translate `XrPresentationJourney.tsx`, align `locales_config.xml`, and wire the check into CI).
 2. **Legacy Secret Import Recovery Policy (H1):** Decide whether legacy AsyncStorage records containing `tailcatPrivateKey` / `tailcatAddress` are stripped/scrubbed during migration with audit logging, quarantined out of Android's `database` backup domain, or excluded via explicit backup rules — ensuring upgrades complete without leaving plaintext in backups.

@@ -336,7 +336,7 @@ export function MarkdownText({
   );
   return (
     <>
-      {parts.map((part, index) => (
+      {parts.map((part) => (
         part.type === 'mermaid' ? (
           <MermaidPreview
             key={part.start}
