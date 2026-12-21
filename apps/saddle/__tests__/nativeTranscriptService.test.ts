@@ -3,7 +3,7 @@ import type {
   NativeAgentTranscriptState,
   NativeAgentTranscriptUpdate,
   HostRuntimeState,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import {
   agentTranscriptReadiness,

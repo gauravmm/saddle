@@ -22,9 +22,9 @@ See [docs/feature-map.md](docs/feature-map.md) and [docs/ARCHITECTURE.md](docs/A
 ```text
 ├── apps/saddle/                  # Expo + React Native Android / XR app
 ├── packages/
-│   ├── react-native-whip-ssh/    # UniFFI C++/Kotlin/TS native bridge
-│   ├── expo-whip-terminal-input/ # Custom Android IME Expo module
-│   ├── whip-native-spinner/      # Native Android spinner Expo module
+│   ├── react-native-saddle-ssh/    # UniFFI C++/Kotlin/TS native bridge
+│   ├── expo-saddle-terminal-input/ # Custom Android IME Expo module
+│   ├── saddle-native-spinner/      # Native Android spinner Expo module
 │   └── webview-assets/           # Terminal, code editor, Markdown & diagram WebView sources
 ├── rust/                         # Unified Cargo workspace (whip-ssh, herdr-protocol, agent-transcript-*)
 ├── tools/                        # Build, Android XR, journey recorder, asset sync & check scripts

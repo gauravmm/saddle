@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import GitBranch from 'lucide-react-native/icons/git-branch';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
-import type { RuntimeGitCommit } from 'react-native-whip-ssh';
+import type { RuntimeGitCommit } from 'react-native-saddle-ssh';
 import { gitSummaryQueryOptions, type RemoteGitConnection } from '@/src/services/remoteGitQueries';
 import { appQueryClient } from '@/src/services/appQueryClient';
 import { useTheme } from '@/src/theme';

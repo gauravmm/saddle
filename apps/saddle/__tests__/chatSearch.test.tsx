@@ -1,12 +1,12 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import type { ChatSearchSource, ChatSearchResults, ChatSearchInitialTarget } from 'react-native-whip-ssh/src/chatSearch';
+import type { ChatSearchSource, ChatSearchResults, ChatSearchInitialTarget } from 'react-native-saddle-ssh/src/chatSearch';
 import { CHAT_SEARCH_DELAY_MS, useChatSearch } from '../src/hooks/useChatSearch';
 
 const mockSearch = jest.fn<Promise<ChatSearchResults>, [string]>();
 const mockNavigate = jest.fn<ChatSearchResults, [boolean]>();
 const mockSelect = jest.fn<ChatSearchResults, [number]>();
 const mockDispose = jest.fn();
-jest.mock('react-native-whip-ssh/src/chatSearch', () => ({
+jest.mock('react-native-saddle-ssh/src/chatSearch', () => ({
   NativeChatSearchIndex: jest.fn().mockImplementation(() => ({
     search: mockSearch, navigate: mockNavigate, select: mockSelect, dispose: mockDispose,
   })),

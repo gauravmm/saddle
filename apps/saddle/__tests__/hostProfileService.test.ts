@@ -1,5 +1,5 @@
-jest.mock('react-native-whip-ssh', () => require('./mockWhipSsh').createMockWhipSshModule());
-import { CredentialCommand, CredentialCommand_Tags, CredentialResult, CredentialTransactionError } from 'react-native-whip-ssh/src/credentialTransactions';
+jest.mock('react-native-saddle-ssh', () => require('./mockSaddleSsh').createMockWhipSshModule());
+import { CredentialCommand, CredentialCommand_Tags, CredentialResult, CredentialTransactionError } from 'react-native-saddle-ssh/src/credentialTransactions';
 import { credentialRequest, CredentialCoordinator } from '../test-support/mockCredentialTransactions';
 import { HostProfileRepository, HostProfilesUnavailableError, loadConnectionProfile, migrateCredentialBackupsIfNeeded } from '../src/services/hostProfiles';
 import { CredentialTransactions, credentialTransactions, nativeHost } from '../src/services/credentialTransactions';

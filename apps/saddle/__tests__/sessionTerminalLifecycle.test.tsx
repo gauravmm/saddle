@@ -7,7 +7,7 @@ import {
   type AppCoreProjection,
   type AppTerminalEntryProjection,
   type HostRuntimeConnection,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import { useSessionTerminalLifecycle } from '../src/hooks/useSessionTerminalLifecycle';
 import { HerdrClient } from '../src/services/HerdrClient';
@@ -17,8 +17,8 @@ import type { ConnectionProfile, PaneInfo } from '../src/types';
 jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),
 );
-jest.mock('react-native-whip-ssh', () => ({
-  ...require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () => ({
+  ...require('./mockSaddleSsh').createMockWhipSshModule(),
   createHostRuntime: jest.fn(),
   getHostRuntime: jest.fn(),
 }));

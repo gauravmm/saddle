@@ -3,13 +3,13 @@ import type {
   TerminalSubmissionPlatform,
   TerminalSubmissionTarget,
   TerminalSubmissionPermitLike,
-} from 'react-native-whip-ssh/src/terminalSubmissions';
+} from 'react-native-saddle-ssh/src/terminalSubmissions';
 import {
   TerminalSubmissionStatus,
   TerminalSubmissionFailure,
   TerminalSubmissionPlatformError,
   TerminalSubmissionPermitError,
-} from '../../../packages/react-native-whip-ssh/src/generated/whip_ssh';
+} from '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh';
 
 export { TerminalSubmissionStatus, TerminalSubmissionFailure, TerminalSubmissionPlatformError, TerminalSubmissionPermitError };
 

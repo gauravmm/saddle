@@ -11,7 +11,7 @@ jest.mock('expo-notifications', () => ({
 // Exercise the real generated enums/records; only the native coordinator is
 // scripted here. Its actual lifecycle and race policy is tested in Rust.
 jest.mock(
-  '../../../packages/react-native-whip-ssh/src/generated/whip_ssh-ffi',
+  '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh-ffi',
   () => ({
     __esModule: true,
     default: () => ({}),
@@ -28,9 +28,9 @@ const mockNative = {
   retainSpeech: jest.fn(),
   setSpeechEnabled: jest.fn(),
 };
-jest.mock('react-native-whip-ssh', () => ({
+jest.mock('react-native-saddle-ssh', () => ({
   ...jest.requireActual(
-    '../../../packages/react-native-whip-ssh/src/generated/whip_ssh',
+    '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh',
   ),
   LocalAlertCoordinator: jest.fn(() => mockNative),
 }));
@@ -81,7 +81,7 @@ import {
   LocalAlertSpeechEnd,
   type LocalAlertRequest,
   type LocalAlertEffect,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 type SpeechEndReason = 'completed' | 'interrupted' | 'stopped' | 'busy' | 'shake' | 'replaced' | 'unavailable';
 import type { AgentChatState } from '../src/agentChat';
 import type { AgentInfo } from '../src/types';

@@ -77,7 +77,7 @@ class SftpDownloadService : Service() {
     val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL)
       else @Suppress("DEPRECATION") Notification.Builder(this)
     val notification = builder
-      .setSmallIcon(R.drawable.ic_notification_whip).setContentTitle(getString(R.string.sftp_downloads))
+      .setSmallIcon(R.drawable.ic_notification_saddle).setContentTitle(getString(R.string.sftp_downloads))
       .setContentText(text).setContentIntent(launch).setOnlyAlertOnce(true).setOngoing(true)
       .setStyle(Notification.BigTextStyle().bigText(details))
       .setCategory(Notification.CATEGORY_PROGRESS)

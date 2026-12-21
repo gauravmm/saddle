@@ -1,4 +1,4 @@
-import type { RuntimeRemoteFileEntry } from 'react-native-whip-ssh';
+import type { RuntimeRemoteFileEntry } from 'react-native-saddle-ssh';
 
 export const MAX_REMOTE_TEXT_PREVIEW_BYTES = 512 * 1024;
 export const MAX_REMOTE_IMAGE_PREVIEW_BYTES = 20 * 1024 * 1024;

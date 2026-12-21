@@ -37,7 +37,7 @@ import { mockChatRows, useMockChatRows } from '../test-support/mockChatRows';
 import { ChatComposerSelection } from '../src/components/ChatComposerSelection';
 import type { ChatRow as ChatBlock } from '../src/lib/nativeChatRows';
 import type { ChatViewportState } from '../src/lib/chatViewportState';
-import type { ChatSearchResults } from 'react-native-whip-ssh/src/chatSearch';
+import type { ChatSearchResults } from 'react-native-saddle-ssh/src/chatSearch';
 import { CHAT_SEARCH_DELAY_MS } from '../src/hooks/useChatSearch';
 import { ChatAttachmentPreview } from '../src/components/ChatAttachmentPreview';
 import { SCROLL_IDLE_MS } from '../src/hooks/useScrollActivity';
@@ -46,14 +46,14 @@ import { FLOATING_WARNING_BANNER_HEIGHT } from '../src/components/FloatingWarnin
 const mockSearch = jest.fn<ChatSearchResults, [string]>();
 const mockCaptionListeners = new Set<(json: string) => void>();
 let mockCaptionSnapshot = 'null';
-jest.mock('react-native-whip-ssh', () => ({ speechCaptionSnapshot: () => mockCaptionSnapshot }));
+jest.mock('react-native-saddle-ssh', () => ({ speechCaptionSnapshot: () => mockCaptionSnapshot }));
 const mockSearchNavigate = jest.fn<ChatSearchResults, [boolean]>();
 const mockSearchSelect = jest.fn<ChatSearchResults, [number]>();
 const mockSearchDispose = jest.fn();
 jest.mock('../src/hooks/useNativeChatRows', () => ({
   useNativeChatRows: jest.fn(jest.requireActual('../test-support/mockChatRows').useMockChatRows),
 }));
-jest.mock('react-native-whip-ssh/src/chatSearch', () => ({
+jest.mock('react-native-saddle-ssh/src/chatSearch', () => ({
   NativeChatSearchIndex: jest.fn().mockImplementation(() => ({
     search: mockSearch, navigate: mockSearchNavigate, select: mockSearchSelect, dispose: mockSearchDispose,
   })),

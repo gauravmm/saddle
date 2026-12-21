@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { clearAgentTranscriptCache, getAgentTranscriptCacheSize } from 'react-native-whip-ssh';
+import { clearAgentTranscriptCache, getAgentTranscriptCacheSize } from 'react-native-saddle-ssh';
 import { formatRemoteFileSize } from '../lib/remoteFiles';
 import { operationalErrorDetails, recordOperationalDiagnostic } from '../services/operationalDiagnostics';
 import { hapticPress } from '../services/interactionFeedback';

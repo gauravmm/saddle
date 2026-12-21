@@ -1,5 +1,5 @@
 import { appStorage } from '../services/appStorage';
-import { BrowserSearchHistory as NativeHistory } from 'react-native-whip-ssh';
+import { BrowserSearchHistory as NativeHistory } from 'react-native-saddle-ssh';
 
 const STORAGE_KEY = 'whip.browser.search-history.v1';
 

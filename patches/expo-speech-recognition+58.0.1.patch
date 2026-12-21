@@ -19,7 +19,7 @@ index ae17503e..096cfc53 100644
      private var outputStream: AutoCloseOutputStream?
 
      init {
-+        if (audioIngressHandle != 0L) System.loadLibrary("react-native-whip-ssh")
++        if (audioIngressHandle != 0L) System.loadLibrary("react-native-saddle-ssh")
          tempPcmFile = createTempPcmFile()
          try {
              val pipe = ParcelFileDescriptor.createPipe()

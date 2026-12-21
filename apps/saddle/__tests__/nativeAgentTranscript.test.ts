@@ -1,4 +1,4 @@
-import type { NativeAgentContextUsage, NativeAgentTranscriptState } from 'react-native-whip-ssh';
+import type { NativeAgentContextUsage, NativeAgentTranscriptState } from 'react-native-saddle-ssh';
 
 import { agentChatStateFromNative, applyNativeAgentTranscriptUpdate } from '../src/lib/nativeAgentTranscript';
 

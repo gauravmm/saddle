@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import type { HostRuntimeConnection, RuntimeHerdrSetup } from 'react-native-whip-ssh';
+import type { HostRuntimeConnection, RuntimeHerdrSetup } from 'react-native-saddle-ssh';
 import type { TFunction } from 'i18next';
 
 import type { AppNavigationController } from './useAppNavigation';

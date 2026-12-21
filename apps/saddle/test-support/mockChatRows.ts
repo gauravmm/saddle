@@ -3,7 +3,7 @@
 import { transcriptBlocks } from './legacyChatBlocks';
 import { ChatRowStore, type ChatRow } from '../src/lib/nativeChatRows';
 import type { AgentChatState } from '../src/agentChat';
-import type { ChatRowsSource } from 'react-native-whip-ssh/src/chatRows';
+import type { ChatRowsSource } from 'react-native-saddle-ssh/src/chatRows';
 import { useRef } from 'react';
 
 /** Match the native hook's stable owner and incremental updates in UI tests. */

@@ -3196,6 +3196,45 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
+name = "saddle-ssh"
+version = "0.1.0"
+dependencies = [
+ "agent-transcript-core",
+ "agent-transcript-view",
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "fancy-regex 0.17.0",
+ "futures",
+ "herdr-protocol",
+ "hmac 0.12.1",
+ "html5ever",
+ "log",
+ "parking_lot",
+ "resvg",
+ "russh",
+ "russh-sftp",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+ "sha2 0.10.9",
+ "shlex 2.0.1",
+ "ssh-key",
+ "syntect",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "turso",
+ "two-face",
+ "uniffi",
+ "url",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
 name = "salsa20"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4724,45 +4763,6 @@ dependencies = [
  "home",
  "once_cell",
  "rustix 0.38.44",
-]
-
-[[package]]
-name = "whip-ssh"
-version = "0.1.0"
-dependencies = [
- "agent-transcript-core",
- "agent-transcript-view",
- "async-trait",
- "base64 0.22.1",
- "chrono",
- "fancy-regex 0.17.0",
- "futures",
- "herdr-protocol",
- "hmac 0.12.1",
- "html5ever",
- "log",
- "parking_lot",
- "resvg",
- "russh",
- "russh-sftp",
- "scraper",
- "serde",
- "serde_json",
- "sha1 0.10.7",
- "sha2 0.10.9",
- "shlex 2.0.1",
- "ssh-key",
- "syntect",
- "tempfile",
- "thiserror",
- "tokio",
- "tracing",
- "turso",
- "two-face",
- "uniffi",
- "url",
- "uuid",
- "zeroize",
 ]
 
 [[package]]

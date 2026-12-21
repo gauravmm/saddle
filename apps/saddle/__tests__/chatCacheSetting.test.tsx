@@ -1,11 +1,11 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { clearAgentTranscriptCache, getAgentTranscriptCacheSize } from 'react-native-whip-ssh';
+import { clearAgentTranscriptCache, getAgentTranscriptCacheSize } from 'react-native-saddle-ssh';
 import { ChatCacheSetting } from '../src/components/ChatCacheSetting';
 import { CollapsibleSectionCard } from '../src/components/CollapsibleSectionCard';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
 jest.mock('react-native', () => ({ View: 'View' }));
-jest.mock('react-native-whip-ssh', () => ({ clearAgentTranscriptCache: jest.fn(), getAgentTranscriptCacheSize: jest.fn() }));
+jest.mock('react-native-saddle-ssh', () => ({ clearAgentTranscriptCache: jest.fn(), getAgentTranscriptCacheSize: jest.fn() }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({
   t: (key: string, values?: { size?: string }) => values?.size ? `${key}: ${values.size}` : key,
 }) }));

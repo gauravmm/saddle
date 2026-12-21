@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Directory, File, Paths } from 'expo-file-system';
-import { downloadManagerCommand, type HostRuntimeConnection } from 'react-native-whip-ssh';
+import { downloadManagerCommand, type HostRuntimeConnection } from 'react-native-saddle-ssh';
 import { RemoteDownloads, remoteDownloads, type RemoteDownload } from '../src/services/remoteDownloads';
 import { appStorage } from '../src/services/appStorage';
 import { downloadExecution } from '../src/services/downloadExecution';
@@ -9,7 +9,7 @@ import { revealSavedRemoteDestination } from '../src/services/savedRemoteDestina
 import { useRemoteFileDownload } from '../src/hooks/useRemoteFileDownload';
 import type { HerdrClient } from '../src/services/HerdrClient';
 
-jest.mock('react-native-whip-ssh', () => ({ downloadManagerCommand: jest.fn() }));
+jest.mock('react-native-saddle-ssh', () => ({ downloadManagerCommand: jest.fn() }));
 jest.mock('../src/services/appStorage', () => ({ appStorage: { initialize: jest.fn() } }));
 jest.mock('../src/services/downloadExecution', () => ({ downloadExecution: {
   downloadCancellations: jest.fn(), acknowledgeDownloadCancellation: jest.fn(), beginDownloadExecution: jest.fn(),

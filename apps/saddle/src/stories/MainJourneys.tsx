@@ -1,14 +1,11 @@
-import { useRef, useState } from 'react';
-import { View, type ViewInstance } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 
-import { BottomNavigation } from '../components/BottomNavigation';
 import { ConnectionScreen } from '../components/ConnectionScreen';
 import { HerdScreen } from '../components/HerdScreen';
-import { HostsScreen } from '../components/HostsScreen';
 import type { HerdHostQueue, HerdQueueAgent } from '../herdQueue';
 import type {
   AgentStatus,
-  AppTab,
   ConnectionProfile,
   HostProfile,
 } from '../types';
@@ -35,18 +32,13 @@ function profile(name: string): HostProfile {
   };
 }
 
-const saved = [
+const initialHosts = [
+  'Cherusci',
   'Orchard',
-  'Workshop',
-  'Relay',
   'Build',
-  'Archive',
-  'Gateway',
-  'Notebook',
-  'Staging',
-  'Bench',
-  'Lab',
+  'Workshop',
 ].map(profile);
+
 const draft: ConnectionProfile = {
   ...profile('Studio'),
   authMode: 'password',
@@ -54,21 +46,33 @@ const draft: ConnectionProfile = {
   passphrase: '',
 };
 
-const tasks: [string, string, AgentStatus][] = [
-  ['Whip', 'Check the keyboard overlay', 'blocked'],
-  ['Orchard', 'Regenerate API client', 'working'],
-  ['Whip', 'Compare viewport heights', 'working'],
-  ['Docs', 'Publish release notes', 'done'],
-  ['Orchard', 'Review database migration', 'idle'],
-  ['Whip', 'Verify reconnect behavior', 'done'],
-  ['Docs', 'Update quick start', 'idle'],
-  ['Whip', 'Check font scaling', 'idle'],
+type DemoTask = readonly [
+  workspace: string,
+  label: string,
+  status: AgentStatus,
+  agent: string,
 ];
 
+const tasksByHost: Record<string, readonly DemoTask[]> = {
+  cherusci: [
+    ['whip-xr', 'Check keyboard & XR viewport', 'blocked', 'codex'],
+    ['whip-xr', 'Compare XR pitch dead-zone', 'working', 'pi'],
+    ['docs', 'Update quick start guide', 'idle', 'codex'],
+  ],
+  orchard: [
+    ['herdr-core', 'Regenerate OpenRPC client', 'working', 'claude'],
+    ['docs', 'Publish release notes', 'done', 'claude'],
+    ['api-server', 'Review database migration', 'idle', ''],
+  ],
+};
+
 function queueFor(host: HostProfile): HerdHostQueue {
-  const tabs = tasks.map(([workspace, label, status], index) => ({
+  const hostTasks = tasksByHost[host.id] ?? [
+    ['workspace', `Shell on ${host.name}`, 'idle', ''],
+  ];
+  const tabs = hostTasks.map(([workspace, label, status], index) => ({
     workspace_id: workspace,
-    tab_id: `tab-${index}`,
+    tab_id: `${host.id}-tab-${index}`,
     label,
     number: index + 1,
     pane_count: 1,
@@ -97,12 +101,12 @@ function queueFor(host: HostProfile): HerdHostQueue {
       };
     }),
     agents: tabs.map((tab, index) => ({
-      pane_id: `pane-${index}`,
-      terminal_id: `terminal-${index}`,
+      pane_id: `${host.id}-pane-${index}`,
+      terminal_id: `${host.id}-terminal-${index}`,
       workspace_id: tab.workspace_id,
       tab_id: tab.tab_id,
       focused: tab.focused,
-      agent: 'codex',
+      agent: hostTasks[index][3],
       agent_status: tab.agent_status,
       revision: 1,
       cwd: '/home/dev/' + tab.workspace_id.toLowerCase(),
@@ -110,22 +114,17 @@ function queueFor(host: HostProfile): HerdHostQueue {
   };
 }
 
-// Render production screens with local state in place of host storage and SSH.
+// Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
 export function MainJourneys() {
-  const [hosts, setHosts] = useState(saved);
+  const [hosts, setHosts] = useState(initialHosts);
+  const [connectedIds, setConnectedIds] = useState<string[]>(['cherusci', 'orchard']);
   const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useState<AppTab>('hosts');
-  const [queue, setQueue] = useState<HerdHostQueue | null>(null);
-  const [space, setSpace] = useState<string | null>(null);
-  const target = useRef<ViewInstance>(null);
+  const [inTerminal, setInTerminal] = useState(false);
 
   const connect = (host: HostProfile) => {
-    setQueue(queueFor(host));
-    setSpace(null);
+    setConnectedIds(prev => (prev.includes(host.id) ? prev : [...prev, host.id]));
     setAdding(false);
-    setTab('herd');
   };
-  const open = () => setTab('terminal');
 
   if (adding) {
     return (
@@ -138,7 +137,6 @@ export function MainJourneys() {
         onSave={host => {
           setHosts([host, ...hosts.filter(item => item.id !== host.id)]);
           setAdding(false);
-          setTab('hosts');
         }}
         onConnect={connect}
         onConfirmUnknownHost={() => Promise.resolve(false)}
@@ -146,78 +144,59 @@ export function MainJourneys() {
       />
     );
   }
-  if (tab === 'terminal') return <Terminal />;
+  if (inTerminal) return <Terminal />;
 
-  const agents: HerdQueueAgent[] = queue
-    ? queue.agents
-        .map((agent, i) => ({
-          hostId: queue.id,
-          hostLabel: queue.label,
-          agent,
-          workspaceLabel: agent.workspace_id,
-          tabLabel: queue.tabs[i].label,
-          primaryLabel: queue.tabs[i].label,
-        }))
-        .filter(item => !space || item.agent.workspace_id === space)
-    : [];
+  const queues = hosts
+    .filter(host => connectedIds.includes(host.id))
+    .map(queueFor);
+  const agents: HerdQueueAgent[] = queues.flatMap(queue =>
+    queue.agents.map((agent, i) => ({
+      hostId: queue.id,
+      hostLabel: queue.label,
+      agent,
+      workspaceLabel: agent.workspace_id,
+      tabLabel: queue.tabs[i].label,
+      primaryLabel: queue.tabs[i].label,
+    })),
+  );
 
   return (
-    <View className="flex-1">
-      <View ref={target} className="flex-1">
-        {tab === 'herd' && queue ? (
-          <HerdScreen
-            queues={[queue]}
-            agents={agents}
-            sessions={[]}
-            selectedHostId={queue.id}
-            workspaceFilterId={space}
-            agentCommand="npm run typecheck"
-            commandHistory={['git status --short', 'npm test -- viewport']}
-            onSelectHost={ignore}
-            onWorkspaceFilterChange={(_, id) => setSpace(id)}
-            onCloseHost={() => setTab('hosts')}
-            onNewHost={() => setAdding(true)}
-            onSelectWorkspace={ignore}
-            onFocusWorkspace={complete}
-            onCreateWorkspace={unavailable}
-            onRenameWorkspace={unavailable}
-            onCloseWorkspace={unavailable}
-            onCloseTab={unavailable}
-            onRefresh={complete}
-            onOpenTerminal={open}
-            onOpenFiles={ignore}
-            onLaunchTab={() => Promise.resolve(open())}
-            onOpenSpace={() => Promise.resolve(open())}
-            onStartServer={unavailable}
-            onCheckHerdr={unavailable}
-            onInstallHerdr={unavailable}
-            onOpenHerdrInstallation={ignore}
-            herdrInstallations={{}}
-            onOpenSshShell={open}
-          />
-        ) : (
-          <HostsScreen
-            hosts={hosts}
-            connectedHostIds={queue ? [queue.id] : []}
-            error={null}
-            credentialRecovery={{ state: 'none', count: 0 }}
-            credentialRecoveryBusy={false}
-            onAdd={() => setAdding(true)}
-            onConnect={connect}
-            onDisconnect={() => setQueue(null)}
-            onDelete={ignore}
-            onEdit={ignore}
-            onManageGlobalKeychain={ignore}
-            onUnlockCredentials={() => Promise.resolve(false)}
-          />
-        )}
-      </View>
-      <BottomNavigation
-        activeTab={tab}
-        blurTarget={target}
-        onSelect={next => {
-          if (next === 'hosts' || (queue && next !== 'more')) setTab(next);
-        }}
+    <View className="flex-1 bg-background">
+      <HerdScreen
+        queues={queues}
+        agents={agents}
+        sessions={[]}
+        savedHosts={hosts}
+        connectedHostIds={connectedIds}
+        latencyMsByHostId={{ cherusci: 14, orchard: 32 }}
+        selectedHostId={null}
+        workspaceFilterId={null}
+        agentCommand="npm run typecheck"
+        commandHistory={['git status --short', 'npm test -- viewport']}
+        onSelectHost={ignore}
+        onWorkspaceFilterChange={ignore}
+        onCloseHost={ignore}
+        onNewHost={() => setAdding(true)}
+        onConnectSavedHost={connect}
+        onOpenBrowser={ignore}
+        onOpenSettings={ignore}
+        onSelectWorkspace={ignore}
+        onFocusWorkspace={complete}
+        onCreateWorkspace={unavailable}
+        onRenameWorkspace={complete}
+        onCloseWorkspace={complete}
+        onCloseTab={complete}
+        onRefresh={complete}
+        onOpenTerminal={() => setInTerminal(true)}
+        onOpenFiles={ignore}
+        onLaunchTab={complete}
+        onOpenSpace={complete}
+        onStartServer={complete}
+        onCheckHerdr={unavailable}
+        onInstallHerdr={complete}
+        onOpenHerdrInstallation={ignore}
+        herdrInstallations={{}}
+        onOpenSshShell={() => setInTerminal(true)}
       />
     </View>
   );

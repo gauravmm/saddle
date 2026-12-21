@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { replaceEqualDeep } from '@tanstack/react-query';
-import type { AppCoreProjection } from 'react-native-whip-ssh';
+import type { AppCoreProjection } from 'react-native-saddle-ssh';
 
 /** Share unchanged native data and prepare each revision once before React replays it. */
 export function useAppCoreSessions(

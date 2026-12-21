@@ -4,7 +4,7 @@ members = [
     "crates/agent-transcript-core",
     "crates/agent-transcript-view",
     "crates/herdr-protocol",
-    "crates/whip-ssh",
+    "crates/saddle-ssh",
 ]
 
 [profile.release]

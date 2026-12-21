@@ -252,15 +252,15 @@ nix develop -c npm test -- --runInBand
 nix develop -c npm run bundle:ios
 nix develop -c npm run check:license-notices
 
-nix develop -c cargo fmt --manifest-path packages/react-native-whip-ssh/rust/Cargo.toml --check
-nix develop -c cargo clippy --manifest-path packages/react-native-whip-ssh/rust/Cargo.toml --locked --all-targets -- -D warnings
-nix develop -c cargo test --manifest-path packages/react-native-whip-ssh/rust/Cargo.toml --locked
+nix develop -c cargo fmt --manifest-path packages/react-native-saddle-ssh/rust/Cargo.toml --check
+nix develop -c cargo clippy --manifest-path packages/react-native-saddle-ssh/rust/Cargo.toml --locked --all-targets -- -D warnings
+nix develop -c cargo test --manifest-path packages/react-native-saddle-ssh/rust/Cargo.toml --locked
 ```
 
 CI additionally runs the live OpenSSH integration test, RustSec audit, ARM64 Android lint/build, unsigned thin-ARM64 iOS compile, and XCFramework validation. To reproduce the native compile checks locally, use `nix develop -c android/gradlew -p android app:lintRelease app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon` on Android or `nix develop -c scripts/build-ios-app.sh --unsigned` on macOS after installing pods.
 
 The native core is maintained in
-[`packages/react-native-whip-ssh`](packages/react-native-whip-ssh). Both mobile
+[`packages/react-native-saddle-ssh`](packages/react-native-saddle-ssh). Both mobile
 platforms link the same Rust/Russh library and expose the same WhipSsh
 TurboModule; there is no legacy or second SSH native fallback.
 

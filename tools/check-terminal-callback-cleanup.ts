@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const source = readFileSync('packages/react-native-whip-ssh/cpp/generated/whip_ssh.cpp', 'utf8');
+const source = readFileSync('packages/react-native-saddle-ssh/cpp/generated/whip_ssh.cpp', 'utf8');
 const bufferHeader = readFileSync('node_modules/uniffi-bindgen-react-native/cpp/includes/RustBuffer.h', 'utf8');
 const bufferStart = bufferHeader.indexOf('struct RustBuffer {');
 if (bufferStart < 0) throw new Error('Missing generated RustBuffer ABI');

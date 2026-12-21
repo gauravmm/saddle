@@ -11,7 +11,7 @@ import { ChatImageGallery, ChatImageScope } from '../src/hooks/useChatImageGalle
 import { ChatPromptImage } from '../src/components/ChatPromptImage';
 import { cacheRemoteFile, type CachedRemoteFile, type RemoteFileClient } from '../src/services/remoteFileTransfer';
 
-jest.mock('react-native-whip-ssh', () => ({
+jest.mock('react-native-saddle-ssh', () => ({
   ...require('../__mocks__/preparedMarkdown'),
 }));
 import { preparedMarkdownOwners } from '../__mocks__/preparedMarkdown';

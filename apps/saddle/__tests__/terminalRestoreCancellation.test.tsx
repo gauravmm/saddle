@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import type { NativeAppCore } from 'react-native-whip-ssh';
+import type { NativeAppCore } from 'react-native-saddle-ssh';
 
 import { useTerminalSessions } from '../src/hooks/useTerminalSessions';
 import {

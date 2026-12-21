@@ -3,7 +3,7 @@ import {
   CredentialResult_Tags,
   CredentialTransactionError,
   type CredentialResult,
-} from 'react-native-whip-ssh/src/credentialTransactions';
+} from 'react-native-saddle-ssh/src/credentialTransactions';
 import type { ConnectionProfile, HostProfile } from '../types';
 import { CredentialTransactions, credentialTransactions, hostProfile, material, nativeHost } from './credentialTransactions';
 import { reportBackgroundFailure } from './backgroundOperations';

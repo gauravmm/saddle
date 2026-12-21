@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
-import type { RuntimePreviewInfo } from 'react-native-whip-ssh';
+import type { RuntimePreviewInfo } from 'react-native-saddle-ssh';
 import { MAX_REMOTE_TEXT_PREVIEW_BYTES, type RemotePreviewKind } from '../lib/remoteFiles';
 import { transcriptFileLinkTarget } from '../lib/transcriptLinks';
 import { bestEffortCleanup } from '../services/backgroundOperations';

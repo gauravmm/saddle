@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import type {
   RuntimeGitDiffSpan,
   RuntimeSyntaxSpan,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 import { blendDiffColor, readableDiffColor } from '@/src/lib/diffColors';
 import { renderCjkText } from './CjkText';
 const TAB_SPACES = '    ';

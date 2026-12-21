@@ -3,8 +3,8 @@ import {
   type SshWorkflowRequest,
   type HostProfileRecord,
   type SshWorkflowPlatform,
-} from '../../../packages/react-native-whip-ssh/src/generated/whip_ssh';
-export * from '../../../packages/react-native-whip-ssh/src/generated/whip_ssh';
+} from '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh';
+export * from '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh';
 /** Bridge fixture only. Rust tests own all workflow behavior and policy. */
 export const workflowResult = jest.fn(
   (_operation: SshWorkflow): Promise<SshWorkflowResult> =>

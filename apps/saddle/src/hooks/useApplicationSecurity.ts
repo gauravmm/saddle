@@ -1,4 +1,4 @@
-import { setSshWorkflowLocked } from 'react-native-whip-ssh/src/sshWorkflows';
+import { setSshWorkflowLocked } from 'react-native-saddle-ssh/src/sshWorkflows';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 

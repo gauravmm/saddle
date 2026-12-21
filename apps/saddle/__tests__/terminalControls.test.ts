@@ -9,8 +9,8 @@ import {
 } from '../src/lib/terminalControls';
 
 test('starts with common controls and keeps secondary navigation at the right end', () => {
-  expect(defaultTerminalControlOrder.slice(0, 17)).toEqual([
-    'keyboard', 'ctrl', 'shift', 'esc', 'tab', 'paste', 'history',
+  expect(defaultTerminalControlOrder.slice(0, 20)).toEqual([
+    'keyboard', 'ctrl', 'shift', 'esc', 'tab', 'ctrl-c-x2', 'shift-right', 'alt-m', 'paste', 'history',
     'compose', 'chat', 'attach', 'files', 'github', 'links', 'up', 'left', 'right', 'down',
   ]);
   expect(defaultTerminalControlOrder.slice(-4)).toEqual(['page-down', 'alt', 'find', 'home']);

@@ -4,7 +4,7 @@ import {
   type ChatSearchSource,
   type ChatSearchResults,
   type ChatSearchInitialTarget,
-} from 'react-native-whip-ssh/src/chatSearch';
+} from 'react-native-saddle-ssh/src/chatSearch';
 import { operationalErrorDetails, recordOperationalDiagnostic } from '../services/operationalDiagnostics';
 
 export const CHAT_SEARCH_DELAY_MS = 150;

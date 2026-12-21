@@ -31,6 +31,7 @@ export default function JourneyApp({ flow }: { flow: string }) {
     case 'main':
     case 'search':
     case 'add':
+    case 'notification':
       return <MainJourneys />;
     case 'hosts':
       return <RecoverSession />;

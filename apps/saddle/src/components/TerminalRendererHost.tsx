@@ -22,7 +22,7 @@ import type { WebViewMessageEvent } from 'react-native-webview/lib/WebViewTypes'
 
 import type { TerminalOutput, TerminalProtocolState } from '../lib/terminalBridge';
 import { TerminalFrameSequence } from '../lib/terminalFrameSequence';
-import type { RuntimeTerminalGeometry as TerminalDimensions, TerminalInputPermitLike } from 'react-native-whip-ssh';
+import type { RuntimeTerminalGeometry as TerminalDimensions, TerminalInputPermitLike } from 'react-native-saddle-ssh';
 import { arrayBufferToBase64 } from '../lib/base64';
 import { agentStatusPriority } from '../lib/agentStatusPriority';
 import {
@@ -40,7 +40,7 @@ import {
   type TerminalResumeViewport,
 } from '../lib/terminalScroll';
 import { terminalSubmissionWrites } from '../lib/terminalSubmission';
-import type { TerminalSubmissionPermitLike } from 'react-native-whip-ssh/src/terminalSubmissions';
+import type { TerminalSubmissionPermitLike } from 'react-native-saddle-ssh/src/terminalSubmissions';
 import { isUnknownRecord, stringArray } from '../lib/unknown';
 import {
   terminalRendererEvictionKeys,

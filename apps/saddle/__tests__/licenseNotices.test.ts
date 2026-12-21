@@ -33,7 +33,7 @@ describe('bundled direct dependency license notices', () => {
 
   test('contains one row per resolved direct Rust crate and excludes workspace roots', () => {
     const expectedPackages = [
-      ...directCargoDependencies('rust/crates/whip-ssh/Cargo.toml'),
+      ...directCargoDependencies('rust/crates/saddle-ssh/Cargo.toml'),
     ];
     const noticedPackages = generatedEntries
       .filter(entry => entry.category === 'cargo')

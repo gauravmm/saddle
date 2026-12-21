@@ -4,7 +4,7 @@ import {
   type SshWorkflowPlatform,
   type SshWorkflowPermitLike,
   type WorkflowRequest,
-} from 'react-native-whip-ssh/src/sshWorkflows';
+} from 'react-native-saddle-ssh/src/sshWorkflows';
 import type { HostProfile } from '../types';
 import { credentialTransactions, nativeHost } from './credentialTransactions';
 import {

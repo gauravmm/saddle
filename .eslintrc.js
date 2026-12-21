@@ -137,7 +137,7 @@ module.exports = {
           {
             paths: [
               {
-                name: 'react-native-whip-ssh',
+                name: 'react-native-saddle-ssh',
                 message: 'Use application services instead of native transport in the composition root.',
               },
             ],

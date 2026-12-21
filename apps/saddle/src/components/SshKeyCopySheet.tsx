@@ -6,12 +6,12 @@ import { Alert, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SvgXml } from 'react-native-svg';
 import { LocalSvg } from 'react-native-svg/css';
-import { inspectPublicKey, type PublicKeyShare } from 'react-native-whip-ssh';
+import { inspectPublicKey, type PublicKeyShare } from 'react-native-saddle-ssh';
 
 import { cn } from '@/src/lib/utils';
 import { APP_FROSTED_GLASS_SURFACE_PROPS } from '@/src/lib/appGlass';
 import { bundledAsset } from '@/src/lib/bundledAsset';
-import { whipQrImage, type WhipQrImage } from '@/src/lib/whipQr';
+import { saddleQrImage, type WhipQrImage } from '@/src/lib/saddleQr';
 import { appGlassControlStyle, useTheme } from '@/src/theme';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
 import { hapticPress } from './app-ui';
@@ -49,7 +49,7 @@ export function SshKeyCopySheet({
   const showPublicQr = () => {
     try {
       const share = inspectPublicKey(onGetPublicKey());
-      setQr({ share, image: whipQrImage(share.qrPayload) });
+      setQr({ share, image: saddleQrImage(share.qrPayload) });
     } catch (error) {
       Alert.alert(t('publicKeys.qrError'), String(error));
     }

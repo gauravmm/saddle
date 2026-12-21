@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { HostRuntimeConnection } from 'react-native-whip-ssh';
+import type { HostRuntimeConnection } from 'react-native-saddle-ssh';
 
 /** The screen supplies only its foreground, uncovered terminal. Rust owns seen state. */
 export function useViewedAgent(

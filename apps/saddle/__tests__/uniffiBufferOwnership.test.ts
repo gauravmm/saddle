@@ -7,7 +7,7 @@ import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
 const core = require('@ubjs/core') as typeof import('@ubjs/core');
 const bindingsPath = resolve(
   __dirname,
-  '../../../packages/react-native-whip-ssh/src/generated/whip_ssh.ts',
+  '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh.ts',
 );
 // Exercise the generated callback closures, with a native allocation ledger in
 // place of JSI. No React Native wrapper or converter is mocked. The native
@@ -117,7 +117,7 @@ function bridge() {
     },
   );
   const bindings =
-    moduleExports as typeof import('../../../packages/react-native-whip-ssh/src/generated/whip_ssh') & {
+    moduleExports as typeof import('../../../packages/react-native-saddle-ssh/src/generated/whip_ssh') & {
       callbacks: {
         emit: (
           handle: bigint,
@@ -143,7 +143,7 @@ function bridge() {
         ) => { code: number };
       };
       deliveryCallbacks: { ready: (handle: bigint, client: Uint8Array, terminal: Uint8Array, generation: bigint, batch: Uint8Array) => { code: number; errorBuf?: Uint8Array } };
-      deliveryRecordConverter: { lower: (value: import('../../../packages/react-native-whip-ssh/src/generated/whip_ssh').TerminalDeliveryBatch, alloc: (size: number) => Uint8Array) => Uint8Array };
+      deliveryRecordConverter: { lower: (value: import('../../../packages/react-native-saddle-ssh/src/generated/whip_ssh').TerminalDeliveryBatch, alloc: (size: number) => Uint8Array) => Uint8Array };
     };
   // Model the native RAII guards: JS borrows each buffer until the callback
   // returns. Poisoning freed memory also checks that lifted payloads are copies.

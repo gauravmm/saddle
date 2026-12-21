@@ -48,6 +48,13 @@
         }
       ]
     ],
+    "ios": {
+      "bundleIdentifier": "io.github.gauravmm.saddle",
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
     "android": {
       "permissions": [
         "ACCESS_COARSE_LOCATION",

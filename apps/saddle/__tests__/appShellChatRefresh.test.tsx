@@ -24,8 +24,8 @@ jest.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
   BackHandler: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
 }));
-jest.mock('react-native-whip-ssh', () =>
-  require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () =>
+  require('./mockSaddleSsh').createMockWhipSshModule(),
 );
 jest.mock('expo-blur', () => ({ BlurTargetView: 'BlurTargetView' }));
 jest.mock('react-native-safe-area-context', () => ({

@@ -38,7 +38,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { readSavedAgentTranscript, type HostRuntimeConnection, type HostRuntimeState, type RuntimeTransferProgress } from 'react-native-whip-ssh';
+import { readSavedAgentTranscript, type HostRuntimeConnection, type HostRuntimeState, type RuntimeTransferProgress } from 'react-native-saddle-ssh';
 import WebView from 'react-native-webview';
 import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { useAnimatedKeyboardHeight } from '../hooks/useKeyboardInset';

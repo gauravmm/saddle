@@ -1,8 +1,8 @@
-import type { ChatRow, ChatRowUpdate } from 'react-native-whip-ssh/src/chatRows';
+import type { ChatRow, ChatRowUpdate } from 'react-native-saddle-ssh/src/chatRows';
 import type { AgentChatState, TranscriptMessage, TranscriptPart, TranscriptTurn } from '../agentChat';
 import { nativeTranscriptLookup } from './nativeAgentTranscript';
 
-export type { ChatRow } from 'react-native-whip-ssh/src/chatRows';
+export type { ChatRow } from 'react-native-saddle-ssh/src/chatRows';
 type Content =
   | { type: 'user'; message: TranscriptMessage }
   | { type: 'part'; part: TranscriptPart; streaming: boolean; messageId: string; message?: TranscriptMessage }

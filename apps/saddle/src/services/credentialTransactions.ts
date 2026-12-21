@@ -1,5 +1,5 @@
 import { NativeModules, Platform } from 'react-native';
-import { fromNativeHostAuthMode, toNativeHostAuthMode } from 'react-native-whip-ssh/src/hostAuthMode';
+import { fromNativeHostAuthMode, toNativeHostAuthMode } from 'react-native-saddle-ssh/src/hostAuthMode';
 import * as Keychain from 'react-native-keychain';
 import {
   CredentialCoordinator,
@@ -16,7 +16,7 @@ import {
   type CredentialResult,
   type HostProfileRecord,
   type CredentialEffect,
-} from 'react-native-whip-ssh/src/credentialTransactions';
+} from 'react-native-saddle-ssh/src/credentialTransactions';
 
 import { appStorage } from './appStorage';
 import { hostCredentialService, LEGACY_CREDENTIAL_SERVICE } from '../lib/hostProfiles';

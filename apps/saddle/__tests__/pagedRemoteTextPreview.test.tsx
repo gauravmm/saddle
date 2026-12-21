@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import type { RuntimeRemoteTextPage } from 'react-native-whip-ssh';
+import type { RuntimeRemoteTextPage } from 'react-native-saddle-ssh';
 
 import { PagedRemoteTextPreview } from '../src/components/PagedRemoteTextPreview';
 import type { HerdrClient } from '../src/services/HerdrClient';

@@ -1,5 +1,6 @@
 package io.github.gauravmm.saddle
 
+import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
@@ -34,7 +35,7 @@ class JourneyRecorder {
 
   @Test fun record() {
     val args = InstrumentationRegistry.getArguments()
-    assumeTrue(context.packageName.endsWith(".xr.journeys") && args.containsKey("steps"))
+    assumeTrue(context.packageName.endsWith(".journeys") && args.containsKey("steps"))
     val steps = JSONArray(String(Base64.decode(args.getString("steps"), Base64.URL_SAFE)))
     val activity = instrumentation.startActivitySync(
       Intent(context, MainActivity::class.java)
@@ -42,35 +43,51 @@ class JourneyRecorder {
         .setData(Uri.parse("whip-journey://record/${args.getString("flow")}"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
+    var startedNotificationService = false
     try {
       val directory = requireNotNull(context.getExternalFilesDir(null))
       for (i in 0 until steps.length()) {
         val step = steps.getJSONObject(i)
-        if (step.optBoolean("scrollToEnd")) {
-          instrumentation.runOnMainSync {
-            scrollContainer(activity)?.let { it.scrollTo(0, it.getChildAt(0).height) }
+        if (step.optBoolean("showBackgroundNotification")) {
+          val serviceIntent = Intent(context, HerdrBackgroundService::class.java)
+            .setAction(HerdrBackgroundService.ACTION_START)
+            .putExtra(HerdrBackgroundService.EXTRA_HOST_COUNT, step.optInt("hostCount", 2))
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.startForegroundService(serviceIntent)
+          } else {
+            context.startService(serviceIntent)
           }
-          SystemClock.sleep(500)
-        }
-        when {
-          step.has("start") -> find(step.getString("start"))
-          step.has("tap") -> tap(find(step.getString("tap")))
-          step.has("field") -> {
-            val editor = find(step.getString("field"), editable = true)
-            val text = Bundle().apply {
-              putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.getString("text"))
+          startedNotificationService = true
+          SystemClock.sleep(900)
+          instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
+          SystemClock.sleep(step.optLong("settle", 1200))
+        } else {
+          if (step.optBoolean("scrollToEnd")) {
+            instrumentation.runOnMainSync {
+              scrollContainer(activity)?.let { it.scrollTo(0, it.getChildAt(0).height) }
             }
-            editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text)
+            SystemClock.sleep(500)
           }
-          i == 0 -> find(steps.getJSONObject(1).let { it.optString("tap", it.optString("field")) })
-        }
-        SystemClock.sleep(step.optLong("settle", 850))
-        if (step.optBoolean("hideKeyboard")) {
-          instrumentation.runOnMainSync {
-            activity.getSystemService(InputMethodManager::class.java)
-              .hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+          when {
+            step.has("start") -> find(step.getString("start"))
+            step.has("tap") -> tap(find(step.getString("tap")))
+            step.has("field") -> {
+              val editor = find(step.getString("field"), editable = true)
+              val text = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.getString("text"))
+              }
+              editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text)
+            }
+            i == 0 && steps.length() > 1 -> find(steps.getJSONObject(1).let { it.optString("tap", it.optString("field")) })
           }
-          SystemClock.sleep(850)
+          SystemClock.sleep(step.optLong("settle", 850))
+          if (step.optBoolean("hideKeyboard")) {
+            instrumentation.runOnMainSync {
+              activity.getSystemService(InputMethodManager::class.java)
+                .hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+            }
+            SystemClock.sleep(850)
+          }
         }
         val image = if (step.optBoolean("fullHeight")) capturePage(activity) else screenshot()
         File(directory, "frame-$i.png").outputStream().use {
@@ -79,6 +96,10 @@ class JourneyRecorder {
         image.recycle()
       }
     } finally {
+      if (startedNotificationService) {
+        instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        context.stopService(Intent(context, HerdrBackgroundService::class.java))
+      }
       instrumentation.runOnMainSync { activity.finish() }
     }
   }

@@ -22,5 +22,5 @@ if [[ ! -f "$key" ]]; then
       -keysize 3072 -validity 10000 -dname "CN=Whip XR local preview"
   )
 fi
-exec ./gradlew :app:assembleRelease -Pwhip.xrPreview=true -Pwhip.previewSigning=true \
-  -Pwhip.skipR8=true -PreactNativeArchitectures=arm64-v8a "$@"
+exec ./gradlew :app:assembleRelease -Psaddle.xrPreview=true -Psaddle.previewSigning=true \
+  -Psaddle.skipR8=true -PreactNativeArchitectures=arm64-v8a "$@"

@@ -1,7 +1,7 @@
 import { bestEffortCleanup } from '../services/backgroundOperations';
 import { browserRegistry } from '../browser/registry';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { HostRuntimeConnection } from 'react-native-whip-ssh';
+import type { HostRuntimeConnection } from 'react-native-saddle-ssh';
 import type { TFunction } from 'i18next';
 
 import type { AppNavigationController } from './useAppNavigation';

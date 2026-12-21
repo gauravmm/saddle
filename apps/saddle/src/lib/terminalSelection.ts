@@ -1,4 +1,4 @@
-import type { RuntimeTerminalSelection } from 'react-native-whip-ssh';
+import type { RuntimeTerminalSelection } from 'react-native-saddle-ssh';
 import { isUnknownRecord } from './unknown';
 
 export function parseTerminalSelection(value: unknown): RuntimeTerminalSelection | null {

@@ -1,5 +1,5 @@
 import type { ConnectionProfile, HostProfile } from '../types';
-import { NativeHostProfileStore, type NativeHostProfile } from 'react-native-whip-ssh';
+import { NativeHostProfileStore, type NativeHostProfile } from 'react-native-saddle-ssh';
 import { createSecureId } from './secureId';
 
 export const HOSTS_STORAGE_KEY = 'herdr.hosts.v2';

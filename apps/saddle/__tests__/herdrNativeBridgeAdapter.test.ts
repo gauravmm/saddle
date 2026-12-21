@@ -1,4 +1,4 @@
-jest.mock('../../../packages/react-native-whip-ssh/src/generated-entry', () => ({
+jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () => ({
   ...require('../test-support/nativeGithubEnums').nativeGithubEnums,
   closeHerdrEventSubscription: jest.fn(),
   closeAllHerdrTerminalBridges: jest.fn(),
@@ -218,16 +218,16 @@ jest.mock('../../../packages/react-native-whip-ssh/src/generated-entry', () => (
   startHerdrTerminalBridge: jest.fn().mockResolvedValue(undefined),
 }));
 
-import { createHostRuntime, NativeAppCore, HerdrAgentKind, listSavedAgentTranscripts, readSavedAgentTranscript, deleteAgentTranscriptsForHost, getAgentTranscriptCacheSize, clearAgentTranscriptCache } from '../../../packages/react-native-whip-ssh/src';
+import { createHostRuntime, NativeAppCore, HerdrAgentKind, listSavedAgentTranscripts, readSavedAgentTranscript, deleteAgentTranscriptsForHost, getAgentTranscriptCacheSize, clearAgentTranscriptCache } from '../../../packages/react-native-saddle-ssh/src';
 import {
   AgentTurnStatus,
   type AgentTranscriptTurn,
-} from '../../../packages/react-native-whip-ssh/src/generated-entry';
+} from '../../../packages/react-native-saddle-ssh/src/generated-entry';
 
 const EMPTY_CHAT_CAPABILITIES = { version: 1, authoritative: false, panes: [] };
 const EMPTY_CHAT_CAPABILITIES_JSON = JSON.stringify(EMPTY_CHAT_CAPABILITIES);
 const mockGenerated = jest.requireMock(
-  '../../../packages/react-native-whip-ssh/src/generated-entry',
+  '../../../packages/react-native-saddle-ssh/src/generated-entry',
 );
 
 test('cache controls expose native file size without truncating large caches', async () => {

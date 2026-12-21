@@ -38,7 +38,7 @@ const noticesPath = resolve(outputDirectory, 'cargo-direct-license-notices.json'
 const packages = [
   {
     name: 'whip-ssh',
-    manifest: 'rust/crates/whip-ssh/Cargo.toml',
+    manifest: 'rust/crates/saddle-ssh/Cargo.toml',
     output: 'cargo-whip-ssh-licenses.html',
     textOutput: 'cargo-whip-ssh-licenses.txt',
   },

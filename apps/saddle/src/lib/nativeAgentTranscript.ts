@@ -2,7 +2,7 @@ import type {
   NativeAgentTranscriptState,
   NativeAgentTranscriptTurn,
   NativeAgentTranscriptUpdate,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import type {
   AgentChatState,

@@ -1,4 +1,4 @@
-import type { AgentControlView } from 'react-native-whip-ssh';
+import type { AgentControlView } from 'react-native-saddle-ssh';
 import Copy from 'lucide-react-native/icons/copy';
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
 import X from 'lucide-react-native/icons/x';

@@ -165,7 +165,7 @@ internal class BrowserDownloads(private val context: Context) {
       .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     val pending = PendingIntent.getActivity(context, entry.id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val builder = NotificationCompat.Builder(context, if (complete) CHANNEL else PROGRESS_CHANNEL)
-      .setSmallIcon(R.drawable.ic_notification_whip).setContentTitle(if (complete) "Download complete" else if (entry.state == BrowserDownloadState.SAVING) "Saving download" else "Downloading")
+      .setSmallIcon(R.drawable.ic_notification_saddle).setContentTitle(if (complete) "Download complete" else if (entry.state == BrowserDownloadState.SAVING) "Saving download" else "Downloading")
       .setContentText(entry.name).setContentIntent(pending).setAutoCancel(complete)
       .setOngoing(!complete).setOnlyAlertOnce(!complete)
     if (!complete) builder.setProgress(100, if (entry.totalBytes > 0) ((entry.bytes * 100) / entry.totalBytes).toInt().coerceIn(0, 100) else 0,

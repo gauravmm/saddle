@@ -3,11 +3,11 @@ import {
   SshWorkflowPlatformError,
   SshWorkflowResult,
   type SshWorkflowPermitLike,
-} from 'react-native-whip-ssh/src/sshWorkflows';
+} from 'react-native-saddle-ssh/src/sshWorkflows';
 import { SshWorkflow, workflowResult } from '../test-support/mockSshWorkflows';
 import { runSshWorkflow, workflowPlatform } from '../src/services/sshWorkflows';
-jest.mock('react-native-whip-ssh', () =>
-  require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () =>
+  require('./mockSaddleSsh').createMockWhipSshModule(),
 );
 jest.mock('../src/services/appStorage', () => ({ appStorage: {} }));
 const challenge = {

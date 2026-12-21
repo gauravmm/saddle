@@ -7,7 +7,7 @@ import type {
   NativeAgentTranscriptMessage,
   NativeAgentTranscriptPart,
   NativeAgentTranscriptDetails,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 export type TranscriptFileDiff = NativeAgentFileDiff;
 export type TranscriptQuestion = NativeAgentQuestion;

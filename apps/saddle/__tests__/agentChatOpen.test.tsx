@@ -1,10 +1,10 @@
 import capabilityCases from './fixtures/chatCapabilities.json';
-import type { PaneChatCapability } from 'react-native-whip-ssh/src/chatCapabilities';
+import type { PaneChatCapability } from 'react-native-saddle-ssh/src/chatCapabilities';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type {
   NativeAgentChatOpenResult,
   NativeAgentTranscriptState,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import { useAgentChatOpen } from '../src/hooks/useAgentChatOpen';
 import { agentTranscriptService } from '../src/services/NativeTranscriptService';

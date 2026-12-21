@@ -3,7 +3,7 @@ import type {
   RuntimeTabCreationResult,
   RuntimeTabLaunch,
   RuntimeTabLaunchFailure,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import type { WorkspaceInfo } from '../types';
 

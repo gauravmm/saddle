@@ -12,7 +12,7 @@ import Info from 'lucide-react-native/icons/info';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, View, type TextInputInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { RuntimeRemoteFileEntry } from 'react-native-whip-ssh';
+import type { RuntimeRemoteFileEntry } from 'react-native-saddle-ssh';
 import { formatRemoteFileSize, joinRemotePath, parentRemotePath, sortRemoteEntries } from '@/src/lib/remoteFiles';
 import { REMOTE_FILE_GLASS_SURFACE_PROPS } from '@/src/lib/remoteFileGlass';
 import type { HerdrClient } from '@/src/services/HerdrClient';

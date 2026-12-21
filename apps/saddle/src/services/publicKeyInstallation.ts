@@ -2,7 +2,7 @@ import {
   PublicKeyInstallOutcome,
   SshWorkflowRequest,
   SshWorkflowResult_Tags,
-} from 'react-native-whip-ssh/src/sshWorkflows';
+} from 'react-native-saddle-ssh/src/sshWorkflows';
 import type { HostProfile } from '../types';
 import { nativeHost } from './credentialTransactions';
 import { runSshWorkflow, type SshWorkflowRoute } from './sshWorkflows';

@@ -8,7 +8,7 @@ const mockNative = {
   snapshot: jest.fn(() => '["rust"]'),
 };
 const mockConstruct = jest.fn();
-jest.mock('react-native-whip-ssh', () => ({
+jest.mock('react-native-saddle-ssh', () => ({
   BrowserSearchHistory: jest.fn((snapshot: string) => {
     mockConstruct(snapshot);
     return mockNative;

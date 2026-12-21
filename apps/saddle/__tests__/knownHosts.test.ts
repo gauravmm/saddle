@@ -1,5 +1,5 @@
 import { appStorage } from '../src/services/appStorage';
-import { KnownHostCommand, KnownHostRepository, KnownHostRepositoryError, KnownHostRepositoryStatus, type KnownHostRepositoryView } from 'react-native-whip-ssh';
+import { KnownHostCommand, KnownHostRepository, KnownHostRepositoryError, KnownHostRepositoryStatus, type KnownHostRepositoryView } from 'react-native-saddle-ssh';
 import {
   KnownHostsUnavailableError, currentKnownHostsState, deleteKnownHost, hostKeyErrorHost,
   loadKnownHosts, parseUnknownHostKey, trustKnownHost, type UnknownHostKeyChallenge,
@@ -9,7 +9,7 @@ import type { KnownHost } from '../src/types';
 jest.mock('../src/services/appStorage', () => ({
   appStorage: { initialize: jest.fn(), getItem: jest.fn(), setItem: jest.fn() },
 }));
-jest.mock('react-native-whip-ssh', () => require('./mockWhipSsh').createMockWhipSshModule());
+jest.mock('react-native-saddle-ssh', () => require('./mockSaddleSsh').createMockWhipSshModule());
 
 const native = jest.mocked(KnownHostRepository).mock.results[0].value as {
   view: jest.Mock; begin: jest.Mock;

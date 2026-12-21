@@ -1,4 +1,4 @@
-import type { RuntimeAgentStatusTransition } from 'react-native-whip-ssh';
+import type { RuntimeAgentStatusTransition } from 'react-native-saddle-ssh';
 import type { HerdrSnapshot } from '../types';
 import type { HerdrClient } from './HerdrClient';
 import { refreshCachedRemoteDirectories } from './remoteDirectoryQueries';

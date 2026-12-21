@@ -8,13 +8,13 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 import type { TFunction } from 'i18next';
-import { disconnectHostRuntime } from 'react-native-whip-ssh';
+import { disconnectHostRuntime } from 'react-native-saddle-ssh';
 import type {
   HostRuntimeState,
   RuntimeAgentStatusTransition,
   RuntimeDiagnostic,
   RuntimeHostLatencyMeasurement,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import type { AppNavigationController } from './useAppNavigation';
 import type { HostManagementController } from './useHostManagement';

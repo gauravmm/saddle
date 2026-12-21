@@ -1,4 +1,4 @@
-import { CredentialCommand, CredentialResult_Tags, type CredentialResult } from 'react-native-whip-ssh/src/credentialTransactions';
+import { CredentialCommand, CredentialResult_Tags, type CredentialResult } from 'react-native-saddle-ssh/src/credentialTransactions';
 import type { GlobalSshKey, GlobalSshKeyMaterial } from '../types';
 import { credentialTransactions, GLOBAL_SSH_KEYCHAIN_SERVICE } from './credentialTransactions';
 

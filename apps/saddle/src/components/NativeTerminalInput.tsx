@@ -2,4 +2,4 @@ export {
   NativeTerminalInput,
   type NativeTerminalInputEvent,
   type NativeTerminalInputHandle,
-} from 'expo-whip-terminal-input';
+} from 'expo-saddle-terminal-input';

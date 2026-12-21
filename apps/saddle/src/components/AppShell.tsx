@@ -38,16 +38,14 @@ import { AgentStatusAnimationProvider } from './app-ui';
 import { AppBackground } from './AppBackground';
 import { AppOverlays } from './AppOverlays';
 import { BrowserSurface } from '../browser/BrowserSurface';
-import { connectedBrowserRuntimes } from '../browser/registry';
+import { browserRegistry, connectedBrowserRuntimes } from '../browser/registry';
 import {
   StableStatusBar,
   TerminalKeepAwake,
   TerminalVolumeKeyBinding,
 } from './AppPlatformBindings';
-import { BottomNavigation } from './BottomNavigation';
 import { ConnectRequiredScreen } from './ConnectRequiredScreen';
 import { GlassProvider } from './GlassSurface';
-import { HostsScreen } from './HostsScreen';
 import { HerdScreen, LiveSessionView, MoreScreen } from './deferredScreens';
 import { ScreenUpdates, WarmScreenReveal } from './ScreenUpdates';
 import { Text } from './ui/text';
@@ -268,6 +266,24 @@ export function AppShell({
 
   const renderHerd = () => {
     const { herdProjectionRequest, scopedSession, offline, herdProjection, railSessions, herdQueues, agents } = getHerdPresentation();
+    const connectedHostIds = sessions.presentationSessions
+      .filter(session => isLiveHostSshConnected(session.connectionStatus))
+      .map(session => session.hostId);
+    const connectingHostIds = [
+      ...sessions.presentationSessions
+        .filter(session => session.connectionStatus === 'connecting')
+        .map(session => session.hostId),
+      ...sessions.connectingHostIds,
+    ];
+    const latencyMsByHostId = Object.fromEntries(
+      sessions.presentationSessions.map(session => [
+        session.hostId,
+        visibleLiveHostLatency(
+          session.connectionStatus,
+          telemetry.get(session.id).latencyMs,
+        ),
+      ]),
+    );
 
     return (
       <HerdScreen
@@ -275,6 +291,10 @@ export function AppShell({
         queues={herdQueues}
         agents={agents}
         sessions={railSessions}
+        savedHosts={hosts.hosts}
+        connectedHostIds={connectedHostIds}
+        connectingHostIds={connectingHostIds}
+        latencyMsByHostId={latencyMsByHostId}
         selectedHostId={herdProjection.selectedHostId ?? null}
         workspaceFilterId={herdProjection.selectedWorkspaceId ?? null}
         offline={offline}
@@ -293,9 +313,22 @@ export function AppShell({
             sessions.select(sessionId, 'herd');
           }
         }}
+        onConnectSavedHost={host => {
+          sessions
+            .connectSavedHost(host)
+            .catch(error => hosts.setError(String(error)));
+        }}
+        onEditHost={hosts.openEditor}
+        onOpenBrowser={() =>
+          reportBackgroundFailure(
+            browserRegistry.openLocal(),
+            'browser-open-local',
+          )
+        }
+        onOpenSettings={() => navigation.selectTab('more')}
         onWorkspaceFilterChange={navigation.setHerdWorkspaceFilter}
         onCloseHost={sessions.close}
-        onNewHost={() => navigation.selectTab('hosts')}
+        onNewHost={hosts.openNewHost}
         onSelectWorkspace={sessions.selectWorkspace}
         onFocusWorkspace={sessions.focusWorkspace}
         onCreateWorkspace={sessions.createWorkspace}
@@ -392,105 +425,30 @@ export function AppShell({
                   dimming={appBackgroundDimming}
                 />
 
-                {navigation.mountedTabs.has('hosts') ? (
+                {navigation.mountedTabs.has('hosts') || navigation.mountedTabs.has('herd') ? (
                   <View
                     importantForAccessibility={
-                      navigation.state.tab === 'hosts'
+                      navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'
                         ? 'auto'
                         : 'no-hide-descendants'
                     }
                     pointerEvents={
-                      navigation.state.tab === 'hosts' ? 'auto' : 'none'
-                    }
-                    style={
-                      navigation.state.tab === 'hosts'
-                        ? styles.tabScreen
-                        : styles.hiddenTab
-                    }
-                  >
-                    <AgentStatusAnimationProvider
-                      enabled={navigation.state.tab === 'hosts' && !overlaysVisible}
-                    >
-                      <ScreenUpdates active={navigation.state.tab === 'hosts'}>
-                        {() => (
-                          <HostsScreen
-                            hosts={hosts.hosts}
-                            activeHostId={activeSession?.hostId || null}
-                            connectedHostIds={sessions.presentationSessions
-                              .filter(session =>
-                                isLiveHostSshConnected(session.connectionStatus),
-                              )
-                              .map(session => session.hostId)}
-                            latencyMsByHostId={Object.fromEntries(
-                              sessions.presentationSessions.map(session => [
-                                session.hostId,
-                                visibleLiveHostLatency(
-                                  session.connectionStatus,
-                                  telemetry.get(session.id).latencyMs,
-                                ),
-                              ]),
-                            )}
-                            runtimeByHostId={Object.fromEntries(
-                              sessions.presentationSessions.map(session => [
-                                session.hostId,
-                                hostRuntimeSummary(session.snapshot),
-                              ]),
-                            )}
-                            connectingHostIds={[
-                              ...sessions.presentationSessions
-                                .filter(
-                                  session => session.connectionStatus === 'connecting',
-                                )
-                                .map(session => session.hostId),
-                              ...sessions.connectingHostIds,
-                            ]}
-                            error={hosts.error}
-                            credentialRecovery={hosts.credentialRecovery}
-                            credentialRecoveryBusy={
-                              hosts.credentialRecoveryBusy
-                            }
-                            onAdd={hosts.openNewHost}
-                            onConnect={host => {
-                              sessions
-                                .connectSavedHost(host)
-                                .catch(error => hosts.setError(String(error)));
-                            }}
-                            onDelete={hosts.confirmDelete}
-                            onDisconnect={host =>
-                              sessions.closeHostById(host.id)
-                            }
-                            onEdit={hosts.openEditor}
-                            onManageGlobalKeychain={openGlobalKeychain}
-                            onUnlockCredentials={hosts.unlockCredentialRecovery}
-                          />
-                        )}
-                      </ScreenUpdates>
-                    </AgentStatusAnimationProvider>
-                  </View>
-                ) : null}
-
-                {navigation.mountedTabs.has('herd') ? (
-                  <View
-                    importantForAccessibility={
-                      navigation.state.tab === 'herd'
+                      navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'
                         ? 'auto'
-                        : 'no-hide-descendants'
-                    }
-                    pointerEvents={
-                      navigation.state.tab === 'herd' ? 'auto' : 'none'
+                        : 'none'
                     }
                     style={
-                      navigation.state.tab === 'herd'
+                      navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'
                         ? styles.tabScreen
                         : styles.hiddenTab
                     }
                   >
-                    <WarmScreenReveal active={navigation.state.tab === 'herd'}
-                      contentKey={(navigation.state.tab === 'herd' || immersiveTerminal) && !security.locked && !overlaysVisible
+                    <WarmScreenReveal active={navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'}
+                      contentKey={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd' || immersiveTerminal) && !security.locked && !overlaysVisible
                         ? JSON.stringify([herdHostFilterId, herdWorkspaceFilterIds]) : null}>
                       {deferRefresh => (
-                        <AgentStatusAnimationProvider enabled={navigation.state.tab === 'herd' && !overlaysVisible && !deferRefresh}>
-                          <ScreenUpdates active={navigation.state.tab === 'herd'} holdContent={deferRefresh}>
+                        <AgentStatusAnimationProvider enabled={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd') && !overlaysVisible && !deferRefresh}>
+                          <ScreenUpdates active={navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'} holdContent={deferRefresh}>
                             {renderHerd}
                           </ScreenUpdates>
                         </AgentStatusAnimationProvider>
@@ -528,6 +486,7 @@ export function AppShell({
                     <ScreenUpdates active={navigation.state.tab === 'more'}>
                       {() => (
                         <MoreScreen
+                          onBack={() => navigation.selectTab('herd')}
                           alertsEnabled={alertsEnabled}
                           agentAlertLevel={agentAlertLevel}
                           backgroundMonitoringAvailable={
@@ -779,14 +738,6 @@ export function AppShell({
                 </View>
               )}
             </BlurTargetView>
-
-            {!immersiveTerminal && !overlaysVisible && (
-              <BottomNavigation
-                activeTab={navigation.state.tab}
-                blurTarget={navigationBlurTargetRef}
-                onSelect={navigation.selectTab}
-              />
-            )}
 
             <BrowserSurface
               terminalRailVisible={activeTerminalVisible}

@@ -6,7 +6,7 @@ import File from 'lucide-react-native/icons/file';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { prepareChatDiff } from 'react-native-whip-ssh/src/chatDiff';
+import { prepareChatDiff } from 'react-native-saddle-ssh/src/chatDiff';
 import type { TranscriptFileDiff } from '@/src/agentChat';
 import type { RemoteGitDiff } from '@/src/lib/remoteGit';
 import { useCopyFeedback } from '@/src/hooks/useCopyFeedback';

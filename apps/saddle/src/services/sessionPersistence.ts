@@ -1,7 +1,7 @@
 import {
   SessionPersistence,
   SessionPersistenceError,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 import { appStorage } from './appStorage';
 import {
   recordStorageDiagnostic,

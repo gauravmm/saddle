@@ -2,8 +2,8 @@ import LegacyStorage from '@react-native-async-storage/async-storage';
 import { settledPromise } from '../lib/promises';
 // Load the bridge when persistence starts; importing presentation-only helpers
 // need not install a native runtime (including in pure UI tests).
-function nativeStorage(): typeof import('react-native-whip-ssh') {
-  return require('react-native-whip-ssh') as typeof import('react-native-whip-ssh');
+function nativeStorage(): typeof import('react-native-saddle-ssh') {
+  return require('react-native-saddle-ssh') as typeof import('react-native-saddle-ssh');
 }
 
 /** AsyncStorage is a read-only upgrade source, never a fallback persistent store.

@@ -12,11 +12,11 @@ import {
 } from '../src/lib/hostProfiles';
 import type { ConnectionProfile, HostProfile } from '../src/types';
 
-jest.mock('react-native-whip-ssh', () => ({
+jest.mock('react-native-saddle-ssh', () => ({
   ...require('../test-support/mockHostProfiles'),
   createSecureId: jest.fn(() => 'host-native-id'),
 }));
-import { createSecureId } from 'react-native-whip-ssh';
+import { createSecureId } from 'react-native-saddle-ssh';
 
 const { hostProfileCalls: native } = require('../test-support/mockHostProfiles') as {
   hostProfileCalls: Record<string, jest.Mock>;

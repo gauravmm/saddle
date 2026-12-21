@@ -102,7 +102,7 @@ the code in the displayed error. Runtime logs record failed read attempts, opera
 generation, transport liveness and retry disposition without command bodies.
 
 The real loopback SSH regression tests in
-[`host_runtime/github/tests.rs`](packages/react-native-whip-ssh/rust/src/host_runtime/github/tests.rs)
+[`host_runtime/github/tests.rs`](packages/react-native-saddle-ssh/rust/src/host_runtime/github/tests.rs)
 inject server channel refusals alongside concurrent reads, SFTP and a live terminal,
 and cover persistent refusal, reconnect fencing and single-attempt writes. This
 reproduces the failure mode in [#279](https://github.com/kosumic/whip/issues/279);

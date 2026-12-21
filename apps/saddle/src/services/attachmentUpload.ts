@@ -1,4 +1,4 @@
-import type { HostRuntimeConnection, RuntimeTransferProgress } from 'react-native-whip-ssh';
+import type { HostRuntimeConnection, RuntimeTransferProgress } from 'react-native-saddle-ssh';
 import type { LocalAttachment } from './attachmentPaste';
 
 export type AttachmentUploadRuntime = Pick<HostRuntimeConnection, 'startAttachmentUpload' | 'cancelTransfer'>;

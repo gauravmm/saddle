@@ -1,6 +1,6 @@
 import { appStorage } from '../services/appStorage';
-import type { BrowserLibrary as NativeLibrary } from 'react-native-whip-ssh';
-export type { BrowserSite, BrowserSavedDownload } from 'react-native-whip-ssh';
+import type { BrowserLibrary as NativeLibrary } from 'react-native-saddle-ssh';
+export type { BrowserSite, BrowserSavedDownload } from 'react-native-saddle-ssh';
 const STORAGE_KEY = 'whip.browser.library.v1';
 
 /** Rust owns browser data and validation; this adapter persists ordered snapshots. */
@@ -33,7 +33,7 @@ export class BrowserLibrary {
         .getItem(STORAGE_KEY)
         .then(snapshot => {
           const { BrowserLibrary: Native } =
-            require('react-native-whip-ssh') as typeof import('react-native-whip-ssh');
+            require('react-native-saddle-ssh') as typeof import('react-native-saddle-ssh');
           this.data = new Native(snapshot || '');
           this.changed();
         })

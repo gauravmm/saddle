@@ -1,4 +1,4 @@
-jest.mock('react-native-whip-ssh', () => require('./mockWhipSsh').createMockWhipSshModule());
+jest.mock('react-native-saddle-ssh', () => require('./mockSaddleSsh').createMockWhipSshModule());
 jest.mock('react-native', () => ({ NativeModules: {}, Platform: { OS: 'android' } }));
 jest.mock('../src/services/appStorage', () => ({ appStorage: { getItem: jest.fn(), multiGet: jest.fn(), setItem: jest.fn(), multiSet: jest.fn() } }));
 jest.mock('react-native-keychain', () => ({
@@ -12,7 +12,7 @@ import { NativeModules } from 'react-native';
 import {
   CredentialEffect, CredentialEffectResult_Tags, CredentialPlatformError, CredentialSlot, CredentialStorageKey,
   CredentialTransactionError, type CredentialEffectPermitLike,
-} from 'react-native-whip-ssh/src/credentialTransactions';
+} from 'react-native-saddle-ssh/src/credentialTransactions';
 import { credentialPlatform } from '../src/services/credentialTransactions';
 import { appStorage } from '../src/services/appStorage';
 import { authenticateGlobalKeychain } from '../src/services/appAuthentication';

@@ -19,8 +19,8 @@ ext.REACT_NATIVE_NODE_MODULES_DIR = reactNativeDirectory
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
-def recordJourneys = (findProperty('whip.journeys') ?: 'false').toBoolean()
-if (recordJourneys && !(findProperty('whip.xrPreview') ?: 'false').toBoolean()) {
+def recordJourneys = (findProperty('saddle.journeys') ?: 'false').toBoolean()
+if (recordJourneys && !(findProperty('saddle.xrPreview') ?: 'false').toBoolean()) {
     throw new GradleException("Journey recording requires the local XR preview build")
 }
 react {
@@ -96,9 +96,9 @@ def uploadKeystorePropertiesFile = uploadKeystorePropertiesPath
     ? file(uploadKeystorePropertiesPath)
     : new File(System.getProperty('user.home'), '.config/whip/upload-keystore.properties')
 def hasUploadSigning = uploadKeystorePropertiesFile.isFile()
-def usePreviewSigning = (findProperty('whip.previewSigning') ?: 'false').toBoolean()
-def xrPreview = (findProperty('whip.xrPreview') ?: 'false').toBoolean()
-def skipR8 = (findProperty('whip.skipR8') ?: 'false').toBoolean()
+def usePreviewSigning = (findProperty('saddle.previewSigning') ?: 'false').toBoolean()
+def xrPreview = (findProperty('saddle.xrPreview') ?: 'false').toBoolean()
+def skipR8 = (findProperty('saddle.skipR8') ?: 'false').toBoolean()
 def enableProfiling = (findProperty('whip.profileable') ?: 'false').toBoolean()
 
 if (hasUploadSigning) {
@@ -125,7 +125,7 @@ android {
 
     namespace = "io.github.gauravmm.saddle"
     // Device regression tests can target an upload-signed local release.
-    testBuildType = findProperty('whip.testBuildType') ?: 'debug'
+    testBuildType = findProperty('saddle.testBuildType') ?: 'debug'
     defaultConfig {
         applicationId = "io.github.gauravmm.saddle"
         if (xrPreview) {
@@ -174,7 +174,7 @@ android {
                 ? signingConfigs.debug
                 : hasUploadSigning ? signingConfigs.upload : signingConfigs.debug
             // Local device builds can opt out of the expensive R8 pass. Store
-            // and CI builds omit whip.skipR8 and remain optimized.
+            // and CI builds omit saddle.skipR8 and remain optimized.
             minifyEnabled = !skipR8
             shrinkResources = !skipR8
             proguardFiles(
@@ -191,7 +191,7 @@ android {
             useLegacyPackaging = (findProperty('expo.useLegacyPackaging') ?: 'false').toBoolean()
             // New-architecture autolinking builds this same local target from
             // app CMake and the library AAR. Package one deterministic copy.
-            pickFirsts += ['**/libreact-native-whip-ssh.so']
+            pickFirsts += ['**/libreact-native-saddle-ssh.so']
         }
     }
 }
@@ -254,7 +254,7 @@ gradle.taskGraph.whenReady { taskGraph ->
         throw new GradleException(
             'Release builds require ~/.config/whip/upload-keystore.properties ' +
                 'or WHIP_UPLOAD_KEYSTORE_PROPERTIES. For a local preview APK, ' +
-                'pass -Pwhip.previewSigning=true explicitly.'
+                'pass -Psaddle.previewSigning=true explicitly.'
         )
     }
 }

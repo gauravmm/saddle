@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { highlightCode, type RuntimeCodeSyntax } from 'react-native-whip-ssh';
+import { highlightCode, type RuntimeCodeSyntax } from 'react-native-saddle-ssh';
 import { reportBackgroundFailure } from '@/src/services/backgroundOperations';
 import { CodeSyntaxText } from './CodeSyntaxText';
 

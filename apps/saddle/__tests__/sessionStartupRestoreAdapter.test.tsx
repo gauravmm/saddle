@@ -1,13 +1,13 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { useSessionStartupRestore } from '../src/hooks/useSessionStartupRestore';
-import type { SessionRestorePlatform } from 'react-native-whip-ssh';
+import type { SessionRestorePlatform } from 'react-native-saddle-ssh';
 import { loadConnectionProfile } from '../src/services/hostProfiles';
 
 jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),
 );
-jest.mock('react-native-whip-ssh', () => ({
-  ...jest.requireActual('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () => ({
+  ...jest.requireActual('./mockSaddleSsh').createMockWhipSshModule(),
   SessionRestoreError: {
     Failed: class extends Error {
       inner: { message: string };

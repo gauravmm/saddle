@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import type { AppCoreProjection, NativeAgentChatBinding, NativeAgentTranscriptUpdate, NativeAppCore, HostRuntimeState, NativeTranscriptCacheSnapshot } from 'react-native-whip-ssh';
+import type { AppCoreProjection, NativeAgentChatBinding, NativeAgentTranscriptUpdate, NativeAppCore, HostRuntimeState, NativeTranscriptCacheSnapshot } from 'react-native-saddle-ssh';
 import { useTranscriptCache } from '../src/hooks/useTranscriptCache';
 import type { SessionRuntimeStore } from '../src/hooks/sessionRuntimeTypes';
 import { agentTranscriptService, type NativeTranscriptTransport } from '../src/services/NativeTranscriptService';

@@ -1,7 +1,7 @@
 import { TextEncoder } from 'node:util';
-import bindings, { SshWorkflowError } from '../../../packages/react-native-whip-ssh/src/generated/whip_ssh';
+import bindings, { SshWorkflowError } from '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh';
 
-jest.mock('../../../packages/react-native-whip-ssh/src/generated/whip_ssh-ffi', () => ({
+jest.mock('../../../packages/react-native-saddle-ssh/src/generated/whip_ssh-ffi', () => ({
   __esModule: true,
   default: () => ({
     ubrn_uniffi_internal_fn_func_ffi__read_string_from_buffer: (

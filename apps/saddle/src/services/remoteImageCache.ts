@@ -1,4 +1,4 @@
-import type { RuntimeRemoteFileEntry } from 'react-native-whip-ssh';
+import type { RuntimeRemoteFileEntry } from 'react-native-saddle-ssh';
 import { remoteEntryName, remotePreviewKind } from '../lib/remoteFiles';
 import { cacheRemoteFile, type CachedRemoteFile, type RemoteFileClient } from './remoteFileTransfer';
 

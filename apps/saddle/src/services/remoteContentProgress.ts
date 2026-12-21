@@ -1,5 +1,5 @@
 import { appStorage } from './appStorage';
-import type { RuntimeRemoteTextAnchor } from 'react-native-whip-ssh';
+import type { RuntimeRemoteTextAnchor } from 'react-native-saddle-ssh';
 
 import {
   recordStorageDiagnostic,

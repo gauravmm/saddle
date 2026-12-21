@@ -3,7 +3,7 @@ import { StrictMode, type ReactNode } from 'react';
 import { AppState, FlatList, PanResponder, Modal, Pressable } from 'react-native';
 import { File } from 'expo-file-system';
 import * as WebBrowser from 'expo-web-browser';
-import type { RuntimeGitRepository, RuntimeGitStatusEntry, RuntimeRemoteDirectoryListing, RuntimeRemoteFileEntry } from 'react-native-whip-ssh';
+import type { RuntimeGitRepository, RuntimeGitStatusEntry, RuntimeRemoteDirectoryListing, RuntimeRemoteFileEntry } from 'react-native-saddle-ssh';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { Text } from '../src/components/ui/text';
 import { Input } from '../src/components/ui/input';
@@ -32,7 +32,7 @@ jest.mock('react-native-css-interop', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   return { createElement, createInteropElement: createElement };
 });
-jest.mock('react-native-whip-ssh', () => ({ formatGitDiffSelection: jest.fn() }));
+jest.mock('react-native-saddle-ssh', () => ({ formatGitDiffSelection: jest.fn() }));
 jest.mock('@react-native-clipboard/clipboard', () => ({ setString: jest.fn() }));
 jest.mock('../src/components/ui/input', () => ({ Input: 'Input' }));
 jest.mock('expo-web-browser', () => ({

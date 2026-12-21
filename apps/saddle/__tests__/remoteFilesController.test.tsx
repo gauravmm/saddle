@@ -3,7 +3,7 @@ import {
   useRemoteFilesController,
   type RemoteFilesController,
 } from '../src/hooks/useRemoteFilesController';
-import type { AppCoreProjection } from 'react-native-whip-ssh';
+import type { AppCoreProjection } from 'react-native-saddle-ssh';
 import type { HerdrClient } from '../src/services/HerdrClient';
 import { browserRegistry } from '../src/browser/registry';
 

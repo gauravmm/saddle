@@ -1,7 +1,7 @@
 import type {
   AppCoreProjection,
   AppSessionProjection,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 import type { HerdrSnapshot, HostProfile } from './types';
 
 export type LiveHostConnectionStatus = AppSessionProjection['connectionStatus'];

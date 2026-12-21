@@ -1,10 +1,10 @@
-import { NativeChatRows } from '../../../packages/react-native-whip-ssh/src/chatRows';
-import type { AgentChatRowsLike } from '../../../packages/react-native-whip-ssh/src/generated-entry';
+import { NativeChatRows } from '../../../packages/react-native-saddle-ssh/src/chatRows';
+import type { AgentChatRowsLike } from '../../../packages/react-native-saddle-ssh/src/generated-entry';
 
 const mockPoll = jest.fn();
 const mockDispose = jest.fn();
 const mockForSaved = jest.fn();
-jest.mock('../../../packages/react-native-whip-ssh/src/generated-entry', () => ({
+jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () => ({
   AgentChatRows: { forSaved: (...args: unknown[]) => {
     mockForSaved(...args);
     return { poll: mockPoll, dispose: mockDispose };

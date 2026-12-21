@@ -1,7 +1,7 @@
 import { SwipeableDeleteRow } from './SwipeableDeleteRow';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import type { RuntimeGitCommit, RuntimePreviewInfo, RuntimeRemoteDirectoryListing, RuntimeRemoteFileEntry } from 'react-native-whip-ssh';
-import { formatGitDiffSelection } from 'react-native-whip-ssh';
+import type { RuntimeGitCommit, RuntimePreviewInfo, RuntimeRemoteDirectoryListing, RuntimeRemoteFileEntry } from 'react-native-saddle-ssh';
+import { formatGitDiffSelection } from 'react-native-saddle-ssh';
 import * as WebBrowser from 'expo-web-browser';
 import ArrowDown from 'lucide-react-native/icons/arrow-down';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';

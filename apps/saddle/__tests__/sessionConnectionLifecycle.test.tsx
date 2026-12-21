@@ -5,7 +5,7 @@ import type {
   AppCoreProjection,
   HostRuntimeLifecycleEvent,
   HostRuntimeState,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import { useSessionConnectionLifecycle } from '../src/hooks/useSessionConnectionLifecycle';
 import { createEmptyHerdrSnapshot as mockEmptySnapshot } from '../src/liveHostSessions';
@@ -18,8 +18,8 @@ import { chatCapability } from '../test-support/chatCapabilities';
 jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),
 );
-jest.mock('react-native-whip-ssh', () =>
-  require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () =>
+  require('./mockSaddleSsh').createMockWhipSshModule(),
 );
 jest.mock('../src/services/sessionConnections', () => ({
   runSessionConnection: jest.fn(async () => true),

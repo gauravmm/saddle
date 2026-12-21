@@ -1,5 +1,5 @@
 import { appStorage } from './appStorage';
-import type { RuntimeGitDiffContext, RuntimeGitDiffExpansion } from 'react-native-whip-ssh';
+import type { RuntimeGitDiffContext, RuntimeGitDiffExpansion } from 'react-native-saddle-ssh';
 import { reportBackgroundFailure } from './backgroundOperations';
 
 export interface GitReviewAnchor {

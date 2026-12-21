@@ -1,5 +1,5 @@
 import cases from '../__tests__/fixtures/chatCapabilities.json';
-import { decodeChatCapabilities } from 'react-native-whip-ssh/src/chatCapabilities';
+import { decodeChatCapabilities } from 'react-native-saddle-ssh/src/chatCapabilities';
 
 /** Consume the same serialized contract checked by Rust; no policy in the mock. */
 export function chatCapability(name: string, terminalId = 'terminal') {

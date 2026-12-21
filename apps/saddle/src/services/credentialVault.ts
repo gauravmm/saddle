@@ -2,7 +2,7 @@ import {
   CredentialCommand,
   CredentialRecoveryState,
   CredentialResult_Tags,
-} from 'react-native-whip-ssh/src/credentialTransactions';
+} from 'react-native-saddle-ssh/src/credentialTransactions';
 import type { HostProfile } from '../types';
 import { credentialTransactions, material, nativeHost } from './credentialTransactions';
 

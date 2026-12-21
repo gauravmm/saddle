@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
-import type { NativeAppCore } from 'react-native-whip-ssh';
+import type { NativeAppCore } from 'react-native-saddle-ssh';
 import type { SessionRuntimeStore } from './sessionRuntimeTypes';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
 import {

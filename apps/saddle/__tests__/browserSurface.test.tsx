@@ -181,7 +181,7 @@ jest.mock('react-native-webview', () => {
     ),
   };
 });
-jest.mock('react-native-whip-ssh', () => ({
+jest.mock('react-native-saddle-ssh', () => ({
   subscribeReverseControlEvents: () => () => undefined,
 }));
 jest.mock('../src/browser/native', () => ({

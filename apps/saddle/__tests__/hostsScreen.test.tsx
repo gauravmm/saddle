@@ -13,8 +13,8 @@ jest.mock('react-native', () => ({
   Platform: { OS: 'android' },
   NativeModules: { WhipBrowser: {} },
 }));
-jest.mock('react-native-whip-ssh', () =>
-  require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () =>
+  require('./mockSaddleSsh').createMockWhipSshModule(),
 );
 jest.mock('react-native-reanimated', () => ({}));
 jest.mock('expo-haptics', () => ({

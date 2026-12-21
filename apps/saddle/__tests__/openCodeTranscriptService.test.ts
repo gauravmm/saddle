@@ -1,4 +1,4 @@
-import type { NativeAgentTranscriptState } from 'react-native-whip-ssh';
+import type { NativeAgentTranscriptState } from 'react-native-saddle-ssh';
 
 import { NativeTranscriptService } from '../src/services/NativeTranscriptService';
 import type { NativeTranscriptTransport } from '../src/services/NativeTranscriptService';

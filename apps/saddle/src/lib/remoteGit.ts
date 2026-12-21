@@ -1,4 +1,4 @@
-import type { RuntimeGitDiff, RuntimeGitRepository, RuntimeGitStatusEntry } from 'react-native-whip-ssh';
+import type { RuntimeGitDiff, RuntimeGitRepository, RuntimeGitStatusEntry } from 'react-native-saddle-ssh';
 
 export type RemoteGitRepository = RuntimeGitRepository;
 export type RemoteGitStatusEntry = RuntimeGitStatusEntry;

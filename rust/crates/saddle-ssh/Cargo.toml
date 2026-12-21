@@ -1,0 +1,82 @@
+[package]
+name = "saddle-ssh"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Core SSH, Herdr, and host runtime for Saddle"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[features]
+default = []
+
+[dependencies]
+herdr-protocol = { version = "0.3.0", path = "../herdr-protocol" }
+agent-transcript-view = { version = "0.4.0", path = "../agent-transcript-view" }
+agent-transcript-core = { version = "0.5.0", path = "../agent-transcript-core" }
+async-trait = "0.1"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+futures = "0.3"
+fancy-regex = "0.17"
+hmac = "0.12"
+html5ever = "0.39"
+log = { version = "0.4", features = ["max_level_info"] }
+parking_lot = "0.12"
+tracing = "0.1"
+resvg = { version = "0.48.1", default-features = false, features = ["text", "raster-images"] }
+russh = { version = "0.65.2", default-features = false, features = ["flate2", "ring", "rsa"] }
+russh-sftp = "2.4"
+scraper = { version = "0.27", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.10"
+sha1 = "0.10"
+shlex = "2"
+syntect = { version = "5.3", default-features = false, features = ["default-fancy"] }
+ssh-key = { version = "=0.7.0-rc.12", features = ["ed25519", "getrandom"] }
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "net", "rt-multi-thread", "sync", "time"] }
+turso = { version = "0.8.3", default-features = false, features = ["pure-rust-crypto"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
+uniffi = "=0.31"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util", "process"] }
+tempfile = "3"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+allow_attributes_without_reason = "deny"
+# Keep explicit emptiness assertions instead of comparing against typed empty arrays.
+assert_is_empty = "allow"
+dbg_macro = "deny"
+excessive_nesting = "warn"
+expect_used = "deny"
+large_futures = "warn"
+large_stack_arrays = "warn"
+doc_markdown = "allow"
+ignored_unit_patterns = "allow"
+if_not_else = "allow"
+map_unwrap_or = "allow"
+missing_errors_doc = "allow"
+multiple_unsafe_ops_per_block = "deny"
+mutex_atomic = "warn"
+mutex_integer = "warn"
+must_use_candidate = "allow"
+needless_pass_by_value = "allow"
+needless_collect = "deny"
+redundant_clone = "deny"
+similar_names = "allow"
+significant_drop_tightening = "warn"
+single_match_else = "allow"
+struct_excessive_bools = "allow"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+wildcard_imports = "deny"

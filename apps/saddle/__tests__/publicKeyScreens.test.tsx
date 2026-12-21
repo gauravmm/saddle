@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { getKeyDetails, inspectPublicKey } from 'react-native-whip-ssh';
+import { getKeyDetails, inspectPublicKey } from 'react-native-saddle-ssh';
 import { Alert } from 'react-native';
 
 import { ConnectionScreen } from '../src/components/ConnectionScreen';
@@ -26,7 +26,7 @@ jest.mock('react-native', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('@react-native-clipboard/clipboard', () => ({ __esModule: true, default: { getString: jest.fn(), setString: jest.fn() } }));
-jest.mock('react-native-whip-ssh', () => ({ getKeyDetails: jest.fn(), inspectPublicKey: jest.fn(), generateKeyPair: jest.fn(), tailcatServerCommand: jest.fn((nodeKey?: string) => nodeKey ? 'TAILCAT_ALLOWLIST_COMMAND' : 'TAILCAT_SERVER_COMMAND') }));
+jest.mock('react-native-saddle-ssh', () => ({ getKeyDetails: jest.fn(), inspectPublicKey: jest.fn(), generateKeyPair: jest.fn(), tailcatServerCommand: jest.fn((nodeKey?: string) => nodeKey ? 'TAILCAT_ALLOWLIST_COMMAND' : 'TAILCAT_SERVER_COMMAND') }));
 jest.mock('../src/services/hostProfiles', () => ({ ensureTailcatIdentity: jest.fn(async profile => ({ ...profile, tailcatPrivateKey: 'privkey:client', tailcatPublicKey: 'nodekey:client' })) }));
 jest.mock('react-native-svg', () => ({ __esModule: true, default: 'Svg', SvgXml: 'SvgXml' }));
 jest.mock('react-native-svg/css', () => ({ LocalSvg: 'LocalSvg' }));

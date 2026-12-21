@@ -9,7 +9,7 @@ import {
   type LocalAlertEffect,
   type LocalAlertRequest,
   type LocalAlertRuntime,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 import * as Notifications from 'expo-notifications';
 import { Platform, Vibration } from 'react-native';
 

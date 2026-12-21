@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import type { RuntimeAgentStatusTransition } from 'react-native-whip-ssh';
+import type { RuntimeAgentStatusTransition } from 'react-native-saddle-ssh';
 
 import type { HostManagementController } from './useHostManagement';
 import type { useAgentNotifications } from './useAgentNotifications';

@@ -496,9 +496,9 @@ export const GENERATED_OPEN_SOURCE_LICENSES = [
     licenseAsset: require("../../assets/licenses/generated/fb3ca4a837f5779e.txt"),
   },
   {
-    id: "npm-expo-whip-terminal-input-0-1-0",
+    id: "npm-expo-saddle-terminal-input-0-1-0",
     category: "npm",
-    projectName: "expo-whip-terminal-input",
+    projectName: "expo-saddle-terminal-input",
     sourceUrl: "https://github.com/kosumic/whip",
     attribution: "Direct npm dependency · version 0.1.0",
     licenseName: "AGPL-3.0-or-later",
@@ -676,9 +676,9 @@ export const GENERATED_OPEN_SOURCE_LICENSES = [
     licenseAsset: require("../../assets/licenses/generated/22a28f29cff8f5ec.txt"),
   },
   {
-    id: "npm-react-native-whip-ssh-0-1-0",
+    id: "npm-react-native-saddle-ssh-0-1-0",
     category: "npm",
-    projectName: "react-native-whip-ssh",
+    projectName: "react-native-saddle-ssh",
     sourceUrl: "https://github.com/kosumic/whip",
     attribution: "Direct npm dependency · version 0.1.0",
     licenseName: "AGPL-3.0-or-later",

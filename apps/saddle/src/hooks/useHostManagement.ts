@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import type { TFunction } from 'i18next';
 
-import { deleteAgentTranscriptsForHost } from 'react-native-whip-ssh';
+import { deleteAgentTranscriptsForHost } from 'react-native-saddle-ssh';
 import { herdrSnapshotCache } from '../services/herdrSnapshotCache';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
 import {

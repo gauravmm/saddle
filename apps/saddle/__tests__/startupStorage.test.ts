@@ -4,7 +4,7 @@ jest.mock('../src/services/appStorage', () => ({
 }));
 jest.mock('../src/services/terminalBackground', () => ({}));
 jest.mock('../src/services/appBackground', () => ({}));
-jest.mock('react-native-whip-ssh', () => require('./mockWhipSsh').createMockWhipSshModule());
+jest.mock('react-native-saddle-ssh', () => require('./mockSaddleSsh').createMockWhipSshModule());
 
 import { appStorage } from '../src/services/appStorage';
 

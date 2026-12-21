@@ -1,26 +1,23 @@
 [
   {
     "id": "main",
-    "nav": "Servers",
-    "title": "Choose a server and open a space",
-    "goal": "I want to find my work on a saved server and open the right terminal.",
+    "nav": "Feed",
+    "title": "Monitor hosts and open a session",
+    "goal": "I want to see all my hosts and agents in one unified list, filter by host, and jump straight into a session.",
     "steps": [
-      {"action": "Browse saved servers", "fullHeight": true, "description": "The Hosts list shows my saved SSH connections and their status."},
-      {"action": "Choose Orchard", "tap": "Connect to Orchard", "settle": 4500, "fullHeight": true, "description": "Herd shows the spaces and agents on Orchard."},
-      {"action": "Select Whip", "tap": "Whip, blocked", "fullHeight": true, "description": "The queue narrows to this space. I can open it or start a command."},
-      {"action": "Open the space", "tap": "Open space", "description": "The shell opens with the recent output for this project."}
+      {"action": "Unified M3 Tonal Feed", "fullHeight": true, "description": "Blocked sessions pin to the top, active sessions group by host with sparkbars and leading agent icons, and offline hosts sit at the bottom."},
+      {"action": "Filter by Orchard", "tap": "Orchard", "fullHeight": true, "description": "Tapping a host chip narrows the unified list to sessions on Orchard."},
+      {"action": "Open a session", "tap": "Open Publish release notes terminal on Orchard", "description": "The shell opens with the recent output for this project."}
     ]
   },
   {
     "id": "search",
     "nav": "Search",
     "title": "Find a running task",
-    "goal": "I remember part of a task name but don't remember which space contains it.",
+    "goal": "I remember part of a task name and want to find it immediately from the top search bar.",
     "steps": [
-      {"action": "Start in Hosts", "fullHeight": true, "description": "Choose the server that holds the session."},
-      {"action": "Select Orchard", "tap": "Connect to Orchard", "settle": 4500, "fullHeight": true, "description": "The attention queue includes work across several spaces."},
-      {"action": "Open Search", "tap": "Search tabs or paths", "settle": 3000, "hideKeyboard": true, "fullHeight": true, "description": "I can search by tab name or directory."},
-      {"action": "Enter viewport", "field": "Search tabs or paths", "text": "viewport", "description": "The matching tab appears in the Whip space."}
+      {"action": "Start on the feed", "fullHeight": true, "description": "The M3 search bar sits right at the top of the unified feed."},
+      {"action": "Enter viewport", "field": "Search tabs or paths", "text": "viewport", "description": "Matching tasks filter live across hosts and spaces."}
     ]
   },
   {
@@ -29,9 +26,9 @@
     "title": "Save another server",
     "goal": "I want to save a server now so I can connect to it later.",
     "steps": [
-      {"action": "Start in Hosts", "fullHeight": true, "description": "The plus button opens the connection form."},
+      {"action": "Start on the feed", "fullHeight": true, "description": "The bottom-right + New FAB opens the host connection form."},
       {"action": "Add Studio", "tap": "Add host", "fullHeight": true, "description": "Review the sample address and username in the prefilled form."},
-      {"action": "Save the host", "scrollToEnd": true, "tap": "Save host", "fullHeight": true, "description": "Studio joins the list of saved hosts in this demo."}
+      {"action": "Save the host", "scrollToEnd": true, "tap": "Save host", "fullHeight": true, "description": "Studio joins the disconnected hosts section at the bottom of the unified feed."}
     ]
   },
   {
@@ -79,6 +76,15 @@
       {"action": "Set bottom here", "tap": "Set bottom here", "description": "The bottom angle is now −12°. The prompt stays in view."},
       {"action": "Look up", "tap": "Look up", "description": "Earlier output fills the viewport as the simulated pitch reaches +12°."},
       {"action": "Look down", "tap": "Look down", "description": "I return to the prompt at the saved resting angle."}
+    ]
+  },
+  {
+    "id": "notification",
+    "nav": "Tray",
+    "title": "Background session notification",
+    "goal": "See the monochrome saddle tray icon and minimal connected-hosts notification in the Android shade.",
+    "steps": [
+      {"action": "Open notification shade", "showBackgroundNotification": true, "hostCount": 2, "settle": 1400, "description": "Shows the clean monochrome saddle icon in the status bar and a compact '2 hosts connected' notification with a Pause action."}
     ]
   },
   {

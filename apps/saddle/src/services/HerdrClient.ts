@@ -5,7 +5,7 @@ import {
   type HostRuntimeConnection,
   type HostRuntimeLifecycleEvent,
   type HostRuntimeState,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 import type { HostLatencyMeasurement } from './latencyDiagnostics';
 
 import { errorCode } from '../lib/connectionErrors';

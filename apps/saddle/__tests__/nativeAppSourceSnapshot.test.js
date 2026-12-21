@@ -15,7 +15,7 @@ afterEach(() => { rmSync(root, {recursive: true, force: true}); });
 
 test('detects alert code or Rust API changes after a native build starts', () => {
   const alert = 'apps/saddle/src/services/alerts.ts';
-  const rust = 'rust/crates/whip-ssh/src/app_core/mod.rs';
+  const rust = 'rust/crates/saddle-ssh/src/app_core/mod.rs';
   write(alert, 'old alert implementation');
   write(rust, 'old native API');
   const initial = captureNativeAppSources(root);
@@ -28,7 +28,7 @@ test('detects alert code or Rust API changes after a native build starts', () =>
 });
 
 test.each([
-  'rust/crates/whip-ssh/src/app_core/local_alerts.rs',
+  'rust/crates/saddle-ssh/src/app_core/local_alerts.rs',
   'rust/crates/herdr-protocol/src/lib.rs',
 ])('detects newly introduced and removed source files: %s', path => {
   const initial = captureNativeAppSources(root);
@@ -42,8 +42,8 @@ test('allows bindings, assets and compiler output to be regenerated', () => {
   write('apps/saddle/src/services/alerts.ts', 'stable application source');
   const initial = captureNativeAppSources(root);
   for (const path of [
-    'packages/react-native-whip-ssh/src/generated/whip_ssh.ts',
-    'packages/react-native-whip-ssh/cpp/generated/whip_ssh.cpp',
+    'packages/react-native-saddle-ssh/src/generated/whip_ssh.ts',
+    'packages/react-native-saddle-ssh/cpp/generated/whip_ssh.cpp',
     'rust/target/aarch64-linux-android/release/libwhip_ssh.a',
     'rust/crates/herdr-protocol/target/debug/build/example/out/generated.rs',
     'apps/saddle/android/app/src/main/assets/terminal.html',

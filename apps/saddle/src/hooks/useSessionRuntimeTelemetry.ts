@@ -2,7 +2,7 @@ import { startTransition, useCallback, useEffect, useRef } from 'react';
 import type {
   RuntimeDiagnostic,
   RuntimeHostLatencyMeasurement,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import type { useLiveHostTelemetry } from './useLiveHostTelemetry';
 import type { LiveRuntime, SessionRuntimeStore } from './sessionRuntimeTypes';

@@ -5,18 +5,18 @@ import {
   SessionConnectionPresentation,
   SessionConnectionOutcome,
   type SessionConnectionPermitLike,
-} from '../../../packages/react-native-whip-ssh/src/generated/whip_ssh';
+} from '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh';
 import { runSessionConnection, sessionConnectionPlatform } from '../src/services/sessionConnections';
 import { material, nativeHost } from '../src/services/credentialTransactions';
 import { herdrSnapshotCache } from '../src/services/herdrSnapshotCache';
 import { loadConnectionProfile } from '../src/services/hostProfiles';
-import { CredentialTransactionError } from 'react-native-whip-ssh/src/credentialTransactions';
+import { CredentialTransactionError } from 'react-native-saddle-ssh/src/credentialTransactions';
 import { recordNetworkDiagnostic } from '../src/services/networkDiagnostics';
 import type { ConnectionProfile } from '../src/types';
-import type { NativeAppCore } from 'react-native-whip-ssh';
+import type { NativeAppCore } from 'react-native-saddle-ssh';
 import type { LiveRuntime } from '../src/hooks/sessionRuntimeTypes';
 
-jest.mock('react-native-whip-ssh', () => require('./mockWhipSsh').createMockWhipSshModule());
+jest.mock('react-native-saddle-ssh', () => require('./mockSaddleSsh').createMockWhipSshModule());
 jest.mock('../src/services/herdrSnapshotCache', () => ({ herdrSnapshotCache: { schedule: jest.fn() } }));
 jest.mock('../src/services/networkDiagnostics', () => ({ recordNetworkDiagnostic: jest.fn() }));
 jest.mock('../src/services/hostProfiles', () => ({ loadConnectionProfile: jest.fn() }));

@@ -3,7 +3,7 @@ set -euo pipefail
 
 rust_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_dir="$(cd "$rust_dir/.." && pwd)"
-module_dir="$repo_dir/packages/react-native-whip-ssh"
+module_dir="$repo_dir/packages/react-native-saddle-ssh"
 target="aarch64-linux-android"
 source_library="$rust_dir/target/$target/release/libwhip_ssh.a"
 destination_library="$module_dir/android/src/main/jniLibs/arm64-v8a/libwhip_ssh.a"
@@ -20,7 +20,7 @@ fi
 
 cargo build \
   --manifest-path "$rust_dir/Cargo.toml" \
-  -p whip-ssh \
+  -p saddle-ssh \
   --target "$target" \
   --release
 

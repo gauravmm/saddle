@@ -5,7 +5,7 @@ import type {
   HostRuntimeState,
   NativeAppCore,
   RuntimeAgentStatusTransition,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import type { HerdrClient } from '../services/HerdrClient';
 import type { HostProfile } from '../types';

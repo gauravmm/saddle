@@ -1,11 +1,11 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Text } from 'react-native';
 import { SyntaxCodeText } from '../src/components/SyntaxCodeText';
-import type { RuntimeCodeSyntax } from 'react-native-whip-ssh';
+import type { RuntimeCodeSyntax } from 'react-native-saddle-ssh';
 
 const mockHighlight = jest.fn();
 jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
-jest.mock('react-native-whip-ssh', () => ({
+jest.mock('react-native-saddle-ssh', () => ({
   highlightCode: (...args: unknown[]) => mockHighlight(...args),
 }));
 jest.mock('react-native', () => ({

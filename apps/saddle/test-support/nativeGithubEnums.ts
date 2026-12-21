@@ -36,6 +36,6 @@ export const nativeGithubEnums = {
     CancelAction: 12,
   },
 } satisfies Pick<
-  typeof import('../../../packages/react-native-whip-ssh/src/generated-entry'),
+  typeof import('../../../packages/react-native-saddle-ssh/src/generated-entry'),
   'GithubDiscoveryStatus' | 'GithubSection' | 'GithubCommentFormat' | 'GithubListState' | 'GithubResource' | 'GithubMutation'
 >;

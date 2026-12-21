@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, queryOptions, type Query } from '@tanstack/react-query';
-import type { RuntimeGitDiffContext, RuntimeGitDiffExpansion, RuntimeGitHistoryCursor, RuntimeGitSummary } from 'react-native-whip-ssh';
+import type { RuntimeGitDiffContext, RuntimeGitDiffExpansion, RuntimeGitHistoryCursor, RuntimeGitSummary } from 'react-native-saddle-ssh';
 import type { RemoteGitRepository, RemoteGitStatusEntry } from '../lib/remoteGit';
 import type { HerdrClient } from './HerdrClient';
 import { appQueryClient } from './appQueryClient';

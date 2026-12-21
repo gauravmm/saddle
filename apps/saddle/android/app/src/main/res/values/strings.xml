@@ -2,13 +2,11 @@
     <string name="app_name">Saddle</string>
     <string name="herdr_background_channel">Saddle background monitoring</string>
     <string name="herdr_background_channel_description">Shows when Saddle is keeping remote sessions connected</string>
-    <string name="herdr_background_title">Saddle is monitoring in the background</string>
-    <string name="herdr_background_battery_tip">Tap Stop service to stop background monitoring and save battery</string>
-    <!-- Android hides standard notification action icons; keep the red symbol in the label. -->
-    <string name="herdr_background_stop">🛑 Stop service</string>
+    <string name="herdr_background_subtitle">SSH sessions active</string>
+    <string name="herdr_background_stop">Pause</string>
     <plurals name="herdr_background_hosts">
-        <item quantity="one">Watching %1$d remote host over SSH</item>
-        <item quantity="other">Watching %1$d remote hosts over SSH</item>
+        <item quantity="one">%1$d host connected</item>
+        <item quantity="other">%1$d hosts connected</item>
     </plurals>
     <string name="credential_unlock_title">Unlock restored SSH credentials</string>
     <string name="credential_unlock_subtitle">Use your fingerprint, face, or device screen lock</string>

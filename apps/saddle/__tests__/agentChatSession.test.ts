@@ -1,5 +1,5 @@
 import capabilityCases from './fixtures/chatCapabilities.json';
-import { decodeChatCapabilities } from 'react-native-whip-ssh/src/chatCapabilities';
+import { decodeChatCapabilities } from 'react-native-saddle-ssh/src/chatCapabilities';
 import {
   activePaneForTerminal,
   agentChatControlState,

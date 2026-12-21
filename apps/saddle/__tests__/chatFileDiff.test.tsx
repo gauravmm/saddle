@@ -20,7 +20,7 @@ import { chatCjkFontFamily } from '../src/lib/guiFonts';
 
 const mockPrepare = jest.fn();
 let mockIsDark = false;
-jest.mock('react-native-whip-ssh/src/chatDiff', () => ({
+jest.mock('react-native-saddle-ssh/src/chatDiff', () => ({
   prepareChatDiff: (...args: unknown[]) => mockPrepare(...args),
 }));
 jest.mock('react-native-css-interop/jsx-runtime', () =>

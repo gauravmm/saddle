@@ -5,7 +5,7 @@ import {
   KnownHostRepositoryError,
   KnownHostRepositoryStatus,
   type KnownHostRepositoryView,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import type { KnownHost } from '../types';
 import {

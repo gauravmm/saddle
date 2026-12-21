@@ -122,7 +122,7 @@ const npmLicenseSourceOverrides = new Map([
   ['@ubjs/core', 'node_modules/uniffi-bindgen-react-native/LICENSE'],
   ['@verevoir/qr', 'licenses/npm/verevoir-qr-MIT.txt'],
   ['@xterm/addon-serialize', 'node_modules/@xterm/xterm/LICENSE'],
-  ['react-native-whip-ssh', 'LICENSE'],
+  ['react-native-saddle-ssh', 'LICENSE'],
 ]);
 
 const packageJson = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8')) as {

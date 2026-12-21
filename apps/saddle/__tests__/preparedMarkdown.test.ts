@@ -1,10 +1,10 @@
-import { NativePreparedMarkdown } from '../../../packages/react-native-whip-ssh/src/preparedMarkdown';
+import { NativePreparedMarkdown } from '../../../packages/react-native-saddle-ssh/src/preparedMarkdown';
 
 const mockNative = {
   prepare: jest.fn(), rewriteImages: jest.fn(),
   dispose: jest.fn(), uniffiDestroy: jest.fn(),
 };
-jest.mock('../../../packages/react-native-whip-ssh/src/generated-entry', () => ({
+jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () => ({
   PreparedMarkdown: jest.fn(() => mockNative),
 }));
 const view = { revision: 1, rewriteRevision: 0, parts: [{ type: 'markdown', content: 'spoken words', source: '', start: 0 }], imageTargets: [] };

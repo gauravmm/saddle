@@ -2,8 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type {
   SessionRestorePlatform,
   SessionConnectionAttemptLike,
-} from 'react-native-whip-ssh';
-import { SessionRestoreError } from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
+import { SessionRestoreError } from 'react-native-saddle-ssh';
 import type { TFunction } from 'i18next';
 import type { AppNavigationController } from './useAppNavigation';
 import type { HostManagementController } from './useHostManagement';

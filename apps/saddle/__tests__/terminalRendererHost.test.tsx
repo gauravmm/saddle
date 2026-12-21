@@ -17,7 +17,7 @@ import type { TerminalRenderTarget } from '../src/lib/terminalRenderer';
 import { MIN_XTERM_CACHE_CAPACITY } from '../src/lib/terminalRendererLru';
 import type { TerminalPreferences } from '../src/services/devicePreferences';
 import type { TerminalBatchRenderer } from '../src/services/TerminalBridgeController';
-import type { TerminalSubmissionPermitLike } from 'react-native-whip-ssh/src/terminalSubmissions';
+import type { TerminalSubmissionPermitLike } from 'react-native-saddle-ssh/src/terminalSubmissions';
 import type { AgentStatus } from '../src/types';
 
 jest.mock('expo/virtual/env', () => ({ env: {} }));

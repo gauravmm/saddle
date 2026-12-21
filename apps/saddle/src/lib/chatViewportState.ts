@@ -1,4 +1,4 @@
-import type { RuntimeAgentStatusTransition } from 'react-native-whip-ssh';
+import type { RuntimeAgentStatusTransition } from 'react-native-saddle-ssh';
 import type { PaneInfo } from '../types';
 
 export const CHAT_VIEWPORT_CAPACITY = 3;

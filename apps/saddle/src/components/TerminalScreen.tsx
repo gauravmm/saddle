@@ -21,7 +21,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import type { TerminalInputPermitLike } from 'react-native-whip-ssh';
+import type { TerminalInputPermitLike } from 'react-native-saddle-ssh';
 import ArrowBigUp from 'lucide-react-native/icons/arrow-big-up';
 import ArrowDown from 'lucide-react-native/icons/arrow-down';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
@@ -271,6 +271,9 @@ const TERMINAL_KEYS: Partial<Record<TerminalControlId, TerminalKeyDefinition>> =
   {
     esc: ['ESC', '\u001b', 'text'],
     tab: ['TAB', '\t', 'text'],
+    'ctrl-c-x2': ['^C×2', '\u0003\u0003', 'text'],
+    'shift-right': ['⇧→', '\u001b[1;2C', 'text'],
+    'alt-m': ['ALT+M', '\u001bm', 'text'],
     up: ['↑', '\u001b[A', 'symbol'],
     left: ['←', '\u001b[D', 'symbol'],
     right: ['→', '\u001b[C', 'symbol'],
@@ -1073,10 +1076,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       keyboardWasVisible.current = keyboardVisible;
       if (!dismissed) return;
       if (composeOpenRef.current && !composeInputRef.current?.isFocused()) return;
-      requestKeyboardFocus(false);
+      setKeyboardEnabled(false);
       if (composeOpenRef.current) composeInputRef.current?.blur();
       else renderer.current?.blur();
-    }, [keyboardVisible, requestKeyboardFocus]);
+    }, [keyboardVisible, setKeyboardEnabled]);
 
     useEffect(() => {
       const dismissFocusedInput = (state: string) => {

@@ -1,4 +1,4 @@
-import { NativeTranscriptCache } from 'react-native-whip-ssh/src/transcriptCache';
+import { NativeTranscriptCache } from 'react-native-saddle-ssh/src/transcriptCache';
 import type {
   HostRuntimeConnection,
   NativeAppCore,
@@ -9,7 +9,7 @@ import type {
   NativeAgentTranscriptUpdate,
   NativeAgentTranscriptRetention,
   HostRuntimeState,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import type { AgentChatState } from '../agentChat';
 import { TranscriptTabTitles, type TranscriptTitlePane } from '../lib/transcriptTabTitles';

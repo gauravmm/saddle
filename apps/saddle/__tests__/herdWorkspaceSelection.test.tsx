@@ -1,5 +1,5 @@
 import { chatCapability } from '../test-support/chatCapabilities';
-import { HerdrAgentKind } from 'react-native-whip-ssh';
+import { HerdrAgentKind } from 'react-native-saddle-ssh';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
   act,
@@ -22,8 +22,8 @@ import type { HerdrClient } from '../src/services/HerdrClient';
 import { appQueryClient } from '../src/services/appQueryClient';
 import { discoverRemoteGitRepository, gitStatusQueryOptions, gitSummaryQueryOptions, loadRemoteGitStatus, remoteConnectionRequest } from '../src/services/remoteGitQueries';
 
-jest.mock('react-native-whip-ssh', () =>
-  require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () =>
+  require('./mockSaddleSsh').createMockWhipSshModule(),
 );
 jest.mock('expo-blur', () => ({ BlurView: 'BlurView' }));
 jest.mock('react-native-svg/css', () => ({ LocalSvg: 'LocalSvg' }));

@@ -6,7 +6,7 @@ import {
   type RuntimeTerminalDelivery,
   type TerminalDeliveryBatch,
   type TerminalInputPermitLike,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import { type TerminalControlEvent, type TerminalOutput } from '../lib/terminalBridge';
 import { isSshShellTerminalId } from '../terminalSessions';

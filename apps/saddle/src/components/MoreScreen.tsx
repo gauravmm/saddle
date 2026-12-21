@@ -1,7 +1,8 @@
 import { KeyboardAwareScrollView as ScrollView } from 'react-native-keyboard-controller';
+import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import { memo } from 'react';
 import { useCommittedCallbacks } from '../hooks/useCommittedCallbacks';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 
@@ -14,10 +15,12 @@ import {
   type SettingsSectionProps,
 } from './SettingsScreen';
 import { GlassSurface } from './GlassSurface';
+import { Icon } from './ui/icon';
 import { Text } from './ui/text';
 
 type Props = SettingsSectionProps & {
   onOpenLicenses: () => void;
+  onBack?: () => void;
 };
 
 export function MoreScreen(props: Props) {
@@ -29,7 +32,17 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
   return (
     <SettingsDetailsProvider>
       <ScrollView className="flex-1">
-        <GlassSurface className="flex-row items-center justify-between border-b border-white/30 px-5 py-5 dark:border-white/10">
+        <GlassSurface className="flex-row items-center gap-3 border-b border-border/60 px-4 py-4">
+          {props.onBack ? (
+            <Pressable
+              accessibilityLabel={t('common.back')}
+              accessibilityRole="button"
+              className="size-10 items-center justify-center rounded-full"
+              onPress={props.onBack}
+            >
+              <Icon as={ArrowLeft} size={20} />
+            </Pressable>
+          ) : null}
           <Text className="text-[22px] font-semibold leading-7">
             {t('nav.more')}
           </Text>

@@ -13,7 +13,7 @@ import { AgentChatView } from '../src/components/AgentChatView';
 jest.mock('../src/hooks/useNativeChatRows', () => ({
   useNativeChatRows: jest.requireActual('../test-support/mockChatRows').useMockChatRows,
 }));
-jest.mock('react-native-whip-ssh/src/chatSearch', () => ({
+jest.mock('react-native-saddle-ssh/src/chatSearch', () => ({
   NativeChatSearchIndex: jest.fn().mockImplementation(() => ({
     setDocuments: jest.fn(),
     search: jest.fn((query: string) => ({ query, matches: [], selected: undefined, truncated: false })),
@@ -34,7 +34,7 @@ import { TerminalComposerStore } from '../src/lib/terminalComposerStore';
 import { ChatComposerSelection, ChatComposerSelectionScope } from '../src/components/ChatComposerSelection';
 import { FLOATING_WARNING_BANNER_HEIGHT } from '../src/components/FloatingWarningBanner';
 import { useAppGlassEnabled } from '../src/components/GlassSurface';
-import type { TerminalSubmissionPermitLike } from 'react-native-whip-ssh/src/terminalSubmissions';
+import type { TerminalSubmissionPermitLike } from 'react-native-saddle-ssh/src/terminalSubmissions';
 import { TerminalResidencyEndReason } from '../src/lib/terminalResidency';
 import { browserRegistry } from '../src/browser/registry';
 
@@ -83,7 +83,7 @@ jest.mock('react-native-reanimated', () => require('../test-support/keyboardAnim
 jest.mock('@rn-primitives/portal', () => ({ Portal: 'Portal' }));
 jest.mock('@shopify/flash-list', () => ({ FlashList: 'FlashList' }));
 jest.mock('../src/components/MarkdownText', () => ({ MarkdownText: 'MarkdownText' }));
-jest.mock('react-native-whip-ssh', () => ({ chatSpeechHighlight: jest.fn((content: string) => content) }));
+jest.mock('react-native-saddle-ssh', () => ({ chatSpeechHighlight: jest.fn((content: string) => content) }));
 jest.mock('../src/components/ChatFileDiff', () => ({ ChatFileDiff: 'ChatFileDiff' }));
 jest.mock('../src/components/ChatAttachmentPreview', () => ({ ChatAttachmentPreview: 'ChatAttachmentPreview' }));
 jest.mock('../src/components/GitHubMark', () => ({ GitHubMark: 'GitHubMark' }));

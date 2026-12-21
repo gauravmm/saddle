@@ -6,7 +6,7 @@ import { ChatImageScope } from '../src/hooks/useChatImageGallery';
 import { chatImageScope } from '../src/lib/chatImages';
 import { cacheRemoteFile, type CachedRemoteFile, type RemoteFileClient } from '../src/services/remoteFileTransfer';
 
-jest.mock('react-native-whip-ssh', () => require('../__mocks__/preparedMarkdown'));
+jest.mock('react-native-saddle-ssh', () => require('../__mocks__/preparedMarkdown'));
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => require('../src/locales/en').en[key] ?? key }) }));
 jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));

@@ -1,14 +1,14 @@
-import { createHostRuntime } from 'react-native-whip-ssh';
+import { createHostRuntime } from 'react-native-saddle-ssh';
 
 import { HerdrClient } from '../src/services/HerdrClient';
 import type { ConnectionProfile } from '../src/types';
 
-jest.mock('react-native-whip-ssh', () => (
-  require('./mockWhipSsh').createMockWhipSshModule()
+jest.mock('react-native-saddle-ssh', () => (
+  require('./mockSaddleSsh').createMockWhipSshModule()
 ));
 
-const mockWhipSsh = require('./mockWhipSsh').getMockWhipSshControl();
-const connectWithPassword: jest.Mock = mockWhipSsh.connectWithPassword;
+const mockSaddleSsh = require('./mockSaddleSsh').getMockWhipSshControl();
+const connectWithPassword: jest.Mock = mockSaddleSsh.connectWithPassword;
 jest.mock('../src/services/hostProfiles', () => ({ ensureTailcatIdentity: jest.fn(async profile => profile) }));
 
 const profile: ConnectionProfile = {
@@ -730,7 +730,7 @@ describe('direct Herdr API requests', () => {
 });
 
 test('a recreated HerdrClient adopts a live native runtime without reconnecting SSH', async () => {
-  const { getHostRuntime } = require('react-native-whip-ssh');
+  const { getHostRuntime } = require('react-native-saddle-ssh');
   const runtime = {
     herdrEnabled: true,
     tailcatEnabled: false,

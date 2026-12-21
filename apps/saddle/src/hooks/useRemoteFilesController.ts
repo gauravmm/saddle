@@ -1,4 +1,4 @@
-import type { AppCoreProjection } from 'react-native-whip-ssh';
+import type { AppCoreProjection } from 'react-native-saddle-ssh';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import {

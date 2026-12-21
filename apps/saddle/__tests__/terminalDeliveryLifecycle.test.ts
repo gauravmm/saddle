@@ -1,5 +1,5 @@
 import { TerminalBridgeController, type TerminalBatchRenderer } from '../src/services/TerminalBridgeController';
-import type { HostRuntimeConnection, HerdrBridgeEvent } from 'react-native-whip-ssh';
+import type { HostRuntimeConnection, HerdrBridgeEvent } from 'react-native-saddle-ssh';
 
 function fixture() {
   let legacyHandler: ((event: HerdrBridgeEvent) => void) | undefined;

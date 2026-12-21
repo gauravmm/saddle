@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useReducer } from 'react';
-import type { HostRuntimeConnection } from 'react-native-whip-ssh';
-import type { ChatRowsOwner } from 'react-native-whip-ssh/src/chatRows';
+import type { HostRuntimeConnection } from 'react-native-saddle-ssh';
+import type { ChatRowsOwner } from 'react-native-saddle-ssh/src/chatRows';
 import type { AgentChatState } from '../agentChat';
 import { agentChatStateFromNative } from '../lib/nativeAgentTranscript';
 import { ChatRowStore } from '../lib/nativeChatRows';

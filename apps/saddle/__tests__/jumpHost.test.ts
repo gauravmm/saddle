@@ -1,14 +1,14 @@
 import { HerdrClient } from '../src/services/HerdrClient';
 import type { ConnectionProfile } from '../src/types';
 
-jest.mock('react-native-whip-ssh', () => (
-  require('./mockWhipSsh').createMockWhipSshModule()
+jest.mock('react-native-saddle-ssh', () => (
+  require('./mockSaddleSsh').createMockWhipSshModule()
 ));
 
-const mockWhipSsh = require('./mockWhipSsh').getMockWhipSshControl();
-const connectWithPassword: jest.Mock = mockWhipSsh.connectWithPassword;
-const connectWithPasswordViaJump: jest.Mock = mockWhipSsh.connectWithPasswordViaJump;
-const connectWithKey: jest.Mock = mockWhipSsh.connectWithKey;
+const mockSaddleSsh = require('./mockSaddleSsh').getMockWhipSshControl();
+const connectWithPassword: jest.Mock = mockSaddleSsh.connectWithPassword;
+const connectWithPasswordViaJump: jest.Mock = mockSaddleSsh.connectWithPasswordViaJump;
+const connectWithKey: jest.Mock = mockSaddleSsh.connectWithKey;
 
 function profile(
   id: string,

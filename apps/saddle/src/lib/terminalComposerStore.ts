@@ -8,7 +8,7 @@ import {
   TerminalSubmissionPlatformError,
   type TerminalSubmissionMessage,
   type TerminalSubmissionPlatform,
-} from 'react-native-whip-ssh/src/terminalSubmissions';
+} from 'react-native-saddle-ssh/src/terminalSubmissions';
 
 export interface ComposeAttachment {
   readonly id: number;

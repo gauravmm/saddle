@@ -7,7 +7,7 @@ import {
   type HerdProjection,
   type HerdSessionMetadata,
   type RuntimeHerdrSetup,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import type { AppNavigationController } from './useAppNavigation';
 import { useAppCoreSessions } from './useAppCoreSessions';

@@ -2,12 +2,12 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: { getAllKeys: jest.fn(), multiGet: jest.fn() },
 }));
-jest.mock('react-native-whip-ssh', () => ({
+jest.mock('react-native-saddle-ssh', () => ({
   appDataMigrationComplete: jest.fn(), importLegacyAppData: jest.fn(),
   readAppData: jest.fn(), writeAppData: jest.fn(), selectLegacyAppDataKeys: jest.fn(),
 }));
 import LegacyStorage from '@react-native-async-storage/async-storage';
-import { appDataMigrationComplete, importLegacyAppData, readAppData, writeAppData, selectLegacyAppDataKeys } from 'react-native-whip-ssh';
+import { appDataMigrationComplete, importLegacyAppData, readAppData, writeAppData, selectLegacyAppDataKeys } from 'react-native-saddle-ssh';
 import { AppStorage } from '../src/services/appStorage';
 const native = { appDataMigrationComplete: jest.mocked(appDataMigrationComplete), importLegacyAppData: jest.mocked(importLegacyAppData), readAppData: jest.mocked(readAppData), writeAppData: jest.mocked(writeAppData) };
 const TRUST = 'herdr.known-hosts.v1';

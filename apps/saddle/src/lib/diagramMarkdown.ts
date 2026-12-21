@@ -1,4 +1,4 @@
-import { splitMarkdownDiagrams } from 'react-native-whip-ssh';
+import { splitMarkdownDiagrams } from 'react-native-saddle-ssh';
 
 export type DiagramMarkdownPart =
   | { type: 'markdown'; content: string; start: number }

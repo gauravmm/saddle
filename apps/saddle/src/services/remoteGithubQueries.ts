@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { remoteConnectionIdentity, type RemoteGitConnection } from './remoteGitQueries';
 import { recordDiagnostic } from './diagnosticFormatting';
-import type { RuntimeGithubDiscovery } from 'react-native-whip-ssh';
+import type { RuntimeGithubDiscovery } from 'react-native-saddle-ssh';
 
 export function githubCandidateDirectories(paths: readonly (string | undefined)[]): string[] {
   return [...new Set(paths.filter((path): path is string => !!path))].slice(0, 3);

@@ -110,13 +110,11 @@ class HerdrBackgroundService : Service() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     builder.addAction(Notification.Action.Builder(null,
       getString(R.string.herdr_background_stop), stopService).build())
-    val status = resources.getQuantityString(R.plurals.herdr_background_hosts, hostCount, hostCount)
-    val content = "$status\n${getString(R.string.herdr_background_battery_tip)}"
+    val title = resources.getQuantityString(R.plurals.herdr_background_hosts, hostCount, hostCount)
     return builder
-      .setSmallIcon(R.drawable.ic_notification_whip)
-      .setContentTitle(getString(R.string.herdr_background_title))
-      .setContentText(content)
-      .setStyle(Notification.BigTextStyle().bigText(content))
+      .setSmallIcon(R.drawable.ic_notification_saddle)
+      .setContentTitle(title)
+      .setContentText(getString(R.string.herdr_background_subtitle))
       .setContentIntent(contentIntent)
       .setCategory(Notification.CATEGORY_SERVICE)
       .setGroup(CHANNEL_ID)

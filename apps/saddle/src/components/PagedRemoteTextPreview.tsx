@@ -2,7 +2,7 @@ import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { RuntimeRemoteTextAnchor, RuntimeRemoteTextPage, RuntimeRemoteTextReader } from 'react-native-whip-ssh';
+import type { RuntimeRemoteTextAnchor, RuntimeRemoteTextPage, RuntimeRemoteTextReader } from 'react-native-saddle-ssh';
 
 import { terminalFontFamily } from '@/src/lib/terminalFonts';
 import { appGlassBackgroundClassName } from '@/src/lib/appGlass';

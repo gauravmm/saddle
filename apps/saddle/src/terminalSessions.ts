@@ -1,4 +1,4 @@
-import type { AppTerminalEntryProjection } from 'react-native-whip-ssh';
+import type { AppTerminalEntryProjection } from 'react-native-saddle-ssh';
 
 /** Native rail entry plus the presentation font preference. */
 export type TerminalSession = Omit<AppTerminalEntryProjection, 'kind'> & {

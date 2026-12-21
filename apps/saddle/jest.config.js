@@ -26,6 +26,6 @@ module.exports = {
   ],
   testPathIgnorePatterns: [
     '<rootDir>/.codex-',
-    '<rootDir>/__tests__/mockWhipSsh.js',
+    '<rootDir>/__tests__/mockSaddleSsh.js',
   ],
 };

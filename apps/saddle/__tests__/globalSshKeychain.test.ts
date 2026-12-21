@@ -1,5 +1,5 @@
-jest.mock('react-native-whip-ssh', () => require('./mockWhipSsh').createMockWhipSshModule());
-import { CredentialCommand_Tags, CredentialResult } from 'react-native-whip-ssh/src/credentialTransactions';
+jest.mock('react-native-saddle-ssh', () => require('./mockSaddleSsh').createMockWhipSshModule());
+import { CredentialCommand_Tags, CredentialResult } from 'react-native-saddle-ssh/src/credentialTransactions';
 import { credentialRequest } from '../test-support/mockCredentialTransactions';
 import { deleteGlobalSshKey, loadGlobalSshKeys, saveGlobalSshKey, unlockGlobalSshKeychain } from '../src/services/globalSshKeychain';
 const metadata = { id: 'key-a', name: 'Key', fingerprint: 'SHA256:public', keyType: 'ssh-ed25519', createdAt: '2026-01-01', updatedAt: '2026-01-01' };

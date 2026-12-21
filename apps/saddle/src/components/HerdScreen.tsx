@@ -1,21 +1,22 @@
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import BookOpen from 'lucide-react-native/icons/book-open';
-import Bot from 'lucide-react-native/icons/bot';
 import Copy from 'lucide-react-native/icons/copy';
 import Focus from 'lucide-react-native/icons/focus';
-import Gamepad2 from 'lucide-react-native/icons/gamepad-2';
+import Globe2 from 'lucide-react-native/icons/globe';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import History from 'lucide-react-native/icons/rotate-ccw-clock';
 import Layers3 from 'lucide-react-native/icons/layers';
 import Play from 'lucide-react-native/icons/play';
+import Plus from 'lucide-react-native/icons/plus';
 import Pin from 'lucide-react-native/icons/pin';
 import Search from 'lucide-react-native/icons/search';
+import SettingsIcon from 'lucide-react-native/icons/settings';
 import Sparkles from 'lucide-react-native/icons/sparkles';
-import SquareTerminal from 'lucide-react-native/icons/square-terminal';
+import TerminalIcon from 'lucide-react-native/icons/terminal';
 import X from 'lucide-react-native/icons/x';
-import type { LucideIcon } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Modal,
   PanResponder,
@@ -23,6 +24,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  TextInput,
   View,
   type ListRenderItemInfo,
   type TextInputInstance,
@@ -61,18 +63,17 @@ import { runWithInFlightGuard } from '@/src/lib/inFlightSubmission';
 import { terminalFontFamily } from '@/src/lib/terminalFonts';
 import { cn } from '@/src/lib/utils';
 import { APP_FROSTED_GLASS_SURFACE_PROPS, appGlassBackgroundClassName } from '@/src/lib/appGlass';
-import { appGlassControlStyle, sessionTabStatusColor, statusColor, useTheme } from '@/src/theme';
-import type { AgentInfo, WorkspaceInfo } from '@/src/types';
+import { colorWithAlpha, sessionTabStatusColor, statusColor, useTheme } from '@/src/theme';
+import type { AgentInfo, HostProfile, WorkspaceInfo } from '@/src/types';
 import type { TabLaunchIntent } from '@/src/lib/herdrCreationFlows';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
-import { AgentStatusMedallion, hapticPress, StatusBadge } from './app-ui';
+import { hapticPress } from './app-ui';
 import { AgentActionsPopup } from './AgentActionsPopup';
 import { AgentTypeIcon } from './AgentTypeIcon';
 import { AppAlertPopup, type AppAlertContent } from './AppAlertPopup';
 import { ConfirmationPopup } from './ConfirmationPopup';
-import { GlassButton } from './GlassControls';
-import { GlassBackdrop, GlassSurface, useAppGlassEnabled } from './GlassSurface';
-import { LiveSessionRail, type LiveSessionRailItem } from './LiveSessionRail';
+import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
+import type { LiveSessionRailItem } from './LiveSessionRail';
 import {
   ResourceEditorField,
   ResourceEditorSheet,
@@ -81,16 +82,13 @@ import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Input } from './ui/input';
 import { Text } from './ui/text';
-import type { AgentControlView } from 'react-native-whip-ssh';
-import type { RuntimeHerdrSetup } from 'react-native-whip-ssh';
+import type { AgentControlView } from 'react-native-saddle-ssh';
+import type { RuntimeHerdrSetup } from 'react-native-saddle-ssh';
 import type { HerdrInstallProgress } from '../hooks/useHerdrInstallation';
 import { HerdHostSetup } from './HerdHostSetup';
-import { WorkspaceRail } from './WorkspaceRail';
 
-const HERD_AGENT_ROW_MIN_HEIGHT = 92;
+const HERD_AGENT_ROW_MIN_HEIGHT = 64;
 const HERD_AGENT_LABEL_SEPARATOR = ' · ';
-const HERD_AGENT_CONTEXT_TEXT_CLASS_NAME =
-  'min-w-0 shrink text-[11px] leading-[15px] text-muted-foreground/70';
 
 interface Props {
   getClient?: (hostId: string) => HerdrClient | undefined;
@@ -144,6 +142,14 @@ interface Props {
   onOpenHerdrInstallation: (hostId: string) => void;
   herdrInstallations: Readonly<Record<string, HerdrInstallProgress>>;
   onOpenSshShell: (hostId: string) => void;
+  savedHosts?: readonly HostProfile[];
+  connectedHostIds?: readonly string[];
+  connectingHostIds?: readonly string[];
+  latencyMsByHostId?: Readonly<Record<string, number | null>>;
+  onConnectSavedHost?: (host: HostProfile) => void;
+  onEditHost?: (host: HostProfile) => void;
+  onOpenBrowser?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export function HerdScreen(props: Props) {
@@ -185,14 +191,20 @@ const HerdScreenContent = memo(function HerdContent({
   onOpenHerdrInstallation,
   herdrInstallations,
   onOpenSshShell,
+  savedHosts = [],
+  connectedHostIds = [],
+  connectingHostIds = [],
+  latencyMsByHostId = {},
+  onConnectSavedHost,
+  onEditHost,
+  onOpenBrowser,
+  onOpenSettings,
 }: Props) {
   const { colors } = useTheme();
   const appGlassEnabled = useAppGlassEnabled();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const resolvedHostId = selectedHostId;
-  const showHostRail =
-    sessions.length > 1 || sessions.some(session => session.status !== 'ready');
   const selectedQueue = resolvedHostId
     ? queues.find(queue => queue.id === resolvedHostId)
     : undefined;
@@ -211,17 +223,8 @@ const HerdScreenContent = memo(function HerdContent({
       return next;
     });
   }, []);
-  const blocked = queueAgents.filter(
-    item => item.agent.agent_status === 'blocked',
-  ).length;
-  const working = queueAgents.filter(
-    item => item.agent.agent_status === 'working',
-  ).length;
-  const done = queueAgents.filter(
-    item => item.agent.agent_status === 'done',
-  ).length;
+  const [feedFilter, setFeedFilter] = useState<string>('all');
   const [pullRefreshing, setPullRefreshing] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const [workspaceEditorMode, setWorkspaceEditorMode] = useState<
@@ -243,11 +246,18 @@ const HerdScreenContent = memo(function HerdContent({
   const [copyNameDraft, setCopyNameDraft] = useState('');
   const agentActionInFlight = useRef(false);
   const [commandRunnerOpen, setCommandRunnerOpen] = useState(false);
+  const [commandRunnerHostId, setCommandRunnerHostId] = useState<string | null>(null);
   const [tabNameDraft, setTabNameDraft] = useState('');
   const [commandDraft, setCommandDraft] = useState('');
   const commandInputRef = useRef<TextInputInstance | null>(null);
   const workspaceCwdInputRef = useRef<TextInputInstance | null>(null);
   const workspaceActionInFlight = useRef(false);
+  void sessions;
+  void onSelectHost;
+  void onCloseHost;
+  void onFocusWorkspace;
+  void onCloseWorkspace;
+  void onOpenSpace;
 
   const showHerdrError = useCallback(
     (error: unknown) => {
@@ -266,15 +276,7 @@ const HerdScreenContent = memo(function HerdContent({
     }
   }, [onRefresh, pullRefreshing]);
 
-  const selectHost = (hostId: string | null) => {
-    setAgentMenuTarget(null);
-    setCopyTarget(null);
-    setWorkspaceEditorMode(null);
-    setCommandRunnerOpen(false);
-    onSelectHost(hostId);
-  };
-
-  const runWorkspaceAction = async (
+  const runWorkspaceAction = useCallback(async (
     action: () => Promise<void>,
   ): Promise<boolean> => {
     try {
@@ -290,112 +292,44 @@ const HerdScreenContent = memo(function HerdContent({
       showHerdrError(error);
       return false;
     }
-  };
+  }, [showHerdrError]);
 
-  const selectWorkspace = (workspaceId: string | null) => {
-    setWorkspaceEditorMode(null);
-    setCommandRunnerOpen(false);
-    if (workspaceId && selectedQueue) {
-      onWorkspaceFilterChange(selectedQueue.id, workspaceId);
-      if (!offline) {
-        onSelectWorkspace(selectedQueue.id, workspaceId);
-        onFocusWorkspace(selectedQueue.id, workspaceId).catch(showHerdrError);
-      }
-    } else if (selectedQueue) {
-      onWorkspaceFilterChange(selectedQueue.id, null);
+  const openCommandRunnerForHost = useCallback((queue: HerdHostQueue) => {
+    if (!queue.running || queue.workspaces.length === 0) {
+      onOpenSshShell(queue.id);
+      return;
     }
-  };
-
-  const openNewWorkspace = () => {
-    setWorkspaceName('');
-    setWorkspaceCwd('');
-    setWorkspaceEditorMode('create');
-  };
-
-  const openRenameWorkspace = (
-    workspace: WorkspaceInfo | undefined = selectedWorkspace,
-  ) => {
-    if (!workspace) return;
-    if (selectedQueue)
-      onWorkspaceFilterChange(selectedQueue.id, workspace.workspace_id);
-    setWorkspaceName(workspace.label);
-    setWorkspaceCwd('');
-    setWorkspaceEditorMode('rename');
-  };
-
-  const saveWorkspace = async () => {
-    if (!selectedQueue) return;
-    const succeeded =
-      workspaceEditorMode === 'create'
-        ? await runWorkspaceAction(() =>
-            createWorkspaceAndSelect(
-              () =>
-                onCreateWorkspace(
-                  selectedQueue.id,
-                  workspaceName,
-                  workspaceCwd,
-                ),
-              workspaceId =>
-                onWorkspaceFilterChange(selectedQueue.id, workspaceId),
-              workspaceId => onSelectWorkspace(selectedQueue.id, workspaceId),
-            ).then(() => undefined),
-          )
-        : selectedWorkspace
-          ? await runWorkspaceAction(() =>
-              onRenameWorkspace(
-                selectedQueue.id,
-                selectedWorkspace.workspace_id,
-                workspaceName,
-              ),
-            )
-          : false;
-    if (!succeeded) return;
-    setWorkspaceEditorMode(null);
-    setWorkspaceName('');
-    setWorkspaceCwd('');
-  };
-
-  const closeWorkspace = async (workspace: WorkspaceInfo) => {
-    if (!selectedQueue || offline || !selectedQueue.running || workspaceBusy) return;
-    const hostId = selectedQueue.id;
-    const succeeded = await runWorkspaceAction(() =>
-      onCloseWorkspace(hostId, workspace.workspace_id),
-    );
-    if (succeeded && workspace.workspace_id === selectedWorkspaceId) {
-      onWorkspaceFilterChange(hostId, null);
-    }
-  };
-
-  const openSpace = () => {
-    if (!selectedQueue || !selectedWorkspace) return;
-    onOpenSpace(selectedQueue.id, selectedWorkspace.workspace_id).catch(
-      showHerdrError,
-    );
-  };
-
-  const openCommandRunner = () => {
+    setCommandRunnerHostId(queue.id);
     setTabNameDraft('');
     setCommandDraft(agentCommand.trim());
     setCommandRunnerOpen(true);
-  };
+  }, [agentCommand, onOpenSshShell]);
 
   const closeCommandRunner = () => {
     if (workspaceBusy) return;
     setCommandRunnerOpen(false);
+    setCommandRunnerHostId(null);
   };
 
   const runCommand = async () => {
     const tabName = tabNameDraft.trim();
     const command = commandDraft.trim();
-    if (!selectedQueue || !selectedWorkspace || !command) return;
+    const targetQueue =
+      (commandRunnerHostId
+        ? queues.find(q => q.id === commandRunnerHostId)
+        : undefined) ?? selectedQueue ?? queues[0];
+    const targetWorkspace =
+      (targetQueue?.id === selectedQueue?.id ? selectedWorkspace : undefined) ??
+      targetQueue?.workspaces[0];
+    if (!targetQueue || !targetWorkspace || !command) return;
     const launch: TabLaunchIntent = {
       type: 'command',
       command,
     };
     const succeeded = await runWorkspaceAction(() =>
       onLaunchTab(
-        selectedQueue.id,
-        selectedWorkspace.workspace_id,
+        targetQueue.id,
+        targetWorkspace.workspace_id,
         tabName,
         launch,
       ),
@@ -404,6 +338,7 @@ const HerdScreenContent = memo(function HerdContent({
     setTabNameDraft('');
     setCommandDraft('');
     setCommandRunnerOpen(false);
+    setCommandRunnerHostId(null);
   };
 
   const closeTab = useCallback(
@@ -459,6 +394,27 @@ const HerdScreenContent = memo(function HerdContent({
     [onRestartAgent, runAgentAction],
   );
 
+  void onWorkspaceFilterChange;
+  void onSelectWorkspace;
+  void onCreateWorkspace;
+  void onRenameWorkspace;
+  void workspaceEditorMode;
+  void setWorkspaceEditorMode;
+  void workspaceName;
+  void setWorkspaceName;
+  void workspaceCwd;
+  void setWorkspaceCwd;
+  void workspaceCwdInputRef;
+  void createWorkspaceAndSelect;
+  void Layers3;
+
+  const connectedHostIdSet = useMemo(() => {
+    const ids = new Set<string>(connectedHostIds);
+    for (const q of queues) ids.add(q.id);
+    return ids;
+  }, [connectedHostIds, queues]);
+  const connectingHostIdSet = useMemo(() => new Set(connectingHostIds), [connectingHostIds]);
+
   const visibleSorted = useMemo(
     () =>
       queueAgents.filter(
@@ -467,7 +423,7 @@ const HerdScreenContent = memo(function HerdContent({
           (normalizedSearch || !item.coreHierarchy?.ancestors.some(terminal =>
             collapsedGroups.has(`${item.hostId}:${terminal}`))) &&
           (!normalizedSearch ||
-            [item.tabLabel, item.agent.cwd, item.agent.foreground_cwd,
+            [item.tabLabel, item.workspaceLabel, item.hostLabel, item.agent.cwd, item.agent.foreground_cwd,
               ...(item.coreHierarchy ? [herdAgentLabel(item), item.agent.terminal_id] : []),
             ].some(
               value => value?.toLowerCase().includes(normalizedSearch),
@@ -475,267 +431,443 @@ const HerdScreenContent = memo(function HerdContent({
       ),
     [closingTabKey, collapsedGroups, normalizedSearch, queueAgents],
   );
-  const closeSearch = () => {
-    setSearchOpen(false);
-    setSearchQuery('');
-  };
-  const hostCountLabel = t('herd.hostCount', { count: queues.length });
+
+  const disconnectedHosts = useMemo(
+    () =>
+      savedHosts.filter(
+        host =>
+          !connectedHostIdSet.has(host.id) &&
+          (!normalizedSearch ||
+            [host.name, host.host, host.username].some(value =>
+              value?.toLowerCase().includes(normalizedSearch),
+            )),
+      ),
+    [connectedHostIdSet, normalizedSearch, savedHosts],
+  );
+
+  const blockedCount = useMemo(
+    () => visibleSorted.filter(item => item.agent.agent_status === 'blocked').length,
+    [visibleSorted],
+  );
+
+  type GroupPos = 'only' | 'first' | 'middle' | 'last';
+  type FeedItem =
+    | { kind: 'section-header'; key: string; title: string; count: number }
+    | {
+        kind: 'host-header';
+        key: string;
+        queue: HerdHostQueue;
+        latencyMs: number | null;
+        counts: { blocked: number; working: number; done: number; idle: number };
+      }
+    | {
+        kind: 'agent';
+        key: string;
+        item: HerdQueueAgent;
+        showHostTag: boolean;
+        position: GroupPos;
+      }
+    | {
+        kind: 'offline-host';
+        key: string;
+        host: HostProfile;
+        connecting: boolean;
+        position: GroupPos;
+      };
+
+  const feedItems = useMemo<FeedItem[]>(() => {
+    const items: FeedItem[] = [];
+    const posOf = (index: number, total: number): GroupPos =>
+      total === 1 ? 'only' : index === 0 ? 'first' : index === total - 1 ? 'last' : 'middle';
+
+    const hostFilterId = feedFilter.startsWith('host:') ? feedFilter.slice(5) : null;
+    const includeActive = feedFilter !== 'offline';
+    const includeOffline = feedFilter === 'all' || feedFilter === 'offline';
+
+    if (includeActive) {
+      const blockedAgents = visibleSorted.filter(
+        item =>
+          item.agent.agent_status === 'blocked' &&
+          (!hostFilterId || item.hostId === hostFilterId),
+      );
+      if (blockedAgents.length > 0) {
+        items.push({
+          kind: 'section-header',
+          key: 'sec:blocked',
+          title: 'Needs attention',
+          count: blockedAgents.length,
+        });
+        blockedAgents.forEach((item, idx) => {
+          items.push({
+            kind: 'agent',
+            key: `blocked:${herdAgentKey(item)}`,
+            item,
+            showHostTag: true,
+            position: posOf(idx, blockedAgents.length),
+          });
+        });
+      }
+
+      if (feedFilter !== 'blocked') {
+        const targetQueues = hostFilterId
+          ? queues.filter(q => q.id === hostFilterId)
+          : queues;
+        for (const queue of targetQueues) {
+          const allHostAgents = visibleSorted.filter(item => item.hostId === queue.id);
+          const nonBlocked = allHostAgents.filter(item => item.agent.agent_status !== 'blocked');
+          if (nonBlocked.length === 0 && normalizedSearch) continue;
+          const counts = {
+            blocked: allHostAgents.filter(a => a.agent.agent_status === 'blocked').length,
+            working: allHostAgents.filter(a => a.agent.agent_status === 'working').length,
+            done: allHostAgents.filter(a => a.agent.agent_status === 'done').length,
+            idle: allHostAgents.filter(a => a.agent.agent_status === 'idle' || a.agent.agent_status === 'unknown').length,
+          };
+          items.push({
+            kind: 'host-header',
+            key: `host:${queue.id}`,
+            queue,
+            latencyMs: latencyMsByHostId[queue.id] ?? null,
+            counts,
+          });
+          nonBlocked.forEach((item, idx) => {
+            items.push({
+              kind: 'agent',
+              key: `agent:${herdAgentKey(item)}`,
+              item,
+              showHostTag: false,
+              position: posOf(idx, nonBlocked.length),
+            });
+          });
+        }
+      }
+    }
+
+    if (includeOffline && disconnectedHosts.length > 0) {
+      items.push({
+        kind: 'section-header',
+        key: 'sec:offline',
+        title: 'Disconnected hosts',
+        count: disconnectedHosts.length,
+      });
+      disconnectedHosts.forEach((host, idx) => {
+        items.push({
+          kind: 'offline-host',
+          key: `offline:${host.id}`,
+          host,
+          connecting: connectingHostIdSet.has(host.id),
+          position: posOf(idx, disconnectedHosts.length),
+        });
+      });
+    }
+
+    return items;
+  }, [
+    connectingHostIdSet,
+    disconnectedHosts,
+    feedFilter,
+    latencyMsByHostId,
+    normalizedSearch,
+    queues,
+    visibleSorted,
+  ]);
+
+  const totalCount = visibleSorted.length + disconnectedHosts.length;
   const menuItem = agentMenuTarget
     ? agents.find(item => herdAgentKey(item) === herdAgentKey(agentMenuTarget))
     : undefined;
   const menuPreference = menuItem?.control;
   const { viewableKeys, onViewableItemsChanged } = useViewableKeys();
-  const renderAgent = useCallback(
-    ({ item }: ListRenderItemInfo<HerdQueueAgent>) => (
-      <AnimationVisibilityProvider enabled={viewableKeys.has(herdAgentKey(item))}>
-        <AgentRow
-          client={getClient?.(item.hostId)}
-          collapsed={collapsedGroups.has(herdAgentKey(item))}
-          onToggleGroup={toggleGroup}
-          item={item}
-          preference={item.control}
-          showHost={resolvedHostId === null}
-          showSpace={selectedWorkspaceId === null}
-          onOpenTerminal={onOpenTerminal}
-          onOpenFiles={onOpenFiles}
-          readOnly={offline}
-          closing={closingTabKey === `${item.hostId}:${item.agent.tab_id}`}
-          onCloseTab={closeTab}
-          busy={agentActionKey === herdAgentKey(item)}
-          actionPending={agentActionKey !== null}
-          onActions={setAgentMenuTarget}
-        />
-      </AnimationVisibilityProvider>
-    ),
+
+  const renderFeedItem = useCallback(
+    ({ item }: ListRenderItemInfo<FeedItem>) => {
+      if (item.kind === 'section-header') {
+        return (
+          <View className="mt-3.5 mb-1.5 flex-row items-center justify-between px-1">
+            <Text className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {item.title}
+            </Text>
+            <Text className="font-mono text-[11px] text-muted-foreground">
+              {item.count}
+            </Text>
+          </View>
+        );
+      }
+      if (item.kind === 'host-header') {
+        const { counts } = item;
+        const dotColor = counts.blocked > 0 ? colors.blocked : colors.working;
+        return (
+          <View className="mt-3.5 mb-1.5 flex-row items-center justify-between px-1">
+            <View className="min-w-0 flex-1 flex-row items-center gap-2">
+              <View
+                className="size-2 rounded-full"
+                style={{ backgroundColor: dotColor }}
+              />
+              <Text className="text-[12.5px] font-semibold" numberOfLines={1}>
+                {item.queue.label}
+              </Text>
+              {item.latencyMs !== null ? (
+                <Text className="font-mono text-[11px] text-muted-foreground">
+                  {item.latencyMs}ms
+                </Text>
+              ) : null}
+            </View>
+            <View className="flex-row items-center gap-2.5">
+              <View className="flex-row items-center gap-0.5">
+                {counts.blocked > 0 ? (
+                  <View
+                    className="h-1.5 rounded-[2px]"
+                    style={{
+                      width: Math.min(28, 8 + counts.blocked * 5),
+                      backgroundColor: colors.blocked,
+                    }}
+                  />
+                ) : null}
+                {counts.working > 0 ? (
+                  <View
+                    className="h-1.5 rounded-[2px]"
+                    style={{
+                      width: Math.min(28, 8 + counts.working * 5),
+                      backgroundColor: colors.working,
+                    }}
+                  />
+                ) : null}
+                {counts.done > 0 ? (
+                  <View
+                    className="h-1.5 rounded-[2px]"
+                    style={{
+                      width: Math.min(28, 8 + counts.done * 5),
+                      backgroundColor: colors.done,
+                    }}
+                  />
+                ) : null}
+                {counts.idle > 0 ? (
+                  <View
+                    className="h-1.5 rounded-[2px]"
+                    style={{
+                      width: Math.min(24, 6 + counts.idle * 4),
+                      backgroundColor: colors.idle,
+                    }}
+                  />
+                ) : null}
+              </View>
+              <Pressable
+                accessibilityLabel={`New session on ${item.queue.label}`}
+                accessibilityRole="button"
+                className="size-7 items-center justify-center rounded-full"
+                onPress={hapticPress(() => openCommandRunnerForHost(item.queue))}
+              >
+                <Icon as={Plus} size={15} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+          </View>
+        );
+      }
+      if (item.kind === 'offline-host') {
+        const radiusStyle = groupedLozengeRadius(item.position);
+        return (
+          <Pressable
+            accessibilityLabel={`Connect to ${item.host.name}`}
+            accessibilityRole="button"
+            className="relative flex-row items-center overflow-hidden py-2.5 pl-4 pr-3"
+            style={[
+              radiusStyle,
+              {
+                backgroundColor: colors.surface,
+                opacity: 0.84,
+                marginTop: item.position === 'only' || item.position === 'first' ? 0 : 2,
+              },
+            ]}
+            onPress={hapticPress(() => onConnectSavedHost?.(item.host))}
+            onLongPress={
+              onEditHost ? hapticPress(() => onEditHost(item.host)) : undefined
+            }
+          >
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 4,
+                backgroundColor: colors.disabled,
+              }}
+            />
+            <View className="min-w-0 flex-1 pr-2">
+              <Text className="text-[14px] font-medium" numberOfLines={1}>
+                {item.host.name}
+              </Text>
+              <Text
+                className="mt-0.5 font-mono text-[11.5px] text-muted-foreground"
+                numberOfLines={1}
+              >
+                {`${item.host.username}@${item.host.host}`}
+              </Text>
+            </View>
+            <View
+              className="rounded-full px-3 py-1.5"
+              style={{ backgroundColor: colors.surfaceRaised }}
+            >
+              {item.connecting ? (
+                <ActivityIndicator size="small" color={colors.text} />
+              ) : (
+                <Text className="text-[12px] font-medium">Connect</Text>
+              )}
+            </View>
+          </Pressable>
+        );
+      }
+      return (
+        <AnimationVisibilityProvider
+          enabled={viewableKeys.has(herdAgentKey(item.item))}
+        >
+          <AgentRow
+            client={getClient?.(item.item.hostId)}
+            collapsed={collapsedGroups.has(herdAgentKey(item.item))}
+            onToggleGroup={toggleGroup}
+            item={item.item}
+            position={item.position}
+            preference={item.item.control}
+            showHostTag={item.showHostTag}
+            onOpenTerminal={onOpenTerminal}
+            onOpenFiles={onOpenFiles}
+            readOnly={offline}
+            closing={
+              closingTabKey === `${item.item.hostId}:${item.item.agent.tab_id}`
+            }
+            onCloseTab={closeTab}
+            busy={agentActionKey === herdAgentKey(item.item)}
+            actionPending={agentActionKey !== null}
+            onActions={setAgentMenuTarget}
+          />
+        </AnimationVisibilityProvider>
+      );
+    },
     [
       agentActionKey,
-      getClient,
       closeTab,
       closingTabKey,
       collapsedGroups,
-      toggleGroup,
+      colors,
+      getClient,
       offline,
+      onConnectSavedHost,
+      onEditHost,
       onOpenFiles,
       onOpenTerminal,
-      resolvedHostId,
-      selectedWorkspaceId,
+      openCommandRunnerForHost,
+      t,
+      toggleGroup,
       viewableKeys,
     ],
   );
 
   return (
-    <View className="flex-1">
-      {showHostRail ? (
-        <LiveSessionRail
-          sessions={sessions}
-          activeHostId={resolvedHostId}
-          onSelect={selectHost}
-          onClose={onCloseHost}
-          onNew={onNewHost}
-        />
-      ) : null}
-      {selectedQueue ? (
-        <WorkspaceRail
-          key={selectedQueue.id}
-          workspaces={selectedQueue.workspaces}
-          selectedWorkspaceId={selectedWorkspaceId}
-          busy={workspaceBusy || !selectedQueue.running}
-          readOnly={offline}
-          onSelect={selectWorkspace}
-          onNew={openNewWorkspace}
-          onRename={openRenameWorkspace}
-          onClose={closeWorkspace}
-        />
-      ) : null}
-
-      <ResourceEditorSheet
-        busy={workspaceBusy}
-        context={selectedQueue?.label}
-        icon={Layers3}
-        onClose={() => setWorkspaceEditorMode(null)}
-        onSave={saveWorkspace}
-        title={
-          workspaceEditorMode === 'rename'
-            ? t('herd.renameSpace')
-            : t('rail.newWorkspace')
-        }
-        visible={workspaceEditorMode !== null && Boolean(selectedQueue)}
-      >
-        <ResourceEditorField label={t('herd.labelOptional')}>
-          <Input
-            accessibilityLabel={t('herd.labelOptional')}
-            autoFocus
+    <View className="flex-1 bg-background">
+      {/* Top M3 Search Bar + Utility Actions */}
+      <View className="px-4 pb-2 pt-2">
+        <View
+          className="h-12 flex-row items-center gap-2 rounded-full pl-3.5 pr-1.5"
+          style={{ backgroundColor: colors.surfaceContainer }}
+        >
+          <Icon as={Search} size={18} color={colors.textSecondary} />
+          <TextInput
+            accessibilityLabel={t('herd.searchAgents')}
+            autoCapitalize="none"
             autoCorrect={false}
-            editable={!workspaceBusy}
-            returnKeyType={workspaceEditorMode === 'create' ? 'next' : 'done'}
-            selectTextOnFocus={workspaceEditorMode === 'rename'}
-            value={workspaceName}
-            onChangeText={setWorkspaceName}
-            onSubmitEditing={
-              workspaceEditorMode === 'create'
-                ? () => workspaceCwdInputRef.current?.focus()
-                : () => {
-                    reportBackgroundFailure(saveWorkspace(), 'workspace-save');
-                  }
-            }
-            placeholder={t('herd.labelOptional')}
+            className="min-w-0 flex-1 text-[14px]"
+            placeholder="Search spaces, hosts..."
             placeholderTextColor={colors.textTertiary}
+            returnKeyType="search"
+            style={{ color: colors.text }}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
           />
-        </ResourceEditorField>
-        {workspaceEditorMode === 'create' ? (
-          <ResourceEditorField label={t('herd.workingDirectoryOptional')}>
-            <Input
-              ref={workspaceCwdInputRef}
-              accessibilityLabel={t('herd.workingDirectoryOptional')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!workspaceBusy}
-              returnKeyType="done"
-              value={workspaceCwd}
-              onChangeText={setWorkspaceCwd}
-              onSubmitEditing={() => {
-                reportBackgroundFailure(saveWorkspace(), 'workspace-save');
-              }}
-              placeholder="~"
-              placeholderTextColor={colors.textTertiary}
-            />
-          </ResourceEditorField>
-        ) : null}
-      </ResourceEditorSheet>
-
-      <View className="px-4">
-          {!selectedQueue ? (
-            <Text className="mb-6 px-1 pt-4 text-xs leading-[17px] text-muted-foreground">
-              {t('herd.mergedQueue', { hosts: hostCountLabel })}
-            </Text>
-          ) : null}
-
-          <View className="mb-3 mt-1.5 flex-row justify-end gap-2">
-            <GlassButton
-              accessibilityLabel={t('herd.searchAgents')}
-              accessibilityState={{ expanded: searchOpen }}
-              className="rounded-full px-4"
-              size="sm"
-              variant={searchOpen ? 'default' : 'secondary'}
-              onPress={hapticPress(() =>
-                searchOpen ? closeSearch() : setSearchOpen(true),
-              )}
+          {searchQuery.length > 0 ? (
+            <Pressable
+              accessibilityLabel={t('herd.closeSearch')}
+              accessibilityRole="button"
+              className="size-9 items-center justify-center rounded-full"
+              onPress={hapticPress(() => setSearchQuery(''))}
             >
-              <Icon as={Search} size={16} />
-              <Text>{t('herd.search')}</Text>
-            </GlassButton>
-            {!offline && selectedQueue?.running && selectedWorkspace ? (
-              <>
-                <Button
-                  accessibilityLabel={t('herd.runCommand')}
-                  className={cn(
-                    'rounded-full px-4',
-                    appGlassEnabled && 'border',
-                  )}
-                  size="sm"
-                  variant={appGlassEnabled ? 'ghost' : 'secondary'}
-                  disabled={workspaceBusy}
-                  style={
-                    appGlassEnabled
-                      ? appGlassControlStyle(false, colors)
-                      : undefined
-                  }
-                  onPress={hapticPress(openCommandRunner)}
-                >
-                  <Icon as={Play} size={16} />
-                  <Text>{t('herd.run')}</Text>
-                </Button>
-                <Button
-                  accessibilityLabel={t('herd.openSpace')}
-                  className={cn(
-                    'rounded-full px-4',
-                    appGlassEnabled && 'border',
-                  )}
-                  size="sm"
-                  variant={appGlassEnabled ? 'ghost' : 'secondary'}
-                  disabled={workspaceBusy}
-                  style={
-                    appGlassEnabled
-                      ? appGlassControlStyle(false, colors)
-                      : undefined
-                  }
-                  onPress={hapticPress(openSpace)}
-                >
-                  <Icon as={SquareTerminal} size={16} />
-                  <Text>{t('herd.open')}</Text>
-                </Button>
-              </>
-            ) : null}
-          </View>
-
-          {searchOpen ? (
-            <View className="mb-3 flex-row items-center gap-2">
-              <Input
-                accessibilityLabel={t('herd.searchAgents')}
-                autoFocus
-                autoCapitalize="none"
-                autoCorrect={false}
-                className="flex-1"
-                placeholder={t('herd.searchAgents')}
-                returnKeyType="search"
-                maxLength={256}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-              />
-              <Button
-                accessibilityLabel={t('herd.closeSearch')}
-                size="icon"
-                variant="ghost"
-                onPress={hapticPress(closeSearch)}
-              >
-                <Icon as={X} size={18} />
-              </Button>
-            </View>
+              <Icon as={X} size={16} color={colors.textSecondary} />
+            </Pressable>
           ) : null}
+          {onOpenBrowser ? (
+            <Pressable
+              accessibilityLabel={t('terminal.openBrowser')}
+              accessibilityRole="button"
+              className="size-9 items-center justify-center rounded-full"
+              onPress={hapticPress(onOpenBrowser)}
+            >
+              <Icon as={Globe2} size={18} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
+          {onOpenSettings ? (
+            <Pressable
+              accessibilityLabel={t('nav.more')}
+              accessibilityRole="button"
+              className="size-9 items-center justify-center rounded-full"
+              onPress={hapticPress(onOpenSettings)}
+            >
+              <Icon as={SettingsIcon} size={18} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
 
-          <View className="mb-6 flex-row">
-            <Metric
-              value={queueAgents.length}
-              label={t('herd.agents')}
-              icon={Bot}
+        {/* Horizontal M3 Filter Chips */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="mt-2.5 flex-row items-center gap-1.5 pr-2"
+        >
+          <FilterChip
+            active={feedFilter === 'all'}
+            label={`All · ${totalCount}`}
+            onPress={() => setFeedFilter('all')}
+          />
+          {blockedCount > 0 ? (
+            <FilterChip
+              active={feedFilter === 'blocked'}
+              dotColor={colors.blocked}
+              label={`Needs you · ${blockedCount}`}
+              onPress={() => setFeedFilter('blocked')}
             />
-            <Metric
-              value={working}
-              label={t('herd.working')}
-              status="working"
+          ) : null}
+          {queues.map(queue => (
+            <FilterChip
+              key={queue.id}
+              active={feedFilter === `host:${queue.id}`}
+              label={queue.label}
+              onPress={() => setFeedFilter(`host:${queue.id}`)}
             />
-            <Metric
-              value={blocked}
-              label={t('herd.needYou')}
-              status="blocked"
+          ))}
+          {disconnectedHosts.length > 0 ? (
+            <FilterChip
+              active={feedFilter === 'offline'}
+              label={`Offline · ${disconnectedHosts.length}`}
+              onPress={() => setFeedFilter('offline')}
             />
-            <Metric value={done} label={t('herd.done')} status="done" />
-          </View>
-
-          <View className="min-h-10 flex-row items-center">
-            <Text className="px-1 text-sm font-semibold text-muted-foreground">
-              {t('herd.attentionQueue')}
-            </Text>
-          </View>
+          ) : null}
+        </ScrollView>
       </View>
 
       <FlatList
         className="flex-1"
         contentContainerClassName="px-4"
-        contentContainerStyle={{ paddingBottom: bottomNavigationInset(bottom) + 32 }}
-        data={selectedQueue && !selectedQueue.running ? [] : visibleSorted}
+        contentContainerStyle={{ paddingBottom: Math.max(bottom, 16) + 92 }}
+        data={selectedQueue && !selectedQueue.running ? [] : feedItems}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        initialNumToRender={8}
+        initialNumToRender={12}
         windowSize={7}
-        maxToRenderPerBatch={6}
+        maxToRenderPerBatch={8}
         updateCellsBatchingPeriod={50}
         removeClippedSubviews={Platform.OS === 'android'}
-        keyExtractor={herdAgentKey}
+        keyExtractor={item => item.key}
         viewabilityConfig={ANIMATION_VIEWABILITY_CONFIG}
         onViewableItemsChanged={onViewableItemsChanged}
-        renderItem={renderAgent}
-        ItemSeparatorComponent={AgentRowSeparator}
+        renderItem={renderFeedItem}
         refreshControl={
           <RefreshControl
             refreshing={pullRefreshing}
@@ -788,6 +920,27 @@ const HerdScreenContent = memo(function HerdContent({
           )
         }
       />
+
+      {/* M3 Extended FAB (+ New) */}
+      <Pressable
+        accessibilityLabel={t('hosts.add')}
+        accessibilityRole="button"
+        className="absolute right-4 flex-row items-center gap-2 rounded-2xl px-4 py-3.5"
+        style={{
+          bottom: Math.max(bottom, 16) + 12,
+          backgroundColor: colors.primary,
+          elevation: 4,
+        }}
+        onPress={hapticPress(onNewHost)}
+      >
+        <Icon as={Plus} size={18} color={colors.onPrimary} />
+        <Text
+          className="text-[14px] font-medium"
+          style={{ color: colors.onPrimary }}
+        >
+          New
+        </Text>
+      </Pressable>
       <Modal
         animationType="fade"
         onRequestClose={closeCommandRunner}
@@ -1030,15 +1183,68 @@ function commandSheetStyle(bottomInset: number) {
   };
 }
 
+function groupedLozengeRadius(position: 'only' | 'first' | 'middle' | 'last') {
+  const top = position === 'only' || position === 'first' ? 16 : 6;
+  const bottom = position === 'only' || position === 'last' ? 16 : 6;
+  return {
+    borderTopLeftRadius: top,
+    borderTopRightRadius: top,
+    borderBottomLeftRadius: bottom,
+    borderBottomRightRadius: bottom,
+  };
+}
+
+function FilterChip({
+  active,
+  dotColor,
+  label,
+  onPress,
+}: {
+  active: boolean;
+  dotColor?: string;
+  label: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      className="h-8 flex-row items-center gap-1.5 rounded-lg px-3"
+      style={{
+        backgroundColor: active ? colors.primaryContainer : 'transparent',
+        borderWidth: 1,
+        borderColor: active ? 'transparent' : colors.divider,
+      }}
+      onPress={hapticPress(onPress)}
+    >
+      {dotColor ? (
+        <View
+          className="size-1.5 rounded-full"
+          style={{ backgroundColor: dotColor }}
+        />
+      ) : null}
+      <Text
+        className="text-[12px] font-medium"
+        style={{
+          color: active ? colors.onPrimaryContainer : colors.textSecondary,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const AgentRow = memo(
   function AgentRowComponent({
     client,
     item,
+    position,
     collapsed,
     onToggleGroup,
     preference,
-    showHost,
-    showSpace,
+    showHostTag,
     closing,
     readOnly,
     onCloseTab,
@@ -1050,11 +1256,11 @@ const AgentRow = memo(
   }: {
     client?: HerdrClient;
     item: HerdQueueAgent;
+    position: 'only' | 'first' | 'middle' | 'last';
     collapsed: boolean;
     onToggleGroup: (item: HerdQueueAgent) => void;
     preference?: AgentControlView;
-    showHost: boolean;
-    showSpace: boolean;
+    showHostTag: boolean;
     closing: boolean;
     readOnly: boolean;
     onCloseTab: (item: HerdQueueAgent) => Promise<boolean>;
@@ -1068,15 +1274,10 @@ const AgentRow = memo(
     const { t } = useTranslation();
     const { agent } = item;
     const git = useCachedRemoteGitState(client, agent.foreground_cwd || agent.cwd);
-    const gitLabel = [
-      git.branch,
-      git.changedFiles === undefined ? undefined
-        : git.changedFiles ? t('herd.gitChanges', { count: git.changedFiles }) : t('herd.gitClean'),
-    ].filter(Boolean).join(HERD_AGENT_LABEL_SEPARATOR);
+    const gitBranch = git.branch;
     const rowLabel = herdAgentLabel(item);
     const conversationTitle = useTranscriptTitle(item.hostId, agent);
     const translateX = useSharedValue(0);
-    // Let asynchronously loaded titles change the row's natural height.
     const rowHeight = useSharedValue<number | undefined>(undefined);
     const restingHeightRef = useRef(HERD_AGENT_ROW_MIN_HEIGHT);
     const rowWidthRef = useRef(0);
@@ -1090,18 +1291,22 @@ const AgentRow = memo(
       chatAgentForPane(agent) &&
       (preference?.sessionId?.trim() || agent.chat?.identityAvailable),
     );
-    const stateLabel = busy
+    const isBlocked = agent.agent_status === 'blocked';
+    const rawState = busy
       ? t('herd.applyingAgentAction')
       : agent.state_labels?.[agent.agent_status] || agent.agent_status;
+    const stateLabel =
+      rawState.length > 0
+        ? rawState.charAt(0).toUpperCase() + rawState.slice(1)
+        : rawState;
     const tone = agent.agent_status === 'idle'
       ? sessionTabStatusColor(agent.agent_status, item.terminalStatus, colors)
       : statusColor(agent.agent_status, colors);
-    const context = [
-      agentLabel,
-      gitLabel,
-      ...(showHost ? [item.hostLabel] : []),
-    ].filter(Boolean).join(HERD_AGENT_LABEL_SEPARATOR);
-    const spaceLabel = showSpace ? item.workspaceLabel : '';
+    const spaceName =
+      item.workspaceLabel ||
+      (agent.foreground_cwd || agent.cwd || '').split('/').filter(Boolean).pop() ||
+      t('herd.untitledTask');
+    const radiusStyle = groupedLozengeRadius(position);
 
     const rowStyle = useAnimatedStyle(() => ({ height: rowHeight.value }));
     const contentStyle = useAnimatedStyle(() => ({
@@ -1182,9 +1387,22 @@ const AgentRow = memo(
     ).current;
 
     return (
-      <Animated.View className="overflow-hidden rounded-xl" style={item.coreHierarchy ? [rowStyle, { marginLeft: Math.min(item.coreHierarchy.depth, 3) * 12 }] : rowStyle}>
+      <Animated.View
+        className="overflow-hidden"
+        style={[
+          radiusStyle,
+          rowStyle,
+          {
+            marginTop: position === 'only' || position === 'first' ? 0 : 2,
+            marginLeft: item.coreHierarchy
+              ? Math.min(item.coreHierarchy.depth, 3) * 12
+              : 0,
+          },
+        ]}
+      >
         <View
-          className="relative min-h-[92px] overflow-hidden rounded-xl"
+          className="relative overflow-hidden"
+          style={radiusStyle}
           onLayout={event => {
             const { height, width } = event.nativeEvent.layout;
             rowWidthRef.current = width;
@@ -1197,7 +1415,7 @@ const AgentRow = memo(
           }}
         >
           <Animated.View
-            className="absolute inset-y-0 right-0 overflow-hidden rounded-r-xl bg-destructive"
+            className="absolute inset-y-0 right-0 overflow-hidden bg-destructive"
             style={actionRevealStyle}
             pointerEvents="none"
             accessibilityElementsHidden
@@ -1207,16 +1425,35 @@ const AgentRow = memo(
               className="absolute inset-y-0 right-0 items-end justify-center pr-7"
               style={{ width: HERD_TAB_MAX_DRAG }}
             >
-              <Icon as={X} className="text-destructive-foreground" size={22} />
+              <Icon as={X} className="text-destructive-foreground" size={20} />
             </View>
           </Animated.View>
           <Animated.View
-            className="overflow-hidden rounded-xl border border-white/30 dark:border-white/10"
-            style={contentStyle}
+            className="relative overflow-hidden"
+            style={[
+              radiusStyle,
+              contentStyle,
+              {
+                backgroundColor: isBlocked
+                  ? colors.blockedContainer
+                  : colors.surface,
+              },
+            ]}
             {...panResponder.panHandlers}
           >
-            <GlassBackdrop shapeClassName="rounded-xl" />
-            <Button
+            {/* Integrated 4px left status border */}
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 4,
+                backgroundColor: tone,
+              }}
+            />
+            <Pressable
               accessibilityActions={
                 readOnly
                   ? undefined
@@ -1240,9 +1477,9 @@ const AgentRow = memo(
                 }) +
                 (agent.focused ? `, ${t('herd.focused')}` : '')
               }
-              className="h-auto min-h-[90px] w-full justify-start gap-3 rounded-none px-3 py-[12px]"
+              accessibilityRole="button"
+              className="min-h-[62px] w-full flex-row items-center gap-2.5 py-2.5 pl-4 pr-3.5"
               disabled={closing}
-              variant="ghost"
               onAccessibilityAction={event => {
                 if (readOnly || closing || actionPending) return;
                 if (event.nativeEvent.actionName === 'agent-actions') {
@@ -1267,24 +1504,16 @@ const AgentRow = memo(
                   accessibilityRole="button"
                   accessibilityLabel={t('herd.toggleChildren')}
                   accessibilityState={{ expanded: !collapsed }}
-                  className="p-2"
+                  className="p-1"
                   onPress={event => { event.stopPropagation(); onToggleGroup(item); }}
                 >
-                  <Icon as={ChevronRight} size={16} style={{ transform: [{ rotate: collapsed ? '0deg' : '90deg' }] }} />
+                  <Icon as={ChevronRight} size={15} style={{ transform: [{ rotate: collapsed ? '0deg' : '90deg' }] }} />
                 </Pressable>
               ) : null}
-              <AgentStatusMedallion
-                accessibilityLabel={`${rowLabel}: ${stateLabel}`}
-                color={tone}
-                connected={!readOnly}
-                glyphSize={18}
-                size={40}
-                status={agent.agent_status}
-              />
               <View className="min-w-0 flex-1">
-                <View className="flex-row items-center gap-2">
+                <View className="flex-row items-center gap-1.5">
                   <Text
-                    className="flex-1 text-base font-semibold"
+                    className="min-w-0 flex-1 text-[14px] font-semibold leading-[19px]"
                     numberOfLines={1}
                   >
                     {rowLabel}
@@ -1292,68 +1521,78 @@ const AgentRow = memo(
                   {hasChatSession ? (
                     <Icon
                       as={BookOpen}
-                      size={14}
-                      className="text-muted-foreground"
+                      size={13}
+                      color={colors.textTertiary}
                     />
                   ) : null}
-                  {item.coreHierarchy?.descendantCount ? (
-                    <StatusBadge status={item.coreHierarchy.groupStatus} label={t('herd.childCount', { count: item.coreHierarchy.descendantCount })} />
+                  {item.corePinned ? (
+                    <Icon as={Pin} size={13} color={colors.textTertiary} />
                   ) : null}
-                  {item.corePinned ? <Icon as={Pin} size={14} className="text-muted-foreground" /> : null}
                   {agent.focused ? (
-                    <Icon
-                      as={Focus}
-                      size={14}
-                      className="text-muted-foreground"
-                    />
+                    <Icon as={Focus} size={13} color={colors.textTertiary} />
                   ) : null}
-                  <StatusBadge
-                    showIndicator={false}
-                    status={agent.agent_status}
-                    label={stateLabel}
-                  />
                 </View>
-                <Text
-                  className="mt-1 text-[13px] leading-[18px] text-muted-foreground"
-                  numberOfLines={1}
-                >
-                  {agent.title ||
-                    agent.foreground_cwd ||
-                    agent.cwd ||
-                    t('herd.untitledTask')}
-                </Text>
-                {spaceLabel || context ? (
-                  <View className="mt-0.5 min-w-0 flex-row items-center gap-1">
-                    {spaceLabel ? (
+
+                {/* Leading agent icon directly to the left of space name */}
+                <View className="mt-1 min-w-0 flex-row items-center gap-1.5">
+                  {agentLabel ? (
+                    <AgentTypeIcon agent={agentLabel} />
+                  ) : (
+                    <Icon
+                      as={TerminalIcon}
+                      size={13}
+                      color={isBlocked ? colors.blocked : colors.textTertiary}
+                    />
+                  )}
+                  <Text
+                    className="min-w-0 shrink font-mono text-[11.5px] leading-[15px] text-muted-foreground"
+                    numberOfLines={1}
+                  >
+                    {gitBranch
+                      ? `${spaceName}${HERD_AGENT_LABEL_SEPARATOR}${gitBranch}`
+                      : spaceName}
+                  </Text>
+                  {showHostTag ? (
+                    <View
+                      className="rounded px-1.5 py-0.5"
+                      style={{
+                        backgroundColor: isBlocked
+                          ? colorWithAlpha(colors.blocked, '22')
+                          : colors.surfaceRaised,
+                      }}
+                    >
                       <Text
-                        className={HERD_AGENT_CONTEXT_TEXT_CLASS_NAME}
+                        className="font-mono text-[10.5px] leading-[13px]"
+                        style={{
+                          color: isBlocked ? colors.blocked : colors.textSecondary,
+                        }}
                         numberOfLines={1}
                       >
-                        {spaceLabel + (context ? HERD_AGENT_LABEL_SEPARATOR : '')}
+                        {item.hostLabel}
                       </Text>
-                    ) : null}
-                    {agentLabel ? <AgentTypeIcon agent={agentLabel} /> : null}
-                    {context ? (
-                      <Text
-                        className={HERD_AGENT_CONTEXT_TEXT_CLASS_NAME}
-                        numberOfLines={1}
-                      >
-                        {context}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
+                    </View>
+                  ) : null}
+                </View>
+
                 {conversationTitle ? (
                   <Text
-                    className="mt-1 text-[11px] leading-[15px] text-muted-foreground"
+                    className="mt-0.5 text-[11px] leading-[15px] text-muted-foreground"
                     numberOfLines={1}
                   >
                     {conversationTitle}
                   </Text>
                 ) : null}
               </View>
-              <Icon as={ChevronRight} size={18} color={colors.textTertiary} />
-            </Button>
+
+              <View className="items-end justify-center pl-1">
+                <Text
+                  className="text-[11px] font-semibold"
+                  style={{ color: tone }}
+                >
+                  {stateLabel}
+                </Text>
+              </View>
+            </Pressable>
           </Animated.View>
         </View>
       </Animated.View>
@@ -1368,10 +1607,10 @@ const AgentRow = memo(
     previous.item.tabLabel === next.item.tabLabel &&
     previous.item.corePinned === next.item.corePinned &&
     previous.item.coreHierarchy === next.item.coreHierarchy &&
+    previous.position === next.position &&
     previous.collapsed === next.collapsed &&
     previous.onToggleGroup === next.onToggleGroup &&
-    previous.showHost === next.showHost &&
-    previous.showSpace === next.showSpace &&
+    previous.showHostTag === next.showHostTag &&
     previous.closing === next.closing &&
     previous.readOnly === next.readOnly &&
     previous.busy === next.busy &&
@@ -1390,43 +1629,4 @@ function herdAgentLabel(item: HerdQueueAgent): string {
   return item.coreHierarchy?.delegated
     ? item.agent.name || item.agent.title || item.agent.terminal_title_stripped || item.agent.terminal_id
     : item.tabLabel;
-}
-
-function AgentRowSeparator() {
-  return <View className="h-2" />;
-}
-
-function Metric({
-  value,
-  label,
-  status,
-  icon,
-}: {
-  value: number;
-  label: string;
-  status?: string;
-  icon?: LucideIcon;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View
-      accessibilityLabel={icon ? `${label}: ${value}` : undefined}
-      accessible={Boolean(icon)}
-      className="flex-1"
-    >
-      <Text
-        className="text-2xl font-semibold leading-[30px]"
-        style={status ? { color: statusColor(status, colors) } : undefined}
-      >
-        {value}
-      </Text>
-      {icon ? (
-        <Icon as={icon} className="mt-0.5 text-muted-foreground" size={24} />
-      ) : (
-        <Text className="mt-0.5 text-[11px] leading-[15px] text-muted-foreground">
-          {label}
-        </Text>
-      )}
-    </View>
-  );
 }

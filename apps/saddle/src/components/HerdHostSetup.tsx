@@ -3,7 +3,7 @@ import SquareTerminal from 'lucide-react-native/icons/square-terminal';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { RuntimeHerdrSetup } from 'react-native-whip-ssh';
+import type { RuntimeHerdrSetup } from 'react-native-saddle-ssh';
 
 import type { HerdHostQueue } from '../herdQueue';
 import type { HerdrInstallProgress } from '../hooks/useHerdrInstallation';

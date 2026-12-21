@@ -10,7 +10,7 @@ import Sparkles from 'lucide-react-native/icons/sparkles';
 import SquareTerminal from 'lucide-react-native/icons/square-terminal';
 import Trash2 from 'lucide-react-native/icons/trash';
 import X from 'lucide-react-native/icons/x';
-import { generateKeyPair, getKeyDetails } from 'react-native-whip-ssh';
+import { generateKeyPair, getKeyDetails } from 'react-native-saddle-ssh';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { Alert, Keyboard, Modal, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';

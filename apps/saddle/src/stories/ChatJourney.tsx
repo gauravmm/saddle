@@ -6,7 +6,7 @@ import {
   AgentChatRowPatch,
   AgentChatRowSpacing,
   type AgentChatRow,
-} from 'react-native-whip-ssh/src/generated-entry';
+} from 'react-native-saddle-ssh/src/generated-entry';
 
 import type {
   AgentChatState,

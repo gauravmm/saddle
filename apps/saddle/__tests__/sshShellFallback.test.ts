@@ -2,12 +2,12 @@ import { HerdrClient } from '../src/services/HerdrClient';
 import { SSH_SHELL_TERMINAL_ID } from '../src/terminalSessions';
 import type { ConnectionProfile } from '../src/types';
 
-jest.mock('react-native-whip-ssh', () => ({
-  ...require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () => ({
+  ...require('./mockSaddleSsh').createMockWhipSshModule(),
 }));
 
-const mockWhipSsh = require('./mockWhipSsh').getMockWhipSshControl();
-const connectWithPassword: jest.Mock = mockWhipSsh.connectWithPassword;
+const mockSaddleSsh = require('./mockSaddleSsh').getMockWhipSshControl();
+const connectWithPassword: jest.Mock = mockSaddleSsh.connectWithPassword;
 
 const profile: ConnectionProfile = {
   id: 'host-1',

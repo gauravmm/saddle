@@ -1,14 +1,14 @@
 import {
   getHostRuntime,
   NativeHostRuntime,
-} from '../../../packages/react-native-whip-ssh/src/index';
+} from '../../../packages/react-native-saddle-ssh/src/index';
 import {
   getHostRuntime as getNativeRuntime,
   setHostRuntimeEventSink,
   type HostRuntimeLike,
-} from '../../../packages/react-native-whip-ssh/src/generated-entry';
+} from '../../../packages/react-native-saddle-ssh/src/generated-entry';
 
-jest.mock('../../../packages/react-native-whip-ssh/src/generated-entry', () => ({
+jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () => ({
   ...require('../test-support/nativeGithubEnums').nativeGithubEnums,
   SshErrorCode: {},
   HerdrAgentStatus: { Idle: 0, Working: 1, Blocked: 2, Done: 3, Unknown: 4 },

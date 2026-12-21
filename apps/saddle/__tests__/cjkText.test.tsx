@@ -19,7 +19,7 @@ jest.mock('react-native', () => ({
       ? Object.assign({}, ...style.map((item: unknown) => item || {})) : style,
   },
 }));
-jest.mock('react-native-whip-ssh', () => ({ highlightCode: jest.fn(async (content: string) => ({
+jest.mock('react-native-saddle-ssh', () => ({ highlightCode: jest.fn(async (content: string) => ({
   dark: [{ start: 0, end: content.length, color: '#aaaaaa', bold: false, italic: true }], light: [],
 })) }));
 jest.mock('../src/hooks/useRemoteScrollProgress', () => ({ useRemoteScrollProgress: () => ({}) }));

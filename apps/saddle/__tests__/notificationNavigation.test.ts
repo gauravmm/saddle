@@ -3,7 +3,7 @@ import {
   resolveAgentNotificationTarget,
   restoreAgentNotificationTarget,
 } from '../src/lib/notificationNavigation';
-import type { AppSessionProjection, WhipHostSnapshot } from 'react-native-whip-ssh';
+import type { AppSessionProjection, WhipHostSnapshot } from 'react-native-saddle-ssh';
 import type { PaneInfo } from '../src/types';
 
 const DEFAULT_ACTION = 'expo.modules.notifications.actions.DEFAULT';

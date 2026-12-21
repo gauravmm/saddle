@@ -3,8 +3,8 @@ import {
   AgentInteractionControls,
   type AgentInteractionTarget,
 } from '../src/components/AgentInteractionControls';
-import type { NativeAgentInteractionPrompt } from 'react-native-whip-ssh';
-import { NativeAgentInteractionKind } from 'react-native-whip-ssh/src/agentInteraction';
+import type { NativeAgentInteractionPrompt } from 'react-native-saddle-ssh';
+import { NativeAgentInteractionKind } from 'react-native-saddle-ssh/src/agentInteraction';
 
 jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),

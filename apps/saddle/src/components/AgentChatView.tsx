@@ -28,8 +28,8 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { HostRuntimeConnection } from 'react-native-whip-ssh';
-import type { ChatSearchInitialTarget } from 'react-native-whip-ssh/src/chatSearch';
+import type { HostRuntimeConnection } from 'react-native-saddle-ssh';
+import type { ChatSearchInitialTarget } from 'react-native-saddle-ssh/src/chatSearch';
 import { useCopyFeedback } from '../hooks/useCopyFeedback';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { AnimationVisibilityContext } from '../lib/animationVisibility';

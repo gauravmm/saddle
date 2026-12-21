@@ -1,4 +1,4 @@
-import type { AppSessionProjection } from 'react-native-whip-ssh';
+import type { AppSessionProjection } from 'react-native-saddle-ssh';
 import { sessionPresentation, sessionSnapshot } from '../src/liveHostSessions';
 import type { HostProfile } from '../src/types';
 

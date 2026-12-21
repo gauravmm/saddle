@@ -9,8 +9,8 @@ import {
 import type { ConnectionProfile } from '../src/types';
 import type { TerminalOutput } from '../src/lib/terminalBridge';
 
-jest.mock('react-native-whip-ssh', () => (
-  require('./mockWhipSsh').createMockWhipSshModule()
+jest.mock('react-native-saddle-ssh', () => (
+  require('./mockSaddleSsh').createMockWhipSshModule()
 ));
 
 jest.mock('../src/services/performanceTrace', () => ({
@@ -22,8 +22,8 @@ jest.mock('../src/services/performanceTrace', () => ({
   terminalResizeSuperseded: jest.fn(),
 }));
 
-const mockWhipSsh = require('./mockWhipSsh').getMockWhipSshControl();
-const connectWithPassword: jest.Mock = mockWhipSsh.connectWithPassword;
+const mockSaddleSsh = require('./mockSaddleSsh').getMockWhipSshControl();
+const connectWithPassword: jest.Mock = mockSaddleSsh.connectWithPassword;
 const nativeWriteQueued = jest.mocked(terminalNativeWriteQueued);
 const resizeDeduplicated = jest.mocked(terminalResizeDeduplicated);
 const resizeSuperseded = jest.mocked(terminalResizeSuperseded);

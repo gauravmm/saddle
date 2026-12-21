@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { NativeAppCore } from 'react-native-whip-ssh';
+import type { NativeAppCore } from 'react-native-saddle-ssh';
 import {
   SessionConnectionFailureKind as FailureKind,
   SessionConnectionPhase as Phase,
@@ -10,7 +10,7 @@ import {
   type SessionConnectionPermitLike,
   type SessionConnectionPlatform,
   type SessionConnectionProfile,
-} from 'react-native-whip-ssh/src/sessionConnections';
+} from 'react-native-saddle-ssh/src/sessionConnections';
 import type { HostManagementController } from '../hooks/useHostManagement';
 import type { AppNavigationController } from '../hooks/useAppNavigation';
 import type { useApplicationSecurity } from '../hooks/useApplicationSecurity';
@@ -20,7 +20,7 @@ import type { ConnectionProfile, HostProfile } from '../types';
 import { classifyConnectionError, connectionErrorContext, connectionErrorTranslationKeys } from '../lib/connectionErrors';
 import { waitForRuntimeDestruction } from '../lib/sessionRuntimePolicy';
 import { credentialTransactions, hostProfile, material, nativeHost } from './credentialTransactions';
-import { CredentialTransactionError } from 'react-native-whip-ssh/src/credentialTransactions';
+import { CredentialTransactionError } from 'react-native-saddle-ssh/src/credentialTransactions';
 import { parseChangedHostKey, parseUnknownHostKey } from './knownHosts';
 import { herdrSnapshotCache } from './herdrSnapshotCache';
 import { recordNetworkDiagnostic } from './networkDiagnostics';

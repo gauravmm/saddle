@@ -19,19 +19,19 @@ describe('application theme', () => {
     expect(resolveTheme(null)).toBe(darkColors);
   });
 
-  test('uses GitHub Light for light controls and semantic statuses', () => {
-    expect(lightColors.canvas).toBe('#FFFFFF');
-    expect(lightColors.surface).toBe('#F6F8FA');
-    expect(lightColors.text).toBe('#24292F');
-    expect(lightColors.primary).toBe('#0969DA');
+  test('uses M3 warm tonal palette for light controls and semantic statuses', () => {
+    expect(lightColors.canvas).toBe('#FAF9F6');
+    expect(lightColors.surface).toBe('#F4F2ED');
+    expect(lightColors.text).toBe('#1A1C1E');
+    expect(lightColors.primary).toBe('#2D3134');
     expect(lightColors.working).toBe(githubLightPalette.green);
     expect(lightColors.blocked).toBe(githubLightPalette.red);
   });
 
-  test('uses Tokyo Night for dark controls and the terminal', () => {
-    expect(darkColors.canvas).toBe('#1A1B26');
-    expect(darkColors.primary).toBe('#7AA2F7');
-    expect(darkColors.text).toBe('#C0CAF5');
+  test('uses M3 dark tonal palette for dark controls and the terminal', () => {
+    expect(darkColors.canvas).toBe('#121315');
+    expect(darkColors.primary).toBe('#D5DCE2');
+    expect(darkColors.text).toBe('#E8EAED');
     expect(terminalColors.canvas).toBe(tokyoNightPalette.background);
     expect(terminalColors.accent).toBe(tokyoNightPalette.blue);
     expect(statusColor('blocked', lightColors)).toBe(lightColors.blocked);

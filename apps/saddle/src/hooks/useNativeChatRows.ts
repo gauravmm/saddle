@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NativeChatRows, type ChatRowsSource, type ChatRowUpdate } from 'react-native-whip-ssh/src/chatRows';
+import { NativeChatRows, type ChatRowsSource, type ChatRowUpdate } from 'react-native-saddle-ssh/src/chatRows';
 import { ChatRowStore } from '../lib/nativeChatRows';
 import type { AgentChatState } from '../agentChat';
 import { operationalErrorDetails, recordOperationalDiagnostic } from '../services/operationalDiagnostics';

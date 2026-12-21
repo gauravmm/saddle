@@ -17,7 +17,7 @@ import {
   getKeyDetails,
   inspectPublicKey,
   type PublicKeyShare,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import { BrowserQrScanner } from '../browser/BrowserQrScanner';
 import { APP_FROSTED_GLASS_SURFACE_PROPS } from '../lib/appGlass';

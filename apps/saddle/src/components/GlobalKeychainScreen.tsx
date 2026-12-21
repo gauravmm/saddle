@@ -1,5 +1,5 @@
 import { KeyboardAwareScrollView as ScrollView } from 'react-native-keyboard-controller';
-import { generateKeyPair, getKeyDetails } from 'react-native-whip-ssh';
+import { generateKeyPair, getKeyDetails } from 'react-native-saddle-ssh';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import { EdgeBackGesture } from './EdgeBackGesture';
 import ClipboardPaste from 'lucide-react-native/icons/clipboard-paste';

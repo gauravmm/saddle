@@ -1,4 +1,4 @@
-import { NativePreparedMarkdown } from 'react-native-whip-ssh';
+import { NativePreparedMarkdown } from 'react-native-saddle-ssh';
 import { ChatSearchQuery } from './SearchText';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {

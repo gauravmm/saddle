@@ -1,4 +1,4 @@
-import type { RuntimeConnectionState } from 'react-native-whip-ssh';
+import type { RuntimeConnectionState } from 'react-native-saddle-ssh';
 
 import type { LiveHostConnectionStatus } from '../liveHostSessions';
 

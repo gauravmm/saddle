@@ -33,11 +33,14 @@ yarn-error.log
 
 # Rust workspace & native build outputs
 /rust/target/
-/packages/react-native-whip-ssh/android/.cxx/
-/packages/react-native-whip-ssh/android/build/
-/packages/expo-whip-terminal-input/android/build/
-/packages/whip-native-spinner/android/build/
-/packages/react-native-whip-ssh/android/src/main/jniLibs/arm64-v8a/libwhip_ssh.a
+/packages/react-native-saddle-ssh/android/.cxx/
+/packages/react-native-saddle-ssh/android/build/
+/packages/react-native-saddle-ssh/build/
+/packages/expo-saddle-terminal-input/android/build/
+/packages/saddle-native-spinner/android/build/
+/packages/react-native-saddle-ssh/android/src/main/jniLibs/arm64-v8a/libwhip_ssh.a
+/apps/saddle/ios/Pods/
+/apps/saddle/ios/build/
 
 # Generated WebView assets (built by tools/sync-terminal-assets.ts)
 /apps/saddle/android/app/src/main/assets/

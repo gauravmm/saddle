@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
-import type { HostRuntimeConnection } from 'react-native-whip-ssh';
+import type { HostRuntimeConnection } from 'react-native-saddle-ssh';
 import { fileUri } from '../lib/localFileUri';
 import { appStorage } from './appStorage';
 import { reportBackgroundFailure } from './backgroundOperations';
@@ -60,7 +60,7 @@ export class RemoteDownloads {
     return () => { this.listeners.delete(listener); };
   };
   private async command(command: Command): Promise<Snapshot> {
-    const { downloadManagerCommand } = require('react-native-whip-ssh') as typeof import('react-native-whip-ssh');
+    const { downloadManagerCommand } = require('react-native-saddle-ssh') as typeof import('react-native-saddle-ssh');
     const snapshot = JSON.parse(await downloadManagerCommand(JSON.stringify(command))) as Snapshot;
     if (snapshot.revision >= this.revision) {
       this.revision = snapshot.revision;

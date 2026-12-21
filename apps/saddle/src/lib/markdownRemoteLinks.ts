@@ -1,5 +1,5 @@
 import { parentRemotePath } from './remoteFiles';
-import { markdownImageTargets as nativeImageTargets, rewriteMarkdownImageTargets as nativeRewriteImages } from 'react-native-whip-ssh';
+import { markdownImageTargets as nativeImageTargets, rewriteMarkdownImageTargets as nativeRewriteImages } from 'react-native-saddle-ssh';
 
 export interface MarkdownImageTarget {
   target: string;

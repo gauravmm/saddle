@@ -4,7 +4,7 @@ import {
   NativeModules,
   Platform,
 } from 'react-native';
-import type { RuntimeTransferProgress } from 'react-native-whip-ssh';
+import type { RuntimeTransferProgress } from 'react-native-saddle-ssh';
 
 import {
   discardClipboardAttachment,

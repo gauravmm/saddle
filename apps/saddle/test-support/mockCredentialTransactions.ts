@@ -6,9 +6,9 @@ import {
   type CredentialCommand,
   type CredentialPlatform,
   type CredentialProfileView,
-} from '../../../packages/react-native-whip-ssh/src/generated/whip_ssh';
+} from '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh';
 
-export * from '../../../packages/react-native-whip-ssh/src/generated/whip_ssh';
+export * from '../../../packages/react-native-saddle-ssh/src/generated/whip_ssh';
 
 /** Adapter fixture only. Native fault/race tests own transaction semantics. */
 export const credentialRequest = jest.fn((command: CredentialCommand, coordinator: CredentialCoordinator): Promise<CredentialResult> => {

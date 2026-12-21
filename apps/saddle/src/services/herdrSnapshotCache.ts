@@ -1,4 +1,4 @@
-import type { NativeHostRuntime } from 'react-native-whip-ssh';
+import type { NativeHostRuntime } from 'react-native-saddle-ssh';
 import {
   sessionPersistence,
   sessionPersistenceEffect,

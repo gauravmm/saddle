@@ -1,6 +1,6 @@
 import { Suspense, startTransition, useState } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import type { AppCoreProjection } from 'react-native-whip-ssh';
+import type { AppCoreProjection } from 'react-native-saddle-ssh';
 
 import { useAppCoreSessions } from '../src/hooks/useAppCoreSessions';
 

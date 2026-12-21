@@ -7,8 +7,8 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import type {
   NativeAgentInteractionPrompt,
   NativeHostRuntime,
-} from 'react-native-whip-ssh';
-import { NativeAgentInteractionKind } from 'react-native-whip-ssh/src/agentInteraction';
+} from 'react-native-saddle-ssh';
+import { NativeAgentInteractionKind } from 'react-native-saddle-ssh/src/agentInteraction';
 import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Input } from './ui/input';

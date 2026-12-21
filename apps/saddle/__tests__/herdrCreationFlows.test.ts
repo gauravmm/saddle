@@ -7,7 +7,7 @@ import {
 import { runWithInFlightGuard } from '../src/lib/inFlightSubmission';
 import type { WorkspaceInfo } from '../src/types';
 
-jest.mock('react-native-whip-ssh', () => ({
+jest.mock('react-native-saddle-ssh', () => ({
   __esModule: true,
   createHostRuntime: jest.fn(),
 }));

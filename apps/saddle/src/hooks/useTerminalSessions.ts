@@ -4,7 +4,7 @@ import type {
   AppCoreProjection,
   NativeAppCore,
   RuntimeTerminalState,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 import {
   emptyTerminalSessions,

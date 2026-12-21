@@ -1,1 +1,1 @@
-export { createSecureId } from 'react-native-whip-ssh';
+export { createSecureId } from 'react-native-saddle-ssh';

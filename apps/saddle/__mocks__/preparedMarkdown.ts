@@ -1,5 +1,5 @@
-import fixtures from '../../../rust/crates/whip-ssh/test-fixtures/prepared-markdown.json';
-import type { PreparedMarkdownView } from 'react-native-whip-ssh';
+import fixtures from '../../../rust/crates/saddle-ssh/test-fixtures/prepared-markdown.json';
+import type { PreparedMarkdownView } from 'react-native-saddle-ssh';
 
 // These are legacy behavior fixtures, verified by the real Rust owner. Jest
 // tests exercise UI effects/bridge wiring; native tests exercise transformations.

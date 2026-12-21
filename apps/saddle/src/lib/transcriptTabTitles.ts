@@ -1,4 +1,4 @@
-import type { NativeAgentChatBinding } from 'react-native-whip-ssh';
+import type { NativeAgentChatBinding } from 'react-native-saddle-ssh';
 import type { AgentChatState } from '../agentChat';
 import type { PaneInfo, TabInfo } from '../types';
 

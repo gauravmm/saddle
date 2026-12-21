@@ -3,11 +3,11 @@ import { ChatRowStore, resolveChatRow } from '../src/lib/nativeChatRows';
 import { agentChatStateFromNative, applyNativeAgentTranscriptUpdate } from '../src/lib/nativeAgentTranscript';
 import { useNativeChatRows } from '../src/hooks/useNativeChatRows';
 import type { AgentChatState } from '../src/agentChat';
-import type { ChatRow, ChatRowUpdate, ChatRowsSource } from 'react-native-whip-ssh/src/chatRows';
+import type { ChatRow, ChatRowUpdate, ChatRowsSource } from 'react-native-saddle-ssh/src/chatRows';
 
 const mockPoll = jest.fn<Promise<ChatRowUpdate>, [number, number, boolean, readonly string[]]>();
 const mockDispose = jest.fn();
-jest.mock('react-native-whip-ssh/src/chatRows', () => ({ NativeChatRows: jest.fn().mockImplementation(() => ({ poll: mockPoll, dispose: mockDispose })) }));
+jest.mock('react-native-saddle-ssh/src/chatRows', () => ({ NativeChatRows: jest.fn().mockImplementation(() => ({ poll: mockPoll, dispose: mockDispose })) }));
 jest.mock('../src/services/operationalDiagnostics', () => ({ operationalErrorDetails: () => ({}), recordOperationalDiagnostic: jest.fn() }));
 
 const row = (index: number): ChatRow => ({ id: JSON.stringify([`t${index}`, 'part', `m${index}`, 'text']), turnId: `t${index}`,

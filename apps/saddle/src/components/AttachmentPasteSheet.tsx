@@ -1,4 +1,4 @@
-import type { RuntimeTransferProgress } from 'react-native-whip-ssh';
+import type { RuntimeTransferProgress } from 'react-native-saddle-ssh';
 import Camera from 'lucide-react-native/icons/camera';
 import Clipboard from 'lucide-react-native/icons/clipboard';
 import FileUp from 'lucide-react-native/icons/file-up';

@@ -1,15 +1,15 @@
-import { createHostRuntime, type HostRuntimeLifecycleEvent } from 'react-native-whip-ssh';
+import { createHostRuntime, type HostRuntimeLifecycleEvent } from 'react-native-saddle-ssh';
 
 import { HerdrClient } from '../src/services/HerdrClient';
 import { agentTranscriptService } from '../src/services/NativeTranscriptService';
 import type { ConnectionProfile } from '../src/types';
 
-jest.mock('react-native-whip-ssh', () =>
-  require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () =>
+  require('./mockSaddleSsh').createMockWhipSshModule(),
 );
 
-const mockWhipSsh = require('./mockWhipSsh').getMockWhipSshControl();
-const connectWithPassword: jest.Mock = mockWhipSsh.connectWithPassword;
+const mockSaddleSsh = require('./mockSaddleSsh').getMockWhipSshControl();
+const connectWithPassword: jest.Mock = mockSaddleSsh.connectWithPassword;
 
 const sessionId = '11111111-1111-4111-8111-111111111111';
 const profile: ConnectionProfile = {

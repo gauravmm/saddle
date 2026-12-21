@@ -1,4 +1,4 @@
-import type { AgentControlView, CoreAgentHierarchy } from 'react-native-whip-ssh';
+import type { AgentControlView, CoreAgentHierarchy } from 'react-native-saddle-ssh';
 import type { TerminalSessionStatus } from './terminalSessions';
 import { agentStatusPriority } from './lib/agentStatusPriority';
 import type { AgentInfo, AgentStatus, TabInfo, WorkspaceInfo } from './types';

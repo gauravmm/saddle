@@ -1,4 +1,4 @@
-import type { RuntimeAgentKind } from 'react-native-whip-ssh';
+import type { RuntimeAgentKind } from 'react-native-saddle-ssh';
 import type { TerminalSession } from '../terminalSessions';
 import type { PaneInfo } from '../types';
 

@@ -19,7 +19,7 @@ import {
   type FlatListInstance,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { RuntimeGitDiffContext, RuntimeGitDiffExpansion, RuntimeGitDiffGap, RuntimeGitDiffSpan, RuntimeSyntaxSpan } from 'react-native-whip-ssh';
+import type { RuntimeGitDiffContext, RuntimeGitDiffExpansion, RuntimeGitDiffGap, RuntimeGitDiffSpan, RuntimeSyntaxSpan } from 'react-native-saddle-ssh';
 import type { GitReviewState, GitReviewAnchor } from '@/src/services/gitReviewState';
 
 import type { RemoteGitDiffRow, RemoteGitDiff } from '@/src/lib/remoteGit';

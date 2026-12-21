@@ -2,12 +2,12 @@ jest.mock('../src/services/appStorage', () => ({
   __esModule: true,
   appStorage: { getItem: jest.fn(), setItem: jest.fn() },
 }));
-jest.mock('react-native-whip-ssh', () =>
-  require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () =>
+  require('./mockSaddleSsh').createMockWhipSshModule(),
 );
 
 import { appStorage } from '../src/services/appStorage';
-import type { HostRuntimeConnection } from 'react-native-whip-ssh';
+import type { HostRuntimeConnection } from 'react-native-saddle-ssh';
 import { AgentPreferencesStorage } from '../src/services/agentPreferences';
 
 const getItem = jest.mocked(appStorage.getItem);

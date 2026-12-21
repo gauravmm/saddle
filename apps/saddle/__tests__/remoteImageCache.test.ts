@@ -1,4 +1,4 @@
-import type { RuntimeRemoteFileEntry } from 'react-native-whip-ssh';
+import type { RuntimeRemoteFileEntry } from 'react-native-saddle-ssh';
 import { MAX_REMOTE_IMAGE_PREVIEW_BYTES } from '../src/lib/remoteFiles';
 import { acquireRemoteImage, retainRemoteImage, type CachedRemoteImage } from '../src/services/remoteImageCache';
 import { cacheRemoteFile, type CachedRemoteFile, type RemoteFileClient } from '../src/services/remoteFileTransfer';

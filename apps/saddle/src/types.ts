@@ -11,10 +11,10 @@ import type {
   WhipPaneScrollInfo,
   WhipTabInfo,
   WhipWorkspaceInfo,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
-export type { AuthMode } from 'react-native-whip-ssh/src/hostAuthMode';
-import type { AuthMode } from 'react-native-whip-ssh/src/hostAuthMode';
+export type { AuthMode } from 'react-native-saddle-ssh/src/hostAuthMode';
+import type { AuthMode } from 'react-native-saddle-ssh/src/hostAuthMode';
 export type AgentStatus = WhipAgentStatus;
 
 export interface HostProfile {

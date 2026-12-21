@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import type { AppCoreProjection, NativeAppCore } from 'react-native-whip-ssh';
+import type { AppCoreProjection, NativeAppCore } from 'react-native-saddle-ssh';
 
 import { useSessionOfflineRestore } from '../src/hooks/useSessionOfflineRestore';
 import { herdrSnapshotCache } from '../src/services/herdrSnapshotCache';

@@ -1374,7 +1374,7 @@ index 4ad8312..57fd6e0 100644
  def kotlin_version = getExtOrDefault("kotlinVersion")
 
  dependencies {
-+  implementation project(":react-native-whip-ssh")
++  implementation project(":react-native-saddle-ssh")
    // JVM unit tests (Robolectric) for the library's Kotlin spans/renderers. Run with
    // `./gradlew :react-native-enriched-markdown:testDebugUnitTest` from an app that
    // autolinks this module (e.g. apps/react-native-example/android). Mirrors the

@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const path = fileURLToPath(new URL('../packages/react-native-whip-ssh/cpp/generated/whip_ssh.cpp', import.meta.url));
+const path = fileURLToPath(new URL('../packages/react-native-saddle-ssh/cpp/generated/whip_ssh.cpp', import.meta.url));
 let source = readFileSync(path, 'utf8');
 const include = '#include "../terminal_callback_trace.hpp"';
 if (!source.includes(include)) source = `${include}\n${source}`;

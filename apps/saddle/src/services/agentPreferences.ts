@@ -1,5 +1,5 @@
 import { appStorage } from './appStorage';
-import type { HostRuntimeConnection } from 'react-native-whip-ssh';
+import type { HostRuntimeConnection } from 'react-native-saddle-ssh';
 
 const PREFIX = 'whip.agent.preferences.v1.';
 

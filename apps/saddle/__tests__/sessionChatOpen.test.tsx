@@ -8,7 +8,7 @@ import { EdgeBackGesture } from '../src/components/EdgeBackGesture';
 import { TerminalTabRail } from '../src/components/TerminalTabRail';
 import { moveKeyboard, publishKeyboard, resetKeyboardController } from '../test-support/keyboardAnimation';
 import { TerminalComposerStore } from '../src/lib/terminalComposerStore';
-import { readSavedAgentTranscript } from 'react-native-whip-ssh';
+import { readSavedAgentTranscript } from 'react-native-saddle-ssh';
 import { agentTranscriptService } from '../src/services/NativeTranscriptService';
 import type { ChatAgent } from '../src/lib/agentChatSession';
 import { AgentChatPresentationPhase } from '../src/lib/agentChatPresentation';
@@ -22,7 +22,7 @@ import type {
   NativeAgentChatOpenResult,
   NativeAgentChatStartResult,
   NativeAgentTranscriptUpdate,
-} from 'react-native-whip-ssh';
+} from 'react-native-saddle-ssh';
 
 jest.mock('react-native', () => ({
   View: 'View',
@@ -51,8 +51,8 @@ jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),
 );
 jest.mock('react-native-reanimated', () => require('../test-support/keyboardAnimation').reanimatedKeyboardMock);
-jest.mock('react-native-whip-ssh', () => ({
-  ...require('./mockWhipSsh').createMockWhipSshModule(),
+jest.mock('react-native-saddle-ssh', () => ({
+  ...require('./mockSaddleSsh').createMockWhipSshModule(),
 }));
 jest.mock('lucide-react-native/icons/chevron-left', () => ('ChevronLeft'));
 jest.mock('lucide-react-native/icons/earth', () => ('Globe2'));
