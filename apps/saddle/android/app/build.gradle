@@ -4,7 +4,9 @@ apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 def workspaceRoot = new File(projectRoot).getParentFile().getParentFile().getAbsolutePath()
-def appVersion = new groovy.json.JsonSlurper().parse(file("${projectRoot}/package.json")).version
+// The repository root package.json is the only owner of the marketing version;
+// tools/check-app-version.cjs rejects a drifting apps/saddle/package.json.
+def appVersion = new groovy.json.JsonSlurper().parse(file("${workspaceRoot}/package.json")).version
 def nodeOutput = { List<String> arguments ->
     providers.exec {
         workingDir rootDir

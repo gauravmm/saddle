@@ -81,6 +81,7 @@ def rustBuildScript = new File(rustDirectory, "build-android.sh")
 def rustArchive = file("src/main/jniLibs/arm64-v8a/libwhip_ssh.a")
 def generatedRustBindings = files(
   file("../src/generated/whip_ssh.ts"),
+  file("../src/generated/whip_ssh-ffi.ts"),
   file("../cpp/generated/whip_ssh.cpp"),
   file("../cpp/generated/whip_ssh.hpp"),
 )
@@ -113,7 +114,7 @@ def buildRustArm64 = tasks.register("buildRustArm64", Exec) {
     new File(repoRoot, "tools/instrument-terminal-bindings.ts"),
     new File(repoRoot, "patches/uniffi-bindgen-react-native+0.31.0-8.patch"),
   )
-  ["whip-ssh", "agent-transcript-core", "agent-transcript-view", "herdr-protocol"].each { crate ->
+  ["saddle-ssh", "agent-transcript-core", "agent-transcript-view", "herdr-protocol"].each { crate ->
     def crateDirectory = new File(rustDirectory, "crates/${crate}")
     inputs.files(
       fileTree("${crateDirectory}/src") { include "**/*.rs", "**/*.js", "**/*.json" },
@@ -125,15 +126,35 @@ def buildRustArm64 = tasks.register("buildRustArm64", Exec) {
   doLast { appSourceGuard.get().verify() }
 }
 
+// Only the native link and the JavaScript bundle consume the Rust archive and
+// its generated bindings. Keep preBuild (and therefore JVM unit tests) free of
+// the Rust/NDK toolchain; the bindings are tracked, so codegen only needs to
+// run after a rebuild that may rewrite them.
+def requiresRustArchive = { String name ->
+  name.startsWith("configureCMake") || name.startsWith("buildCMake")
+}
+
+tasks.configureEach { task ->
+  if (requiresRustArchive(task.name)) {
+    task.dependsOn buildRustArm64
+  }
+}
+
+// When a native build schedules the Rust task, it rewrites jniLibs and the
+// generated bindings first; ordering alone keeps unit-test graphs Rust-free.
 tasks.named("preBuild").configure {
-  dependsOn buildRustArm64
+  mustRunAfter buildRustArm64
 }
 
 tasks.named("generateCodegenSchemaFromJavaScript").configure {
-  dependsOn buildRustArm64
+  mustRunAfter buildRustArm64
 }
 
 rootProject.project(":app").tasks.configureEach { task ->
+  // New-architecture autolinking also links this library from the app's CMake.
+  if (requiresRustArchive(task.name)) {
+    task.dependsOn buildRustArm64
+  }
   if (task.name.startsWith("createBundle") && task.name.endsWith("JsAndAssets")) {
     task.dependsOn buildRustArm64
     task.usesService appSourceGuard

@@ -4,23 +4,26 @@ const os = require('node:os');
 const path = require('node:path');
 const plist = require('@expo/plist').default;
 
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname, '../../..');
+const iosTemplate = path.join(root, 'apps/saddle/ios/HerdR/Info.plist');
 let fixture;
 
+// The fixture mirrors the monorepo: root package.json, tools/, apps/saddle/.
 beforeEach(() => {
   fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'whip-version-'));
-  fs.mkdirSync(path.join(fixture, 'scripts'));
+  fs.mkdirSync(path.join(fixture, 'tools'));
+  fs.mkdirSync(path.join(fixture, 'apps/saddle'), { recursive: true });
   for (const script of ['app-version.cjs', 'prepare-ios-info-plist.cjs']) {
-    fs.copyFileSync(path.join(root, 'scripts', script), path.join(fixture, 'scripts', script));
+    fs.copyFileSync(path.join(root, 'tools', script), path.join(fixture, 'tools', script));
   }
-  fs.copyFileSync(path.join(root, 'app.config.js'), path.join(fixture, 'app.config.js'));
+  fs.copyFileSync(path.join(root, 'apps/saddle/app.config.js'), path.join(fixture, 'apps/saddle/app.config.js'));
   fs.symlinkSync(path.join(root, 'node_modules'), path.join(fixture, 'node_modules'), 'dir');
 });
 
 afterEach(() => fs.rmSync(fixture, { recursive: true, force: true }));
 
 function run(script, ...args) {
-  return spawnSync(process.execPath, [path.join(fixture, 'scripts', script), ...args], {
+  return spawnSync(process.execPath, [path.join(fixture, 'tools', script), ...args], {
     encoding: 'utf8',
   });
 }
@@ -36,13 +39,13 @@ test.each(['1.6.3', '1.6.4'])('a package-only bump to %s reaches Expo, iOS, and 
   expect(mismatch.stderr).toContain(`expected ${version} (package.json), actual "${wrongVersion}"`);
 
   const expo = spawnSync(process.execPath, ['-e',
-    'console.log(require(process.argv[1])({config: {}}).version)', path.join(fixture, 'app.config.js'),
+    'console.log(require(process.argv[1])({config: {}}).version)', path.join(fixture, 'apps/saddle/app.config.js'),
   ], { encoding: 'utf8' });
   expect(expo.status).toBe(0);
   expect(expo.stdout.trim()).toBe(version);
 
   const output = path.join(fixture, 'DerivedSources', 'Info.plist');
-  const prepared = run('prepare-ios-info-plist.cjs', path.join(root, 'ios/HerdR/Info.plist'), output);
+  const prepared = run('prepare-ios-info-plist.cjs', iosTemplate, output);
   expect(prepared.stderr).toBe('');
   expect(prepared.status).toBe(0);
   const info = plist.parse(fs.readFileSync(output, 'utf8'));
