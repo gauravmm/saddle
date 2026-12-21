@@ -1,29 +1,7 @@
-# OSX
-#
+# OS
 .DS_Store
 
-# Xcode
-#
-build/
-*.pbxuser
-!default.pbxuser
-*.mode1v3
-!default.mode1v3
-*.mode2v3
-!default.mode2v3
-*.perspectivev3
-!default.perspectivev3
-xcuserdata
-*.xccheckout
-*.moved-aside
-DerivedData
-*.hmap
-*.ipa
-*.xcuserstate
-**/.xcode.env.local
-
-# Android/IntelliJ
-#
+# Android / IntelliJ / Gradle
 build/
 .idea
 .gradle
@@ -38,88 +16,36 @@ local.properties
 !debug.keystore
 .kotlin/
 
-# node.js
-#
+# Node.js / Metro / Expo
 node_modules/
 npm-debug.log
 yarn-error.log
-feedback-worker/.dev.vars*
-.wrangler/
-.cloudflare/
-
-# fastlane
-#
-# It is recommended to not store the screenshots in the git repo. Instead, use fastlane to re-generate the
-# screenshots whenever they are needed.
-# For more information about the recommended setup visit:
-# https://docs.fastlane.tools/best-practices/source-control/
-
-**/fastlane/report.xml
-**/fastlane/Preview.html
-**/fastlane/screenshots
-**/fastlane/test_output
-
-# Bundle artifact
 *.jsbundle
 /dist/
-
-# Ruby / CocoaPods
-**/Pods/
-/vendor/bundle/
-
-# Temporary files created by Metro to check the health of the file watcher
 .metro-health-check*
 .expo/
-.eas-secrets/
-.expo_token
 .crate
 .npmToken
 
-# testing
+# Testing & artifacts
 /coverage
 /artifacts/
-/crates/native-credentials/target/
-/crates/mobile-speech/target/
 
-# Generated Mermaid preview renders
-/docs/*-architecture.png
-
-# Yarn
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions
-AGENTS.md
+# Rust workspace & native build outputs
+/rust/target/
 /packages/react-native-whip-ssh/android/.cxx/
 /packages/react-native-whip-ssh/android/build/
 /packages/expo-whip-terminal-input/android/build/
+/packages/whip-native-spinner/android/build/
 /packages/react-native-whip-ssh/android/src/main/jniLibs/arm64-v8a/libwhip_ssh.a
-/packages/react-native-whip-ssh/rust/target/
+
+# Generated WebView assets (built by tools/sync-terminal-assets.ts)
+/apps/saddle/android/app/src/main/assets/
+/apps/saddle/android/app/google-services.json
+
+# Local agent/editor/Python tooling
+AGENTS.md
 .codex-*
 .codex
-
-# Outputs of scripts/sync-terminal-assets.ts; sources live in scripts/ and assets/terminal-fonts/.
-/android/app/src/main/assets/
-/modules/whip-terminal-assets/ios/TerminalAssets/
-
-/whip-notify/target/
-/whip-notify/whip-notify
-/notify-relay/.dev.vars*
-
-/android/app/google-services.json
 /.direnv/
-
-!/notify-relay/.dev.vars.example
-
-/crates/audio-ingress/target/
-/crates/voice-call-local/target/
-/crates/voice-call-media/target/
-/crates/voice-call-openai/target/
-/crates/voice-call-controls/target/
-/crates/phonon-local/target/
-/crates/speech-timeline/target/
-
-# Local Python tooling
-/scripts/__pycache__/
+**/__pycache__/

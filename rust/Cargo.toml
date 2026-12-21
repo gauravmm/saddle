@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/agent-transcript-core",
+    "crates/agent-transcript-view",
+    "crates/herdr-protocol",
+    "crates/whip-ssh",
+]
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = 3
