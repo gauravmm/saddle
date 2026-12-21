@@ -18,7 +18,6 @@ export interface AgentNotificationTarget {
   notificationId: string;
   hostId: string;
   paneId: string;
-  remoteDeviceId?: string;
 }
 
 export const notificationNavigationErrors = {
@@ -32,11 +31,11 @@ export function parseAgentNotificationTarget(
 ): AgentNotificationTarget | null {
   if (response.actionIdentifier !== defaultActionIdentifier) return null;
   const { identifier, content } = response.notification.request;
-  const { hostId, paneId, remoteDeviceId } = content.data || {};
+  const { hostId, paneId } = content.data || {};
   if (typeof identifier !== 'string' || !identifier) return null;
   if (typeof hostId !== 'string' || !hostId) return null;
   if (typeof paneId !== 'string' || !paneId) return null;
-  return { notificationId: identifier, hostId, paneId, ...(typeof remoteDeviceId === 'string' ? {remoteDeviceId} : {}) };
+  return { notificationId: identifier, hostId, paneId };
 }
 
 export function resolveAgentNotificationTarget(

@@ -4255,18 +4255,6 @@ export type {
   LocalAlertRuntime,
   LocalAlertTransition,
 } from './generated-entry';
-export {
-  NotificationManager,
-  NotificationError,
-  NotificationRelayMethod,
-  NotificationInstallStage,
-  notificationLeasePulseIntervalMs,
-} from './generated-entry';
-export type {
-  NotificationPlatform,
-  NotificationPluginInstallProgress,
-  RemoteNotificationState,
-} from './generated-entry';
 
 export {
   SessionPersistence,

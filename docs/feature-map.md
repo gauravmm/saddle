@@ -22,11 +22,11 @@ Top-level tabs (`src/components/AppShell.tsx`, `BottomNavigation.tsx`):
 - **User stories:**
   - Save and manage SSH host profiles (direct SSH, nested OpenSSH-style `ProxyJump` chains, optional SSH agent forwarding).
   - Verify server identities with strict `known_hosts` enforcement (prompt on first sight, hard-reject changed host keys).
-  - Store passwords, private keys, and passphrases in Android Keystore / iOS Keychain, with a reusable biometric-protected Global SSH Keychain, public-key installation over SSH, and optional app-resume biometric lock (`AppAccessLock`).
+  - Store passwords, private keys, and passphrases in Android Keystore, with a reusable biometric-protected Global SSH Keychain, public-key installation over SSH, and optional app-resume biometric lock (`AppAccessLock`).
   - Recover automatically across network switches and app resume, with latency telemetry.
 - **Key files & crates:**
   - Rust: `packages/react-native-whip-ssh/rust/src/{ssh/, ssh_workflows/, credential_transactions/, host_profiles.rs, public_keys.rs, app_database/}`, `host_runtime/{connection.rs, host_latency.rs, monitoring.rs}`
-  - Native: `CredentialVaultModule.kt`, `OptionalCredentialBackup.kt`, `WhipBackupAgent.kt`, `WhipBackup.swift`
+  - Native: `CredentialVaultModule.kt`, `OptionalCredentialBackup.kt`, `WhipBackupAgent.kt`
   - UI & TS: `HostsScreen.tsx`, `ConnectionScreen.tsx`, `JumpHostSelect.tsx`, `KnownHostsScreen.tsx`, `TrustHostSheet.tsx`, `GlobalKeychainScreen.tsx`, `InstallPublicKeySheet.tsx`, `SshKeyCopySheet.tsx`, `AppAccessLock.tsx`
 
 ### 2. Herdr Protocol & Multi-Host `AppCore` State
@@ -46,7 +46,7 @@ Top-level tabs (`src/components/AppShell.tsx`, `BottomNavigation.tsx`):
 - **Key files & modules:**
   - UI: `HerdScreen.tsx`, `HerdHostSetup.tsx`, `HerdrInstallPopup.tsx`, `LiveSessionRail.tsx`, `WorkspaceRail.tsx`, `AgentActionsPopup.tsx`, `AgentTypeIcon.tsx`, `PaneDetail.tsx`, `ResourceEditorSheet.tsx`
   - Native module: `modules/whip-native-spinner`
-  - Logic/Rust: `src/herdQueue.ts`, `src/lib/agentStatus*.ts`, `src/hooks/useHerdrInstallation.ts`, `rust/src/host_runtime/{agents.rs, agent_controls.rs, agent_view.rs, core_attention.rs, core_projection.rs, herdr_setup.rs}`
+  - Logic/Rust: `src/herdQueue.ts`, `src/lib/agentStatus*.ts`, `src/hooks/useHerdrInstallation.ts`, `rust/src/host_runtime/{agents.rs, agent_controls.rs, core_attention.rs, core_projection.rs, herdr_setup.rs}`
 
 ### 4. Remote Terminal Surface (Herdr Panes & Plain SSH Shells)
 - **User stories:**
@@ -55,7 +55,7 @@ Top-level tabs (`src/components/AppShell.tsx`, `BottomNavigation.tsx`):
   - Type on mobile with the key rail (`Ctrl`/`Alt`/arrows/`PgUp`/`PgDn`), native key encoder, buffered `MessageComposer` with offline outbox queue, persistent command history, scrollback search, text selection ("Add to chat composer"), and offline read-only ANSI replay.
 - **Key files & modules:**
   - UI: `LiveSessionView.tsx`, `SessionScreen.tsx`, `TerminalScreen.tsx`, `TerminalRendererHost.tsx`, `TerminalTabRail.tsx`, `MessageComposer.tsx`, `NativeTerminalInput.tsx`, `AnsiOutput.tsx`, `HostSessionRecoveryScreen.tsx`
-  - Native packages/modules: `packages/expo-whip-terminal-input`, `modules/whip-terminal-assets`, `modules/whip-session-navigation`
+  - Native packages: `packages/expo-whip-terminal-input`
   - Rust: `rust/src/{terminal_delivery.rs, terminal_submissions/}`, `rust/src/host_runtime/{terminal/, terminal_admission/, submissions.rs, shell_directory.rs}`
 
 ### 5. Native Agent Chat View & Offline Transcripts
@@ -85,12 +85,11 @@ Top-level tabs (`src/components/AppShell.tsx`, `BottomNavigation.tsx`):
 
 | Feature | User Stories | Key Files / Modules |
 | --- | --- | --- |
-| **In-App Browser** | Open remote HTML files (serving parent directory over SSH local forward) and browse remote ports (`localhost:3000`, LAN IPs) through an SSH SOCKS5 `direct-tcpip` tunnel; manage tabs, bookmarks, cookies, and downloads. | `src/browser/`, `WhipBrowserModule.kt`, `Browser*.kt`, `WhipBrowser.{h,m}`, `rust/src/{browser_library.rs, browser_search_history.rs, remote_preview.rs, ssh/browser_proxy.rs}` |
+| **In-App Browser** | Open remote HTML files (serving parent directory over SSH local forward) and browse remote ports (`localhost:3000`, LAN IPs) through an SSH SOCKS5 `direct-tcpip` tunnel; manage tabs, bookmarks, cookies, and downloads. | `src/browser/`, `WhipBrowserModule.kt`, `Browser*.kt`, `rust/src/{browser_library.rs, browser_search_history.rs, remote_preview.rs, ssh/browser_proxy.rs}` |
 | **Remote File Browser** | Browse active terminal CWD over SFTP; upload, download (with progress/ETA), edit, swipe-delete, and preview text/code/Markdown/images/PDFs/media. | `RemoteFileManager.tsx`, `RemoteTextPreview.tsx`, `SftpDownloadService.kt`, `rust/src/remote_ops.rs` |
 | **Git Diff Review** | Inspect working-tree diffs via remote `git`, expand context, select lines, and send to chat composer ("Ask agent"). | `RemoteGitDiffPreview.tsx`, `RemoteGitRepositorySummary.tsx`, `rust/src/git_review/` |
 | **GitHub CLI (`gh`) Viewer** | Browse/search Issues, PRs, Actions, Releases, and Commits; comment/review/merge PRs; view/rerun workflow logs via host `gh`. | `GithubDiscoveryPopup.tsx`, `rust/src/github/`, `src/services/remoteGithubQueries.ts` |
 | **Local Alerts & Background Service** | Notify/vibrate on `blocked`/`done`; Android foreground service keeps SSH sessions alive in background. | `HerdrBackgroundService.kt`, `src/services/{alerts.ts, backgroundMonitoring.ts}` |
-| **Remote Push Relay (Opt-in)** | Install `whip-notify` Herdr plugin over SSH and receive HPKE-encrypted push alerts via Cloudflare `notify-relay` when app is closed. | `whip-notify/`, `notify-relay/`, `rust/src/notification_crypto.rs`, `RemoteNotificationsSection.tsx` |
 | **Composer Attachments & Image Paste** | Attach photos/files/clipboard images to prompts via atomic SFTP upload to `~/.whip/uploads`. | `AttachmentPasteSheet.tsx`, `ComposerUploadRows.tsx`, `ClipboardAttachmentModule.kt` |
 | **Settings, Themes, i18n & Volume Keys** | 5 themes, fullscreen mode, custom backgrounds, font scaling, 6 locales (`en`, `es`, `fr`, `ja`, `zh-Hans`, `zh-Hant`), volume-key terminal actions, diagnostics logs. | `SettingsScreen.tsx`, `src/theme.ts`, `src/i18n.ts`, `HerdrVolumeKeysModule.kt`, `AppLogsScreen.tsx` |
 
@@ -102,14 +101,14 @@ Top-level tabs (`src/components/AppShell.tsx`, `BottomNavigation.tsx`):
 - **Footprint:** **~25,900 LOC** total:
   - TypeScript UI/hooks (`TerminalScreen.tsx` 2.8k, `TerminalRendererHost.tsx` 2.1k, `TerminalBridgeController.ts`, `src/lib/terminal*`): **~8,900 LOC**
   - Rust terminal transport & delivery (`terminal_delivery.rs`, `host_runtime/terminal*`, `herdr_terminal.rs`, `app_core/terminal_rail.rs`): **~7,734 LOC** *(shared with Chat: `terminal_submissions.rs`)*
-  - Native Rust→WebView bridges (`WhipTerminalWebViewBridge.{kt,h,mm}`, `terminal-native.cpp`): **367 LOC**
+  - Native Rust→WebView bridges (`WhipTerminalWebViewBridge.kt`, `terminal-native.cpp`): **367 LOC**
   - Custom native keyboard/IME input (`packages/expo-whip-terminal-input`): **2,050 LOC**
   - WebView xterm.js asset generator & bundled HTML (`scripts/sync-terminal-assets.ts` + 9 helper modules + generated HTML): **~5,908 LOC**
-- **Why it is complex:** Bounded Rust→WebView direct byte delivery (JNI/ObjC++ bypassing RN JS), self-contained generated xterm.js HTML with CJK/symbol font-range fixes, custom Android `InputConnection` & iOS `UIKeyInput` workarounds, warm WebView LRU pool, and offline scrollback replay.
+- **Why it is complex:** Bounded Rust→WebView direct byte delivery (JNI bypassing RN JS), self-contained generated xterm.js HTML with CJK/symbol font-range fixes, custom Android `InputConnection` workarounds, warm WebView LRU pool, and offline scrollback replay.
 - **Trade-off if dropped:** Saves ~20–23k LOC of high-maintenance plumbing, **but** you lose plain SSH shells, non-agent panes, TUI apps (`vim`, `htop`, interactive `sudo`, Herdr install shell), and **Android XR glasses presentation** (`TerminalScreen.tsx` is currently the only component exposing `whip-external-viewport` / `whip-panning-viewport`; XR would have to be re-targeted to Chat View).
 
 ### 2. In-App Browser
-- **Footprint:** **~8,600 LOC** total (TypeScript `src/browser/` ~5,500 LOC, Android `WhipBrowserModule.kt` + 7 helpers 1,119 LOC, iOS `WhipBrowser.{h,m}` 1,070 LOC, Rust `browser_library.rs` + `browser_search_history.rs` + `remote_preview.rs` + `ssh/browser_proxy.rs` 916 LOC). Moderate maintenance complexity (mainly native WebView proxy lifecycle, cookies, and downloads).
+- **Footprint:** **~7,500 LOC** total (TypeScript `src/browser/` ~5,500 LOC, Android `WhipBrowserModule.kt` + 7 helpers 1,119 LOC, Rust `browser_library.rs` + `browser_search_history.rs` + `remote_preview.rs` + `ssh/browser_proxy.rs` 916 LOC). Moderate maintenance complexity (mainly native WebView proxy lifecycle, cookies, and downloads).
 - **Capabilities:**
   - **(a) Remote HTML files — Yes:** Opening an `.html`/`.htm` file from `RemoteFileManager` or a transcript link runs a one-shot `127.0.0.1:0` HTTP server on the remote host (preferring `python3` `ThreadingHTTPServer`, falling back to `node` `http.createServer`, 1-hour auto-shutdown) serving the **entire parent directory** so relative CSS, JS, and images load properly, tunneled over an SSH local port forward. Works **even when SSH Tunneling is OFF**, and stops the remote server when the tab closes.
-  - **(b) Remote ports (`localhost:3000`, `127.0.0.1:8080`, LAN IPs) — Yes:** Enabling the per-host **SSH Tunneling** toggle starts a local SOCKS5 proxy over SSH `direct-tcpip` (`ssh/browser_proxy.rs`) bound to Android's `ProxyController` / iOS 17+ `WKWebsiteDataStore.proxyConfigurations`. Supports IPv4, IPv6, remote DNS resolution, LAN/private IPs, subresources, WebSockets, and HMR. *(Note: requires toggling per-host SSH Tunneling ON, whereas remote HTML previews auto-forward automatically.)*
+  - **(b) Remote ports (`localhost:3000`, `127.0.0.1:8080`, LAN IPs) — Yes:** Enabling the per-host **SSH Tunneling** toggle starts a local SOCKS5 proxy over SSH `direct-tcpip` (`ssh/browser_proxy.rs`) bound to Android's `ProxyController`. Supports IPv4, IPv6, remote DNS resolution, LAN/private IPs, subresources, WebSockets, and HMR. *(Note: requires toggling per-host SSH Tunneling ON, whereas remote HTML previews auto-forward automatically.)*

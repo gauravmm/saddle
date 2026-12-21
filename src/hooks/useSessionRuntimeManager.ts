@@ -1,5 +1,4 @@
 import { sessionPersistence } from '../services/sessionPersistence';
-import { useNotificationLeases } from './useNotificationLeases';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import {
@@ -204,7 +203,6 @@ export function useSessionRuntimeManager({
   useTranscriptCache(store, appCore, transcriptCacheCapacity);
   useSessionOfflineRestore(store);
 
-  useNotificationLeases(alertsEnabled && notifications.ready);
   const handleAgentStateChange = useAgentNotificationSideEffects({
     alertsEnabled,
     afkMode,

@@ -73,7 +73,6 @@ jest.mock('../src/components/app-ui', () => ({
 }));
 jest.mock('../src/components/GlassSurface', () => ({ GlassSurface: 'GlassSurface', GlassPortal: 'GlassPortal', useAppGlassEnabled: jest.fn(() => false) }));
 jest.mock('../src/components/JumpHostSelect', () => ({ JumpHostSelect: 'JumpHostSelect' }));
-jest.mock('../src/components/RemoteNotificationsSection', () => ({ RemoteNotificationsSection: 'RemoteNotificationsSection' }));
 jest.mock('../src/components/ConfirmationPopup', () => ({ ConfirmationPopup: 'ConfirmationPopup' }));
 jest.mock('../src/browser/BrowserQrScanner', () => ({ BrowserQrScanner: 'BrowserQrScanner' }));
 jest.mock('../src/services/interactionFeedback', () => ({ copyTextWithHaptic: jest.fn() }));
@@ -156,20 +155,6 @@ test('host validation identifies every missing field and clears as the user fixe
   await act(async () => { view.unmount(); });
 });
 
-test.each([true, false])('push settings belong only to the saved host detail (saved: %s)', async saved => {
-  let view!: ReactTestRenderer;
-  await act(async () => {
-    view = create(<ConnectionScreen {...route} hosts={saved ? [host] : []} initialProfile={host} connecting={false} connected error={null} onCancel={jest.fn()} onSave={jest.fn()} onConnect={jest.fn()} />);
-  });
-  const sections = view.root.findAllByType('RemoteNotificationsSection' as never);
-  expect(sections).toHaveLength(saved ? 1 : 0);
-  if (saved) {
-    expect(sections[0].props.host).toBe(host);
-    expect(sections[0].props.connected).toBe(true);
-  }
-  await act(async () => { view.unmount(); });
-});
-
 test('credential edits preserve profile edits queued before the next render', async () => {
   const onSave = jest.fn();
   let view!: ReactTestRenderer;
@@ -230,12 +215,10 @@ test('Herdr defaults on, collapses when disabled, and retains its configuration'
   expect(inputs().some(input => input.props.value === host.herdrCommand)).toBe(true);
   await act(async () => { toggle().props.onCheckedChange(false); });
   expect(inputs().some(input => input.props.value === host.herdrCommand)).toBe(false);
-  expect(view.root.findAllByType('RemoteNotificationsSection' as never)).toHaveLength(0);
   act(() => { button(view, 'connection.saveHost').props.onPress(); });
   expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ herdrEnabled: false, herdrCommand: host.herdrCommand, sessionName: host.sessionName }));
   await act(async () => { toggle().props.onCheckedChange(true); });
   expect(inputs().some(input => input.props.value === host.herdrCommand)).toBe(true);
-  expect(view.root.findAllByType('RemoteNotificationsSection' as never)).toHaveLength(1);
   await act(async () => { view.unmount(); });
 });
 

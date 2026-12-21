@@ -11,9 +11,6 @@ pub use herd::*;
 pub use sessions::*;
 pub use terminal_rail::*;
 
-mod notifications;
-pub use notifications::*;
-
 mod local_alerts;
 pub use local_alerts::*;
 

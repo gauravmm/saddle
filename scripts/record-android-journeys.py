@@ -11,7 +11,7 @@ import subprocess
 from android_emulator import Device, EmulatorError
 from xr_journey_report import write_report
 
-PACKAGE = "io.github.kaminarios.whip.xr.journeys"
+PACKAGE = "io.github.gauravmm.saddle.journeys"
 RUNNER = f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"
 RECORDER = "io.github.kaminarios.whip.JourneyRecorder"
 

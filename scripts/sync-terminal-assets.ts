@@ -68,10 +68,6 @@ const writeFile = async (path: string, content: string, encoding: BufferEncoding
   await writeAsset(path, content, encoding);
 };
 const assets = resolve(root, 'android/app/src/main/assets');
-const iosAssets = resolve(
-  root,
-  'modules/whip-terminal-assets/ios/TerminalAssets',
-);
 const terminalFonts = resolve(root, 'assets/terminal-fonts');
 const fontManifest = JSON.parse(
   await readFile(resolve(terminalFonts, 'manifest.json'), 'utf8'),
@@ -133,14 +129,12 @@ const terminalFontFamily = (fallback: { cssFamily: string }) => [
   fallback.cssFamily,
 ].map(family => family.endsWith('monospace') ? family : `"${family}"`).join(', ');
 const androidTerminalFontFamily = terminalFontFamily(fontManifest.fallback.android);
-const iosTerminalFontFamily = terminalFontFamily(fontManifest.fallback.ios);
 if (!checkOnly) {
   await mkdir(assets, { recursive: true });
-  await mkdir(iosAssets, { recursive: true });
 }
 // Remove assets replaced by the shared font and Pele renderer.
-await Promise.all([assets, iosAssets].flatMap(directory => ['arphic-ukai-hk.woff2', 'mermaid.min.js', 'mermaid-LICENSE.txt'].map(async name => {
-  const retired = resolve(directory, name);
+await Promise.all(['arphic-ukai-hk.woff2', 'mermaid.min.js', 'mermaid-LICENSE.txt'].map(async name => {
+  const retired = resolve(assets, name);
   if (!checkOnly) {
     await rm(retired, { force: true });
     return;
@@ -152,19 +146,17 @@ await Promise.all([assets, iosAssets].flatMap(directory => ['arphic-ukai-hk.woff
     throw error;
   }
   throw new Error('Retired asset is still packaged: ' + retired);
-})));
+}));
 const copyTerminalAsset = async (source: string, bundledName: string) => {
   const expected = checkOnly ? await readFile(source) : null;
-  await Promise.all([assets, iosAssets].map(async directory => {
-    const destination = resolve(directory, bundledName);
-    if (checkOnly) {
-      if (!expected || !(await readFile(destination)).equals(expected)) {
-        throw new Error('Copied asset is stale: ' + destination);
-      }
-    } else {
-      await copyFile(source, destination);
+  const destination = resolve(assets, bundledName);
+  if (checkOnly) {
+    if (!expected || !(await readFile(destination)).equals(expected)) {
+      throw new Error('Copied asset is stale: ' + destination);
     }
-  }));
+  } else {
+    await copyFile(source, destination);
+  }
 };
 await Promise.all([
   copyTerminalAsset(resolve(root, 'node_modules/marked/lib/marked.umd.js'), 'marked.umd.js'),
@@ -274,17 +266,11 @@ await writeFile(
   mermaidPreviewHtml,
   'utf8',
 );
-await writeFile(
-  resolve(iosAssets, 'mermaid-preview.html'),
-  mermaidPreviewHtml.replace('  <base href="file:///android_asset/">\n', ''),
-  'utf8',
-);
 
 const markdownPreviewHtml = (await readFile(resolve(root, 'scripts/markdown-preview.html'), 'utf8'))
   .replace('/* WHIP_PREVIEW_FONT_FACES */', previewFontFaces)
   .replace('/* WHIP_DIAGRAM_STYLES */', diagramStyles);
 await writeFile(resolve(assets, 'markdown-preview.html'), markdownPreviewHtml, 'utf8');
-await writeFile(resolve(iosAssets, 'markdown-preview.html'), markdownPreviewHtml.replace('  <base href="file:///android_asset/">\n', ''), 'utf8');
 
 const codeBundle = await build({
   absWorkingDir: root,
@@ -306,10 +292,8 @@ const editorLicenses = await Promise.all(editorPackages.map(async path => {
 const codeEditorBundle = `${codeBundle.outputFiles[0].text}\n/*!\n${editorLicenses.join('\n\n').replaceAll('*/', '* /')}\n*/\n`;
 const codePreviewHtml = (await readFile(resolve(root, 'scripts/code-editor.html'), 'utf8'))
   .replace('/* WHIP_PREVIEW_FONT_FACES */', previewFontFaces);
-await Promise.all([assets, iosAssets].map(async directory => {
-  await writeFile(resolve(directory, 'code-editor.js'), codeEditorBundle);
-  await writeFile(resolve(directory, 'code-editor.html'), directory === iosAssets ? codePreviewHtml.replace('  <base href="file:///android_asset/">\n', '') : codePreviewHtml);
-}));
+await writeFile(resolve(assets, 'code-editor.js'), codeEditorBundle);
+await writeFile(resolve(assets, 'code-editor.html'), codePreviewHtml);
 
 const terminalSessionHtml = `<!doctype html>
 <html>
@@ -2189,14 +2173,3 @@ const terminalHtml = `<!doctype html>
 </html>`;
 
 await writeFile(resolve(assets, 'herdr-terminal.html'), terminalHtml, 'utf8');
-const iosTerminalHtml = terminalHtml
-  .replace('  <base href="file:///android_asset/">\n', '')
-  .replace(
-    `const terminalFontFamily = '${androidTerminalFontFamily}';`,
-    `const terminalFontFamily = '${iosTerminalFontFamily}';`,
-  );
-await writeFile(
-  resolve(iosAssets, 'index.html'),
-  iosTerminalHtml,
-  'utf8',
-);

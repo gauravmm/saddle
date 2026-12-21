@@ -22,7 +22,6 @@ mod host_profiles;
 mod host_runtime;
 mod host_state;
 mod markdown_images;
-mod notification_crypto;
 mod prepared_markdown;
 mod public_keys;
 mod remote_ops;

@@ -17,7 +17,6 @@ agent-transcript-view = { version = "0.4.0", path = "../../../crates/agent-trans
 agent-transcript-core = { version = "0.5.0", path = "../../../crates/agent-transcript-core" }
 async-trait = "0.1"
 base64 = "0.22"
-whip-notify = { path = "../../../whip-notify", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 futures = "0.3"
 fancy-regex = "0.17"
@@ -30,7 +29,6 @@ resvg = { version = "0.48.1", default-features = false, features = ["text", "ras
 russh = { version = "0.65.2", default-features = false, features = ["flate2", "ring", "rsa"] }
 russh-sftp = "2.4"
 scraper = { version = "0.27", default-features = false }
-semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"

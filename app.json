@@ -3,7 +3,7 @@
     "name": "Saddle",
     "slug": "herdr-remote",
     "icon": "./assets/icon.png",
-    "scheme": "whip",
+    "scheme": "saddle",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "plugins": [
@@ -44,33 +44,12 @@
       [
         "expo-notifications",
         {
-          "enableRemoteNotifications": true,
+          "enableRemoteNotifications": false,
           "enableBackgroundRemoteNotifications": false,
           "defaultChannel": "agent-state-regular-v1"
         }
       ]
     ],
-    "ios": {
-      "bundleIdentifier": "io.github.kaminarios.whip",
-      "icon": "./assets/AppIcon.icon",
-      "infoPlist": {
-        "NSAppTransportSecurity": {
-          "NSAllowsArbitraryLoads": false,
-          "NSAllowsLocalNetworking": true,
-          "NSAllowsArbitraryLoadsInWebContent": true
-        },
-        "ITSAppUsesNonExemptEncryption": false,
-        "UIBackgroundModes": [
-          "audio"
-        ],
-        "NSBonjourServices": [
-          "_expo._tcp"
-        ],
-        "NSFaceIDUsageDescription": "Allow Saddle to use Face ID to protect SSH keys and app access.",
-        "NSLocalNetworkUsageDescription": "Saddle connects to SSH servers on your local network.",
-        "NSPhotoLibraryUsageDescription": "Allow Saddle to select terminal and app background images."
-      }
-    },
     "android": {
       "permissions": [
         "ACCESS_COARSE_LOCATION",
@@ -78,16 +57,10 @@
         "ACCESS_NETWORK_STATE"
       ],
       "allowBackup": true,
-      "package": "io.github.kaminarios.whip"
+      "package": "io.github.gauravmm.saddle"
     },
     "web": {
       "bundler": "metro"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "abffa698-56c9-41c1-9b61-3312006a895d"
-      }
-    },
-    "owner": "kant64"
+    }
   }
 }

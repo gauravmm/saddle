@@ -1,8 +1,5 @@
 {
-  "platforms": ["apple", "android"],
-  "apple": {
-    "modules": ["ExpoWhipTerminalInputModule"]
-  },
+  "platforms": ["android"],
   "android": {
     "modules": ["expo.modules.whipterminalinput.ExpoWhipTerminalInputModule"]
   }

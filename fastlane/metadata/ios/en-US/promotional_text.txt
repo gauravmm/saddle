@@ -1,1 +1,0 @@
-Control your coding agents from iPhone or iPad. See reasoning levels and context usage in chat, review Git changes, and connect to your computer over SSH.

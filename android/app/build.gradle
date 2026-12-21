@@ -132,14 +132,15 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
 
     namespace = "io.github.kaminarios.whip"
-    sourceSets.androidTest.assets.srcDir("../../packages/react-native-whip-ssh/rust/src/reverse_control/browser")
     // Device regression tests can target an upload-signed local release.
     testBuildType = findProperty('whip.testBuildType') ?: 'debug'
     defaultConfig {
-        applicationId = "io.github.kaminarios.whip"
+        applicationId = "io.github.gauravmm.saddle"
         if (xrPreview) {
-            applicationIdSuffix = recordJourneys ? ".xr.journeys" : ".xr"
-            manifestPlaceholders.whipLauncherLabel = recordJourneys ? "Saddle Journeys" : "Saddle XR"
+            if (recordJourneys) {
+                applicationIdSuffix = ".journeys"
+            }
+            manifestPlaceholders.whipLauncherLabel = recordJourneys ? "Saddle Journeys" : "Saddle"
         } else {
             manifestPlaceholders.whipLauncherLabel = "@string/app_name"
         }
@@ -226,7 +227,6 @@ def syncTerminalAssets = tasks.register('syncTerminalAssets', Exec) {
     })
     outputs.dirs(
         "${projectRoot}/android/app/src/main/assets",
-        "${projectRoot}/modules/whip-terminal-assets/ios/TerminalAssets",
     )
 }
 tasks.named('preBuild').configure {

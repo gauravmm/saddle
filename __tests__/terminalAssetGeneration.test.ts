@@ -10,7 +10,6 @@ import { join, resolve } from 'node:path';
 const root = resolve(__dirname, '..');
 const outputDirectories = [
   'android/app/src/main/assets',
-  'modules/whip-terminal-assets/ios/TerminalAssets',
 ];
 let fixture: string;
 
@@ -31,7 +30,7 @@ beforeEach(() => {
 
 afterEach(() => rmSync(fixture, { recursive: true, force: true }));
 
-test('recreates both complete asset directories from source inputs alone', () => {
+test('recreates the Android asset directory from source inputs alone', () => {
   for (const directory of outputDirectories) {
     expect(existsSync(join(fixture, directory))).toBe(false);
   }
@@ -72,8 +71,8 @@ test('recreates both complete asset directories from source inputs alone', () =>
     copies[font.bundledLicenseFile] = `assets/terminal-fonts/${font.licenseFile}`;
     if (font.boldFile && font.bundledBoldFile) copies[font.bundledBoldFile] = `assets/terminal-fonts/${font.boldFile}`;
   }
-  for (const [index, directory] of outputDirectories.entries()) {
-    const html = index === 0 ? 'herdr-terminal.html' : 'index.html';
+  for (const directory of outputDirectories) {
+    const html = 'herdr-terminal.html';
     expect(readdirSync(join(fixture, directory)).sort()).toEqual(
       [...Object.keys(copies), html, 'mermaid-preview.html', 'markdown-preview.html', 'code-editor.html', 'code-editor.js'].sort(),
     );
@@ -90,10 +89,9 @@ test('recreates both complete asset directories from source inputs alone', () =>
 test.each([
   ['Android font', `${outputDirectories[0]}/jetbrains-mono-regular.woff2`],
   ['Android Unicode symbols', `${outputDirectories[0]}/noto-sans-symbols-2-regular.woff2`],
-  ['iOS Unicode symbols', `${outputDirectories[1]}/noto-sans-symbols-2-regular.woff2`],
-  ['iOS license', `${outputDirectories[1]}/pele-LICENSE.txt`],
+  ['Android license', `${outputDirectories[0]}/pele-LICENSE.txt`],
   ['Android editor', `${outputDirectories[0]}/code-editor.js`],
-  ['iOS HTML', `${outputDirectories[1]}/index.html`],
+  ['Android HTML', `${outputDirectories[0]}/herdr-terminal.html`],
 ])('--check rejects missing and stale %s, and generation repairs it', (_label, output) => {
   generate();
   const path = join(fixture, output);

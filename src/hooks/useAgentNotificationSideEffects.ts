@@ -1,4 +1,3 @@
-import { verifyRemoteNotificationHost } from '../services/remoteNotifications';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -191,13 +190,6 @@ export function useAgentNotificationNavigation({
             checkCurrent();
           }
           generation = native.status().generation;
-          if (target.remoteDeviceId) {
-            await verifyRemoteNotificationHost(
-              target.hostId,
-              target.remoteDeviceId,
-              native,
-            );
-          }
           checkCurrent();
         },
         refresh: async () => {

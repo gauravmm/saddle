@@ -110,7 +110,7 @@ export function WhipMark({
     <Image
       accessibilityLabel={accessibilityLabel}
       accessible={Boolean(accessibilityLabel)}
-      source={bundledAsset(require('../../assets/whip-mark.png'))}
+      source={bundledAsset(require('../../assets/saddle-mark.png'))}
       style={{ width: size, height: size }}
       resizeMode="contain"
       fadeDuration={0}

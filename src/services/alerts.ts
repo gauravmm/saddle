@@ -18,7 +18,6 @@ import type { AgentInfo, AgentStatus } from '../types';
 import type { AgentNotificationTarget } from '../lib/notificationNavigation';
 import { agentNotificationTitle } from '../lib/agentStatusEvents';
 import { transcriptTitleKey } from '../lib/transcriptTabTitles';
-import { notificationRegistrationProof } from '../lib/notificationRegistration';
 import {
   AGENT_BANNER_CHANNEL_ID,
   AGENT_NOTIFICATION_THREAD_ID,
@@ -124,14 +123,6 @@ subscribeNotificationRuntimeChanges(hostId => {
 
 Notifications.setNotificationHandler({
   handleNotification: notification => {
-    if (notificationRegistrationProof(notification.request.content.data)) {
-      return Promise.resolve({
-        shouldPlaySound: false,
-        shouldSetBadge: false,
-        shouldShowBanner: false,
-        shouldShowList: false,
-      });
-    }
     const delivery = notification.request.content.data?.[ALERT_LEVEL_DATA_KEY];
     return Promise.resolve({
       // Local agent audio belongs to the native playback unit. Android still

@@ -8,7 +8,6 @@ import { JSDOM } from 'jsdom';
 import { TERMINAL_ASSET_KEY, terminalAssetRuntime } from '../test-support/terminalAssetRuntime';
 
 const ANDROID_ASSET = 'android/app/src/main/assets/herdr-terminal.html';
-const IOS_ASSET = 'modules/whip-terminal-assets/ios/TerminalAssets/index.html';
 const GENERATOR = 'scripts/sync-terminal-assets.ts';
 const SCROLLBACK_BURST_LINES = 5000;
 
@@ -22,18 +21,8 @@ function inlineScripts(html: string): string[] {
   );
 }
 
-function platformNeutralAsset(html: string): string {
-  return html
-    .replace(/^\s*<base href="file:\/\/\/android_asset\/">\n/m, '')
-    .replace(
-      /^\s*const terminalFontFamily = .*;$/m,
-      "    const terminalFontFamily = '<platform monospace>';",
-    );
-}
-
 describe('generated terminal artifacts', () => {
   const android = artifact(ANDROID_ASSET);
-  const ios = artifact(IOS_ASSET);
 
   test('platform assets are up to date with the source generator', () => {
     expect(() => execFileSync(process.execPath, [GENERATOR, '--check'], {
@@ -42,12 +31,8 @@ describe('generated terminal artifacts', () => {
     })).not.toThrow();
   });
 
-  test('Android and iOS ship the same generated terminal runtime', () => {
-    expect(platformNeutralAsset(android)).toBe(platformNeutralAsset(ios));
-  });
-
-  test.each([['Android', android], ['iOS', ios]])('%s packages the terminal mount and serializer script', (_platform, html) => {
-    const dom = new JSDOM(html);
+  test('Android packages the terminal mount and serializer script', () => {
+    const dom = new JSDOM(android);
     try {
       expect(dom.window.document.getElementById('terminals')).not.toBeNull();
       expect(dom.window.document.querySelector('script[src="addon-serialize.js"]')).not.toBeNull();
@@ -56,11 +41,8 @@ describe('generated terminal artifacts', () => {
     }
   });
 
-  test.each([
-    ['Android', android],
-    ['iOS', ios],
-  ])('%s inline JavaScript compiles', (_platform, html) => {
-    const scripts = inlineScripts(html);
+  test('Android inline JavaScript compiles', () => {
+    const scripts = inlineScripts(android);
     expect(scripts.length).toBeGreaterThan(0);
     for (const script of scripts) {
       expect(() => new Script(script)).not.toThrow();
@@ -73,10 +55,9 @@ describe('generated terminal artifacts', () => {
 // inset model, input batching, and message routing execute unchanged.
 describe.each([
   ['Android', ANDROID_ASSET],
-  ['iOS', IOS_ASSET],
 ])('%s generated bridge contract', (platform, asset) => {
   const key = TERMINAL_ASSET_KEY;
-  const setup = () => terminalAssetRuntime(asset, platform === 'iOS' ? 'iPhone' : 'Android', true);
+  const setup = () => terminalAssetRuntime(asset, 'Android', true);
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 

@@ -1,1 +1,0 @@
-Monitor Herdr agents and work over SSH from Android

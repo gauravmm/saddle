@@ -42,7 +42,6 @@ import { Text } from './ui/text';
 import { SshKeyCopySheet } from './SshKeyCopySheet';
 import { JumpHostSelect } from './JumpHostSelect';
 import { InstallPublicKeySheet } from './InstallPublicKeySheet';
-import { RemoteNotificationsSection } from './RemoteNotificationsSection';
 import { SettingsDetailsProvider } from './SettingsDetails';
 
 interface Props {
@@ -409,11 +408,6 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
               <Field className="mt-2.5" label={t('connection.socket')} value={profile.herdrSocketPath || ''} placeholder="auto" onChangeText={value => update('herdrSocketPath', value)} autoCapitalize="none" />
             </View> : null}
           </View>
-          {savedHost && herdrEnabled ? (
-            <View className="border-t border-border">
-              <RemoteNotificationsSection key={savedHost.id} host={savedHost} connected={connected} />
-            </View>
-          ) : null}
         </GlassSurface>
         {error ? <Text className="my-2.5 text-[13px] leading-[18px] text-destructive">{error}</Text> : null}
         {!canSave ? <Text accessibilityLiveRegion="polite" className="mt-4 text-xs leading-5 text-muted-foreground">

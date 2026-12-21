@@ -38,7 +38,6 @@ export const X_PROFILE_URL = 'https://x.com/Kosumi1989';
 export const WHIP_INSTALL_URL = 'https://kosumic.github.io/whip/';
 const ABOUT_EXPAND_DURATION = 340;
 const ABOUT_COLLAPSE_DURATION = 260;
-const INSTALL_QR_SIZE = 240;
 
 export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void }) {
   const [expanded, setExpanded] = useState(false);
@@ -250,13 +249,6 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
 
           <View className="mt-9 items-center">
             <Text className="mb-3 text-sm font-semibold text-muted-foreground">{t('about.shareApp')}</Text>
-            <Image
-              accessibilityLabel={t('about.installQr')}
-              accessibilityRole="image"
-              source={bundledAsset(require('../../site/whip-install-qr.png'))}
-              resizeMode="contain"
-              style={{ width: INSTALL_QR_SIZE, height: INSTALL_QR_SIZE, maxWidth: '100%' }}
-            />
             <Button
               accessibilityLabel={t('about.openInstallLink')}
               accessibilityRole="link"

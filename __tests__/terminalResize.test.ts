@@ -3,7 +3,6 @@ import { terminalAssetRuntime as runtime } from '../test-support/terminalAssetRu
 
 describe.each([
   ['Android', 'android/app/src/main/assets/herdr-terminal.html'],
-  ['iOS', 'modules/whip-terminal-assets/ios/TerminalAssets/index.html'],
 ])('%s terminal runtime', (platform, asset) => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());

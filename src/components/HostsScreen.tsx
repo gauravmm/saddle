@@ -1,5 +1,4 @@
 import AlertCircle from 'lucide-react-native/icons/circle-alert';
-import Bell from 'lucide-react-native/icons/bell';
 import Bot from 'lucide-react-native/icons/bot';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
 import Globe2 from 'lucide-react-native/icons/earth';
@@ -36,7 +35,6 @@ import {
 } from '@/src/lib/hostSwipeActions';
 import type { CredentialRecoveryStatus } from '@/src/services/credentialVault';
 import { reportBackgroundFailure } from '@/src/services/backgroundOperations';
-import { remoteNotificationStates, subscribeRemoteNotifications } from '@/src/services/remoteNotifications';
 import { statusColor, useTheme } from '@/src/theme';
 import type { HostProfile } from '@/src/types';
 import { AgentStatusMedallion, hapticPress, HerdrMark, IconButton, ScreenHeader, StatusBadge, WhipMark } from './app-ui';
@@ -74,26 +72,7 @@ export function HostsScreen({ hosts, connectingHostIds = [], error, activeHostId
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { bottom } = useSafeAreaInsets();
-  const [pushEnabledHostIds, setPushEnabledHostIds] = useState<Set<string>>(() => new Set());
   const { viewableKeys, onViewableItemsChanged } = useViewableKeys();
-  useEffect(() => {
-    let active = true;
-    let request = 0;
-    const refresh = () => {
-      const currentRequest = ++request;
-      reportBackgroundFailure(remoteNotificationStates().then(states => {
-        if (active && currentRequest === request) {
-          setPushEnabledHostIds(new Set(states.filter(state => state.enabled).map(state => state.hostId)));
-        }
-      }), 'hosts-push-state');
-    };
-    const unsubscribe = subscribeRemoteNotifications(refresh);
-    refresh();
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, []);
   const connectingHostIdSet = new Set(connectingHostIds);
   const connectedHostIdSet = new Set(connectedHostIds);
   const hostsById = new Map(hosts.map(host => [host.id, host]));
@@ -169,7 +148,6 @@ export function HostsScreen({ hosts, connectingHostIds = [], error, activeHostId
           const connecting = connectingHostIdSet.has(host.id);
           const active = activeHostId === host.id;
           const connected = connectedHostIdSet.has(host.id);
-          const pushEnabled = pushEnabledHostIds.has(host.id);
           const state = connecting ? 'working' : connected ? 'done' : 'idle';
           const label = connecting ? t('hosts.opening') : active && connected ? t('hosts.active') : connected ? t('hosts.open') : t('hosts.offline');
           const displayName = hostDisplayName(host);
@@ -263,11 +241,6 @@ export function HostsScreen({ hosts, connectingHostIds = [], error, activeHostId
                                   : t('hosts.herdrProtocolValue', { version: runtime.protocol })}
                               </Text>
                             </View>
-                            {pushEnabled ? (
-                              <View accessible accessibilityLabel={t('settings.notifications')} className={HOST_FEATURE_ICON_FRAME_CLASS_NAME}>
-                                <Icon as={Bell} className="text-muted-foreground" size={HOST_FEATURE_ICON_SIZE} />
-                              </View>
-                            ) : null}
                           </View>
                         ) : null}
                       </View>

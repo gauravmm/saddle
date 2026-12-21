@@ -15,8 +15,6 @@
     ]
   },
   "include": [
-    ".rnstorybook/*.ts",
-    ".rnstorybook/*.tsx",
     "**/*.ts",
     "**/*.tsx",
     "nativewind-env.d.ts"
@@ -26,12 +24,6 @@
     "build",
     "scripts",
     "**/node_modules",
-    "**/target",
-    "**/.cloudflare",
-    "feedback-worker",
-    "notify-relay",
-    "legal-site",
-    "**/Pods",
-    "launch-videos"
+    "**/target"
   ]
 }

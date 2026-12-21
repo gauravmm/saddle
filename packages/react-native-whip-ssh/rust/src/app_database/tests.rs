@@ -335,48 +335,6 @@ fn concurrent_worker_transactions_are_atomic_and_survive_reopen() {
 }
 
 #[test]
-fn notification_replay_receipts_are_durable_across_application_restarts() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("app.db");
-    let key = "whip.notify.replays.v1.device-identity-123";
-    let receipts = "{\"host:key:event\":123456}";
-    let mut db = store(&path);
-    db.write(Vec::new(), true).unwrap();
-    db.write(vec![entry(key, Some(receipts))], false).unwrap();
-    drop(db);
-    assert_eq!(
-        store(&path).read(vec![key.into()]).unwrap(),
-        vec![entry(key, Some(receipts))]
-    );
-}
-
-#[test]
-fn notification_encryption_preferences_import_and_persist_independently_per_host() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("app.db");
-    let first = "whip.notify.e2ee.v1.first-host";
-    let second = "whip.notify.e2ee.v1.second-host";
-    let mut db = store(&path);
-    db.write(vec![entry(first, Some("true"))], true).unwrap();
-    db.write(
-        vec![entry(first, Some("false")), entry(second, Some("true"))],
-        false,
-    )
-    .unwrap();
-    drop(db);
-    let mut reopened = store(&path);
-    assert_eq!(
-        reopened.read(vec![first.into(), second.into()]).unwrap(),
-        vec![entry(first, Some("false")), entry(second, Some("true"))]
-    );
-    reopened.write(vec![entry(first, None)], false).unwrap();
-    assert_eq!(
-        reopened.read(vec![first.into(), second.into()]).unwrap(),
-        vec![entry(first, None), entry(second, Some("true"))]
-    );
-}
-
-#[test]
 fn unified_voice_chats_and_legacy_live_captions_survive_reopen() {
     let directory = tempfile::tempdir().unwrap_or_else(|error| panic!("{error}"));
     let path = directory.path().join("app.db");

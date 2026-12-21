@@ -26,7 +26,6 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-jest.mock('lucide-react-native/icons/bell', () => (undefined));
 jest.mock('lucide-react-native/icons/bot', () => (undefined));
 jest.mock('lucide-react-native/icons/cat', () => (undefined));
 jest.mock('lucide-react-native/icons/circle-alert', () => (undefined));
@@ -55,10 +54,6 @@ jest.mock('../src/components/GlassSurface', () => ({ GlassSurface: 'GlassSurface
 jest.mock('../src/components/ui/button', () => ({ Button: 'Button' }));
 jest.mock('../src/components/ui/icon', () => ({ Icon: 'Icon' }));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
-jest.mock('../src/services/remoteNotifications', () => ({
-  remoteNotificationStates: jest.fn().mockResolvedValue([]),
-  subscribeRemoteNotifications: jest.fn(() => jest.fn()),
-}));
 
 test('unavailable optional recovery still permits manual host setup', async () => {
   const onAdd = jest.fn();

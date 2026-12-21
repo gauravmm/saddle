@@ -7,7 +7,7 @@ import sys
 
 from android_emulator import Device, EmulatorError
 
-PACKAGE = "io.github.kaminarios.whip.xr"
+PACKAGE = "io.github.gauravmm.saddle"
 RUNNER = f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"
 TESTS = ("ViewportPresentationTest",)
 

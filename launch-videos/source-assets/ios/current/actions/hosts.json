@@ -1,3 +1,0 @@
-[
-  {"at": 3, "command": ["tap", "--label", "Add host", "--tap-style", "physical", "--post-delay", "1"]}
-]

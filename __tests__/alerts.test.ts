@@ -184,23 +184,14 @@ beforeEach(() => {
   jest.mocked(Notifications.getNotificationChannelAsync).mockResolvedValue(null);
 });
 
-test('registration proofs are silent and local notifications retain foreground presentation', async () => {
+test('local notifications retain foreground presentation', async () => {
   const notification = {
     request: {
       content: {
-        data: {
-          whip_notify_registration: {
-            device_id: 'device'.repeat(8),
-            challenge: 'c'.repeat(43),
-          },
-        },
+        data: { agentAlertLevel: 'regular' },
       },
     },
   } as unknown as Notifications.Notification;
-  expect(
-    await notificationHandler.handleNotification(notification),
-  ).toMatchObject({ shouldPlaySound: false, shouldShowBanner: false });
-  notification.request.content.data = { agentAlertLevel: 'regular' };
   expect(
     await notificationHandler.handleNotification(notification),
   ).toMatchObject({

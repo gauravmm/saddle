@@ -1,11 +1,9 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { useAppNavigation, type AppNavigationController } from '../src/hooks/useAppNavigation';
 import { useAgentNotificationNavigation } from '../src/hooks/useAgentNotificationSideEffects';
-import { verifyRemoteNotificationHost } from '../src/services/remoteNotifications';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
 jest.mock('expo-notifications', () => ({ DEFAULT_ACTION_IDENTIFIER: 'default' }));
-jest.mock('../src/services/remoteNotifications', () => ({ verifyRemoteNotificationHost: jest.fn(async () => {}) }));
 jest.mock('../src/services/credentialTransactions', () => ({ credentialTransactions: { native: {} }, nativeHost: (host: unknown) => host }));
 jest.mock('../src/services/alerts', () => ({}));
 jest.mock('../src/services/devicePreferences', () => ({ defaultDevicePreferences: {} }));
@@ -17,9 +15,9 @@ function gate() {
   const promise = new Promise<void>(resolve => { release = resolve; });
   return { promise, release };
 }
-function response(id: string, paneId = 'pane', remoteDeviceId?: string) {
+function response(id: string, paneId = 'pane') {
   return { actionIdentifier: 'default', notification: { request: { identifier: id,
-    content: { data: { hostId: 'host', paneId, remoteDeviceId } } } } };
+    content: { data: { hostId: 'host', paneId } } } } };
 }
 let root: ReactTestRenderer;
 let navigation: AppNavigationController;
@@ -58,22 +56,21 @@ function setup() {
   act(() => { root = create(<Harness tap={null} />); });
   return { state, hostState, native, runtime, runtimesRef, core, connect, hosts, consume, openPaneTerminal, destinations,
     reconnect: () => { connected = false; },
-    tap: async (id: string, paneId = 'pane', remoteDeviceId?: string) => {
-      await act(async () => { root.update(<Harness tap={response(id, paneId, remoteDeviceId)} />); });
+    tap: async (id: string, paneId = 'pane') => {
+      await act(async () => { root.update(<Harness tap={response(id, paneId)} />); });
     } };
 }
 afterEach(() => { act(() => root?.unmount()); jest.clearAllMocks(); });
 
-test.each([undefined, 'remote-device'])('a fresh %s tap selects only its terminal without connection or snapshot work', async device => {
+test('a fresh tap selects only its terminal without connection or snapshot work', async () => {
   const f = setup();
-  await f.tap('alert', 'pane', device);
+  await f.tap('alert', 'pane');
   expect(f.connect).not.toHaveBeenCalled();
   expect(f.runtime.client.refreshHostState).not.toHaveBeenCalled();
   expect(f.native.recover).not.toHaveBeenCalled();
   expect(f.openPaneTerminal).toHaveBeenCalledWith('host', expect.objectContaining({ pane_id: 'pane' }), true);
   expect(navigation.state.tab).toBe('terminal');
   expect(navigation.notificationDestination).toBeNull();
-  if (device) expect(verifyRemoteNotificationHost).toHaveBeenCalledWith('host', device, f.native);
 });
 
 test('stale state refreshes once and recovery uses the existing native runtime', async () => {
@@ -140,23 +137,4 @@ test.each(['navigate', 'cancel'] as const)('%s cancels the pending destination b
   expect(navigation.state.tab).toBe(action === 'navigate' ? 'more' : 'terminal');
   expect(navigation.notificationDestination).toBeNull();
   expect(f.openPaneTerminal).not.toHaveBeenCalled();
-});
-
-test('remote verification failure stays on the target error view', async () => {
-  const f = setup();
-  jest.mocked(verifyRemoteNotificationHost).mockRejectedValueOnce(new Error('registration revoked'));
-  await f.tap('alert', 'pane', 'remote-device');
-  expect(navigation.state.tab).toBe('terminal');
-  expect(navigation.notificationDestination?.error).toContain('registration revoked');
-  expect(f.openPaneTerminal).not.toHaveBeenCalled();
-});
-
-test('a replaced runtime during remote verification cannot open cached panes', async () => {
-  const f = setup(), verified = gate();
-  jest.mocked(verifyRemoteNotificationHost).mockReturnValueOnce(verified.promise);
-  await f.tap('alert', 'pane', 'remote-device');
-  f.runtimesRef.current.clear();
-  await act(async () => { verified.release(); });
-  expect(f.openPaneTerminal).not.toHaveBeenCalled();
-  expect(navigation.notificationDestination?.error).toContain('connection changed');
 });

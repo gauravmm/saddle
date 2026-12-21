@@ -27,7 +27,6 @@ pub use terminal_admission::{TerminalAdmissionView, TerminalInputPermit};
 mod interaction;
 pub use interaction::{AgentInteractionChoice, AgentInteractionKind, AgentInteractionPrompt};
 mod monitoring;
-mod notifications;
 mod remote_files;
 mod remote_text;
 pub use remote_text::{RemoteTextAnchor, RemoteTextPage, RemoteTextReader, RemoteTextRow};
@@ -452,7 +451,6 @@ struct RuntimeState {
     ssh_shells: HashMap<String, SshShellRuntime>,
     host_state: HostState,
     agent_order: Option<Vec<String>>,
-    notification_install: Option<notifications::PluginInstallation>,
 }
 
 impl RuntimeState {
@@ -476,7 +474,6 @@ impl RuntimeState {
             ssh_shells: HashMap::new(),
             host_state: HostState::default(),
             agent_order: None,
-            notification_install: None,
         }
     }
 
