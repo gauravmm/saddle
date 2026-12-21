@@ -12,7 +12,7 @@ import type {
   ConnectionProfile,
   HostProfile,
 } from '../types';
-import { Terminal } from './Terminal.stories';
+import { Terminal } from './TerminalJourney';
 
 const ignore = () => undefined;
 const complete = () => Promise.resolve();

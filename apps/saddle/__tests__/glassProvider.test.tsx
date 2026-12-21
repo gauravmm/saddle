@@ -16,17 +16,10 @@ jest.mock('react-native', () => ({
   View: 'View',
   useColorScheme: () => 'dark',
 }));
-jest.mock('@callstack/liquid-glass', () => ({
-  get isLiquidGlassSupported() { return mockLiquidGlassSupported; },
-  LiquidGlassView: 'LiquidGlassView',
-}));
 jest.mock('expo-blur', () => ({ BlurView: 'BlurView', BlurTargetView: 'BlurTargetView' }));
-
-let mockLiquidGlassSupported = false;
 
 beforeEach(() => {
   Platform.OS = 'ios';
-  mockLiquidGlassSupported = false;
 });
 
 test('hidden glass consumers skip unrelated parent updates and receive preference changes', () => {
@@ -83,7 +76,6 @@ test('portal content keeps its glass preference and blur target outside the prov
 
 test.each(['android', 'ios'] as const)('composer requests native blur without changing other glass surfaces on %s', platform => {
   Platform.OS = platform;
-  mockLiquidGlassSupported = platform === 'ios';
   const blurTarget = createRef<View>();
   const tree = (composer: boolean, enabled = true) => (
     <GlassProvider blurTarget={blurTarget} enabled={enabled}>
@@ -97,11 +89,9 @@ test.each(['android', 'ios'] as const)('composer requests native blur without ch
     blurMethod: 'dimezisBlurViewSdk31Plus',
     intensity: 8,
   });
-  expect(renderer!.root.findAll(node => String(node.type) === 'LiquidGlassView')).toHaveLength(0);
 
   act(() => { renderer.update(tree(false)); });
-  expect(renderer!.root.findAllByType(BlurView)).toHaveLength(0);
-  expect(renderer!.root.findAll(node => String(node.type) === 'LiquidGlassView')).toHaveLength(platform === 'ios' ? 1 : 0);
+  expect(renderer!.root.findAllByType(BlurView)).toHaveLength(platform === 'ios' ? 1 : 0);
 
   act(() => { renderer.update(tree(true, false)); });
   expect(renderer!.root.findAllByType(BlurView)).toHaveLength(0);

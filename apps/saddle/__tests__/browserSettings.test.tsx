@@ -2,7 +2,6 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Platform } from 'react-native';
 import { createInstance } from 'i18next';
 import { en } from '../src/locales/en';
-import { fr } from '../src/locales/fr';
 jest.mock('../src/services/appStorage', () => ({
   appStorage: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) },
 }));
@@ -80,7 +79,7 @@ let view: ReactTestRenderer;
 const mockBrowserI18n = createInstance();
 void mockBrowserI18n.init({
   lng: 'en',
-  resources: { en: { translation: en }, fr: { translation: fr } },
+  resources: { en: { translation: en } },
   keySeparator: false,
   initAsync: false,
 });
@@ -379,20 +378,19 @@ test('search engine dropdown shows vector provider icons, applies the choice and
   expect(browserPreferences.getSnapshot().searchEngine).toBe('google');
 });
 
-test('settings translate profiles, presets, validation, warnings, and confirmation copy', async () => {
-  await mockBrowserI18n.changeLanguage('fr');
+test('settings render profiles, presets, validation, warnings, and confirmation copy', async () => {
+  await mockBrowserI18n.changeLanguage('en');
   await act(async () => view.update(<BrowserSettings />));
-  expect(textContent()).toContain(fr['browser.searchEngine']);
-  await press(fr['browser.desktopChrome']);
-  await press(fr['browser.customViewport']);
-  await press(fr['browser.applyViewport']);
-  expect(textContent()).toContain(fr['browser.enterDimensions']);
-  await change(fr['browser.viewportWidth'], '500');
-  expect(textContent()).toContain('Essayez Chrome mobile.');
-  expect(textContent()).toContain(fr['browser.presetPhone']);
-  await press(fr['browser.clearAllData']);
+  expect(textContent()).toContain(en['browser.searchEngine']);
+  await press(en['browser.desktopChrome']);
+  await press(en['browser.customViewport']);
+  await press(en['browser.applyViewport']);
+  expect(textContent()).toContain(en['browser.enterDimensions']);
+  await change(en['browser.viewportWidth'], '500');
+  expect(textContent()).toContain(en['browser.presetPhone']);
+  await press(en['browser.clearAllData']);
   const confirmation = view.root.findByType('ConfirmationPopup' as never);
-  expect(confirmation.props.title).toBe(fr['browser.confirmClearData']);
-  expect(confirmation.props.copy).toBe(fr['browser.confirmClearDataCopy']);
-  expect(confirmation.props.confirmLabel).toBe(fr['browser.clearAll']);
+  expect(confirmation.props.title).toBe(en['browser.confirmClearData']);
+  expect(confirmation.props.copy).toBe(en['browser.confirmClearDataCopy']);
+  expect(confirmation.props.confirmLabel).toBe(en['browser.clearAll']);
 });

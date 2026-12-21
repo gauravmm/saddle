@@ -59,17 +59,6 @@ fn set_locked_for(security: &Arc<Mutex<Security>>, locked: bool) {
         s.epoch = s.epoch.wrapping_add(1);
     }
 }
-pub(crate) fn set_biometric(enabled: bool) {
-    let mut s = security().lock();
-    if s.biometric != enabled {
-        s.biometric = enabled;
-        s.epoch = s.epoch.wrapping_add(1);
-    }
-}
-pub(crate) fn detach() {
-    let mut s = security().lock();
-    s.epoch = s.epoch.wrapping_add(1);
-}
 pub(crate) struct Control {
     credentials: Weak<CredentialCoordinator>,
     security: Arc<Mutex<Security>>,

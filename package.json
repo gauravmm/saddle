@@ -27,7 +27,6 @@
     "postinstall": "patch-package --error-on-fail && node tools/sync-terminal-assets.ts"
   },
   "dependencies": {
-    "@callstack/liquid-glass": "0.8.2",
     "@codemirror/autocomplete": "6.20.4",
     "@codemirror/commands": "6.11.2",
     "@codemirror/lang-json": "6.0.2",
@@ -106,19 +105,14 @@
   "devDependencies": {
     "@babel/core": "^7.25.2",
     "@babel/runtime": "^7.29.10",
-    "@cloudflare/workers-types": "^5.20261210.1",
-    "@expo/plist": "^0.10.2",
     "@react-native-community/cli": "21.1.2",
     "@react-native-community/cli-platform-android": "21.1.2",
-    "@react-native-community/cli-platform-ios": "21.1.2",
     "@react-native/babel-preset": "0.88.2",
     "@react-native/eslint-config": "0.88.2",
     "@react-native/jest-preset": "0.88.2",
     "@react-native/metro-config": "0.88.2",
     "@react-native/typescript-config": "0.88.2",
     "@sneas/telephone": "1.2.0",
-    "@storybook/react-native": "11.0.1",
-    "@storybook/react-native-ui-lite": "11.0.1",
     "@types/jest": "30.0.0",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
@@ -140,10 +134,8 @@
     "prettier": "3.10.2",
     "react-test-renderer": "19.3.0",
     "sharp": "0.35.6",
-    "storybook": "11.0.7",
     "tailwindcss": "^3.4.19",
-    "typescript": "~6.0.3",
-    "wrangler": "^4.156.1"
+    "typescript": "~6.0.3"
   },
   "engines": {
     "node": ">=24.3.0"

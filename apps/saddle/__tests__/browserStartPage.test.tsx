@@ -7,11 +7,6 @@ import { BrowserLibraryScreen } from '../src/browser/BrowserLibraryScreen';
 import { BrowserAddressActions } from '../src/browser/BrowserAddressActions';
 import { browserLibrary } from '../src/browser/library';
 import { en } from '../src/locales/en';
-import { es } from '../src/locales/es';
-import { fr } from '../src/locales/fr';
-import { ja } from '../src/locales/ja';
-import { zhHans } from '../src/locales/zh-Hans';
-import { zhHant } from '../src/locales/zh-Hant';
 jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),
 );
@@ -47,7 +42,7 @@ jest.mock('../src/browser/library', () => ({
   },
 }));
 
-const resources = { en, es, fr, ja, 'zh-Hans': zhHans, 'zh-Hant': zhHant };
+const resources = { en };
 const testI18n = createInstance();
 void testI18n.use(initReactI18next).init({
   lng: 'en',

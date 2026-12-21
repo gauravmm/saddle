@@ -43,6 +43,7 @@ pub struct LocalAlertRequest {
     pub android: bool,
 }
 
+#[cfg(test)]
 impl LocalAlertRequest {
     fn spoken(&self, english_only: bool) -> Option<(&str, &str)> {
         let announcement = self.announcement.as_deref()?;
@@ -156,6 +157,7 @@ struct Alert {
     request: LocalAlertRequest,
     notification_id: Option<String>,
     speech_created: Instant,
+    #[cfg(test)]
     speech_ready: bool,
     playback_prepared: bool,
 }
@@ -255,6 +257,7 @@ impl CoordinatorState {
                 request: request.clone(),
                 notification_id: None,
                 speech_created: Instant::now(),
+                #[cfg(test)]
                 speech_ready: false,
                 playback_prepared: false,
             },
@@ -308,6 +311,7 @@ impl CoordinatorState {
         })
     }
 
+    #[cfg(test)]
     fn take_speech(
         &mut self,
         observed_lease: u64,
@@ -317,6 +321,7 @@ impl CoordinatorState {
         self.take_speech_for(None, observed_lease, now, claim)
     }
 
+    #[cfg(test)]
     fn take_speech_for(
         &mut self,
         requested: Option<&str>,
@@ -754,6 +759,7 @@ const MAX_WAIT: Duration = Duration::from_secs(15);
 static NATIVE_COORDINATOR: LazyLock<Mutex<Weak<Mutex<CoordinatorState>>>> =
     LazyLock::new(Mutex::default);
 
+#[cfg(test)]
 #[derive(serde::Serialize)]
 struct NativeAnnouncement {
     token: String,

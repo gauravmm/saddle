@@ -6,7 +6,7 @@ import Share2 from 'lucide-react-native/icons/share-2';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
-import { Alert, Image, Linking, Platform, Share, View } from 'react-native';
+import { Alert, Linking, Platform, Share, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -15,10 +15,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
-import { LocalSvg } from 'react-native-svg/css';
 
 import terminalFonts from '@/assets/terminal-fonts/manifest.json';
-import { bundledAsset } from '@/src/lib/bundledAsset';
 import { isUnknownRecord } from '@/src/lib/unknown';
 import { HERDR_WEBSITE_URL } from '@/src/lib/herdr';
 import { WHIP_REPOSITORY_URL } from '@/src/services/githubReleases';
@@ -33,9 +31,6 @@ import { Text } from './ui/text';
 
 export { WHIP_REPOSITORY_URL } from '@/src/services/githubReleases';
 export { HERDR_WEBSITE_URL } from '@/src/lib/herdr';
-export const GOVUE_REPOSITORY_URL = 'https://github.com/kosumic/GoVue';
-export const X_PROFILE_URL = 'https://x.com/Kosumi1989';
-export const WHIP_INSTALL_URL = 'https://kosumic.github.io/whip/';
 const ABOUT_EXPAND_DURATION = 340;
 const ABOUT_COLLAPSE_DURATION = 260;
 
@@ -102,30 +97,12 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
       Alert.alert(t('about.herdrWebsiteError'), String(error));
     });
   };
-  const openXProfile = () => {
-    Linking.openURL(X_PROFILE_URL).catch(error => {
-      Alert.alert(t('about.xError'), String(error));
-    });
-  };
   const shareHerdrWebsite = () => {
     Share.share({
       title: t('about.shareHerdrTitle'),
       message: t('about.shareHerdrMessage', { url: HERDR_WEBSITE_URL }),
     }).catch(error => {
       Alert.alert(t('about.shareHerdrError'), String(error));
-    });
-  };
-  const openInstallLink = () => {
-    Linking.openURL(WHIP_INSTALL_URL).catch(error => {
-      Alert.alert(t('about.installLinkError'), String(error));
-    });
-  };
-  const shareInstallLink = () => {
-    Share.share({
-      title: t('about.shareApp'),
-      message: t('about.installShareMessage', { url: WHIP_INSTALL_URL }),
-    }).catch(error => {
-      Alert.alert(t('about.shareError'), String(error));
     });
   };
 
@@ -190,24 +167,6 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
               className="min-h-[76px] min-w-0 flex-1 justify-start overflow-hidden rounded-lg border border-white/30 bg-transparent px-4 py-4 dark:border-white/10"
               size="content"
               variant="outline"
-              onPress={hapticPress(openXProfile)}>
-              <GlassBackdrop shapeClassName="rounded-lg" />
-              <View className="size-11 items-center justify-center rounded-full bg-black">
-                <XMark size={20} />
-              </View>
-              <View className="min-w-0 flex-1">
-                <Text className="text-[15px] font-semibold leading-5">X</Text>
-                <Text className="mt-0.5 text-xs leading-[17px] text-muted-foreground" numberOfLines={1}>@Kosumi1989</Text>
-              </View>
-              <Icon as={ExternalLink} className="text-muted-foreground" size={19} />
-            </Button>
-          </View>
-          <View className="mt-2.5 flex-row gap-2.5">
-            <Button
-              accessibilityRole="link"
-              className="min-h-[76px] min-w-0 flex-1 justify-start overflow-hidden rounded-lg border border-white/30 bg-transparent px-4 py-4 dark:border-white/10"
-              size="content"
-              variant="outline"
               onPress={hapticPress(openHerdrWebsite)}>
               <GlassBackdrop shapeClassName="rounded-lg" />
               <HerdrMark size={44} accessibilityLabel={t('about.herdrIcon')} />
@@ -247,27 +206,6 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
             ) : null}
           </View>
 
-          <View className="mt-9 items-center">
-            <Text className="mb-3 text-sm font-semibold text-muted-foreground">{t('about.shareApp')}</Text>
-            <Button
-              accessibilityLabel={t('about.openInstallLink')}
-              accessibilityRole="link"
-              className="mt-2 min-h-11 max-w-full gap-1 px-1"
-              size="content"
-              variant="link"
-              onPress={hapticPress(openInstallLink)}>
-              <Text className="shrink text-center text-sm underline">{WHIP_INSTALL_URL}</Text>
-              <Icon as={ExternalLink} size={15} />
-            </Button>
-            <Button
-              accessibilityLabel={t('about.shareApp')}
-              className="mt-2 w-full"
-              onPress={hapticPress(shareInstallLink)}>
-              <Icon as={Share2} size={18} />
-              <Text>{t('about.shareApp')}</Text>
-            </Button>
-          </View>
-
           <Text className="mb-3 mt-9 px-1 text-sm font-semibold text-muted-foreground">{t('about.legal')}</Text>
           <Button
             accessibilityLabel={t('about.openLicenses')}
@@ -300,45 +238,11 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
             <AboutRow label={t('about.terminalFallbackFont')} value={fallbackFont.displayName} divided />
           </View>
 
-          <View className="mt-9">
-            <Text className="mb-3 px-1 text-sm font-semibold text-muted-foreground">{t('about.featuredProjects')}</Text>
-            <Button
-              accessibilityRole="link"
-              className="min-h-[76px] w-full min-w-0 justify-start overflow-hidden rounded-lg border border-white/30 bg-transparent px-4 py-4 dark:border-white/10"
-              size="content"
-              variant="outline"
-              onPress={hapticPress(() => openRepository(GOVUE_REPOSITORY_URL))}>
-              <GlassBackdrop shapeClassName="rounded-lg" />
-              <Image
-                accessible={false}
-                className="size-11 rounded-xl bg-white"
-                source={bundledAsset(require('../../assets/brand/govue.png'))}
-                resizeMode="contain"
-              />
-              <View className="min-w-0 flex-1">
-                <Text className="text-[15px] font-semibold leading-5">GoVue</Text>
-                <Text className="mt-0.5 text-xs leading-[17px] text-muted-foreground">{t('about.goVueDescription')}</Text>
-              </View>
-              <Icon as={ExternalLink} className="text-muted-foreground" size={19} />
-            </Button>
-          </View>
-
           </View>
         ) : null}
       </Animated.View>
       </SectionCard>
     </View>
-  );
-}
-
-function XMark({ size }: { size: number }) {
-  return (
-    <LocalSvg
-      accessible={false}
-      asset={bundledAsset(require('../../assets/brand/x.svg'))}
-      height={size}
-      width={size}
-    />
   );
 }
 

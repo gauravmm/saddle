@@ -1,14 +1,17 @@
 //! Copy Herdr selections from authoritative cells, retaining real line breaks.
 
+#[cfg(test)]
 use std::future::Future;
 
-use serde::{Deserialize, Serialize};
+#[cfg(test)]
+use serde::Deserialize;
+use serde::Serialize;
+#[cfg(test)]
 use serde_json::{Value, json};
 
 use super::{HostConnectionState, HostRuntime, HostTerminalState, RuntimeInner};
 use crate::herdr_api::HerdrControlError;
 
-const COPY_TIMEOUT_MS: u64 = 5_000;
 const MAX_VIEWPORT_CELLS: usize = 1_000_000;
 
 /// Xterm's zero-based viewport cells; the end position is exclusive.
@@ -30,6 +33,7 @@ struct TextPoint {
     col: u16,
 }
 
+#[cfg(test)]
 #[derive(Deserialize)]
 struct Scroll {
     offset_from_bottom: u64,
@@ -37,6 +41,7 @@ struct Scroll {
     viewport_rows: u64,
 }
 
+#[cfg(test)]
 #[derive(Deserialize)]
 struct SelectionPane {
     pane_id: String,
@@ -44,6 +49,7 @@ struct SelectionPane {
     scroll: Scroll,
 }
 
+#[cfg(test)]
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum CopyResponse {
@@ -59,11 +65,13 @@ fn cancelled() -> HerdrControlError {
     )
 }
 
+#[cfg(test)]
 fn decode(value: Value) -> Result<CopyResponse, HerdrControlError> {
     serde_json::from_value(value)
         .map_err(|error| HerdrControlError::MalformedResponse(error.to_string()))
 }
 
+#[cfg(test)]
 fn selection_characters(text: &str) -> impl Iterator<Item = char> + '_ {
     text.chars().filter(|character| !character.is_whitespace())
 }
@@ -101,6 +109,7 @@ impl TerminalSelectionSnapshot {
     }
 }
 
+#[cfg(test)]
 async fn read_selection_using<F, Fut>(
     terminal_id: &str,
     pane_id: &str,

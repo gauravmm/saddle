@@ -898,6 +898,7 @@ impl AgentSessionManager {
 
     /// Lifecycle correlation reads the canonical provider view and continuity
     /// atomically. Public history and event forwarding use the bounded reader.
+    #[cfg(test)]
     pub(crate) fn project_live_transcript<T>(
         &self,
         key: &TranscriptKey,

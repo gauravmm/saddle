@@ -91,6 +91,7 @@ impl PreparedPart {
         self.view.content = rendered.text;
         self.rendered_len = self.view.content.encode_utf16().count();
     }
+    #[cfg(test)]
     fn offset(&self, source: usize, prefix: bool) -> Option<usize> {
         if source < self.view.start || (prefix && source == self.view.start) {
             return Some(0);

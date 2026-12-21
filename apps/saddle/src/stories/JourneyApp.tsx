@@ -1,11 +1,11 @@
 import { useState } from 'react';
 
 import { HostSessionRecoveryScreen } from '../components/HostSessionRecoveryScreen';
-import { AgentConversation } from './Chat.stories';
+import { AgentConversation } from './ChatJourney';
 import { MainJourneys } from './MainJourneys';
 import SettingsJourney from './SettingsJourney';
-import { Terminal } from './Terminal.stories';
-import { XrPresentation } from './XrPresentation.stories';
+import { Terminal } from './TerminalJourney';
+import { XrPresentation } from './XrPresentationJourney';
 
 // No host credentials or network. The first reconnect times out, the second
 // restores the same sandbox shell the terminal journey starts in.

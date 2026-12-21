@@ -302,26 +302,7 @@ pub(crate) fn terminal_bridge_closed(
     true
 }
 
-pub(crate) fn terminal_kitty_keyboard_report_all_changed(
-    client_key: &str,
-    terminal_id: &str,
-    bridge_id: HerdrBridgeId,
-    enabled: bool,
-) {
-    let runtime = runtimes().read().get(client_key).cloned();
-    let Some(runtime) = runtime else { return };
-    let mut state = runtime.state.lock();
-    let current_bridge_id = state
-        .terminals
-        .get(terminal_id)
-        .and_then(|terminal| terminal.bridge_id);
-    if current_bridge_id == Some(bridge_id) {
-        state
-            .terminal_kitty_keyboard_report_all
-            .insert(terminal_id.to_owned(), enabled);
-    }
-}
-
+#[cfg(test)]
 pub(crate) fn terminal_bridge_received_output(
     client_key: &str,
     terminal_id: &str,

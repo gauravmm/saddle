@@ -1,10 +1,14 @@
 //! Owned loopback-only reverse TCP forwards over an existing SSH connection.
-use super::{Session, TransportError, client};
+#[cfg(test)]
+use super::Session;
+use super::{TransportError, client};
 
 #[cfg(test)]
 pub(crate) mod tests;
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+#[cfg(test)]
+use std::net::Ipv4Addr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,9 +17,9 @@ use tokio::net::TcpStream;
 use tokio::sync::{Semaphore, watch};
 
 const BIND_ADDRESS: &str = "127.0.0.1";
+#[cfg(test)]
 const MAX_CONNECTIONS: usize = 32;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
-const DRAIN_TIMEOUT: Duration = Duration::from_secs(1);
 
 pub(super) type Routes = RwLock<HashMap<u16, Arc<Route>>>;
 
@@ -27,12 +31,14 @@ pub(super) struct Route {
 
 /// Dropping the owner rejects new channels, closes active streams and cancels
 /// the remote listener. The remote SSH server also removes it on disconnect.
+#[cfg(test)]
 pub(crate) struct RemoteForward {
     session: Arc<Session>,
     route: Arc<Route>,
     pub(crate) port: u16,
 }
 
+#[cfg(test)]
 impl Drop for RemoteForward {
     fn drop(&mut self) {
         let removed = self.unregister();
@@ -50,6 +56,7 @@ impl Drop for RemoteForward {
     }
 }
 
+#[cfg(test)]
 impl RemoteForward {
     fn unregister(&self) -> bool {
         let mut routes = self.session.reverse_forwards.write();
@@ -62,21 +69,9 @@ impl RemoteForward {
         drop(routes);
         registered
     }
-
-    /// Reject new channels and close the remote listener, then let active HTTP
-    /// responses finish after the local server stops. Bound the drain so a
-    /// client keeping its connection open cannot delay resource cleanup.
-    pub(crate) async fn close_gracefully(self) {
-        if self.unregister() {
-            cancel_remote(&self.session, self.port).await;
-        }
-        let permits = u32::try_from(MAX_CONNECTIONS).unwrap_or_default();
-        let _ =
-            tokio::time::timeout(DRAIN_TIMEOUT, self.route.connections.acquire_many(permits)).await;
-        self.route.cancelled.send_replace(true);
-    }
 }
 
+#[cfg(test)]
 async fn cancel_remote(session: &Session, port: u16) {
     let _ = tokio::time::timeout(
         CONNECT_TIMEOUT,
@@ -87,6 +82,7 @@ async fn cancel_remote(session: &Session, port: u16) {
     .await;
 }
 
+#[cfg(test)]
 pub(super) async fn open(
     session: Arc<Session>,
     local_port: u16,
@@ -104,6 +100,7 @@ pub(super) async fn open(
     })?
 }
 
+#[cfg(test)]
 async fn open_owned(
     session: Arc<Session>,
     local_port: u16,

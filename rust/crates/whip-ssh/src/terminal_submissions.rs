@@ -446,6 +446,7 @@ fn invalidate(target: &Target) {
 
 impl TerminalSubmissionQueue {
     /// Call-owned receipt survives UI consumption of accepted messages.
+    #[cfg(test)]
     pub(crate) fn observe(
         &self,
         key: &str,
@@ -477,36 +478,6 @@ impl TerminalSubmissionQueue {
         state.observers.insert(id.into(), Arc::downgrade(&receipt));
         drop(state);
         Some(receipt)
-    }
-
-    pub(crate) fn observe_text(
-        &self,
-        key: &str,
-        text: &str,
-    ) -> Option<Arc<Mutex<TerminalSubmissionStatus>>> {
-        let id = {
-            let state = self.state.lock();
-            state
-                .targets
-                .get(key)
-                .and_then(|t| {
-                    t.queue
-                        .iter()
-                        .chain(&t.completed)
-                        .rev()
-                        .find(|m| m.text.trim() == text.trim())
-                })
-                .map(|m| m.id.clone())
-                .or_else(|| {
-                    state
-                        .recent
-                        .iter()
-                        .rev()
-                        .find(|(k, _, t, _)| k == key && t.trim() == text.trim())
-                        .map(|(_, id, _, _)| id.clone())
-                })?
-        };
-        self.observe(key, &id)
     }
 
     fn changed(&self, key: &str) {

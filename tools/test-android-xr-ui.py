@@ -21,7 +21,7 @@ def run_smoke(device, apk, test_apk):
         if int(device.run("shell", "getprop", "ro.build.version.sdk").strip()) >= 33:
             device.run("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
     for test in TESTS:
-        name = f"io.github.kaminarios.whip.{test}"
+        name = f"io.github.gauravmm.saddle.{test}"
         result = device.run("shell", "am", "instrument", "-w", "-r", "-e", "class", name, RUNNER, timeout=180)
         statuses = re.findall(r"^INSTRUMENTATION_STATUS_CODE:\s*(-?\d+)\s*$", result, re.MULTILINE)
         if (

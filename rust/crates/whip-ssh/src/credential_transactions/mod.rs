@@ -166,14 +166,6 @@ impl CredentialCoordinator {
     }
 }
 
-pub(crate) fn detach() {
-    if let Some(owners) = COORDINATORS.get() {
-        for owner in owners.lock().iter().filter_map(Weak::upgrade) {
-            owner.close();
-        }
-    }
-}
-
 impl CredentialCoordinator {
     pub(crate) fn is_active(&self) -> bool {
         !self.closed.load(Ordering::Acquire)

@@ -15,6 +15,7 @@ mod session;
 pub(crate) mod stream_shutdown_tests;
 pub(crate) use session::SessionRoute;
 
+#[cfg(test)]
 pub(crate) use reverse_forward::RemoteForward;
 
 #[cfg(test)]

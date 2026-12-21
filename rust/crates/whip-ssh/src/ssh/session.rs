@@ -2,6 +2,7 @@ use std::io::SeekFrom;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+#[cfg(test)]
 use russh::client;
 use russh_sftp::client::SftpSession;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
@@ -42,17 +43,18 @@ impl super::Session {
     }
 }
 
+#[cfg(test)]
+use super::{RemoteForward, sessions};
 use super::{
-    CommandOutput, ExecDelivery, LengthFormat, NEXT_TEMP_ID, REMOTE_HOME_COMMAND, RemoteForward,
-    Session, SessionChannel, SftpEntry, SftpFileServer, SftpMetadata, ShellCommand, ShellDelivery,
-    SshConnectionConfig, SshFailure, SshSession, SshShellClose, StreamCommand, TransportError,
-    UnixSocketDelivery, browser_proxy, close_local_forward_for_key, connect_sftp_on,
-    directory_download, disconnect_key, exec_channel_command_for_key, execute_on, latency_on,
+    CommandOutput, ExecDelivery, NEXT_TEMP_ID, REMOTE_HOME_COMMAND, Session, SessionChannel,
+    SftpEntry, SftpFileServer, SftpMetadata, ShellCommand, ShellDelivery, SshConnectionConfig,
+    SshFailure, SshSession, SshShellClose, StreamCommand, TransportError, UnixSocketDelivery,
+    browser_proxy, close_local_forward_for_key, connect_sftp_on, directory_download,
+    disconnect_key, exec_channel_command_for_key, execute_on, latency_on,
     open_exec_channel_with_delivery, open_local_forward_on, open_unix_socket_channel_with_framing,
-    request_unix_socket_bytes_on, reverse_forward, sessions, sftp_create_dir_all_on,
-    sftp_file_servers, sftp_list_on, sftp_transfer_file_on, shell_command_for_id, shells,
-    start_sftp_file_server_on, start_shell_on, unix_socket_channel_command_for_key,
-    write_unix_socket_channel_for_key,
+    reverse_forward, sftp_create_dir_all_on, sftp_file_servers, sftp_list_on,
+    sftp_transfer_file_on, shell_command_for_id, shells, start_sftp_file_server_on, start_shell_on,
+    unix_socket_channel_command_for_key, write_unix_socket_channel_for_key,
 };
 
 impl SshSession {
@@ -69,6 +71,7 @@ impl SshSession {
         self.inner.lifecycle.disconnected().await.reason.clone()
     }
 
+    #[cfg(test)]
     pub(crate) fn registered(key: &str) -> Result<Arc<Self>, SshFailure> {
         let inner = sessions()
             .read()
@@ -121,18 +124,6 @@ impl SshSession {
             .map_err(Into::into)
     }
 
-    /// Observe bounded progress while retaining cancellation-safe channel cleanup.
-    pub(crate) async fn execute_observed(
-        &self,
-        command: &str,
-        timeout: std::time::Duration,
-        progress: super::CommandProgress,
-    ) -> Result<CommandOutput, SshFailure> {
-        super::execute_observed_with_timeout_on(&self.inner, command, timeout, Some(progress))
-            .await
-            .map_err(Into::into)
-    }
-
     /// Send private configuration over stdin, never a remote process argument.
     pub(crate) async fn execute_with_input(
         &self,
@@ -144,6 +135,7 @@ impl SshSession {
             .map_err(Into::into)
     }
 
+    #[cfg(test)]
     pub(crate) async fn open_direct_tcpip(
         &self,
         host: &str,
@@ -184,6 +176,7 @@ impl SshSession {
         close_local_forward_for_key(&self.resource_key, local_port);
     }
 
+    #[cfg(test)]
     pub(crate) async fn open_remote_forward(
         &self,
         local_port: u16,
@@ -191,6 +184,7 @@ impl SshSession {
         self.open_remote_forward_at(local_port, 0).await
     }
 
+    #[cfg(test)]
     pub(crate) async fn open_remote_forward_at(
         &self,
         local_port: u16,
@@ -487,26 +481,6 @@ impl SshSession {
         shells().read().contains(&self.resource_key, shell_id)
     }
 
-    pub(crate) async fn request_unix_socket(
-        &self,
-        socket_path: &str,
-        request: &[u8],
-        response_terminator: u8,
-        timeout_ms: u64,
-        max_response_bytes: usize,
-    ) -> Result<Vec<u8>, SshFailure> {
-        request_unix_socket_bytes_on(
-            &self.inner,
-            socket_path,
-            request,
-            response_terminator,
-            timeout_ms.clamp(1, 300_000),
-            max_response_bytes.clamp(1, 32 * 1024 * 1024),
-        )
-        .await
-        .map_err(Into::into)
-    }
-
     pub(crate) async fn open_unix_socket(
         &self,
         channel_id: &str,
@@ -521,27 +495,6 @@ impl SshSession {
             self.inner.clone(),
             socket_path.to_owned(),
             None,
-            max_frame_bytes,
-            UnixSocketDelivery::Rust { frame, closed },
-        )
-        .await
-        .map_err(Into::into)
-    }
-
-    pub(crate) async fn open_length_prefixed_unix_socket(
-        &self,
-        channel_id: &str,
-        socket_path: &str,
-        max_frame_bytes: usize,
-        frame: Arc<dyn Fn(Vec<u8>) + Send + Sync>,
-        closed: Arc<dyn Fn(String) + Send + Sync>,
-    ) -> Result<(), SshFailure> {
-        open_unix_socket_channel_with_framing(
-            self.resource_key.clone(),
-            channel_id.to_owned(),
-            self.inner.clone(),
-            socket_path.to_owned(),
-            Some(LengthFormat::U32Le),
             max_frame_bytes,
             UnixSocketDelivery::Rust { frame, closed },
         )

@@ -94,8 +94,6 @@ const INITIAL_PERSISTENT_RECONNECT_DELAY_MS: u64 = 15_000;
 const MAX_PERSISTENT_RECONNECT_DELAY_MS: u64 = 60_000;
 const HERDR_READINESS_TIMEOUT: Duration = Duration::from_secs(12);
 const HERDR_READINESS_ATTEMPT_TIMEOUT: Duration = Duration::from_secs(2);
-const HERDR_READINESS_INITIAL_BACKOFF: Duration = Duration::from_millis(75);
-const HERDR_READINESS_MAX_BACKOFF: Duration = Duration::from_millis(600);
 const SLOW_RUNTIME_DIAGNOSTIC_MS: f64 = 200.0;
 const MIN_TERMINAL_COLUMNS: u32 = 20;
 const MIN_TERMINAL_ROWS: u32 = 8;
@@ -902,24 +900,6 @@ impl HostRuntime {
         self.inner.state.lock().agent_order.clone()
     }
 
-    /// One local observation; tool reads must not issue remote control requests.
-    pub(crate) fn tool_state(
-        &self,
-    ) -> (
-        HostConnectionState,
-        HostStateSnapshot,
-        Vec<crate::herdr_api::HerdrAgentInfo>,
-    ) {
-        let state = self.inner.state.lock();
-        let projection = state.host_state.projection();
-        let agents = projection
-            .snapshot
-            .as_ref()
-            .map_or_else(Vec::new, |snapshot| {
-                crate::app_core::project_agents(snapshot, state.agent_order.as_deref())
-            });
-        (state.connection, projection, agents)
-    }
     pub(crate) fn core_backend(&self) -> bool {
         self.inner.config.herdr_enabled
     }

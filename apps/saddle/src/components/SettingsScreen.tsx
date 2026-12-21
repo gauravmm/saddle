@@ -685,11 +685,6 @@ function AppearanceRow({ value, onChange }: { value: AppearancePreference; onCha
 const languageOptions: { labelKey: string; value: LanguagePreference }[] = [
   { labelKey: 'settings.automatic', value: 'system' },
   { labelKey: 'settings.english', value: 'en' },
-  { labelKey: 'settings.traditionalChinese', value: 'zh-Hant' },
-  { labelKey: 'settings.simplifiedChinese', value: 'zh-Hans' },
-  { labelKey: 'settings.japanese', value: 'ja' },
-  { labelKey: 'settings.spanish', value: 'es' },
-  { labelKey: 'settings.french', value: 'fr' },
 ];
 
 function LanguageRow({ value, onChange }: { value: LanguagePreference; onChange: (value: LanguagePreference) => void }) {

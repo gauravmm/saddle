@@ -42,7 +42,7 @@ it('uses the iOS system authentication sheet with device passcode fallback', asy
   await authenticateAppAccess();
 
   expect(mockAuthenticateAsync).toHaveBeenCalledWith({
-    promptMessage: 'Unlock Whip',
+    promptMessage: 'Unlock Saddle',
     cancelLabel: 'Cancel',
     disableDeviceFallback: false,
     fallbackLabel: 'Use Device Passcode',
@@ -61,38 +61,25 @@ it('uses a purpose-specific prompt for the global SSH keychain', async () => {
   }));
 });
 
-it.each([
-  {
-    language: 'zh-Hant',
-    appPrompt: '解鎖 Whip',
-    keychainPrompt: '解鎖全域 SSH 金鑰圈',
-    cancelLabel: '取消',
-    fallbackLabel: '使用裝置密碼',
-  },
-  {
-    language: 'fr',
-    appPrompt: 'Déverrouiller Whip',
-    keychainPrompt: 'Déverrouiller le trousseau SSH global',
-    cancelLabel: 'Annuler',
-    fallbackLabel: 'Utiliser le code de l’appareil',
-  },
-])('uses the selected $language app language for both iOS unlock prompts', async ({
-  language, appPrompt, keychainPrompt, cancelLabel, fallbackLabel,
-}) => {
+it('uses English labels for both iOS unlock prompts', async () => {
   mockAuthenticateAsync.mockResolvedValue({ success: true });
-  await i18n.changeLanguage(language);
+  await i18n.changeLanguage('en');
 
   await authenticateAppAccess();
   await authenticateGlobalKeychain();
 
-  const commonOptions = { cancelLabel, fallbackLabel, disableDeviceFallback: false };
+  const commonOptions = {
+    cancelLabel: 'Cancel',
+    fallbackLabel: 'Use Device Passcode',
+    disableDeviceFallback: false,
+  };
   expect(mockAuthenticateAsync).toHaveBeenNthCalledWith(1, {
     ...commonOptions,
-    promptMessage: appPrompt,
+    promptMessage: 'Unlock Saddle',
   });
   expect(mockAuthenticateAsync).toHaveBeenNthCalledWith(2, {
     ...commonOptions,
-    promptMessage: keychainPrompt,
+    promptMessage: 'Unlock global SSH keychain',
   });
 });
 

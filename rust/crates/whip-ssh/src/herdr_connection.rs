@@ -10,15 +10,15 @@ use parking_lot::RwLock;
 use tokio::sync::{Mutex, watch};
 
 use crate::herdr_api::HerdrControlError;
-use crate::ssh::{CommandOutput, SshErrorCode, SshFailure, SshSession};
+#[cfg(test)]
+use crate::ssh::SshErrorCode;
+use crate::ssh::{CommandOutput, SshFailure, SshSession};
 
 pub(crate) const HERDR_DISABLED_MESSAGE: &str = "Herdr is disabled for this host";
 static NEXT_STREAM_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum HerdrConnectionError {
-    #[error("{HERDR_DISABLED_MESSAGE}")]
-    Disabled,
     #[error("Herdr connection is disconnected")]
     Disconnected,
     #[error("Herdr connection was replaced while the operation was active")]
@@ -27,6 +27,7 @@ pub(crate) enum HerdrConnectionError {
     Transport(#[from] SshFailure),
 }
 
+#[cfg(test)]
 impl HerdrConnectionError {
     pub(crate) fn is_timeout(&self) -> bool {
         matches!(

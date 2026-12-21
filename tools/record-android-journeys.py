@@ -13,7 +13,7 @@ from xr_journey_report import write_report
 
 PACKAGE = "io.github.gauravmm.saddle.journeys"
 RUNNER = f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"
-RECORDER = "io.github.kaminarios.whip.JourneyRecorder"
+RECORDER = "io.github.gauravmm.saddle.JourneyRecorder"
 
 
 def record(device, flow, output):

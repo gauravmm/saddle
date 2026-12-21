@@ -172,7 +172,7 @@ test('saves settings promptly with buffered usage and serializes the latest pend
     terminalControlUsage: { up: 4, tab: 1 },
   });
 
-  await act(async () => controller.setPreference('language', 'fr'));
+  await act(async () => controller.setPreference('language', 'en'));
   controller.recordTerminalControlUse('ctrl');
   await act(async () => controller.setTerminalPreferences(current => ({ ...current, fontSize: 14 })));
   await act(async () => transition('background'));
@@ -182,7 +182,7 @@ test('saves settings promptly with buffered usage and serializes the latest pend
   expect(savedPreferences()).toEqual({
     ...defaultDevicePreferences,
     appearance: 'dark',
-    language: 'fr',
+    language: 'en',
     terminal: { ...defaultDevicePreferences.terminal, fontSize: 14 },
     terminalControlUsage: { up: 4, tab: 1, ctrl: 1 },
   });

@@ -27,9 +27,7 @@
         "expo-localization",
         {
           "supportedLocales": [
-            "en",
-            "zh-Hant",
-            "fr"
+            "en"
           ]
         }
       ],

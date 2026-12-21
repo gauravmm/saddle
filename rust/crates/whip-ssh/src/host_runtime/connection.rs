@@ -1,5 +1,6 @@
 //! SSH and Herdr connection lifecycle, recovery, and readiness.
 
+#[cfg(test)]
 use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -767,6 +768,7 @@ pub(super) fn idempotent_replay(request: &HerdrControlRequest) -> bool {
     )
 }
 
+#[cfg(test)]
 pub(super) fn safe_control_replay(request: &HerdrControlRequest) -> bool {
     idempotent_replay(request)
         || matches!(
@@ -948,15 +950,31 @@ pub(super) struct ReadyHerdrSnapshot {
 }
 
 pub(super) enum HerdrReadinessProbeError {
-    Retryable(String),
+    Retryable(#[cfg(test)] String),
     Permanent(HostRuntimeError),
 }
 
+impl HerdrReadinessProbeError {
+    fn retryable(message: impl Into<String>) -> Self {
+        #[cfg(test)]
+        {
+            Self::Retryable(message.into())
+        }
+        #[cfg(not(test))]
+        {
+            let _ = message;
+            Self::Retryable()
+        }
+    }
+}
+
+#[cfg(test)]
 pub(super) enum HerdrReadinessPollError {
     Timeout(String),
     Permanent(HostRuntimeError),
 }
 
+#[cfg(test)]
 pub(super) fn herdr_readiness_timeout(last_error: impl Into<String>) -> HostRuntimeError {
     HostRuntimeError::HerdrReadinessTimeout {
         timeout_ms: u64::try_from(HERDR_READINESS_TIMEOUT.as_millis()).unwrap_or(u64::MAX),
@@ -978,7 +996,7 @@ pub(super) fn readiness_probe_error(
     match error {
         HerdrControlError::TransportDisconnected(message)
         | HerdrControlError::RequestTimeout(message) => {
-            HerdrReadinessProbeError::Retryable(message)
+            HerdrReadinessProbeError::retryable(message)
         }
         error => HerdrReadinessProbeError::Permanent(HostRuntimeError::ControlConnectionFailure(
             error.to_string(),
@@ -1011,8 +1029,8 @@ pub(super) async fn bounded_readiness_probe(
 ) -> Result<ReadyHerdrSnapshot, HerdrReadinessProbeError> {
     let remaining = deadline.saturating_duration_since(Instant::now());
     if remaining.is_zero() {
-        return Err(HerdrReadinessProbeError::Retryable(
-            "Herdr readiness deadline expired".to_owned(),
+        return Err(HerdrReadinessProbeError::retryable(
+            "Herdr readiness deadline expired",
         ));
     }
     match tokio::time::timeout(
@@ -1022,12 +1040,13 @@ pub(super) async fn bounded_readiness_probe(
     .await
     {
         Ok(result) => result,
-        Err(_) => Err(HerdrReadinessProbeError::Retryable(
-            "Herdr readiness probe timed out".to_owned(),
+        Err(_) => Err(HerdrReadinessProbeError::retryable(
+            "Herdr readiness probe timed out",
         )),
     }
 }
 
+#[cfg(test)]
 pub(super) async fn poll_herdr_readiness<F, Fut>(
     deadline: Instant,
     initial_backoff: Duration,
@@ -1131,7 +1150,7 @@ pub(super) async fn start_herdr_server_inner(
             fail_herdr_startup_sync(&inner, token, &error);
             return Err(error);
         }
-        Err(HerdrReadinessProbeError::Retryable(_)) => {}
+        Err(HerdrReadinessProbeError::Retryable(..)) => {}
     }
 
     validate_generation(&inner, generation)?;

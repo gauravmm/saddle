@@ -1,7 +1,3 @@
-import {
-  isLiquidGlassSupported,
-  LiquidGlassView,
-} from '@callstack/liquid-glass';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { Portal } from '@rn-primitives/portal';
 import { useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
@@ -10,7 +6,6 @@ import { Platform, StyleSheet, View, type ViewInstance } from 'react-native';
 import { cn } from '@/src/lib/utils';
 import { GlassContext, type GlassContextValue } from '@/src/lib/glassContext';
 import { useTheme } from '@/src/theme';
-import { liquidGlassShapeStyle } from './glassShape';
 
 export { useAppGlassEnabled } from '@/src/lib/glassContext';
 
@@ -78,37 +73,22 @@ export function GlassBackdrop({
   blurTarget,
   effect = 'glass',
   intensity = 36,
-  shapeClassName,
   tintOpacity,
 }: GlassBackdropProps) {
   const glass = useContext(GlassContext);
   const { colors, isDark } = useTheme();
   const enabled = glass?.enabled === true;
-  // Explicit blur surfaces stay frosted even when Liquid Glass is available.
-  const renderLiquidGlass = enabled && effect === 'glass' && isLiquidGlassSupported;
   // Screen-wide Android blurs caused tab-switch stalls. Only explicit blur
   // surfaces capture the shared target on Android.
   const renderNativeBlur = Platform.OS !== 'android' || effect === 'blur';
-  if (!enabled && !renderLiquidGlass) {
+  if (!enabled) {
     return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />;
   }
   const tintStyle = {
     backgroundColor: isDark ? '#141622' : '#FFFFFF',
     opacity: tintOpacity ?? (isDark ? 0.38 : 0.42),
   };
-  return renderLiquidGlass ? (
-    <>
-      <LiquidGlassView
-        colorScheme={isDark ? 'dark' : 'light'}
-        effect="clear"
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, liquidGlassShapeStyle(shapeClassName)]}
-      />
-      {tintOpacity !== undefined && (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, tintStyle]} />
-      )}
-    </>
-  ) : (
+  return (
     <>
       {renderNativeBlur ? (
         <BlurView

@@ -384,5 +384,5 @@ function isAgentAlertLevel(value: unknown): value is AgentAlertLevel {
 }
 
 function isLanguagePreference(value: unknown): value is LanguagePreference {
-  return value === 'system' || value === 'en' || value === 'zh-Hant' || value === 'zh-Hans' || value === 'ja' || value === 'es' || value === 'fr';
+  return value === 'system' || value === 'en';
 }
