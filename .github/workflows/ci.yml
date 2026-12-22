@@ -298,9 +298,12 @@ jobs:
           mkdir -p "$ROBOLECTRIC_DEPENDENCY_DIR"
           cd "$ROBOLECTRIC_DEPENDENCY_DIR" || exit 1
           base=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
+          mirror=https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented
           while read -r sha version; do
             jar="android-all-instrumented-$version.jar"
-            curl --fail --silent --show-error --location --retry 3 --output "$jar" "$base/$version/$jar"
+            # Maven Central rate-limits hosted runners (HTTP 429); Google's mirror serves the same bytes.
+            curl --fail --silent --show-error --location --retry 3 --output "$jar" "$base/$version/$jar" ||
+              curl --fail --silent --show-error --location --retry 3 --output "$jar" "$mirror/$version/$jar"
             echo "$sha  $jar" | sha256sum --check --strict
           done <<'EOF'
           725bfeef52877008fda3ee2ab764577f50d4195ac8954ee54b937f1266bf48bb 15-robolectric-14663667-2-i7
