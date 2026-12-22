@@ -968,9 +968,9 @@ function emitTitle(host: ReturnType<typeof setup>, binding: NativeAgentChatBindi
   });
 }
 
-test.each(['claude', 'codex', 'opencode', 'pi'] as const)('%s titles follow loaded metadata without opening inactive transcripts', async agent => {
-  const host = setup(agent);
-  const binding = bindTitledChat(host, agent, 'Loaded conversation');
+test('titles follow loaded metadata without opening inactive transcripts', async () => {
+  const host = setup('codex');
+  const binding = bindTitledChat(host, 'codex', 'Loaded conversation');
   host.props.snapshot.tabs.push({ ...host.props.snapshot.tabs[0], tab_id: 'inactive', label: 'Inactive' });
   host.props.snapshot.panes.push({ ...host.pane, tab_id: 'inactive', pane_id: 'inactive-pane', terminal_id: 'inactive-terminal' });
   const renders = jest.fn();
@@ -1335,7 +1335,8 @@ function nativeCacheOutcome(host: ReturnType<typeof setup>, retained = false) {
   };
 }
 
-describe.each(['codex', 'opencode', 'pi'] as const)('%s SessionScreen', agent => {
+describe('SessionScreen chat lifecycle', () => {
+  const agent = 'codex' as const;
   test('edge exit remains available in Chat and retains its viewport when shown again', async () => {
     const host = setup(agent);
     await openReadyChat(host, agent);

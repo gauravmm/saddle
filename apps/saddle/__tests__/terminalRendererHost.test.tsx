@@ -117,6 +117,7 @@ const preferences: TerminalPreferences = {
 describe('TerminalRendererHost lifecycle', () => {
   let renderer: ReactTestRenderer;
   const rendererIdentities = new Map<string, string>();
+  const latestScroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
 
   beforeEach(() => {
     rendererIdentities.clear();
@@ -280,6 +281,27 @@ describe('TerminalRendererHost lifecycle', () => {
     return result;
   };
 
+  const webViewNodeMock = (injected: string[], requestFocus = jest.fn()) => (element: { type: unknown }) =>
+    element.type === 'WebView' ? { injectJavaScript: (script: string) => injected.push(script), requestFocus } : null;
+
+  // A client without an SSH transport: only bridge ownership is observable.
+  const createBridgeOnlyTarget = () => {
+    const closeTerminalBridge = jest.fn();
+    const detachTerminal = jest.fn();
+    const isTerminalBridgeRetained = jest.fn(() => false);
+    const client = {
+      terminal: {
+        registerInputRenderer: jest.fn(), updateInputRenderer: jest.fn(), detachInputRenderer: jest.fn(),
+        focusTerminal: jest.fn(), localScrollback: false, closeTerminalBridge, detachTerminal, isTerminalBridgeRetained,
+      },
+      closeTerminalBridge,
+      detachTerminal,
+      isTerminalBridgeRetained,
+    };
+    const session = { terminalId: 'term-1', paneId: 'pane-1', title: 'shell', kind: 'herdr', status: 'connected', reconnectAttempt: 0 };
+    return { client, target: { key: 'host-1:term-1', hostSessionId: 'host-1', client, session } as unknown as TerminalRenderTarget };
+  };
+
   const createTarget = (
     terminalId: string,
     client: ReturnType<typeof createClient>,
@@ -328,6 +350,9 @@ describe('TerminalRendererHost lifecycle', () => {
     });
   };
 
+  const fit = (webView: ReactTestInstance, key: string, cols: number, rows: number) =>
+    sendRendererMessage(webView, { type: 'resize', source: 'fit', key, cols, rows, cellWidthPx: 8, cellHeightPx: 16 });
+
   const mountReadyHost = async (
     activeTarget: TerminalRenderTarget,
     targets: TerminalRenderTarget[] = [activeTarget],
@@ -361,13 +386,7 @@ describe('TerminalRendererHost lifecycle', () => {
       renderer = create(
         renderHost(activeTarget),
         {
-          createNodeMock: element =>
-            element.type === 'WebView'
-              ? {
-                  injectJavaScript: (script: string) => injected.push(script),
-                  requestFocus,
-                }
-              : null,
+          createNodeMock: webViewNodeMock(injected, requestFocus),
         },
       );
     });
@@ -379,15 +398,7 @@ describe('TerminalRendererHost lifecycle', () => {
       type: 'terminal-ready',
       key: activeTarget.key,
     });
-    await sendRendererMessage(webView, {
-      type: 'resize',
-      source: 'fit',
-      key: activeTarget.key,
-      cols: 80,
-      rows: 24,
-      cellWidthPx: 8,
-      cellHeightPx: 16,
-    });
+    await fit(webView, activeTarget.key, 80, 24);
     const activateTarget = async (target: TerminalRenderTarget) => {
       await act(async () => {
         renderer.update(renderHost(target));
@@ -427,14 +438,12 @@ describe('TerminalRendererHost lifecycle', () => {
 
   test('prepares a workspace tab before its first selection and switches without reopening it', async () => {
     const client = createClient({});
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const first = { ...createTarget('term-1', client, scroll), prewarm: true };
-    const second = { ...createTarget('term-2', client, scroll), prewarm: true };
+    const first = { ...createTarget('term-1', client, latestScroll), prewarm: true };
+    const second = { ...createTarget('term-2', client, latestScroll), prewarm: true };
     const { activateTarget, webView, injected } = await mountReadyHost(first, [first, second]);
     expect(injected.join('\n')).toContain('window.herdrCreate(' + JSON.stringify(second.key));
     await sendRendererMessage(webView, { type: 'terminal-ready', key: second.key });
-    await sendRendererMessage(webView, { type: 'resize', source: 'fit', key: second.key,
-      cols: 80, rows: 24, cellWidthPx: 8, cellHeightPx: 16 });
+    await fit(webView, second.key, 80, 24);
     expect(client.isTerminalBridgeRetained('term-2')).toBe(true);
     client.openTerminal.mockClear();
     injected.length = 0;
@@ -448,9 +457,8 @@ describe('TerminalRendererHost lifecycle', () => {
 
   test('background preparation obeys the renderer budget without eviction churn', async () => {
     const client = createClient({});
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
     const targets = Array.from({ length: 6 }, (_, index) => ({
-      ...createTarget(`term-${index}`, client, scroll), prewarm: true,
+      ...createTarget(`term-${index}`, client, latestScroll), prewarm: true,
     }));
     const { activateTarget, injected } = await mountReadyHost(targets[0], targets, false, MIN_XTERM_CACHE_CAPACITY);
     expect(injected.filter(script => script.includes('window.herdrCreate'))).toHaveLength(MIN_XTERM_CACHE_CAPACITY);
@@ -462,19 +470,17 @@ describe('TerminalRendererHost lifecycle', () => {
 
   test('preparation leaves other hosts unopened', async () => {
     const client = createClient({});
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const first = { ...createTarget('term-1', client, scroll), prewarm: true };
-    const other = { ...createTarget('term-2', client, scroll), hostSessionId: 'other-host', prewarm: true };
+    const first = { ...createTarget('term-1', client, latestScroll), prewarm: true };
+    const other = { ...createTarget('term-2', client, latestScroll), hostSessionId: 'other-host', prewarm: true };
     const { injected } = await mountReadyHost(first, [first, other]);
     expect(injected.join('\n')).not.toContain('window.herdrCreate(' + JSON.stringify(other.key));
   });
 
   test('workspace preparation follows status priority while protecting the selected idle tab', async () => {
     const client = createClient({});
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
     const statuses: AgentStatus[] = ['idle', 'idle', 'unknown', 'working', 'done', 'blocked'];
     const targets = statuses.map((agentStatus, index) => ({
-      ...createTarget(`term-${index}`, client, scroll), prewarm: true, agentStatus,
+      ...createTarget(`term-${index}`, client, latestScroll), prewarm: true, agentStatus,
     }));
     const { injected } = await mountReadyHost(targets[0], targets);
 
@@ -488,9 +494,8 @@ describe('TerminalRendererHost lifecycle', () => {
 
   test('status changes rebalance workspace preparation, with recency breaking status ties', async () => {
     const client = createClient({});
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
     const targets: TerminalRenderTarget[] = Array.from({ length: 4 }, (_, index) => ({
-      ...createTarget(`term-${index}`, client, scroll), prewarm: true, agentStatus: 'working',
+      ...createTarget(`term-${index}`, client, latestScroll), prewarm: true, agentStatus: 'working',
     }));
     const { activateTarget, injected } = await mountReadyHost(targets[0], targets, true, MIN_XTERM_CACHE_CAPACITY);
     await activateTarget(targets[1]);
@@ -511,10 +516,9 @@ describe('TerminalRendererHost lifecycle', () => {
 
   test('eviction retains higher status tabs outside the prepared workspace', async () => {
     const client = createClient({});
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
     const statuses: AgentStatus[] = ['blocked', 'done', 'working', 'idle', 'unknown'];
     const targets = statuses.map(agentStatus => ({
-      ...createTarget(agentStatus, client, scroll), agentStatus,
+      ...createTarget(agentStatus, client, latestScroll), agentStatus,
     }));
     const { activateTarget, injected } = await mountReadyHost(targets[0], targets, true, MIN_XTERM_CACHE_CAPACITY);
     for (const target of targets.slice(1)) await activateTarget(target);
@@ -528,9 +532,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('credits only the current renderer generation after a completed batch', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView, injected } = await mountReadyHost(target);
     const delivery = client.openTerminal.mock.calls.at(-1)?.[5];
     expect(delivery).toBeDefined();
@@ -548,9 +551,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('writes graphics intact between consecutive terminal repaint frames', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { injected } = await mountReadyHost(target);
     const frame = {
       type: 'terminal.frame' as const,
@@ -592,9 +594,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('forwards SSH byte views without UTF-8 loss or surrounding buffer bytes', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
     const client = createClient({});
-    const base = createTarget('ssh-shell', client, scroll);
+    const base = createTarget('ssh-shell', client, latestScroll);
     const target = { ...base, session: { ...base.session, kind: 'ssh' as const } };
     const { injected } = await mountReadyHost(target);
     injected.length = 0;
@@ -613,10 +614,9 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('reads context for its requesting pane and drops it after switching panes', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll, 'term-2': scroll });
-    const first = createTarget('term-1', client, scroll);
-    const second = createTarget('term-2', client, scroll);
+    const client = createClient({ 'term-1': latestScroll, 'term-2': latestScroll });
+    const first = createTarget('term-1', client, latestScroll);
+    const second = createTarget('term-2', client, latestScroll);
     const { handle, webView, activateTarget } = await mountReadyHost(first, [first, second]);
     const context = handle.current!.readContext();
     await sendRendererMessage(webView, { type: 'dictation-context', key: first.key, requestId: 1, text: 'WhipSsh terminal context' });
@@ -646,9 +646,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('a WebView reload under chat does not reveal the terminal', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { injected, setPresentation, webView } = await mountReadyHost(target);
     await setPresentation(false);
     injected.length = 0;
@@ -658,9 +657,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test.each(['active', 'background'])('recovers a WebKit process exit while %s', async state => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView, handle, injected } = await mountReadyHost(target, [target], true);
     const currentWebView = () => renderer.root.find(node => typeof node.props.onMessage === 'function');
     const oldIdentity = rendererIdentities.get('term-1');
@@ -698,9 +696,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('binds retained native output once the replacement xterm is ready', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView, injected } = await mountReadyHost(target);
     const delivery = client.openTerminal.mock.calls[0][5]!;
     client.terminal.restartTerminalDelivery.mockImplementation(() => delivery.onAttached!('42'));
@@ -720,9 +717,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('reopens a background-released terminal only after the replacement xterm is measured', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView } = await mountReadyHost(target);
     await emitAppState('background');
     expect(client.releaseTerminal).toHaveBeenCalledTimes(1);
@@ -734,10 +730,7 @@ describe('TerminalRendererHost lifecycle', () => {
     await sendRendererMessage(replacement, { type: 'ready' });
     await sendRendererMessage(replacement, { type: 'terminal-ready', key: target.key });
     expect(client.openTerminal).not.toHaveBeenCalled();
-    await sendRendererMessage(replacement, {
-      type: 'resize', source: 'fit', key: target.key,
-      cols: 90, rows: 30, cellWidthPx: 8, cellHeightPx: 16,
-    });
+    await fit(replacement, target.key, 90, 30);
     expect(client.openTerminal).toHaveBeenCalledTimes(1);
     expect(client.openTerminal.mock.calls[0][4]).toMatchObject({ columns: 90, rows: 30 });
   });
@@ -763,8 +756,7 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('native slash and subsequent characters use the existing queue immediately without WebView input', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const target = createTarget('term-1', createClient({ 'term-1': scroll }), scroll);
+    const target = createTarget('term-1', createClient({ 'term-1': latestScroll }), latestScroll);
     const { handle, injected, eventCallbacks } = await mountReadyHost(target);
     act(() => handle.current!.setKeyboardEnabled(true));
     const input = renderer.root.findByType('WhipTerminalInput' as never);
@@ -780,9 +772,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('native typing, rail Tab and paste stay ordered while an earlier write is pending', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { handle, eventCallbacks } = await mountReadyHost(target);
     act(() => handle.current!.setKeyboardEnabled(true));
     const input = renderer.root.findByType('WhipTerminalInput' as never);
@@ -812,8 +803,7 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('native input setup failure preserves a connected terminal', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const target = createTarget('term-1', createClient({ 'term-1': scroll }), scroll);
+    const target = createTarget('term-1', createClient({ 'term-1': latestScroll }), latestScroll);
     const { eventCallbacks } = await mountReadyHost(target);
     const input = renderer.root.findByType('WhipTerminalInput' as never);
     act(() => { input.props.onCommandError(new Error('Native view is unavailable')); });
@@ -822,9 +812,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('native reservation failure rejects input through the renderer error handler', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { handle, eventCallbacks } = await mountReadyHost(target);
     act(() => handle.current!.setKeyboardEnabled(true));
     client.terminal.reserveInput.mockImplementationOnce(() => { throw new Error('Native terminal was closed'); });
@@ -835,8 +824,7 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('Expo view command failure rejects pending barriers without sending the external edit', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const target = createTarget('term-1', createClient({ 'term-1': scroll }), scroll);
+    const target = createTarget('term-1', createClient({ 'term-1': latestScroll }), latestScroll);
     const { handle, eventCallbacks } = await mountReadyHost(target);
     mockNativeInput.hold = true;
     const input = renderer.root.findByType('WhipTerminalInput' as never);
@@ -854,18 +842,14 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('late Expo command errors cannot reject another pane\'s pending input', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll, 'term-2': scroll });
-    const first = createTarget('term-1', client, scroll);
-    const second = createTarget('term-2', client, scroll);
+    const client = createClient({ 'term-1': latestScroll, 'term-2': latestScroll });
+    const first = createTarget('term-1', client, latestScroll);
+    const second = createTarget('term-2', client, latestScroll);
     const { handle, activateTarget, eventCallbacks, webView } = await mountReadyHost(first, [first, second]);
     const oldError = renderer.root.findByType('WhipTerminalInput' as never).props.onCommandError;
     await activateTarget(second);
     await sendRendererMessage(webView, { type: 'terminal-ready', key: second.key });
-    await sendRendererMessage(webView, {
-      type: 'resize', source: 'fit', key: second.key,
-      cols: 80, rows: 24, cellWidthPx: 8, cellHeightPx: 16,
-    });
+    await fit(webView, second.key, 80, 24);
     mockNativeInput.hold = true;
     await act(async () => {
       expect(handle.current!.input('\t')).toBe(true);
@@ -877,10 +861,9 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('stale native events cannot reach another pane or a hidden composer', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll, 'term-2': scroll });
-    const first = createTarget('term-1', client, scroll);
-    const second = createTarget('term-2', client, scroll);
+    const client = createClient({ 'term-1': latestScroll, 'term-2': latestScroll });
+    const first = createTarget('term-1', client, latestScroll);
+    const second = createTarget('term-2', client, latestScroll);
     const { handle, activateTarget, setPresentation, eventCallbacks } = await mountReadyHost(first, [first, second]);
     act(() => handle.current!.setKeyboardEnabled(true));
     const binding = renderer.root.findByType('WhipTerminalInput' as never).props.binding;
@@ -896,8 +879,7 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('SSH paste reserves its queue position while xterm encodes bracketed paste', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const base = createTarget('term-1', createClient({ 'term-1': scroll }), scroll);
+    const base = createTarget('term-1', createClient({ 'term-1': latestScroll }), latestScroll);
     const target = { ...base, session: { ...base.session, kind: 'ssh' as const } };
     const { handle, injected, webView, eventCallbacks } = await mountReadyHost(target);
     act(() => handle.current!.setKeyboardEnabled(true));
@@ -914,9 +896,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('renderer replacement rejects stale WebView input and a pending toolbar barrier', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { handle, webView, eventCallbacks } = await mountReadyHost(target);
     const retired = rendererIdentities.get('term-1');
     mockNativeInput.hold = true;
@@ -931,9 +912,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('clipboard reads reserve native input order before their asynchronous result', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { handle, webView, eventCallbacks } = await mountReadyHost(target);
     act(() => handle.current!.setKeyboardEnabled(true));
     let complete!: (value: string) => void;
@@ -953,8 +933,7 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('composer permits dispatch xterm-encoded pastes inside the native keyboard input reservation', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const base = createTarget('term-1', createClient({ 'term-1': scroll }), scroll);
+    const base = createTarget('term-1', createClient({ 'term-1': latestScroll }), latestScroll);
     const target = { ...base, session: { ...base.session, kind: 'ssh' as const } };
     const { handle, webView, eventCallbacks } = await mountReadyHost(target);
     const order: string[] = [];
@@ -984,9 +963,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('xterm cursor mode and transport keyboard protocol are forwarded to native hardware input', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView } = await mountReadyHost(target);
     await sendRendererMessage(webView, { type: 'keyboard-modes', key: target.key, applicationCursorKeys: true });
     expect(mockNativeInput.cursorKeys).toHaveBeenLastCalledWith(true);
@@ -998,8 +976,7 @@ describe('TerminalRendererHost lifecycle', () => {
     const platform = jest.requireMock('react-native').Platform;
     platform.OS = 'ios';
     try {
-      const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-      const target = createTarget('term-1', createClient({ 'term-1': scroll }), scroll);
+        const target = createTarget('term-1', createClient({ 'term-1': latestScroll }), latestScroll);
       const { handle, requestFocus, injected } = await mountReadyHost(target);
       act(() => handle.current!.setKeyboardEnabled(true));
       expect(mockNativeInput.focus).not.toHaveBeenCalled();
@@ -1015,10 +992,9 @@ describe('TerminalRendererHost lifecycle', () => {
     const platform = jest.requireMock('react-native').Platform;
     platform.OS = os;
     try {
-      const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-      const client = createClient({ 'term-1': scroll, 'term-2': scroll });
-      const first = createTarget('term-1', client, scroll);
-      const second = createTarget('term-2', client, scroll);
+        const client = createClient({ 'term-1': latestScroll, 'term-2': latestScroll });
+      const first = createTarget('term-1', client, latestScroll);
+      const second = createTarget('term-2', client, latestScroll);
       const { handle, activateTarget, setPresentation, webView } = await mountReadyHost(first, [first, second]);
       act(() => handle.current!.setKeyboardEnabled(true));
       expect(mockNativeInput.setEnabled).toHaveBeenLastCalledWith(false);
@@ -1146,24 +1122,19 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('ordinary fit resize requests use native geometry deduplication', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView } = await mountReadyHost(target);
     client.resizeTerminal.mockClear();
 
-    await sendRendererMessage(webView, {
-      type: 'resize', source: 'fit', key: target.key,
-      cols: 90, rows: 30, cellWidthPx: 8, cellHeightPx: 16,
-    });
+    await fit(webView, target.key, 90, 30);
     expect(client.resizeTerminal).toHaveBeenCalledTimes(1);
     expect(client.resizeTerminal).toHaveBeenCalledWith('term-1', 90, 30, 8, 16, null);
   });
 
   test('an unchanged fit retries a failed resize and then stops dispatching', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView } = await mountReadyHost(target);
     client.resizeTerminal.mockClear();
     client.resizeTerminal.mockRejectedValueOnce(new Error('resize failed'));
@@ -1180,9 +1151,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('forwards and replays application mouse capture when the WebView reloads', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView, injected } = await mountReadyHost(target);
     const captureScript = `window.herdrSetApplicationMouseCapture(${JSON.stringify(target.key)}, true);`;
 
@@ -1197,9 +1167,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('copies terminal text and pastes clipboard text through the maintained native module', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView, eventCallbacks } = await mountReadyHost(target);
     const text = 'printf "你好 🌍"';
 
@@ -1216,9 +1185,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('application clipboard replies pass through the pending selection guard', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView, injected } = await mountReadyHost(target);
     const text = 'Hi! What would you like to work on?';
     jest.mocked(Clipboard.setString).mockClear();
@@ -1231,9 +1199,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('a renderer clipboard request with no text sends no terminal input', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { webView, eventCallbacks } = await mountReadyHost(target);
     client.native.requestHerdrApi.mockClear();
     jest.mocked(Clipboard.getString).mockResolvedValueOnce('');
@@ -1316,54 +1283,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('closes the native bridge when a terminal target is removed', () => {
-    const closeTerminalBridge = jest.fn();
-    const detachTerminal = jest.fn();
-    const isTerminalBridgeRetained = jest.fn(() => false);
-    const client = {
-      terminal: {
-        registerInputRenderer: jest.fn(),
-        updateInputRenderer: jest.fn(),
-        detachInputRenderer: jest.fn(),
-        focusTerminal:jest.fn(),
-        localScrollback:false,
-        closeTerminalBridge,
-        detachTerminal,
-        isTerminalBridgeRetained,
-      },
-      closeTerminalBridge,
-      detachTerminal,
-      isTerminalBridgeRetained,
-    };
-    const target = {
-      key: 'host-1:term-1',
-      hostSessionId: 'host-1',
-      client,
-      session: {
-        terminalId: 'term-1',
-        paneId: 'pane-1',
-        title: 'shell',
-        kind: 'herdr',
-        status: 'connected',
-        reconnectAttempt: 0,
-      },
-    } as unknown as TerminalRenderTarget;
-    const callbacks = {
-      onInput: jest.fn(),
-      onScroll: jest.fn(),
-      onOfflineScroll: jest.fn(),
-      onOfflineSnapshot: jest.fn(),
-      onSearchResult: jest.fn(),
-      onLinksScanned: jest.fn(),
-      onOpenLink: jest.fn(),
-      onPaste: jest.fn(),
-      onBufferModeChange: jest.fn(),
-      onVisualScrollState: jest.fn(),
-      onProtocolStateChange: jest.fn(),
-      onTitleChange: jest.fn(),
-      onFontSizeChange: jest.fn(),
-      onStatus: jest.fn(),
-      onError: jest.fn(),
-    };
+    const { client, target } = createBridgeOnlyTarget();
+    const callbacks = createCallbacks();
 
     act(() => {
       renderer = create(
@@ -1396,54 +1317,8 @@ describe('TerminalRendererHost lifecycle', () => {
 
   test('updates visual insets without fitting or resizing the terminal', async () => {
     const injected: string[] = [];
-    const closeTerminalBridge = jest.fn();
-    const detachTerminal = jest.fn();
-    const isTerminalBridgeRetained = jest.fn(() => false);
-    const client = {
-      terminal: {
-        registerInputRenderer: jest.fn(),
-        updateInputRenderer: jest.fn(),
-        detachInputRenderer: jest.fn(),
-        focusTerminal:jest.fn(),
-        localScrollback:false,
-        closeTerminalBridge,
-        detachTerminal,
-        isTerminalBridgeRetained,
-      },
-      closeTerminalBridge,
-      detachTerminal,
-      isTerminalBridgeRetained,
-    };
-    const target = {
-      key: 'host-1:term-1',
-      hostSessionId: 'host-1',
-      client,
-      session: {
-        terminalId: 'term-1',
-        paneId: 'pane-1',
-        title: 'shell',
-        kind: 'herdr',
-        status: 'connected',
-        reconnectAttempt: 0,
-      },
-    } as unknown as TerminalRenderTarget;
-    const callbacks = {
-      onInput: jest.fn(),
-      onScroll: jest.fn(),
-      onOfflineScroll: jest.fn(),
-      onOfflineSnapshot: jest.fn(),
-      onSearchResult: jest.fn(),
-      onLinksScanned: jest.fn(),
-      onOpenLink: jest.fn(),
-      onPaste: jest.fn(),
-      onBufferModeChange: jest.fn(),
-      onVisualScrollState: jest.fn(),
-      onProtocolStateChange: jest.fn(),
-      onTitleChange: jest.fn(),
-      onFontSizeChange: jest.fn(),
-      onStatus: jest.fn(),
-      onError: jest.fn(),
-    };
+    const { client, target } = createBridgeOnlyTarget();
+    const callbacks = createCallbacks();
     const visualViewport = {
       insets: { top: 55, bottom: 84 },
       geometryBottomInset: 84,
@@ -1465,13 +1340,7 @@ describe('TerminalRendererHost lifecycle', () => {
           visualViewport={visualViewport}
         />,
         {
-          createNodeMock: element =>
-            element.type === 'WebView'
-              ? {
-                  injectJavaScript: (script: string) => injected.push(script),
-                  requestFocus: jest.fn(),
-                }
-              : null,
+          createNodeMock: webViewNodeMock(injected),
         },
       );
     });
@@ -1526,52 +1395,27 @@ describe('TerminalRendererHost lifecycle', () => {
     expect(injected.join('\n')).not.toContain('window.herdrFit');
   });
 
-  test('scrollToVisualBottom synchronizes remote rows and invokes the renderer', () => {
-    const client = createClient({
-      'term-1': {
-        offset_from_bottom: 0,
-        max_offset_from_bottom: 100,
-        viewport_rows: 24,
-      },
-    });
-    const target = createTarget('term-1', client, {
-      offset_from_bottom: 17,
-      max_offset_from_bottom: 100,
-      viewport_rows: 24,
-    });
+  const scrollToVisualBottom = (paneScrolls: Parameters<typeof createClient>[0], offsetFromBottom: number) => {
+    const client = createClient(paneScrolls);
+    const target = createTarget('term-1', client, { offset_from_bottom: offsetFromBottom, max_offset_from_bottom: 100, viewport_rows: 24 });
     const callbacks = createCallbacks();
     const handle = createRef<TerminalRendererHandle>();
     const injected: string[] = [];
-
     act(() => {
       renderer = create(
-        <TerminalRendererHost
-          {...callbacks}
-          ref={handle}
-          activeTarget={target}
-          preferences={preferences}
-          targets={[target]}
-          visible
-          visualViewport={{
-            insets: { top: 0, bottom: 84 },
-            geometryBottomInset: 0,
-            scroll: target.scroll,
-          }}
-        />,
-        {
-          createNodeMock: element =>
-            element.type === 'WebView'
-              ? {
-                  injectJavaScript: (script: string) => injected.push(script),
-                  requestFocus: jest.fn(),
-                }
-              : null,
-        },
+        <TerminalRendererHost {...callbacks} ref={handle} activeTarget={target} preferences={preferences}
+          targets={[target]} visible
+          visualViewport={{ insets: { top: 0, bottom: 84 }, geometryBottomInset: 0, scroll: target.scroll }} />,
+        { createNodeMock: webViewNodeMock(injected) },
       );
     });
-
     act(() => handle.current?.scrollToVisualBottom());
+    return { callbacks, client, injected, target };
+  };
 
+  test('scrollToVisualBottom synchronizes remote rows and invokes the renderer', () => {
+    const { callbacks, client, injected, target } = scrollToVisualBottom(
+      { 'term-1': { offset_from_bottom: 0, max_offset_from_bottom: 100, viewport_rows: 24 } }, 17);
     expect(callbacks.onScroll).toHaveBeenCalledWith(target, 'down', 17);
     expect(client.scrollTerminal).toHaveBeenCalledWith('term-1', 'down', 17);
     expect(injected.join('\n')).toContain('window.herdrScrollToVisualBottom');
@@ -1579,45 +1423,7 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('scrollToVisualBottom still invokes the reveal when remote rows are already latest', () => {
-    const client = createClient({});
-    const target = createTarget('term-1', client, {
-      offset_from_bottom: 0,
-      max_offset_from_bottom: 100,
-      viewport_rows: 24,
-    });
-    const callbacks = createCallbacks();
-    const handle = createRef<TerminalRendererHandle>();
-    const injected: string[] = [];
-
-    act(() => {
-      renderer = create(
-        <TerminalRendererHost
-          {...callbacks}
-          ref={handle}
-          activeTarget={target}
-          preferences={preferences}
-          targets={[target]}
-          visible
-          visualViewport={{
-            insets: { top: 0, bottom: 84 },
-            geometryBottomInset: 0,
-            scroll: target.scroll,
-          }}
-        />,
-        {
-          createNodeMock: element =>
-            element.type === 'WebView'
-              ? {
-                  injectJavaScript: (script: string) => injected.push(script),
-                  requestFocus: jest.fn(),
-                }
-              : null,
-        },
-      );
-    });
-
-    act(() => handle.current?.scrollToVisualBottom());
-
+    const { client, injected } = scrollToVisualBottom({}, 0);
     expect(client.scrollTerminal).not.toHaveBeenCalled();
     expect(injected.join('\n')).toContain('window.herdrScrollToVisualBottom');
   });
@@ -1839,9 +1645,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('background releases an opening terminal immediately and a late completion cannot release its replacement', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const open = client.openTerminal.getMockImplementation()!;
     let finishOpening!: () => void;
     client.openTerminal.mockImplementationOnce(async (...args) => {
@@ -1864,9 +1669,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test.each([true, false])('background respects Herdr AFK mode %s', async afkMode => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { activateTarget, webView, injected } = await mountReadyHost(target, [target], afkMode);
     client.resizeTerminal.mockClear();
     injected.length = 0;
@@ -1875,10 +1679,7 @@ describe('TerminalRendererHost lifecycle', () => {
     await emitAppState('background');
     expect(client.releaseTerminal).toHaveBeenCalledTimes(!afkMode ? 1 : 0);
     expect(client.isTerminalBridgeRetained()).toBe(afkMode);
-    await sendRendererMessage(webView, {
-      type: 'resize', source: 'fit', key: target.key,
-      cols: 90, rows: 30, cellWidthPx: 8, cellHeightPx: 16,
-    });
+    await fit(webView, target.key, 90, 30);
     expect(client.resizeTerminal).toHaveBeenCalledTimes(!afkMode ? 0 : 1);
     await sendRendererMessage(webView, { type: 'terminal-ready', key: target.key });
     await activateTarget({ ...target });
@@ -1921,9 +1722,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test.each([true, false])('foreground reconnects a failed bridge with AFK mode %s', async afkMode => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     const { injected } = await mountReadyHost(target, [target], afkMode);
     act(() => client.disconnect());
     expect(client.isTerminalBridgeRetained()).toBe(false);
@@ -1944,18 +1744,14 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test.each([true, false])('background keeps plain SSH attached with AFK mode %s', async afkMode => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     target.session.kind = 'ssh';
     const { webView } = await mountReadyHost(target, [target], afkMode);
     client.resizeTerminal.mockClear();
 
     await emitAppState('background');
-    await sendRendererMessage(webView, {
-      type: 'resize', source: 'fit', key: target.key,
-      cols: 90, rows: 30, cellWidthPx: 8, cellHeightPx: 16,
-    });
+    await fit(webView, target.key, 90, 30);
     expect(client.resizeTerminal).toHaveBeenCalledTimes(!afkMode ? 0 : 1);
     await emitAppState('active');
     await sendRendererMessage(webView, { type: 'fit-complete', key: target.key });
@@ -1972,9 +1768,8 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test.each([true, false])('a renderer mounted in background respects AFK mode %s', async afkMode => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
-    const client = createClient({ 'term-1': scroll });
-    const target = createTarget('term-1', client, scroll);
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
     mockAppState.currentState = 'background';
     await mountReadyHost(target, [target], afkMode);
     expect(client.openTerminal).toHaveBeenCalledTimes(!afkMode ? 0 : 1);
@@ -1990,19 +1785,15 @@ describe('TerminalRendererHost lifecycle', () => {
     { afkMode: true, opening: true },
     { afkMode: false, opening: true },
   ])('background respects AFK mode $afkMode for evicted renderers (opening: $opening)', async ({ afkMode, opening }) => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
     const client = createClient({});
     const targets = Array.from({ length: MIN_XTERM_CACHE_CAPACITY + 1 }, (_, index) =>
-      createTarget(`term-${index + 1}`, client, scroll),
+      createTarget(`term-${index + 1}`, client, latestScroll),
     );
     const { activateTarget, webView } = await mountReadyHost(targets[0], targets, afkMode, MIN_XTERM_CACHE_CAPACITY);
     for (const target of targets.slice(1)) {
       await activateTarget(target);
       await sendRendererMessage(webView, { type: 'terminal-ready', key: target.key });
-      await sendRendererMessage(webView, {
-        type: 'resize', source: 'fit', key: target.key,
-        cols: 80, rows: 24, cellWidthPx: 8, cellHeightPx: 16,
-      });
+      await fit(webView, target.key, 80, 24);
     }
     expect(client.detachTerminal).toHaveBeenCalledWith('term-1', expect.anything());
     expect(client.isTerminalBridgeRetained('term-1')).toBe(true);
@@ -2029,10 +1820,9 @@ describe('TerminalRendererHost lifecycle', () => {
   });
 
   test('SSH tabs retain their shells and renderers beyond the cache capacity', async () => {
-    const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 0, viewport_rows: 24 };
     const client = createClient({});
     const targets = Array.from({ length: MIN_XTERM_CACHE_CAPACITY + 1 }, (_, index) => {
-      const target = createTarget(`__whip_ssh_shell__:${index + 1}`, client, scroll);
+      const target = createTarget(`__whip_ssh_shell__:${index + 1}`, client, latestScroll);
       return { ...target, session: { ...target.session, kind: 'ssh' as const } };
     });
     const { activateTarget, webView, injected } = await mountReadyHost(
@@ -2041,10 +1831,7 @@ describe('TerminalRendererHost lifecycle', () => {
     for (const target of targets.slice(1)) {
       await activateTarget(target);
       await sendRendererMessage(webView, { type: 'terminal-ready', key: target.key });
-      await sendRendererMessage(webView, {
-        type: 'resize', source: 'fit', key: target.key,
-        cols: 80, rows: 24, cellWidthPx: 8, cellHeightPx: 16,
-      });
+      await fit(webView, target.key, 80, 24);
     }
     await activateTarget(targets[0]);
     await emitAppState('background');
@@ -2135,13 +1922,7 @@ describe('TerminalRendererHost lifecycle', () => {
             visible
           />,
           {
-            createNodeMock: element =>
-              element.type === 'WebView'
-                ? {
-                    injectJavaScript: jest.fn(),
-                    requestFocus: jest.fn(),
-                  }
-                : null,
+            createNodeMock: webViewNodeMock([]),
           },
         );
       });
@@ -2153,15 +1934,7 @@ describe('TerminalRendererHost lifecycle', () => {
         type: 'terminal-ready',
         key: target.key,
       });
-      await sendRendererMessage(webView, {
-        type: 'resize',
-        source: 'fit',
-        key: target.key,
-        cols: 80,
-        rows: 24,
-        cellWidthPx: 8,
-        cellHeightPx: 16,
-      });
+      await fit(webView, target.key, 80, 24);
       return host;
     };
 
@@ -2204,15 +1977,7 @@ describe('TerminalRendererHost lifecycle', () => {
       direction: 'up',
       lines: 3,
     });
-    await sendRendererMessage(webView, {
-      type: 'resize',
-      source: 'fit',
-      key: target.key,
-      cols: 80,
-      rows: 24,
-      cellWidthPx: 8,
-      cellHeightPx: 16,
-    });
+    await fit(webView, target.key, 80, 24);
 
     expect(client.snapshot).not.toHaveBeenCalled();
     expect(client.scrollTerminal).toHaveBeenCalledTimes(1);
@@ -2248,15 +2013,7 @@ describe('TerminalRendererHost lifecycle', () => {
       key: target.key,
       alternate: true,
     });
-    await sendRendererMessage(webView, {
-      type: 'resize',
-      source: 'fit',
-      key: target.key,
-      cols: 80,
-      rows: 24,
-      cellWidthPx: 8,
-      cellHeightPx: 16,
-    });
+    await fit(webView, target.key, 80, 24);
 
     expect(client.snapshot).not.toHaveBeenCalled();
     expect(client.scrollTerminal).not.toHaveBeenCalled();
@@ -2294,28 +2051,12 @@ describe('TerminalRendererHost lifecycle', () => {
       type: 'terminal-ready',
       key: second.key,
     });
-    await sendRendererMessage(webView, {
-      type: 'resize',
-      source: 'fit',
-      key: second.key,
-      cols: 80,
-      rows: 24,
-      cellWidthPx: 8,
-      cellHeightPx: 16,
-    });
+    await fit(webView, second.key, 80, 24);
     await activateTarget(first);
 
     await emitAppState('background');
     await emitAppState('active');
-    await sendRendererMessage(webView, {
-      type: 'resize',
-      source: 'fit',
-      key: first.key,
-      cols: 80,
-      rows: 24,
-      cellWidthPx: 8,
-      cellHeightPx: 16,
-    });
+    await fit(webView, first.key, 80, 24);
 
     expect(client.scrollTerminal).toHaveBeenCalledWith('term-1', 'up', 120);
     expect(client.scrollTerminal).toHaveBeenCalledWith('term-2', 'up', 340);
