@@ -45,6 +45,7 @@ if [[ ! -f "$key" ]]; then
       -keysize 3072 -validity 10000 -dname "CN=Whip XR local preview"
   )
 fi
+../../../tools/build-e2e-screen.sh
 ./gradlew --no-daemon :app:assembleRelease -Psaddle.e2e=true -Psaddle.xrPreview=true \
   -Psaddle.previewSigning=true -Psaddle.skipR8=true -PreactNativeArchitectures="$abi" "$@"
 echo "Built $(pwd)/app/build/outputs/apk/release/app-release.apk"

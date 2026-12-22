@@ -1,9 +1,11 @@
 """Saddle's own screens: adding the test host by hand, and the terminal's three input modes."""
 
+import time
 from typing import Literal
 
 from .backend import USERNAME, Backend
-from .phone import PACKAGE, UI_TIMEOUT, Node, Phone
+from .phone import PACKAGE, UI_TIMEOUT, Phone
+from .screen import Node
 from .wait import wait_until
 
 Mode = Literal["hidden", "keys", "compose"]
@@ -50,9 +52,21 @@ class App:
         self.phone.wait_for("a terminal", lambda node: node.id == "terminal-surface" or node.label == "Open t1 tab")
 
     def open_tab(self, terminal: str) -> None:
-        self.phone.tap(self.phone.by_label(f"Open {terminal} tab"))
+        label = f"Open {terminal} tab"
+        self.phone.tap(self.phone.by_label(label))
+
+        def opened() -> bool:
+            # In keys mode the keyboard comes back at once and hides the tabs.
+            nodes = self.phone.nodes()
+            surface = any(node.id == "terminal-surface" for node in nodes)
+            return surface and all(node.selected for node in nodes if node.label == label)
+
+        wait_until(f"{terminal} is the open tab", opened, UI_TIMEOUT)
 
     def to_herd(self) -> None:
+        if self.phone.keyboard().shown:  # it hides the way back
+            self.phone.dismiss_keyboard()
+            self.phone.expect_keyboard(False)
         self.phone.tap(self.phone.by_label("Back to herd"))
         self.expect_herd()
 
@@ -79,14 +93,20 @@ class App:
     def press(self, button: Literal["show", "switch", "hide"]) -> None:
         self.phone.tap(self.phone.by_id(CONTAINER + button))
 
-    def expect_buttons_above_keyboard(self) -> None:
+    def expect_buttons_above_keyboard(self, hold: float = 0) -> None:
+        """The buttons are in reach above the keyboard, and stay there for `hold` seconds."""
         self.phone.expect_keyboard(True)
         top = self.phone.keyboard_top()
-        for button in ("switch", "hide"):
-            self.phone.wait_for(
-                f"the {button} button above the keyboard at y={top}",
-                lambda node, wanted=CONTAINER + button: node.id == wanted and node.bounds[3] <= top,
-            )
+
+        def above() -> bool:
+            bottoms = {node.id: node.bounds[3] for node in self.phone.nodes() if node.visible}
+            return all(bottoms.get(CONTAINER + button, top + 1) <= top for button in ("switch", "hide"))
+
+        wait_until(f"both buttons are above the keyboard at y={top}", above, UI_TIMEOUT)
+        until = time.monotonic() + hold
+        while time.monotonic() < until:
+            if not above():
+                raise AssertionError(f"the buttons left their place above the keyboard at y={top}")
 
     def enter(self, mode: Mode, last_open: Literal["keys", "compose"] = "keys") -> None:
         """Reach a mode with the buttons from wherever the app is now.
@@ -97,6 +117,7 @@ class App:
         target = last_open if mode == "hidden" else mode
         if self.mode() == "hidden":
             self.press("show")
+            self.phone.expect_keyboard(True)
         self.phone.by_id(CONTAINER + "hide")
         if self.mode() != target:
             if target == "keys" and self.phone.keyboard().shown:
@@ -104,6 +125,7 @@ class App:
                 self.phone.expect_keyboard(False)
             self.press("switch")
             self.expect_mode(target)
+            self.phone.expect_keyboard(True)
         if mode == "hidden":
             self.press("hide")
             self.expect_mode("hidden")
@@ -116,6 +138,12 @@ class App:
 
     def bubble(self) -> Node:
         return self.phone.by_id("terminal-compose-input")
+
+    def typed_draft(self, text: str) -> str:
+        """The bubble's text once it holds `text`; the keyboard may have capitalised it."""
+        return self.phone.wait_for(
+            f"the draft {text!r}", lambda node: node.id == "terminal-compose-input" and node.text.lower() == text
+        ).text
 
     def expect_draft(self, text: str) -> None:
         self.phone.wait_for(

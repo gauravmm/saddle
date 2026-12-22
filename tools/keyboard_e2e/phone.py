@@ -10,45 +10,23 @@ import subprocess
 import time
 from types import TracebackType
 from typing import ClassVar
-from xml.etree import ElementTree
 
 from android_emulator import Device, EmulatorError
 
+from .screen import Node, Screen
 from .wait import wait_until
 
 PACKAGE = "io.github.gauravmm.saddle.e2e"
 ACTIVITY = f"{PACKAGE}/io.github.gauravmm.saddle.MainActivity"
-UI_TIMEOUT = 60.0  # one UI dump takes seconds on a capped emulator
+UI_TIMEOUT = 30.0
 KEYBOARD_TIMEOUT = 20.0
-QUIET = 2.0  # no keyboard activity for this long means it has settled
+REST = 0.3  # a control that has not moved for this long has stopped
+ANIMATION = 0.7  # longer than the keyboard takes to slide after a request
+SETTLE = 2.0  # no keyboard activity for this long means that no late flap is coming
 
 # android.text.InputType
 NO_SUGGESTIONS = 0x00080000
 AUTO_CORRECT = 0x00008000
-
-BOUNDS = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
-
-
-@dataclass(frozen=True)
-class Node:
-    id: str
-    text: str
-    label: str
-    bounds: tuple[int, int, int, int]
-    selected: bool
-    focused: bool
-    editable: bool
-
-    @property
-    def visible(self) -> bool:
-        """Android reports inverted bounds for a control wholly covered, for example by the keyboard."""
-        left, top, right, bottom = self.bounds
-        return right > left and bottom > top
-
-    @property
-    def center(self) -> tuple[int, int]:
-        left, top, right, bottom = self.bounds
-        return (left + right) // 2, (top + bottom) // 2
 
 
 @dataclass(frozen=True)
@@ -92,37 +70,6 @@ def parse_transitions(log: str, shown: bool) -> list[str]:
     return transitions
 
 
-def parse_keys(xml: str) -> dict[str, tuple[int, int]]:
-    """Key centres from a `uiautomator dump --windows` of the on-screen keyboard."""
-    for window in ElementTree.fromstring(xml).iter("window"):  # noqa: S314
-        if window.get("type") == "TYPE_INPUT_METHOD":
-            nodes = parse_nodes(ElementTree.tostring(window, encoding="unicode"))
-            # Letters are labelled in upper case while shift is on.
-            return {node.label.lower() if len(node.label) == 1 else node.label: node.center for node in nodes}
-    return {}
-
-
-def parse_nodes(xml: str) -> list[Node]:
-    nodes: list[Node] = []
-    # The document comes from uiautomator on our own emulator.
-    for element in ElementTree.fromstring(xml).iter("node"):  # noqa: S314
-        match = BOUNDS.fullmatch(element.get("bounds", ""))
-        if match:
-            left, top, right, bottom = (int(value) for value in match.groups())
-            nodes.append(
-                Node(
-                    element.get("resource-id", ""),
-                    element.get("text", ""),
-                    element.get("content-desc", ""),
-                    (left, top, right, bottom),
-                    element.get("selected") == "true",
-                    element.get("focused") == "true",
-                    element.get("class", "").endswith("EditText"),
-                )
-            )
-    return nodes
-
-
 def parse_keyboard(dump: str) -> Keyboard:
     shown = re.search(r"mInputShown=(true|false)", dump)
     if not shown:
@@ -133,8 +80,9 @@ def parse_keyboard(dump: str) -> Keyboard:
 
 
 class Phone:
-    def __init__(self, device: Device) -> None:
+    def __init__(self, device: Device, screen: Screen) -> None:
         self.device = device
+        self.screen = screen
         self._keys: dict[int, dict[str, tuple[int, int]]] = {}
 
     def shell(self, command: str, timeout: int = 60) -> str:
@@ -143,11 +91,7 @@ class Phone:
     # --- screen -----------------------------------------------------------
 
     def nodes(self) -> list[Node]:
-        """One UI dump of the active window. Empty while the screen is animating."""
-        path = "/data/local/tmp/saddle-e2e.xml"
-        output = self.shell(f"rm -f {path}; uiautomator dump {path} >/dev/null 2>&1; cat {path} 2>/dev/null || true")
-        start = output.find("<?xml")
-        return parse_nodes(output[start:]) if start >= 0 else []
+        return self.screen.nodes("active")
 
     def wait_for(self, what: str, match: Callable[[Node], bool], timeout: float = UI_TIMEOUT) -> Node:
         found: list[Node] = []
@@ -169,15 +113,19 @@ class Phone:
 
     def tap(self, node: Node) -> None:
         """Tap a control once it has stopped moving; the bar slides with the keyboard."""
+        self._rest()
+
+        since = time.monotonic()
 
         def still() -> bool:
-            nonlocal node
+            nonlocal node, since
             for seen in self.nodes():
                 if (seen.id, seen.label, seen.editable) == (node.id, node.label, node.editable):
                     if node.id or node.label or seen.text == node.text:
-                        rested = seen.bounds == node.bounds
+                        if seen.bounds != node.bounds or not seen.visible:
+                            since = time.monotonic()
                         node = seen
-                        return rested
+                        return time.monotonic() - since >= REST
             return False
 
         wait_until(f"{node.id or node.label or node.text} is at rest", still, UI_TIMEOUT)
@@ -244,21 +192,26 @@ class Phone:
         return parse_keyboard(self.shell("dumpsys input_method"))
 
     def expect_keyboard(self, shown: bool, timeout: float = KEYBOARD_TIMEOUT) -> Keyboard:
-        wait_until(f"the keyboard is {'shown' if shown else 'hidden'}", lambda: self.keyboard().shown == shown, timeout)
+        """Wait until the keyboard is there or gone, and has finished sliding."""
+
+        def reached() -> bool:
+            return self.keyboard().shown == shown and self._quiet_for() >= ANIMATION
+
+        wait_until(f"the keyboard is {'shown' if shown else 'hidden'}", reached, timeout)
         return self.keyboard()
 
     def keys(self) -> dict[str, tuple[int, int]]:
-        """Where the on-screen keyboard's keys are. Read once per input type; a dump is slow."""
+        """Where the on-screen keyboard's keys are, by label. Read once per input type."""
         kind = self.expect_keyboard(True).input_type
         if kind not in self._keys:
-            path = "/data/local/tmp/saddle-e2e-keys.xml"
 
             def look() -> bool:
-                output = self.shell(f"uiautomator dump --windows {path} >/dev/null 2>&1; cat {path}; rm -f {path}")
-                start = output.find("<?xml")
-                found = parse_keys(output[start:]) if start >= 0 else {}
-                self._keys[kind] = found
-                return "q" in found and "Space" in found
+                # Letters are labelled in upper case while shift is on.
+                self._keys[kind] = {
+                    node.label.lower() if len(node.label) == 1 else node.label: node.center
+                    for node in self.screen.nodes("keyboard")
+                }
+                return "q" in self._keys[kind] and "Space" in self._keys[kind]
 
             wait_until("the on-screen keyboard has drawn its keys", look, UI_TIMEOUT)
         return self._keys[kind]
@@ -281,47 +234,55 @@ class Phone:
             raise AssertionError(f"Android reports no visible keyboard frame:\n{state}")
         return int(frame[1])
 
+    def _log(self, start: str) -> list[str]:
+        return self.shell(f"logcat -d -v epoch -T {start} -s ImeTracker:I").splitlines()
+
     def _now(self) -> str:
         return self.shell("date +%s.%N").strip()[:14]
 
-    def _settled_log(self, start: str) -> list[str]:
-        """ImeTracker's lines since `start`, once it has stopped adding to them."""
-        lines: list[str] = []
+    def _quiet_for(self) -> float:
+        """Seconds since Android last logged keyboard activity, up to a few."""
+        now = float(self._now())
+        times = [float(line.split()[0]) for line in self._log(f"{now - 5:.3f}") if TRACKER.match(line)]
+        return now - max(times, default=now - 5)
 
-        def log() -> list[str]:
-            return self.shell(f"logcat -d -v epoch -T {start} -s ImeTracker:I").splitlines()
+    def _rest(self) -> None:
+        wait_until("the keyboard is at rest", lambda: self._quiet_for() >= ANIMATION, KEYBOARD_TIMEOUT)
 
-        def quiet() -> bool:
-            before = log()
-            time.sleep(QUIET)
-            lines[:] = log()
-            return len(lines) == len(before)
-
-        wait_until("the keyboard comes to rest", quiet, UI_TIMEOUT)
-        return lines
+    def _settle(self) -> None:
+        time.sleep(SETTLE)
+        wait_until("the keyboard settles", lambda: self._quiet_for() >= SETTLE, UI_TIMEOUT)
 
     @contextmanager
     def app_never_asks_to(self, *moves: str) -> Generator[None]:
         """Fail if the app itself requests any of these moves, even one that is then cancelled."""
         start = self._now()
         yield
+        self._settle()
         requests = tuple(f"onRequest{move.capitalize()} at ORIGIN_CLIENT" for move in moves)
         asked = [
-            line
-            for line in self._settled_log(start)
-            if f" {PACKAGE}:" in line and any(request in line for request in requests)
+            line for line in self._log(start) if f" {PACKAGE}:" in line and any(request in line for request in requests)
         ]
         if asked:
             raise AssertionError("the app moved the keyboard:\n" + "\n".join(asked))
 
     @contextmanager
-    def transitions(self, *expected: str) -> Generator[None]:
-        """Fail unless the keyboard makes exactly these moves ("show", "hide") during the block."""
+    def transitions(self, *expected: str, settle: bool = False) -> Generator[None]:
+        """Fail unless the keyboard makes exactly these moves ("show", "hide") during the block.
+
+        With `settle`, also wait out the time in which a late extra move would come. Without it, a
+        block that expects no move must itself wait for the effect of what it does.
+        """
+        self._rest()
         shown = self.keyboard().shown
         start = self._now()
         yield
         final = expected[-1] == "show" if expected else shown
-        lines = self._settled_log(start)
+        if settle:
+            self._settle()
+        else:
+            self.expect_keyboard(final)
+        lines = self._log(start)
         actual = parse_transitions("\n".join(lines), shown)
         visible = self.keyboard().shown
         if actual != list(expected) or visible != final:

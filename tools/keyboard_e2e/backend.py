@@ -40,6 +40,10 @@ def docker(*args: str, timeout: int = 60, secret: str | None = None) -> str:
         raise BackendError(f"docker {args[0]} failed: {error}") from None
 
 
+def build_image() -> None:
+    docker("build", "--quiet", "--tag", IMAGE, str(CONTEXT), timeout=600)
+
+
 @dataclass(frozen=True)
 class Mark:
     """A position in the recording; assertions read only what arrived after it."""
@@ -57,7 +61,6 @@ class Backend:
         self.sessions: dict[str, int] = {}
 
     def __enter__(self) -> "Backend":
-        docker("build", "--quiet", "--tag", IMAGE, str(CONTEXT), timeout=600)
         self.container = docker(
             "run",
             "--detach",
@@ -125,15 +128,16 @@ class Backend:
             if event["event"] == "input" and event["session"] == session
         )
 
-    def expect(self, terminal: str, since: Mark, expected: bytes, timeout: float = 15) -> None:
-        """The terminal receives exactly these bytes, and nothing follows them."""
+    def expect(self, terminal: str, since: Mark, expected: bytes, settle: bool = False) -> None:
+        """The terminal receives exactly these bytes. With `settle`, nothing follows them either."""
         wait_until(
             f"{terminal} receives {expected!r}",
             lambda: len(self.received(terminal, since)) >= len(expected),
-            timeout,
+            15,
             lambda: f"received {self.received(terminal, since)!r}",
         )
-        time.sleep(SETTLE)
+        if settle:
+            time.sleep(SETTLE)
         actual = self.received(terminal, since)
         if actual != expected:
             raise AssertionError(f"{terminal} received {actual!r}, expected exactly {expected!r}")

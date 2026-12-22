@@ -1,9 +1,11 @@
 """Parsing of what Android reports; the log lines are from the API 36 emulator."""
 
+import json
 import unittest
 
 import support  # noqa: F401  # pyright: ignore[reportUnusedImport]
-from keyboard_e2e.phone import NO_SUGGESTIONS, parse_keyboard, parse_keys, parse_nodes, parse_transitions
+from keyboard_e2e.phone import NO_SUGGESTIONS, parse_keyboard, parse_transitions
+from keyboard_e2e.screen import parse_nodes
 
 APP = "io.github.gauravmm.saddle.e2e"
 
@@ -54,15 +56,11 @@ class ScreenTest(unittest.TestCase):
         self.assertTrue(keyboard.input_type & NO_SUGGESTIONS)
 
     def test_nodes_covered_by_the_keyboard_are_not_visible(self) -> None:
-        xml = '<h><node text="a" bounds="[0,10][20,30]"/><node text="b" bounds="[0,30][20,10]"/></h>'
-        self.assertEqual([(node.text, node.visible) for node in parse_nodes(xml)], [("a", True), ("b", False)])
-
-    def test_keys_come_only_from_the_keyboard_window(self) -> None:
-        xml = (
-            '<displays><window type="TYPE_INPUT_METHOD"><node content-desc="Q" bounds="[0,0][10,10]"/></window>'
-            '<window type="TYPE_APPLICATION"><node content-desc="w" bounds="[0,0][10,10]"/></window></displays>'
+        node = {"id": "", "label": "", "class": "android.widget.EditText", "focused": False, "selected": False}
+        reply = json.dumps(
+            [{**node, "text": "a", "bounds": [0, 10, 20, 30]}, {**node, "text": "b", "bounds": [0, 30, 20, 10]}]
         )
-        self.assertEqual(parse_keys(xml), {"q": (5, 5)})
+        self.assertEqual([(node.text, node.visible) for node in parse_nodes(reply)], [("a", True), ("b", False)])
 
 
 if __name__ == "__main__":
