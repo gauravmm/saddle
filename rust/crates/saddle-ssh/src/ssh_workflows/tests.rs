@@ -588,3 +588,129 @@ fn a_keychain_read_that_finishes_after_cancellation_cannot_release_ssh_credentia
     ));
     assert!(transport.routes.lock().is_empty());
 }
+
+const OTHER_KEY: &str =
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI";
+
+fn challenge_for_key(name: &str, public_key: &str) -> HostKeyChallenge {
+    let key = crate::inspect_public_key(public_key.into(), false).unwrap();
+    HostKeyChallenge {
+        host: format!("{name}.test"),
+        port: 22,
+        key_type: key.key_type,
+        fingerprint: key.fingerprint,
+        public_key: key.public_key,
+    }
+}
+
+fn trusted_keys(f: &Fixture) -> Vec<(String, String)> {
+    f.operation
+        .known_hosts
+        .view()
+        .unwrap()
+        .hosts
+        .into_iter()
+        .map(|host| (host.host, host.public_key))
+        .collect()
+}
+
+#[test]
+fn key_install_routes_never_forward_the_agent_even_when_profiles_enable_it() {
+    for chain in [false, true] {
+        let mut hosts = if chain {
+            vec![host("outer", None), host("target", Some("outer"))]
+        } else {
+            vec![host("target", None)]
+        };
+        for host in &mut hosts {
+            // Forwarding is only retained for key-authenticated profiles.
+            host.auth_mode = HostAuthMode::Key;
+            host.forward_agent = true;
+        }
+        let f = Fixture::new(hosts);
+        let transport = FakeTransport::new(vec![Step::Success]);
+        assert!(matches!(
+            f.run(&transport),
+            Ok(SshWorkflowResult::Installed { .. })
+        ));
+        let routes = transport.routes.lock();
+        assert_eq!(routes.len(), 1);
+        assert_eq!(routes[0].len(), if chain { 2 } else { 1 });
+        assert!(
+            routes[0].iter().all(|host| !host.forward_agent),
+            "chain={chain}"
+        );
+        drop(routes);
+    }
+}
+
+#[test]
+fn an_approved_challenge_cannot_be_replayed_while_other_hops_remain_unapproved() {
+    // Two hops leave room under the per-route approval bound, so only the
+    // per-endpoint record stops the same confirmation from being reused.
+    let f = Fixture::new(vec![host("outer", None), host("target", Some("outer"))]);
+    let transport = FakeTransport::new(vec![
+        Step::Unknown(challenge("target")),
+        Step::Unknown(challenge("target")),
+        Step::Success,
+    ]);
+    assert!(matches!(
+        f.run(&transport),
+        Err(SshWorkflowError::InvalidChallenge)
+    ));
+    assert_eq!(*f.prompts.calls.lock(), ["confirm", "trusted"]);
+    assert_eq!(transport.routes.lock().len(), 2);
+    assert_eq!(
+        trusted_keys(&f),
+        [("target.test".to_owned(), KEY.to_owned())]
+    );
+}
+
+#[test]
+fn a_challenge_for_a_different_key_at_a_trusted_endpoint_never_reaches_a_prompt() {
+    let f = Fixture::new(vec![host("target", None)]);
+    crate::runtime()
+        .unwrap()
+        .block_on(
+            f.operation
+                .known_hosts
+                .begin(KnownHostCommand::Trust {
+                    challenge: challenge("target"),
+                })
+                .result(),
+        )
+        .unwrap();
+    // The server reports "unknown", but the endpoint is trusted for another key.
+    let transport = FakeTransport::new(vec![Step::Unknown(challenge_for_key("target", OTHER_KEY))]);
+    assert!(matches!(
+        f.run(&transport),
+        Err(SshWorkflowError::InvalidChallenge)
+    ));
+    assert!(f.prompts.calls.lock().is_empty());
+    assert_eq!(transport.routes.lock().len(), 1);
+    assert_eq!(
+        trusted_keys(&f),
+        [("target.test".to_owned(), KEY.to_owned())]
+    );
+}
+
+#[test]
+fn a_key_that_changes_after_approval_cannot_ride_on_the_earlier_confirmation() {
+    let f = Fixture::new(vec![host("outer", None), host("target", Some("outer"))]);
+    let transport = FakeTransport::new(vec![
+        Step::Unknown(challenge("target")),
+        Step::Unknown(challenge_for_key("target", OTHER_KEY)),
+        Step::Success,
+    ]);
+    assert!(matches!(
+        f.run(&transport),
+        Err(SshWorkflowError::InvalidChallenge)
+    ));
+    // One confirmation, for the first key only; the drifted key is not trusted.
+    assert_eq!(*f.prompts.calls.lock(), ["confirm", "trusted"]);
+    assert_eq!(transport.routes.lock().len(), 2);
+    assert_eq!(
+        trusted_keys(&f),
+        [("target.test".to_owned(), KEY.to_owned())]
+    );
+}

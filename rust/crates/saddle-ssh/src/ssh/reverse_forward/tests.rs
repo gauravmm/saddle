@@ -34,6 +34,7 @@ struct ServerState {
     fail_home: AtomicBool,
     sftp_requests: AtomicUsize,
     sftp_bytes_read: AtomicUsize,
+    sftp_opened: parking_lot::Mutex<Vec<String>>,
     sftp_started: tokio::sync::Notify,
     sftp_gate: RwLock<Option<Arc<Semaphore>>>,
     fail_sftp: AtomicBool,
@@ -370,6 +371,11 @@ impl Fixture {
 
     pub(crate) fn sftp_bytes_read(&self) -> usize {
         self.state.sftp_bytes_read.load(Ordering::Relaxed)
+    }
+
+    /// Every path the SFTP subsystem opened, in order.
+    pub(crate) fn sftp_opened(&self) -> Vec<String> {
+        self.state.sftp_opened.lock().clone()
     }
 
     pub(crate) fn fail_next_sftp(&self) {
@@ -907,6 +913,7 @@ impl russh_sftp::server::Handler for SftpServer {
         _pflags: russh_sftp::protocol::OpenFlags,
         _attrs: russh_sftp::protocol::FileAttributes,
     ) -> Result<russh_sftp::protocol::Handle, Self::Error> {
+        self.0.sftp_opened.lock().push(filename.clone());
         tokio::fs::File::open(&filename)
             .await
             .map_err(|_| russh_sftp::protocol::StatusCode::NoSuchFile)?;

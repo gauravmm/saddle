@@ -1,5 +1,9 @@
 use super::*;
 
+mod agent_forwarding;
+mod directory_confinement;
+mod preview_server;
+
 #[test]
 fn cancelled_commands_and_stream_opens_release_server_sessions()
 -> Result<(), Box<dyn std::error::Error>> {
