@@ -155,13 +155,13 @@ class Back(Scenario):
         self.phone.expect_keyboard(True)
         self.phone.tap(self.phone.by_id("terminal-compose-expand"))
         self.phone.by_label("Collapse input composer")
-        self.phone.expect_keyboard(self.phone.keyboard().shown)
-        if self.phone.keyboard().shown:
+        with self.phone.transitions("hide"):
             self.phone.back_gesture()
-            self.phone.expect_keyboard(False)
-            self.phone.by_label("Collapse input composer")
-        self.phone.back_gesture()
-        self.app.expect_mode("compose")  # the full-screen composer hides the three modes
+        self.phone.by_label("Collapse input composer")
+        with self.phone.transitions():
+            self.phone.back_gesture()
+            self.phone.by_label("Expand input composer")
+        self.app.expect_mode("compose")
 
     def test_hidden_leaves_the_terminal(self) -> None:
         with self.phone.transitions():
@@ -192,6 +192,28 @@ class Typing(Scenario):
             self.phone.tap(self.phone.by_id("terminal-compose-send"))
         self.backend.expect("t1", mark, draft.encode() + b"\r", settle=True)
         self.app.expect_mode("compose")
+
+
+class Expanding(Scenario):
+    """The composer fills the screen and shrinks back around one text field."""
+
+    def test_typing_goes_on_across_expand_and_collapse(self) -> None:
+        self.app.enter("compose")
+        self.phone.type("zqv")
+        self.app.typed_draft("zqv")
+        self.phone.shell("input keyevent KEYCODE_DPAD_LEFT")
+        steps = (("Collapse input composer", "k", "zqkv"), ("Expand input composer", "w", "zqkwv"))
+        for next_label, letter, text in steps:
+            with self.subTest(then=next_label):
+                with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
+                    self.phone.tap(self.phone.by_id("terminal-compose-expand"))
+                    self.phone.by_label(next_label)
+                self.assertTrue(self.app.bubble().focused)
+                self.phone.type(letter)  # lands at the caret, not at an end
+                draft = self.app.typed_draft(text)
+        mark = self.backend.mark()
+        self.phone.tap(self.phone.by_id("terminal-compose-send"))
+        self.backend.expect("t1", mark, draft.encode() + b"\r")
 
 
 class Returning(Scenario):
@@ -337,20 +359,27 @@ class RapidToggling(Scenario):
     """Group 8: taps faster than the keyboard can animate."""
 
     def test_switching(self) -> None:
-        """The app may drop a tap that arrives while it is still switching; it must not get confused."""
         self.app.enter("keys")
         self.app.expect_buttons_above_keyboard()
         x, y = self.phone.by_id("terminal-input-switch").center
-        for times in (6, 5):
-            with self.subTest(times=times):
-                with self.phone.transitions(settle=True):
-                    self.phone.shell("; ".join([f"input tap {x} {y}"] * times))
-                self.app.expect_buttons_above_keyboard(hold=1)
-                landed = self.app.mode()
-                self.assertIn(landed, ("keys", "compose"))
-                with self.phone.transitions(settle=True):
-                    self.app.press("switch")
-                self.app.expect_mode("compose" if landed == "keys" else "keys")
+        mode: Mode = "keys"
+        gaps = ("", "sleep 0.03; ", "sleep 0.1; ")
+        for gap in gaps:
+            for times in (6, 5, 3):
+                with self.subTest(times=times, gap=gap):
+                    if times % 2:
+                        mode = "compose" if mode == "keys" else "keys"
+                    with self.phone.transitions(settle=True):
+                        self.phone.shell(gap.join([f"input tap {x} {y}; "] * times))
+                    self.app.expect_mode(mode)
+                    self.app.expect_buttons_above_keyboard(hold=1)
+                    if mode == "compose":
+                        self.assertTrue(self.app.bubble().focused)
+        # The keyboard belongs to the mode on show: what is typed goes there.
+        self.app.enter("keys")
+        mark = self.backend.mark()
+        self.phone.type("ok")
+        self.backend.expect("t1", mark, b"ok")
 
     def test_double_tapping_hide_and_show(self) -> None:
         self.app.enter("keys")

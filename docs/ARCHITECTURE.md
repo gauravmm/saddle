@@ -98,7 +98,7 @@ The terminal's input area is `hidden`, `keys` or `compose`. `apps/saddle/src/lib
 `TerminalScreen` reconciles native input with the mode:
 
 - **`keys`:** the native terminal input is enabled and asked for the keyboard once on entry, on each return to the screen or window, and on a stationary terminal tap. The system may hide the keyboard; the mode stays.
-- **`compose`:** the composer takes focus once when the user opens it. After that the user and Android control its keyboard, and returning to the screen does not raise it.
+- **`compose`:** the composer takes focus once when the user opens it. After that the user and Android control its keyboard, and returning to the screen does not raise it. The expanded composer is the same text field at full size, so expanding and collapsing keep its focus and keyboard.
 - **`hidden`:** native input is disabled. This is also what shows when there is no terminal, without changing the saved mode.
 
 Back closes `keys` in one press. Android would otherwise spend that press on the keyboard, so the native input takes Back first, only while `keys` owns input in the focused window: through a `PRIORITY_OVERLAY` back callback from Android 16, and from the key event before that. A Back key on Android 16 produces both, and the view swallows its key events. In `compose` the system hides the keyboard first; the next Back collapses an expanded composer or closes the bubble. An open Find bar or history sheet closes first. `TerminalScreen` registers that handler above app navigation.
