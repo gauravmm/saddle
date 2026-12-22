@@ -12,6 +12,7 @@ import Pin from 'lucide-react-native/icons/pin';
 import Search from 'lucide-react-native/icons/search';
 import SettingsIcon from 'lucide-react-native/icons/settings';
 import Sparkles from 'lucide-react-native/icons/sparkles';
+import SquareTerminal from 'lucide-react-native/icons/square-terminal';
 import TerminalIcon from 'lucide-react-native/icons/terminal';
 import X from 'lucide-react-native/icons/x';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -55,7 +56,6 @@ import {
   shouldClaimHerdTabSwipe,
   shouldCloseHerdTabSwipe,
 } from '@/src/lib/herdTabSwipeActions';
-import { bottomNavigationInset } from '@/src/lib/floatingChrome';
 import { chatAgentForPane } from '@/src/lib/agentChatSession';
 import { DEFAULT_SPRING_CONFIG } from '@/src/lib/motion';
 import { createWorkspaceAndSelect } from '@/src/lib/herdrCreationFlows';
@@ -67,13 +67,13 @@ import { colorWithAlpha, sessionTabStatusColor, statusColor, useTheme } from '@/
 import type { AgentInfo, HostProfile, WorkspaceInfo } from '@/src/types';
 import type { TabLaunchIntent } from '@/src/lib/herdrCreationFlows';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
-import { hapticPress } from './app-ui';
+import { hapticPress, StatusBadge } from './app-ui';
 import { AgentActionsPopup } from './AgentActionsPopup';
 import { AgentTypeIcon } from './AgentTypeIcon';
 import { AppAlertPopup, type AppAlertContent } from './AppAlertPopup';
 import { ConfirmationPopup } from './ConfirmationPopup';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
-import type { LiveSessionRailItem } from './LiveSessionRail';
+import { LiveSessionRail, type LiveSessionRailItem } from './LiveSessionRail';
 import {
   ResourceEditorField,
   ResourceEditorSheet,
@@ -86,9 +86,12 @@ import type { AgentControlView } from 'react-native-saddle-ssh';
 import type { RuntimeHerdrSetup } from 'react-native-saddle-ssh';
 import type { HerdrInstallProgress } from '../hooks/useHerdrInstallation';
 import { HerdHostSetup } from './HerdHostSetup';
+import { WorkspaceRail } from './WorkspaceRail';
 
 const HERD_AGENT_ROW_MIN_HEIGHT = 64;
 const HERD_AGENT_LABEL_SEPARATOR = ' · ';
+
+type GroupPos = 'only' | 'first' | 'middle' | 'last';
 
 interface Props {
   getClient?: (hostId: string) => HerdrClient | undefined;
@@ -252,12 +255,10 @@ const HerdScreenContent = memo(function HerdContent({
   const commandInputRef = useRef<TextInputInstance | null>(null);
   const workspaceCwdInputRef = useRef<TextInputInstance | null>(null);
   const workspaceActionInFlight = useRef(false);
-  void sessions;
-  void onSelectHost;
-  void onCloseHost;
-  void onFocusWorkspace;
-  void onCloseWorkspace;
-  void onOpenSpace;
+  // One ready host needs no host selector; several hosts, or any host that is
+  // still connecting or has failed, do.
+  const showHostRail =
+    sessions.length > 1 || sessions.some(session => session.status !== 'ready');
 
   const showHerdrError = useCallback(
     (error: unknown) => {
@@ -394,19 +395,84 @@ const HerdScreenContent = memo(function HerdContent({
     [onRestartAgent, runAgentAction],
   );
 
-  void onWorkspaceFilterChange;
-  void onSelectWorkspace;
-  void onCreateWorkspace;
-  void onRenameWorkspace;
-  void workspaceEditorMode;
-  void setWorkspaceEditorMode;
-  void workspaceName;
-  void setWorkspaceName;
-  void workspaceCwd;
-  void setWorkspaceCwd;
-  void workspaceCwdInputRef;
-  void createWorkspaceAndSelect;
-  void Layers3;
+  const selectHost = (hostId: string | null) => {
+    setAgentMenuTarget(null);
+    setCopyTarget(null);
+    setWorkspaceEditorMode(null);
+    setCommandRunnerOpen(false);
+    setCommandRunnerHostId(null);
+    onSelectHost(hostId);
+  };
+
+  const selectWorkspace = (workspaceId: string | null) => {
+    setWorkspaceEditorMode(null);
+    setCommandRunnerOpen(false);
+    if (!selectedQueue) return;
+    onWorkspaceFilterChange(selectedQueue.id, workspaceId);
+    if (workspaceId && !offline) {
+      onSelectWorkspace(selectedQueue.id, workspaceId);
+      onFocusWorkspace(selectedQueue.id, workspaceId).catch(showHerdrError);
+    }
+  };
+
+  const openNewWorkspace = () => {
+    setWorkspaceName('');
+    setWorkspaceCwd('');
+    setWorkspaceEditorMode('create');
+  };
+
+  const openRenameWorkspace = (workspace: WorkspaceInfo) => {
+    if (selectedQueue)
+      onWorkspaceFilterChange(selectedQueue.id, workspace.workspace_id);
+    setWorkspaceName(workspace.label);
+    setWorkspaceCwd('');
+    setWorkspaceEditorMode('rename');
+  };
+
+  const saveWorkspace = async () => {
+    if (!selectedQueue) return;
+    const hostId = selectedQueue.id;
+    const succeeded =
+      workspaceEditorMode === 'create'
+        ? await runWorkspaceAction(() =>
+            createWorkspaceAndSelect(
+              () => onCreateWorkspace(hostId, workspaceName, workspaceCwd),
+              workspaceId => onWorkspaceFilterChange(hostId, workspaceId),
+              workspaceId => onSelectWorkspace(hostId, workspaceId),
+            ).then(() => undefined),
+          )
+        : selectedWorkspace
+          ? await runWorkspaceAction(() =>
+              onRenameWorkspace(
+                hostId,
+                selectedWorkspace.workspace_id,
+                workspaceName,
+              ),
+            )
+          : false;
+    if (!succeeded) return;
+    setWorkspaceEditorMode(null);
+    setWorkspaceName('');
+    setWorkspaceCwd('');
+  };
+
+  const closeWorkspace = async (workspace: WorkspaceInfo) => {
+    if (!selectedQueue || offline || !selectedQueue.running || workspaceBusy) return;
+    const hostId = selectedQueue.id;
+    const succeeded = await runWorkspaceAction(() =>
+      onCloseWorkspace(hostId, workspace.workspace_id),
+    );
+    if (succeeded && workspace.workspace_id === selectedWorkspaceId) {
+      onWorkspaceFilterChange(hostId, null);
+    }
+  };
+
+  const openSpace = () => {
+    if (!selectedQueue || !selectedWorkspace) return;
+    onOpenSpace(selectedQueue.id, selectedWorkspace.workspace_id).catch(
+      showHerdrError,
+    );
+  };
 
   const connectedHostIdSet = useMemo(() => {
     const ids = new Set<string>(connectedHostIds);
@@ -450,7 +516,17 @@ const HerdScreenContent = memo(function HerdContent({
     [visibleSorted],
   );
 
-  type GroupPos = 'only' | 'first' | 'middle' | 'last';
+  // A Core hierarchy needs attention as a whole when any member is blocked, so
+  // delegated children stay beneath their parent instead of being split off.
+  const attentionGroups = useMemo(
+    () => new Set(
+      queueAgents
+        .filter(item => item.agent.agent_status === 'blocked')
+        .map(herdAttentionGroupKey),
+    ),
+    [queueAgents],
+  );
+
   type FeedItem =
     | { kind: 'section-header'; key: string; title: string; count: number }
     | {
@@ -487,7 +563,7 @@ const HerdScreenContent = memo(function HerdContent({
     if (includeActive) {
       const blockedAgents = visibleSorted.filter(
         item =>
-          item.agent.agent_status === 'blocked' &&
+          attentionGroups.has(herdAttentionGroupKey(item)) &&
           (!hostFilterId || item.hostId === hostFilterId),
       );
       if (blockedAgents.length > 0) {
@@ -495,7 +571,7 @@ const HerdScreenContent = memo(function HerdContent({
           kind: 'section-header',
           key: 'sec:blocked',
           title: 'Needs attention',
-          count: blockedAgents.length,
+          count: blockedAgents.filter(item => item.agent.agent_status === 'blocked').length,
         });
         blockedAgents.forEach((item, idx) => {
           items.push({
@@ -514,7 +590,9 @@ const HerdScreenContent = memo(function HerdContent({
           : queues;
         for (const queue of targetQueues) {
           const allHostAgents = visibleSorted.filter(item => item.hostId === queue.id);
-          const nonBlocked = allHostAgents.filter(item => item.agent.agent_status !== 'blocked');
+          const nonBlocked = allHostAgents.filter(
+            item => !attentionGroups.has(herdAttentionGroupKey(item)),
+          );
           if (nonBlocked.length === 0 && normalizedSearch) continue;
           const counts = {
             blocked: allHostAgents.filter(a => a.agent.agent_status === 'blocked').length,
@@ -562,6 +640,7 @@ const HerdScreenContent = memo(function HerdContent({
 
     return items;
   }, [
+    attentionGroups,
     connectingHostIdSet,
     disconnectedHosts,
     feedFilter,
@@ -664,6 +743,7 @@ const HerdScreenContent = memo(function HerdContent({
       }
       if (item.kind === 'offline-host') {
         const radiusStyle = groupedLozengeRadius(item.position);
+        const borderStyle = groupedLozengeBorder(item.position, colors.divider);
         return (
           <Pressable
             accessibilityLabel={`Connect to ${item.host.name}`}
@@ -671,10 +751,10 @@ const HerdScreenContent = memo(function HerdContent({
             className="relative flex-row items-center overflow-hidden py-2.5 pl-4 pr-3"
             style={[
               radiusStyle,
+              borderStyle,
               {
                 backgroundColor: colors.surface,
                 opacity: 0.84,
-                marginTop: item.position === 'only' || item.position === 'first' ? 0 : 2,
               },
             ]}
             onPress={hapticPress(() => onConnectSavedHost?.(item.host))}
@@ -756,7 +836,6 @@ const HerdScreenContent = memo(function HerdContent({
       onOpenFiles,
       onOpenTerminal,
       openCommandRunnerForHost,
-      t,
       toggleGroup,
       viewableKeys,
     ],
@@ -851,6 +930,57 @@ const HerdScreenContent = memo(function HerdContent({
           ) : null}
         </ScrollView>
       </View>
+
+      {showHostRail ? (
+        <LiveSessionRail
+          sessions={sessions}
+          activeHostId={resolvedHostId}
+          onSelect={selectHost}
+          onClose={onCloseHost}
+          onNew={onNewHost}
+        />
+      ) : null}
+      {selectedQueue ? (
+        <WorkspaceRail
+          key={selectedQueue.id}
+          workspaces={selectedQueue.workspaces}
+          selectedWorkspaceId={selectedWorkspaceId}
+          busy={workspaceBusy || !selectedQueue.running}
+          readOnly={offline}
+          onSelect={selectWorkspace}
+          onNew={openNewWorkspace}
+          onRename={openRenameWorkspace}
+          onClose={closeWorkspace}
+        />
+      ) : null}
+      {!offline && selectedQueue?.running && selectedWorkspace ? (
+        <View className="flex-row justify-end gap-2 px-4 pt-2">
+          <Button
+            accessibilityLabel={t('herd.runCommand')}
+            className="h-9 rounded-full px-4"
+            disabled={workspaceBusy}
+            size="sm"
+            style={{ backgroundColor: colors.surfaceContainer }}
+            variant="ghost"
+            onPress={hapticPress(() => openCommandRunnerForHost(selectedQueue))}
+          >
+            <Icon as={Play} size={15} color={colors.textSecondary} />
+            <Text className="text-[12px] font-medium">{t('herd.run')}</Text>
+          </Button>
+          <Button
+            accessibilityLabel={t('herd.openSpace')}
+            className="h-9 rounded-full px-4"
+            disabled={workspaceBusy}
+            size="sm"
+            style={{ backgroundColor: colors.surfaceContainer }}
+            variant="ghost"
+            onPress={hapticPress(openSpace)}
+          >
+            <Icon as={SquareTerminal} size={15} color={colors.textSecondary} />
+            <Text className="text-[12px] font-medium">{t('herd.open')}</Text>
+          </Button>
+        </View>
+      ) : null}
 
       <FlatList
         className="flex-1"
@@ -1081,6 +1211,60 @@ const HerdScreenContent = memo(function HerdContent({
           </GlassSurface>
         </KeyboardAvoidingView>
       </Modal>
+      <ResourceEditorSheet
+        busy={workspaceBusy}
+        context={selectedQueue?.label}
+        icon={Layers3}
+        onClose={() => setWorkspaceEditorMode(null)}
+        onSave={saveWorkspace}
+        title={
+          workspaceEditorMode === 'rename'
+            ? t('herd.renameSpace')
+            : t('rail.newWorkspace')
+        }
+        visible={workspaceEditorMode !== null && Boolean(selectedQueue)}
+      >
+        <ResourceEditorField label={t('herd.labelOptional')}>
+          <Input
+            accessibilityLabel={t('herd.labelOptional')}
+            autoFocus
+            autoCorrect={false}
+            editable={!workspaceBusy}
+            returnKeyType={workspaceEditorMode === 'create' ? 'next' : 'done'}
+            selectTextOnFocus={workspaceEditorMode === 'rename'}
+            value={workspaceName}
+            onChangeText={setWorkspaceName}
+            onSubmitEditing={
+              workspaceEditorMode === 'create'
+                ? () => workspaceCwdInputRef.current?.focus()
+                : () => {
+                    reportBackgroundFailure(saveWorkspace(), 'workspace-save');
+                  }
+            }
+            placeholder={t('herd.labelOptional')}
+            placeholderTextColor={colors.textTertiary}
+          />
+        </ResourceEditorField>
+        {workspaceEditorMode === 'create' ? (
+          <ResourceEditorField label={t('herd.workingDirectoryOptional')}>
+            <Input
+              ref={workspaceCwdInputRef}
+              accessibilityLabel={t('herd.workingDirectoryOptional')}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!workspaceBusy}
+              returnKeyType="done"
+              value={workspaceCwd}
+              onChangeText={setWorkspaceCwd}
+              onSubmitEditing={() => {
+                reportBackgroundFailure(saveWorkspace(), 'workspace-save');
+              }}
+              placeholder="~"
+              placeholderTextColor={colors.textTertiary}
+            />
+          </ResourceEditorField>
+        ) : null}
+      </ResourceEditorSheet>
       <AppAlertPopup
         message={appAlert?.message}
         title={appAlert?.title || ''}
@@ -1184,13 +1368,26 @@ function commandSheetStyle(bottomInset: number) {
 }
 
 function groupedLozengeRadius(position: 'only' | 'first' | 'middle' | 'last') {
-  const top = position === 'only' || position === 'first' ? 16 : 6;
-  const bottom = position === 'only' || position === 'last' ? 16 : 6;
+  const top = position === 'only' || position === 'first' ? 16 : 0;
+  const bottom = position === 'only' || position === 'last' ? 16 : 0;
   return {
     borderTopLeftRadius: top,
     borderTopRightRadius: top,
     borderBottomLeftRadius: bottom,
     borderBottomRightRadius: bottom,
+  };
+}
+
+function groupedLozengeBorder(
+  position: 'only' | 'first' | 'middle' | 'last',
+  borderColor: string,
+) {
+  return {
+    borderColor,
+    borderTopWidth: 1,
+    borderRightWidth: 1,
+    borderBottomWidth: position === 'only' || position === 'last' ? 1 : 0,
+    borderLeftWidth: 0,
   };
 }
 
@@ -1256,7 +1453,7 @@ const AgentRow = memo(
   }: {
     client?: HerdrClient;
     item: HerdQueueAgent;
-    position: 'only' | 'first' | 'middle' | 'last';
+    position: GroupPos;
     collapsed: boolean;
     onToggleGroup: (item: HerdQueueAgent) => void;
     preference?: AgentControlView;
@@ -1274,7 +1471,11 @@ const AgentRow = memo(
     const { t } = useTranslation();
     const { agent } = item;
     const git = useCachedRemoteGitState(client, agent.foreground_cwd || agent.cwd);
-    const gitBranch = git.branch;
+    const gitLabel = [
+      git.branch,
+      git.changedFiles === undefined ? undefined
+        : git.changedFiles ? t('herd.gitChanges', { count: git.changedFiles }) : t('herd.gitClean'),
+    ].filter(Boolean).join(HERD_AGENT_LABEL_SEPARATOR);
     const rowLabel = herdAgentLabel(item);
     const conversationTitle = useTranscriptTitle(item.hostId, agent);
     const translateX = useSharedValue(0);
@@ -1307,6 +1508,10 @@ const AgentRow = memo(
       (agent.foreground_cwd || agent.cwd || '').split('/').filter(Boolean).pop() ||
       t('herd.untitledTask');
     const radiusStyle = groupedLozengeRadius(position);
+    const borderStyle = groupedLozengeBorder(
+      position,
+      isBlocked ? colorWithAlpha(colors.blocked, '33') : colors.divider,
+    );
 
     const rowStyle = useAnimatedStyle(() => ({ height: rowHeight.value }));
     const contentStyle = useAnimatedStyle(() => ({
@@ -1393,7 +1598,6 @@ const AgentRow = memo(
           radiusStyle,
           rowStyle,
           {
-            marginTop: position === 'only' || position === 'first' ? 0 : 2,
             marginLeft: item.coreHierarchy
               ? Math.min(item.coreHierarchy.depth, 3) * 12
               : 0,
@@ -1432,6 +1636,7 @@ const AgentRow = memo(
             className="relative overflow-hidden"
             style={[
               radiusStyle,
+              borderStyle,
               contentStyle,
               {
                 backgroundColor: isBlocked
@@ -1475,6 +1680,7 @@ const AgentRow = memo(
                   agent: rowLabel,
                   host: item.hostLabel,
                 }) +
+                `, ${stateLabel}` +
                 (agent.focused ? `, ${t('herd.focused')}` : '')
               }
               accessibilityRole="button"
@@ -1525,6 +1731,12 @@ const AgentRow = memo(
                       color={colors.textTertiary}
                     />
                   ) : null}
+                  {item.coreHierarchy?.descendantCount ? (
+                    <StatusBadge
+                      status={item.coreHierarchy.groupStatus}
+                      label={t('herd.childCount', { count: item.coreHierarchy.descendantCount })}
+                    />
+                  ) : null}
                   {item.corePinned ? (
                     <Icon as={Pin} size={13} color={colors.textTertiary} />
                   ) : null}
@@ -1548,8 +1760,8 @@ const AgentRow = memo(
                     className="min-w-0 shrink font-mono text-[11.5px] leading-[15px] text-muted-foreground"
                     numberOfLines={1}
                   >
-                    {gitBranch
-                      ? `${spaceName}${HERD_AGENT_LABEL_SEPARATOR}${gitBranch}`
+                    {gitLabel
+                      ? `${spaceName}${HERD_AGENT_LABEL_SEPARATOR}${gitLabel}`
                       : spaceName}
                   </Text>
                   {showHostTag ? (
@@ -1623,6 +1835,10 @@ const AgentRow = memo(
 
 function herdAgentKey(item: HerdQueueAgent): string {
   return `${item.hostId}:${item.agent.terminal_id}`;
+}
+
+function herdAttentionGroupKey(item: HerdQueueAgent): string {
+  return `${item.hostId}:${item.coreHierarchy?.ancestors[0] ?? item.agent.terminal_id}`;
 }
 
 function herdAgentLabel(item: HerdQueueAgent): string {

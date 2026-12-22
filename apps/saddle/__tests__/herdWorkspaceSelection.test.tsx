@@ -10,9 +10,9 @@ import {
 import type { ComponentProps } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomNavigation } from '../src/components/BottomNavigation';
+import { AgentTypeIcon } from '../src/components/AgentTypeIcon';
 import { HerdScreen } from '../src/components/HerdScreen';
-import type { HerdHostQueue } from '../src/herdQueue';
+import type { HerdHostQueue, HerdQueueAgent } from '../src/herdQueue';
 import { AgentActionsPopup } from '../src/components/AgentActionsPopup';
 import type { AgentInfo, AgentStatus, WorkspaceInfo } from '../src/types';
 import { agentTranscriptService } from '../src/services/NativeTranscriptService';
@@ -266,6 +266,21 @@ function findHost(root: ReactTestInstance, type: string): ReactTestInstance {
   return root.find(node => node.type === type);
 }
 
+// The Tonal Feed list interleaves section and host headers with agent rows;
+// these assertions concern which agents are listed, in what order.
+function feedAgents(root: ReactTestInstance): HerdQueueAgent[] {
+  return (findHost(root, 'FlatList').props.data as { kind: string; item?: HerdQueueAgent }[])
+    .filter(entry => entry.kind === 'agent')
+    .map(entry => entry.item!);
+}
+
+// Agent rows show their status as a capitalised label beside the status stripe.
+const STATUS_LABELS = ['Idle', 'Working', 'Blocked', 'Done', 'Unknown'];
+function rowStatusLabels(root: ReactTestInstance): string[] {
+  return root.findAll(node => String(node.type) === 'Text' && STATUS_LABELS.includes(node.props.children))
+    .map(node => node.props.children);
+}
+
 describe('Herd workspace selection intent', () => {
   let renderer: ReactTestRenderer;
 
@@ -408,14 +423,11 @@ describe('Herd workspace selection intent', () => {
       agent: { ...first.agent, pane_id: 'pane-2', terminal_id: 'terminal-2', tab_id: 'tab-2', cwd: '/home/user', foreground_cwd: undefined },
     }];
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    const button = (label: string) => renderer.root.find(node =>
-      String(node.type) === 'Button' && node.props.accessibilityLabel === label);
-    act(() => { button('herd.searchAgents').props.onPress(); });
     const search = (query: string) => {
       act(() => { renderer.root.find(node =>
-        String(node.type) === 'Input' && node.props.accessibilityLabel === 'herd.searchAgents',
+        String(node.type) === 'TextInput' && node.props.accessibilityLabel === 'herd.searchAgents',
       ).props.onChangeText(query); });
-      return findHost(renderer.root, 'FlatList').props.data;
+      return feedAgents(renderer.root);
     };
     expect(search('PROJECT')).toEqual([first]);
     expect(search('build')).toEqual([first]);
@@ -423,8 +435,10 @@ describe('Herd workspace selection intent', () => {
     expect(search('no match')).toEqual([]);
     const empty = findHost(renderer.root, 'FlatList').props.ListEmptyComponent;
     expect(empty.props.children[1].props.children).toBe('herd.noMatchingAgents');
-    act(() => { button('herd.closeSearch').props.onPress(); });
-    expect(findHost(renderer.root, 'FlatList').props.data).toEqual(screenProps.agents);
+    act(() => { renderer.root.find(node =>
+      String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.closeSearch',
+    ).props.onPress(); });
+    expect(feedAgents(renderer.root)).toEqual(screenProps.agents);
   });
 
   test('cards show available Git state after the agent type without fetching it, and follow cache changes', async () => {
@@ -450,12 +464,12 @@ describe('Herd workspace selection intent', () => {
     screenProps.agents[0].agent.cwd = '/repo/src';
     await act(async () => { renderer = create(<HerdScreen {...screenProps} />); });
     const texts = () => renderer.root.findAll(node => String(node.type) === 'Text').map(node => node.props.children);
-    expect(texts()).toContain('codex · feature/review · 1 changed');
+    expect(texts()).toContain('space-a · feature/review · 1 changed');
     await act(async () => {
       appQueryClient.setQueryData(gitStatusQueryOptions(connection, '/repo').queryKey, []);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
-    expect(texts()).toContain('codex · feature/review · clean');
+    expect(texts()).toContain('space-a · feature/review · clean');
     expect(native.discoverGitRepository).not.toHaveBeenCalled();
     expect(native.gitStatus).not.toHaveBeenCalled();
     expect(native.gitSummary).not.toHaveBeenCalled();
@@ -479,9 +493,7 @@ describe('Herd workspace selection intent', () => {
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
 
     const texts = renderer.root.findAll(node => String(node.type) === 'Text');
-    const agentLabels = texts.filter(node =>
-      node.props.className?.includes('text-muted-foreground/70'));
-    expect(agentLabels.map(node => node.props.children)).toEqual(expected);
+    expect(renderer.root.findAllByType(AgentTypeIcon).map(node => node.props.agent)).toEqual(expected);
     expect(texts.map(node => node.props.children)).not.toContain('in');
   });
 
@@ -531,11 +543,13 @@ describe('Herd workspace selection intent', () => {
 
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
     expect(texts()).toContain('My manual tab');
-    const context = renderer.root.find(node =>
-      String(node.type) === 'Text' && node.props.children === 'codex · Host 1');
+    const context = renderer.root.findAll(node =>
+      String(node.type) === 'Text' && node.props.children === 'Project space')[0];
     expect(context.parent!.children.map(child =>
       typeof child === 'string' ? child : child.props.children ?? child.type,
-    )).toEqual(['Project space · ', expect.any(Function), 'codex · Host 1']);
+    )).toEqual([expect.any(Function), 'Project space']);
+    expect(context.parent!.findByType(AgentTypeIcon).props.agent).toBe('codex');
+    expect(texts()).toContain('Host 1');
     expect(texts()).not.toContain('Loaded conversation');
     act(() => { publish(0, 'Loaded conversation'); });
     expect(texts()).toContain('My manual tab');
@@ -562,7 +576,7 @@ describe('Herd workspace selection intent', () => {
   function openAgentMenu() {
     const row = renderer.root.find(
       node =>
-        String(node.type) === 'Button' &&
+        String(node.type) === 'Pressable' &&
         node.props.accessibilityActions?.some(
           (action: { name: string }) => action.name === 'agent-actions',
         ),
@@ -573,37 +587,29 @@ describe('Herd workspace selection intent', () => {
   }
 
   test.each([0, 24, 34])(
-    'the queue can scroll its last card above navigation with a %i-pixel safe area',
+    'the queue can scroll its last card above the New button with a %i-pixel safe area',
     bottom => {
       const insets = { top: 0, right: 0, bottom, left: 0 };
-      jest.mocked(useSafeAreaInsets)
-        .mockReturnValueOnce(insets)
-        .mockReturnValueOnce(insets);
+      jest.mocked(useSafeAreaInsets).mockReturnValueOnce(insets);
       const screenProps = agentTray();
       act(() => {
-        renderer = create(
-          <>
-            <HerdScreen {...screenProps} />
-            <BottomNavigation activeTab="herd" blurTarget={{ current: null }} onSelect={jest.fn()} />
-          </>,
-        );
+        renderer = create(<HerdScreen {...screenProps} />);
       });
 
       const list = findHost(renderer.root, 'FlatList');
-      // The navigation container reaches 16 + 120 + bottom pixels above the
-      // viewport edge. Preserve the queue's existing 32-pixel breathing room.
+      // The bottom navigation is gone; the extended New button floats over the
+      // queue instead. It sits 12 pixels above max(bottom, 16) and is 48
+      // pixels tall. Preserve the queue's existing 32-pixel breathing room.
+      const fab = renderer.root.find(
+        node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'hosts.add',
+      );
+      const fabStyle = fab.props.style as { bottom: number };
+      expect(fabStyle.bottom).toBe(Math.max(bottom, 16) + 12);
       expect(list.props.contentContainerStyle?.paddingBottom).toBe(
-        16 + 120 + bottom + 32,
-      );
-      const navigation = renderer.root.find(
-        node => String(node.type) === 'View' && node.props.className?.includes('z-30'),
-      );
-      const navigationStyle = navigation.props.style as { bottom: number; height: number };
-      expect(list.props.contentContainerStyle.paddingBottom).toBe(
-        navigationStyle.bottom + navigationStyle.height + 32,
+        fabStyle.bottom + 48 + 32,
       );
       const lastCard = renderer.root.findAll(
-        node => String(node.type) === 'Button' && node.props.onLongPress,
+        node => String(node.type) === 'Pressable' && node.props.onLongPress,
       ).at(-1)!;
       act(() => { lastCard.props.onPress(); });
       expect(screenProps.onOpenTerminal).toHaveBeenCalledWith(
@@ -722,10 +728,10 @@ describe('Herd workspace selection intent', () => {
     screenProps.agents = [parent, child, grandchild];
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
     const toggles = () => renderer.root.findAll(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.toggleChildren');
-    const openButtons = () => renderer.root.findAll(node => String(node.type) === 'Button' && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'));
-    const list = () => findHost(renderer.root, 'FlatList').props.data;
+    const openButtons = () => renderer.root.findAll(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'));
+    const list = () => feedAgents(renderer.root);
     expect(list()).toEqual([parent, child, grandchild]);
-    expect(renderer.root.findAll(node => String(node.type) === 'AgentStatusMedallion').map(node => node.props.status)).toEqual(['idle', 'blocked', 'unknown']);
+    expect(rowStatusLabels(renderer.root)).toEqual(['Idle', 'Blocked', 'Unknown']);
     expect(renderer.root.findAll(node => String(node.type) === 'StatusBadge' && node.props.label === 'herd.childCount').map(node => node.props.status)).toEqual(['blocked', 'blocked']);
     expect(openButtons()[1].props.accessibilityActions.map((action: { name: string }) => action.name)).not.toContain('close-tab');
     act(() => { openButtons()[1].props.onPress(); });
@@ -737,10 +743,9 @@ describe('Herd workspace selection intent', () => {
     act(() => { toggles()[0].props.onPress({ stopPropagation: jest.fn() }); });
     expect(list()).toEqual([parent]);
     expect(toggles()[0].props.accessibilityState.expanded).toBe(false);
-    act(() => { renderer.root.find(node => String(node.type) === 'Button' && node.props.accessibilityLabel === 'herd.searchAgents').props.onPress(); });
-    act(() => { renderer.root.find(node => String(node.type) === 'Input' && node.props.accessibilityLabel === 'herd.searchAgents').props.onChangeText('worker'); });
+    act(() => { renderer.root.find(node => String(node.type) === 'TextInput' && node.props.accessibilityLabel === 'herd.searchAgents').props.onChangeText('worker'); });
     expect(list()).toEqual([child]);
-    act(() => { renderer.root.find(node => String(node.type) === 'Button' && node.props.accessibilityLabel === 'herd.closeSearch').props.onPress(); });
+    act(() => { renderer.root.find(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.closeSearch').props.onPress(); });
     const orphan = { ...child, coreHierarchy: { ...child.coreHierarchy, parentTerminalId: undefined, ancestors: [], depth: 0 } };
     act(() => { renderer.update(<HerdScreen {...screenProps} agents={[orphan]} />); });
     expect(list()).toEqual([orphan]);
@@ -752,7 +757,7 @@ describe('Herd workspace selection intent', () => {
     const child = { ...parent, agent: { ...parent.agent, terminal_id: 'child', pane_id: 'child-pane', state_labels: { 'hc.parent': parent.agent.terminal_id } } };
     screenProps.agents = [parent, child];
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    expect(findHost(renderer.root, 'FlatList').props.data).toEqual([parent, child]);
+    expect(feedAgents(renderer.root)).toEqual([parent, child]);
     expect(renderer.root.findAll(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.toggleChildren')).toHaveLength(0);
   });
 
@@ -852,7 +857,6 @@ describe('Herd workspace selection intent', () => {
         ['herd.restart', 'herd.copySession'].includes(node.props.accessibilityLabel))).toHaveLength(0);
       expect(menu.find(node => String(node.type) === 'Button' &&
         node.props.accessibilityLabel === 'herd.copyAgent').props.disabled).toBe(false);
-      expect(menu.find(node => String(node.type) === 'Switch').props.disabled).toBe(false);
     },
   );
 
@@ -1020,12 +1024,13 @@ describe('Herd workspace selection intent', () => {
       });
       for (const status of ['blocked', finalStatus] as AgentStatus[]) {
         act(() => renderer.update(render(status)));
+        const label = status.charAt(0).toUpperCase() + status.slice(1);
+        expect(rowStatusLabels(renderer.root)).toEqual([label]);
         expect(
-          findHost(renderer.root, 'AgentStatusMedallion').props.status,
-        ).toBe(status);
-        expect(findHost(renderer.root, 'StatusBadge').props.status).toBe(
-          status,
-        );
+          renderer.root.findAll(node => String(node.type) === 'Pressable' &&
+            node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'),
+          ).map(node => node.props.accessibilityLabel),
+        ).toEqual([`herd.openAgentTerminal, ${label}`]);
       }
     },
   );
@@ -1191,10 +1196,6 @@ describe('Herd workspace selection intent', () => {
         node.props.placeholder === 'herd.commandPlaceholder',
     );
     expect(commandInput.props.value).toBe('codex');
-    expect(
-      renderer.root.findByProps({ accessibilityLabel: 'herd.reverseControl' }).props
-        .checked,
-    ).toBe(false);
     expect(
       renderer.root.findAll(
         node =>
