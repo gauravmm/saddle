@@ -62,7 +62,7 @@ class App:
 
     def mode(self) -> Mode | None:
         """The one mode container on screen, or None while there is none or more than one."""
-        present = {node.id for node in self.phone.nodes()}
+        present = {node.id for node in self.phone.nodes()}  # covered ones count too
         modes: list[Mode] = [mode for mode in MODES if CONTAINER + mode in present]
         return modes[0] if len(modes) == 1 else None
 
@@ -78,13 +78,29 @@ class App:
     def press(self, button: Literal["show", "switch", "hide"]) -> None:
         self.phone.tap(self.phone.by_id(CONTAINER + button))
 
+    def expect_buttons_above_keyboard(self) -> None:
+        self.phone.expect_keyboard(True)
+        top = self.phone.keyboard_top()
+        for button in ("switch", "hide"):
+            self.phone.wait_for(
+                f"the {button} button above the keyboard at y={top}",
+                lambda node, wanted=CONTAINER + button: node.id == wanted and node.bounds[3] <= top,
+            )
+
     def enter(self, mode: Mode, last_open: Literal["keys", "compose"] = "keys") -> None:
-        """Reach a mode with the buttons from wherever the app is now, and let the keyboard settle."""
+        """Reach a mode with the buttons from wherever the app is now.
+
+        Set-up puts the keyboard down before leaving compose, so that a fault in the direct switch
+        fails its own scenario and not every other one.
+        """
         target = last_open if mode == "hidden" else mode
         if self.mode() == "hidden":
             self.press("show")
         self.phone.by_id(CONTAINER + "hide")
         if self.mode() != target:
+            if target == "keys" and self.phone.keyboard().shown:
+                self.phone.back_key()
+                self.phone.expect_keyboard(False)
             self.press("switch")
             self.expect_mode(target)
         if mode == "hidden":

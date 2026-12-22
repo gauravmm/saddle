@@ -37,6 +37,15 @@ class TransitionTest(unittest.TestCase):
         cancelled = line(f"{APP}:7b2edccd", "onCancelled at PHASE_CLIENT_ANIMATION_CANCEL")
         self.assertEqual(parse_transitions("\n".join([SHOW, HIDE, cancelled]), shown=False), ["show", "hide"])
 
+    def test_a_request_reported_cancelled_that_still_finishes_counts(self) -> None:
+        request = "com.google.android.inputmethod.latin:962132ab"
+        log = [
+            line(request, "onRequestShow at ORIGIN_IME reason SHOW_SOFT_INPUT_FROM_IME fromUser false"),
+            line(request, "onCancelled at PHASE_CLIENT_REPORT_REQUESTED_VISIBLE_TYPES"),
+            line(request, "onShown"),
+        ]
+        self.assertEqual(parse_transitions("\n".join(log), shown=False), ["show"])
+
 
 class ScreenTest(unittest.TestCase):
     def test_keyboard_state(self) -> None:
@@ -44,9 +53,9 @@ class ScreenTest(unittest.TestCase):
         self.assertTrue(keyboard.shown)
         self.assertTrue(keyboard.input_type & NO_SUGGESTIONS)
 
-    def test_nodes_covered_by_the_keyboard_are_left_out(self) -> None:
+    def test_nodes_covered_by_the_keyboard_are_not_visible(self) -> None:
         xml = '<h><node text="a" bounds="[0,10][20,30]"/><node text="b" bounds="[0,30][20,10]"/></h>'
-        self.assertEqual([(node.text, node.center) for node in parse_nodes(xml)], [("a", (10, 20))])
+        self.assertEqual([(node.text, node.visible) for node in parse_nodes(xml)], [("a", True), ("b", False)])
 
     def test_keys_come_only_from_the_keyboard_window(self) -> None:
         xml = (

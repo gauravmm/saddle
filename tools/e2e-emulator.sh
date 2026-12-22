@@ -40,16 +40,21 @@ find_emulator() {
   done
 }
 
+listed() {
+  "$adb" devices | grep -q "^${SERIAL}[[:space:]]"
+}
+
 stop() {
   local pid
   pid="$(find_emulator)"
   [[ -n "$pid" ]] || return 0
   kill "$pid"
   for _ in $(seq 1 60); do
-    is_ours "$pid" || return 0
+    # adb keeps listing the serial for a moment after the process has gone.
+    if ! is_ours "$pid" && ! listed; then return 0; fi
     sleep 0.5
   done
-  kill -KILL "$pid"
+  if is_ours "$pid"; then kill -KILL "$pid"; fi
 }
 
 start() {
@@ -69,7 +74,7 @@ start() {
     echo "error: already running; stop it first" >&2
     exit 1
   fi
-  if "$adb" devices | grep -q "^${SERIAL}[[:space:]]"; then
+  if listed; then
     echo "error: $SERIAL is already in use by another emulator; set SADDLE_E2E_PORT" >&2
     exit 1
   fi
@@ -99,7 +104,8 @@ start() {
   for _ in $(seq 1 300); do
     if [[ "$("$adb" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] &&
       "$adb" -s "$SERIAL" shell pm path android >/dev/null 2>&1; then
-      "$adb" -s "$SERIAL" shell 'input keyevent 82; svc power stayon true; settings put system screen_off_timeout 1800000'
+      # A slow first boot can raise "System UI isn't responding" over the app under test.
+      "$adb" -s "$SERIAL" shell 'settings put global hide_error_dialogs 1; input keyevent 82; svc power stayon true; settings put system screen_off_timeout 1800000'
       echo "$SERIAL"
       return
     fi

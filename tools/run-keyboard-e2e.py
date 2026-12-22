@@ -9,6 +9,7 @@ import argparse
 import os
 from pathlib import Path
 import shutil
+import signal
 import sys
 import unittest
 
@@ -36,6 +37,8 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=ROOT / "artifacts/keyboard-e2e", help="screenshots of failures")
     options = parser.parse_args()
 
+    # Leave through the context managers, so that the container goes too.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     loader = unittest.TestLoader()
     if options.patterns:
         loader.testNamePatterns = [f"*{pattern}*" for pattern in options.patterns]

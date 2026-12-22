@@ -40,6 +40,12 @@ class Node:
     editable: bool
 
     @property
+    def visible(self) -> bool:
+        """Android reports inverted bounds for a control wholly covered, for example by the keyboard."""
+        left, top, right, bottom = self.bounds
+        return right > left and bottom > top
+
+    @property
     def center(self) -> tuple[int, int]:
         left, top, right, bottom = self.bounds
         return (left + right) // 2, (top + bottom) // 2
@@ -74,6 +80,9 @@ def parse_transitions(log: str, shown: bool) -> list[str]:
             requests[match["id"]] = "hide"
         elif match["what"] in {"onCancelled", "onFailed"} and "ANIMATION_CANCEL" not in (match["phase"] or ""):
             requests.pop(match["id"], None)
+        elif match["what"] in {"onShown", "onHidden"}:
+            # Completion wins: a request can be reported cancelled and still finish.
+            requests.setdefault(match["id"], "show" if match["what"] == "onShown" else "hide")
     transitions: list[str] = []
     last = "show" if shown else "hide"
     for direction in requests.values():
@@ -100,8 +109,6 @@ def parse_nodes(xml: str) -> list[Node]:
         match = BOUNDS.fullmatch(element.get("bounds", ""))
         if match:
             left, top, right, bottom = (int(value) for value in match.groups())
-            if right <= left or bottom <= top:
-                continue  # wholly covered, for example by the keyboard
             nodes.append(
                 Node(
                     element.get("resource-id", ""),
@@ -148,7 +155,7 @@ class Phone:
 
         def look() -> bool:
             seen[:] = self.nodes()
-            found[:] = [node for node in seen if match(node)]
+            found[:] = [node for node in seen if node.visible and match(node)]
             return bool(found)
 
         wait_until(f"{what} is on screen", look, timeout, lambda: f"on screen: {describe(seen)}")
@@ -161,6 +168,19 @@ class Phone:
         return self.wait_for(repr(label), lambda node: label in (node.label, node.text), timeout)
 
     def tap(self, node: Node) -> None:
+        """Tap a control once it has stopped moving; the bar slides with the keyboard."""
+
+        def still() -> bool:
+            nonlocal node
+            for seen in self.nodes():
+                if (seen.id, seen.label, seen.editable) == (node.id, node.label, node.editable):
+                    if node.id or node.label or seen.text == node.text:
+                        rested = seen.bounds == node.bounds
+                        node = seen
+                        return rested
+            return False
+
+        wait_until(f"{node.id or node.label or node.text} is at rest", still, UI_TIMEOUT)
         self.tap_at(*node.center)
 
     def tap_at(self, x: int, y: int) -> None:
@@ -197,6 +217,9 @@ class Phone:
         pid = self.pid()
         self.shell(f"su 0 kill -9 {pid}")
         wait_until("the process is gone", lambda: self.pid() != pid, KEYBOARD_TIMEOUT)
+        # Android hears of the death a little later, and drops a launch that arrives before that.
+        activity = f"dumpsys activity activities | grep 'Hist .*{PACKAGE}/' || true"
+        wait_until("Android removes the dead activity", lambda: not self.shell(activity).strip(), KEYBOARD_TIMEOUT)
 
     def pid(self) -> str:
         return self.shell(f"pidof {PACKAGE} || true").strip()
@@ -250,13 +273,19 @@ class Phone:
         """The system's own dismiss control under the keyboard: the app gets no Back from it."""
         self.tap_at(*self.keys()["Back"])
 
-    @contextmanager
-    def transitions(self, *expected: str) -> Generator[None]:
-        """Fail unless the keyboard makes exactly these moves ("show", "hide") during the block."""
-        shown = self.keyboard().shown
-        start = self.shell("date +%s.%N").strip()[:14]
-        yield
-        final = expected[-1] == "show" if expected else shown
+    def keyboard_top(self) -> int:
+        """The top edge of the on-screen keyboard, from the insets Android gives to apps."""
+        state = self.shell("dumpsys window displays | grep 'type=ime ' || true")
+        frame = re.search(r"type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\] visible=true", state)
+        if not frame:
+            raise AssertionError(f"Android reports no visible keyboard frame:\n{state}")
+        return int(frame[1])
+
+    def _now(self) -> str:
+        return self.shell("date +%s.%N").strip()[:14]
+
+    def _settled_log(self, start: str) -> list[str]:
+        """ImeTracker's lines since `start`, once it has stopped adding to them."""
         lines: list[str] = []
 
         def log() -> list[str]:
@@ -269,6 +298,30 @@ class Phone:
             return len(lines) == len(before)
 
         wait_until("the keyboard comes to rest", quiet, UI_TIMEOUT)
+        return lines
+
+    @contextmanager
+    def app_never_asks_to(self, *moves: str) -> Generator[None]:
+        """Fail if the app itself requests any of these moves, even one that is then cancelled."""
+        start = self._now()
+        yield
+        requests = tuple(f"onRequest{move.capitalize()} at ORIGIN_CLIENT" for move in moves)
+        asked = [
+            line
+            for line in self._settled_log(start)
+            if f" {PACKAGE}:" in line and any(request in line for request in requests)
+        ]
+        if asked:
+            raise AssertionError("the app moved the keyboard:\n" + "\n".join(asked))
+
+    @contextmanager
+    def transitions(self, *expected: str) -> Generator[None]:
+        """Fail unless the keyboard makes exactly these moves ("show", "hide") during the block."""
+        shown = self.keyboard().shown
+        start = self._now()
+        yield
+        final = expected[-1] == "show" if expected else shown
+        lines = self._settled_log(start)
         actual = parse_transitions("\n".join(lines), shown)
         visible = self.keyboard().shown
         if actual != list(expected) or visible != final:
@@ -290,9 +343,6 @@ class HardwareKeyboard:
         self.process: subprocess.Popen[str] | None = None
 
     def __enter__(self) -> "HardwareKeyboard":
-        # The image starts with this on, which would show the on-screen keyboard as well.
-        self.phone.shell("settings put secure show_ime_with_hard_keyboard 1")
-        self.phone.shell("settings put secure show_ime_with_hard_keyboard 0")
         self.process = subprocess.Popen(
             [*self.phone.device.command, "shell", "uinput", "-"],
             stdin=subprocess.PIPE,
@@ -320,7 +370,6 @@ class HardwareKeyboard:
         if self.process and self.process.stdin:
             self.process.stdin.close()
             self.process.wait(timeout=20)
-        self.phone.shell("settings put secure show_ime_with_hard_keyboard 1")
         wait_until("the hardware keyboard is detached", lambda: not self.attached(), KEYBOARD_TIMEOUT)
 
     def attached(self) -> bool:

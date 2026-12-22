@@ -6,6 +6,7 @@ moved and how often, its input type, and the bytes that reached the shell.
 
 from collections.abc import Callable
 from pathlib import Path
+import sys
 from typing import ClassVar
 import unittest
 
@@ -28,11 +29,11 @@ class Scenario(unittest.TestCase):
             self.app.seed()
             Scenario.seeded = True
         if self.needs_modes:
-            self.app.open_tab("t1")
             if not Scenario.modes_seen:
                 self.phone.wait_for("a terminal input mode", lambda node: node.id.startswith(CONTAINER))
                 Scenario.modes_seen = True
             self.app.enter("hidden")
+            self.app.open_tab("t1")  # the tabs are out of reach while the keyboard is up
 
     def run(self, result: unittest.TestResult | None = None) -> unittest.TestResult | None:
         before = len(result.failures) + len(result.errors) if result else 0
@@ -40,6 +41,7 @@ class Scenario(unittest.TestCase):
         if result and len(result.failures) + len(result.errors) > before:
             # A failed scenario leaves an unknown state, so the next one starts from a fresh install.
             Scenario.seeded = False
+            print("".join(trace for test, trace in (*result.failures, *result.errors)[before:]), file=sys.stderr)
             self.capture()
         return outcome
 
@@ -109,6 +111,17 @@ class ModeButtons(Scenario):
         with self.phone.transitions("show"):
             self.app.press("show")
         self.app.expect_mode("compose")
+        self.app.expect_buttons_above_keyboard()
+
+    def test_ten_round_trips_keep_the_keyboard_up_and_the_buttons_above_it(self) -> None:
+        self.app.enter("keys")
+        self.app.expect_buttons_above_keyboard()
+        modes: tuple[Mode, ...] = ("compose", "keys")
+        with self.phone.app_never_asks_to("hide"), self.phone.transitions():
+            for mode in modes * 10:
+                self.app.press("switch")
+                self.app.expect_mode(mode)
+                self.app.expect_buttons_above_keyboard()
 
 
 class Back(Scenario):
@@ -226,10 +239,11 @@ class Returning(Scenario):
                 self.app.expect_draft(draft)
                 self.discard_draft()
 
-    def test_switching_tabs_in_keys_keeps_the_keyboard_up(self) -> None:
+    def test_switching_tabs_in_keys_shows_the_keyboard_once(self) -> None:
         self.app.enter("keys")
-        self.phone.expect_keyboard(True)
-        with self.phone.transitions():
+        self.phone.dismiss_keyboard()  # the tabs are out of reach while the keyboard is up
+        self.phone.expect_keyboard(False)
+        with self.phone.transitions("show"):
             self.app.open_tab("t2")
         self.app.expect_mode("keys")
         mark = self.backend.mark()
@@ -241,6 +255,7 @@ class Returning(Scenario):
         self.app.enter("compose")
         self.phone.type("zq")
         draft = self.app.bubble().text
+        self.phone.dismiss_keyboard()
         self.app.open_tab("t2")
         self.phone.wait_for("an empty bubble", lambda node: node.id == "terminal-compose-input" and node.text != draft)
         self.app.expect_mode("compose")
@@ -347,13 +362,18 @@ class RapidToggling(Scenario):
 
 
 class HardwareKeys(Scenario):
-    """Group 9: a USB keyboard types without the on-screen one."""
+    """Group 9: a USB keyboard types without the on-screen one.
 
-    def test_typing_reaches_the_shell_with_no_keyboard_on_screen(self) -> None:
-        with HardwareKeyboard(self.phone) as keyboard:
-            with self.phone.transitions():
-                self.app.press("show")
-                self.app.expect_mode("keys")
-                mark = self.backend.mark()
-                keyboard.type("ls\n")
-                self.backend.expect("t1", mark, b"ls\r")
+    Gboard on this image ignores Android's hardware-keyboard setting and may raise itself on a
+    keystroke, so the evidence is the bytes and that the app asked for nothing.
+    """
+
+    def test_typing_reaches_the_shell_and_the_app_shows_nothing(self) -> None:
+        self.app.enter("keys")
+        self.phone.dismiss_keyboard()
+        self.phone.expect_keyboard(False)
+        with HardwareKeyboard(self.phone) as keyboard, self.phone.app_never_asks_to("show", "hide"):
+            mark = self.backend.mark()
+            keyboard.type("ls\n")
+            self.backend.expect("t1", mark, b"ls\r")
+        self.app.expect_mode("keys")
