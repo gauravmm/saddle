@@ -26,12 +26,12 @@ ______________________________________________________________________
 - **User stories:**
   - Save and manage SSH host profiles (direct SSH, nested OpenSSH-style `ProxyJump` chains, optional SSH agent forwarding).
   - Verify server identities with strict `known_hosts` enforcement (prompt on first sight, hard-reject changed host keys).
-  - Store passwords, private keys, and passphrases in Android Keystore, with a reusable biometric-protected Global SSH Keychain, public-key installation over SSH, and optional app-resume biometric lock (`AppAccessLock`).
+  - Store passwords, private keys, and passphrases in Android Keystore, with a reusable biometric-protected Global SSH Keychain, and public-key installation over SSH. (The optional app-resume biometric lock, `AppAccessLock`, was removed by owner decision on 2026-12-22.)
   - Recover automatically across network switches and app resume, with latency telemetry.
 - **Key files & crates:**
   - Rust: `rust/crates/saddle-ssh/src/{ssh/, ssh_workflows/, credential_transactions/, host_profiles.rs, public_keys.rs, app_database/}`, `rust/crates/saddle-ssh/src/host_runtime/{connection.rs, host_latency.rs, monitoring.rs}`
   - Native: `CredentialVaultModule.kt`, `OptionalCredentialBackup.kt`, `SaddleBackupAgent.kt`
-  - UI & TS: `HostsScreen.tsx`, `ConnectionScreen.tsx`, `JumpHostSelect.tsx`, `KnownHostsScreen.tsx`, `TrustHostSheet.tsx`, `GlobalKeychainScreen.tsx`, `InstallPublicKeySheet.tsx`, `SshKeyCopySheet.tsx`, `AppAccessLock.tsx`
+  - UI & TS: `HostsScreen.tsx`, `ConnectionScreen.tsx`, `JumpHostSelect.tsx`, `KnownHostsScreen.tsx`, `TrustHostSheet.tsx`, `GlobalKeychainScreen.tsx`, `InstallPublicKeySheet.tsx`, `SshKeyCopySheet.tsx`
 
 ### 2. Herdr Protocol & Multi-Host `AppCore` State
 
