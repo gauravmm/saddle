@@ -276,7 +276,7 @@ class Phone:
     def keyboard_top(self) -> int:
         """The top edge of the on-screen keyboard, from the insets Android gives to apps."""
         state = self.shell("dumpsys window displays | grep 'type=ime ' || true")
-        frame = re.search(r"type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\] visible=true", state)
+        frame = re.search(r"type=ime frame=\[\d+,(\d+)\]\S+ visibleFrame=\S+ visible=true", state)
         if not frame:
             raise AssertionError(f"Android reports no visible keyboard frame:\n{state}")
         return int(frame[1])

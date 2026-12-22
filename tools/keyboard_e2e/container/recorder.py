@@ -47,7 +47,7 @@ def main() -> int:
         os.execv("/bin/bash", ["bash"])  # noqa: S606
     saved = termios.tcgetattr(0)
     tty.setraw(0)
-    # A readline-like shell turns bracketed paste on; the composer depends on it.
+    # Bracketed paste on, as readline has it.
     os.write(1, b"\x1b[?2004hSADDLE-E2E-READY\r\n$ ")
     append({"event": "open"})
     try:

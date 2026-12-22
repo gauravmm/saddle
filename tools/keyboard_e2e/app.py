@@ -46,7 +46,8 @@ class App:
     def open_terminal(self) -> None:
         """Herd to the terminals; also the way back after a cold start."""
         self.phone.tap(self.phone.by_label("Open space", CONNECT_TIMEOUT))
-        self.phone.by_label("Open t1 tab")
+        # In keys mode the keyboard comes back at once and hides the tabs.
+        self.phone.wait_for("a terminal", lambda node: node.id == "terminal-surface" or node.label == "Open t1 tab")
 
     def open_tab(self, terminal: str) -> None:
         self.phone.tap(self.phone.by_label(f"Open {terminal} tab"))

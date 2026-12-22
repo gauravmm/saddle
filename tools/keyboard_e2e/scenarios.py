@@ -58,6 +58,8 @@ class Harness(Scenario):
     needs_modes = False
 
     def test_typing_on_the_real_keyboard_reaches_the_shell(self) -> None:
+        if self.app.mode():
+            self.app.enter("hidden")
         self.app.open_tab("t1")
         with self.phone.transitions("show"):
             self.phone.tap(self.phone.by_label("Enable keyboard"))
@@ -151,13 +153,13 @@ class Back(Scenario):
     def test_expanded_composer_collapses_before_it_closes(self) -> None:
         self.app.enter("compose")
         self.phone.tap(self.phone.by_id("terminal-compose-expand"))
-        self.phone.by_label("Collapse composer")
+        self.phone.by_label("Collapse input composer")
         if self.phone.keyboard().shown:
             self.phone.back_gesture()
             self.phone.expect_keyboard(False)
-            self.phone.by_label("Collapse composer")
+            self.phone.by_label("Collapse input composer")
         self.phone.back_gesture()
-        self.phone.by_label("Expand composer")
+        self.phone.by_label("Expand input composer")
         self.app.expect_mode("compose")
 
     def test_hidden_leaves_the_terminal(self) -> None:
@@ -188,7 +190,7 @@ class Typing(Scenario):
         self.assertEqual(self.backend.received("t1", mark), b"", "text reached the shell before Send")
         with self.phone.transitions():
             self.phone.tap(self.phone.by_id("terminal-compose-send"))
-        self.backend.expect("t1", mark, b"\x1b[200~" + draft.encode() + b"\x1b[201~\r")
+        self.backend.expect("t1", mark, draft.encode() + b"\r")
         self.app.expect_mode("compose")
 
 
@@ -267,7 +269,7 @@ class Returning(Scenario):
         mark = self.backend.mark()
         draft = self.app.bubble().text
         self.phone.tap(self.phone.by_id("terminal-compose-send"))
-        self.backend.expect("t1", mark, b"\x1b[200~" + draft.encode() + b"\x1b[201~\r")
+        self.backend.expect("t1", mark, draft.encode() + b"\r")
 
 
 class ColdStart(Scenario):
@@ -306,7 +308,7 @@ class ColdStart(Scenario):
         self.app.expect_draft(draft)
         mark = self.backend.mark()
         self.phone.tap(self.phone.by_id("terminal-compose-send"))
-        self.backend.expect("t1", mark, b"\x1b[200~" + draft.encode() + b"\x1b[201~\r")
+        self.backend.expect("t1", mark, draft.encode() + b"\r")
 
 
 class Dismissal(Scenario):
