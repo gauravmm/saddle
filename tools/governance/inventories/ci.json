@@ -29,6 +29,7 @@
     {"kind": "rust", "crate": "saddle-ssh", "test": "ssh_workflows::tests::direct_and_proxyjump_routes_are_preserved_without_agent_forwarding", "guards": "A3: agent forwarding stays off on direct and ProxyJump routes."},
     {"kind": "rust", "crate": "saddle-ssh", "test": "ssh_workflows::tests::biometric_denial_and_profile_edits_cannot_release_credentials_to_transport", "guards": "A5: biometric denial or a profile edit cannot release credentials to a transport."},
     {"kind": "rust", "crate": "saddle-ssh", "test": "ssh_workflows::tests::a_keychain_read_that_finishes_after_cancellation_cannot_release_ssh_credentials", "guards": "A late keychain read after cancellation cannot release credentials."},
+    {"kind": "rust", "crate": "saddle-ssh", "test": "ssh_workflows::tests::credential_edit_during_approval_or_connection_cancels_the_workflow", "guards": "A credential edit during approval or connect cancels the workflow instead of letting it continue."},
     {"kind": "rust", "crate": "saddle-ssh", "test": "ssh_workflows::tests::transport_failures_never_replay_mutations_and_report_lost_acknowledgements", "guards": "Transport failures never replay a mutation."},
 
     {"kind": "rust", "crate": "saddle-ssh", "test": "app_database::tests::direct_old_version_import_and_metadata_credential_guard", "guards": "A1: legacy import and the metadata guard keep credential fields out of ordinary metadata."},
