@@ -65,6 +65,16 @@ impl CredentialPlatform for Storage {
                         .map(|value| serde_json::to_string(value).unwrap()),
                 }
             }
+            CredentialEffect::WriteSecure {
+                slot: CredentialSlot::Host { id },
+                value,
+                ..
+            } => {
+                let material = serde_json::from_str(&value)
+                    .map_err(|_| CredentialPlatformError::Unsupported)?;
+                self.secure.lock().insert(id, material);
+                CredentialEffectResult::Done
+            }
             CredentialEffect::VaultAvailable | CredentialEffect::HasRecoveryKey => {
                 CredentialEffectResult::Boolean { value: false }
             }
@@ -78,6 +88,7 @@ impl CredentialPlatform for Storage {
 struct Prompts {
     concurrent_trust: Mutex<Option<Arc<KnownHostRepository>>>,
     edit: Mutex<Option<(Arc<CredentialCoordinator>, String)>>,
+    edited: Mutex<Option<std::result::Result<(), String>>>,
     deny_auth: AtomicBool,
     deny_trust: AtomicBool,
     revoke: AtomicBool,
@@ -94,26 +105,27 @@ impl SshWorkflowPlatform for Prompts {
         self.permits.lock().push(permit.clone());
         if self.revoke.load(Ordering::Acquire) {
             let edit = self.edit.lock().clone();
-            if let Some((coordinator, id)) = edit {
-                let profile = coordinator
-                    .view()
-                    .hosts
-                    .into_iter()
-                    .find(|host| host.id == id);
-                if let Some(mut profile) = profile {
-                    profile.name = "Edited during biometric approval".into();
-                    let _ = coordinator
-                        .begin(crate::CredentialCommand::SaveHost {
-                            profile,
-                            credential: CredentialMaterial {
-                                secret: "saved-secret".into(),
-                                passphrase: "passphrase".into(),
-                            },
-                        })
-                        .result()
-                        .await;
-                }
-            }
+            let (coordinator, id) = edit.ok_or(SshWorkflowPlatformError::Unavailable)?;
+            // The closest live analogue of a metadata-only edit: rename the
+            // host and save it with its unchanged credential.
+            let mut profile = coordinator
+                .view()
+                .hosts
+                .into_iter()
+                .find(|host| host.id == id)
+                .ok_or(SshWorkflowPlatformError::Unavailable)?;
+            profile.name = "Edited during biometric approval".into();
+            let saved = coordinator
+                .begin(crate::CredentialCommand::SaveHost {
+                    profile,
+                    credential: CredentialMaterial {
+                        secret: "saved-secret".into(),
+                        passphrase: "passphrase".into(),
+                    },
+                })
+                .result()
+                .await;
+            *self.edited.lock() = Some(saved.map(|_| ()).map_err(|error| error.to_string()));
         }
         Ok(!self.deny_auth.load(Ordering::Acquire))
     }
@@ -378,6 +390,9 @@ fn biometric_denial_and_profile_edits_cannot_release_credentials_to_transport() 
             f.run(&transport),
             Ok(SshWorkflowResult::Cancelled)
         ));
+        if edit {
+            assert_eq!(*f.prompts.edited.lock(), Some(Ok(())));
+        }
         assert!(transport.routes.lock().is_empty());
         assert_eq!(*f.storage.reads.lock(), 0);
         assert!(

@@ -1183,13 +1183,38 @@ fn interrupted_legacy_migration_retains_its_source_and_receipt_retries_exactly_t
 }
 
 #[test]
-fn deleting_a_jump_host_repairs_dependent_jump_links() -> TestResult {
+fn host_edits_preserve_instructions_and_authentication_mode_and_deletion_repairs_jump_links()
+-> TestResult {
     crate::runtime()?.block_on(async {
         let (_lock, platform, coordinator) = fixture().await;
         let bastion = host("bastion");
         let mut target = host("a");
         target.jump_host_id = Some(bastion.id.clone());
         load(&platform, &coordinator, vec![bastion, target]).await?;
+        let mut renamed = coordinator
+            .view()
+            .hosts
+            .into_iter()
+            .find(|host| host.id == "a")
+            .ok_or("missing host")?;
+        renamed.name = "renamed".into();
+        run(
+            &coordinator,
+            CredentialCommand::SaveHost {
+                profile: renamed,
+                credential: material(),
+            },
+        )
+        .await?;
+        let edited = coordinator
+            .view()
+            .hosts
+            .into_iter()
+            .find(|host| host.id == "a")
+            .ok_or("missing host")?;
+        assert_eq!(edited.name, "renamed");
+        assert_eq!(edited.agent_instructions, "User instructions");
+        assert_eq!(edited.auth_mode, HostAuthMode::Key);
         run(
             &coordinator,
             CredentialCommand::DeleteHost {

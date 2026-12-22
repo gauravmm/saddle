@@ -817,6 +817,91 @@ fn readiness_retries_transient_socket_failures_until_snapshot_is_ready() {
 }
 
 #[test]
+fn projected_status_changes_reach_herd_and_notification_transitions() {
+    use crate::app_core::AppCore;
+
+    let _guard = EVENT_SINK_TEST_LOCK.lock();
+    for final_status in [
+        HerdrAgentStatus::Working,
+        HerdrAgentStatus::Done,
+        HerdrAgentStatus::Idle,
+    ] {
+        let inner = connected_runtime_inner("projected-lifecycle");
+        {
+            let mut state = inner.state.lock();
+            let token = state.host_state.begin_sync(1);
+            assert_eq!(
+                state
+                    .host_state
+                    .complete_sync(token, lifecycle_snapshot(), 1),
+                ApplyResult::Applied
+            );
+        }
+        let core = AppCore::new();
+        core.open_session("session".into(), "host".into(), true);
+        core.attach_runtime(
+            "session".into(),
+            Arc::new(HostRuntime {
+                inner: inner.clone(),
+            }),
+        );
+        let sink = Arc::new(RecordingRuntimeSink::default());
+        set_host_runtime_event_sink(sink.clone());
+        for status in [
+            HerdrAgentStatus::Working,
+            HerdrAgentStatus::Blocked,
+            final_status,
+        ] {
+            let before = core.view().revision;
+            {
+                let mut state = inner.state.lock();
+                let mut next = state.host_state.projection().snapshot.unwrap();
+                next.panes[0].agent_status = status;
+                assert_eq!(
+                    state.host_state.apply_core_projection(1, next, 2),
+                    ApplyResult::Applied
+                );
+            }
+            emit_host_state(&inner);
+            let transitions = sink
+                .events
+                .lock()
+                .drain(..)
+                .find_map(|event| match event {
+                    HostRuntimeEvent::HostStateChanged {
+                        agent_status_transitions,
+                        ..
+                    } => Some(agent_status_transitions),
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(transitions.len(), 1);
+            assert_eq!(transitions[0].pane_id, "pane-1");
+            assert_eq!(transitions[0].current, Some(status));
+            let view = core.view();
+            let snapshot = view.sessions[0]
+                .host_state
+                .as_ref()
+                .unwrap()
+                .snapshot
+                .as_ref()
+                .unwrap();
+            assert_eq!(snapshot.panes[0].agent_status, status);
+            assert_eq!(snapshot.tabs[0].agent_status, status);
+            assert_eq!(snapshot.workspaces[0].agent_status, status);
+            let herd = core.herd_view(Vec::new(), None, None);
+            assert_eq!(herd.agents[0].agent.agent_status, status);
+            assert_eq!(herd.hosts[0].agent_status, status);
+            assert!(
+                view.revision > before,
+                "status-only updates must invalidate projections"
+            );
+        }
+        clear_host_runtime_event_sink();
+    }
+}
+
+#[test]
 fn permanent_readiness_errors_stop_polling_before_the_deadline() {
     crate::runtime().unwrap().block_on(async {
         let attempts = std::sync::atomic::AtomicUsize::new(0);

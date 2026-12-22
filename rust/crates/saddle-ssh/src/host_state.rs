@@ -1831,6 +1831,152 @@ mod tests {
         assert_eq!(snapshot.layouts.len(), 1);
     }
 
+    fn project_status(state: &mut HostState, status: HerdrAgentStatus, now: u64) -> ApplyResult {
+        let mut next = state.snapshot.clone().unwrap();
+        next.panes[0].agent_status = status;
+        state.apply_core_projection(1, next, now)
+    }
+
+    #[test]
+    fn complete_sync_fences_overlapping_tokens_and_old_connections() {
+        let mut state = synced_state();
+        let stale = state.begin_sync(1);
+        let current = state.begin_sync(1);
+        assert_eq!(
+            state.complete_sync(stale, snapshot(), 20),
+            ApplyResult::IgnoredStale
+        );
+        assert_eq!(state.sync_generation, current.sync_generation);
+        assert!(state.is_syncing());
+        assert_eq!(
+            state.complete_sync(current, snapshot(), 21),
+            ApplyResult::Applied
+        );
+
+        // A token minted for another connection generation never commits,
+        // even when it is the active sync.
+        let foreign = state.begin_sync(0);
+        let mut replaced = snapshot();
+        replaced.panes[0].label = Some("foreign".into());
+        assert_eq!(
+            state.complete_sync(foreign, replaced, 22),
+            ApplyResult::IgnoredStale
+        );
+        assert_eq!(state.snapshot.as_ref().unwrap().panes[0].label, None);
+        assert_eq!(state.last_synced_at_ms, Some(21));
+    }
+
+    #[test]
+    fn projected_status_change_emits_one_typed_transition_without_duplicates() {
+        let mut state = synced_state();
+        assert_eq!(
+            project_status(&mut state, HerdrAgentStatus::Working, 20),
+            ApplyResult::Applied
+        );
+        let working = state.take_agent_status_transitions();
+        assert_eq!(
+            project_status(&mut state, HerdrAgentStatus::Working, 21),
+            ApplyResult::IgnoredStale
+        );
+        let duplicate = state.take_agent_status_transitions();
+        let resync = state.begin_sync(1);
+        let current = state.snapshot.clone().unwrap();
+        assert_eq!(
+            state.complete_sync(resync, current, 22),
+            ApplyResult::Applied
+        );
+        let resynced = state.take_agent_status_transitions();
+
+        assert_eq!(working.len(), 1);
+        assert_eq!(working[0].pane_id, "p1");
+        assert_eq!(working[0].previous, Some(HerdrAgentStatus::Idle));
+        assert_eq!(working[0].current, Some(HerdrAgentStatus::Working));
+        assert!(duplicate.is_empty());
+        assert!(resynced.is_empty());
+    }
+
+    #[test]
+    fn projected_leaving_and_reentering_blocked_emits_a_new_transition() {
+        let mut state = synced_state();
+        project_status(&mut state, HerdrAgentStatus::Blocked, 20);
+        state.take_agent_status_transitions();
+
+        project_status(&mut state, HerdrAgentStatus::Working, 21);
+        let working = state.take_agent_status_transitions();
+        project_status(&mut state, HerdrAgentStatus::Blocked, 22);
+        let blocked_again = state.take_agent_status_transitions();
+
+        assert_eq!(working.len(), 1);
+        assert_eq!(working[0].previous, Some(HerdrAgentStatus::Blocked));
+        assert_eq!(working[0].current, Some(HerdrAgentStatus::Working));
+        assert_eq!(blocked_again.len(), 1);
+        assert_eq!(blocked_again[0].previous, Some(HerdrAgentStatus::Working));
+        assert_eq!(blocked_again[0].current, Some(HerdrAgentStatus::Blocked));
+    }
+
+    #[test]
+    fn projected_working_to_done_emits_one_transition() {
+        let mut state = synced_state();
+        project_status(&mut state, HerdrAgentStatus::Working, 20);
+        state.take_agent_status_transitions();
+
+        project_status(&mut state, HerdrAgentStatus::Done, 21);
+        let transitions = state.take_agent_status_transitions();
+        assert_eq!(transitions.len(), 1);
+        assert_eq!(transitions[0].previous, Some(HerdrAgentStatus::Working));
+        assert_eq!(transitions[0].current, Some(HerdrAgentStatus::Done));
+    }
+
+    #[test]
+    fn projected_pane_creation_and_removal_only_emit_the_observed_removal() {
+        let mut state = synced_state();
+        let mut created = state.snapshot.clone().unwrap();
+        created
+            .panes
+            .push(pane("p2", "w1", "t1", HerdrAgentStatus::Blocked));
+        assert_eq!(
+            state.apply_core_projection(1, created, 20),
+            ApplyResult::Applied
+        );
+        assert!(state.take_agent_status_transitions().is_empty());
+
+        let mut removed = state.snapshot.clone().unwrap();
+        removed.panes.retain(|pane| pane.pane_id != "p2");
+        assert_eq!(
+            state.apply_core_projection(1, removed, 21),
+            ApplyResult::Applied
+        );
+        let transitions = state.take_agent_status_transitions();
+        assert_eq!(transitions.len(), 1);
+        assert_eq!(transitions[0].pane_id, "p2");
+        assert_eq!(transitions[0].previous, Some(HerdrAgentStatus::Blocked));
+        assert_eq!(transitions[0].current, None);
+    }
+
+    #[test]
+    fn pane_get_seeds_only_scroll_without_replacing_newer_agent_status() {
+        let mut state = synced_state();
+        let token = state.begin_pane_scroll_read("term-p1").unwrap();
+        let mut response = state.snapshot.as_ref().unwrap().panes[0].clone();
+        response.scroll = Some(scroll_info(3.0));
+        response.focused = false;
+        response.agent_status = HerdrAgentStatus::Idle;
+        assert_eq!(
+            project_status(&mut state, HerdrAgentStatus::Working, 11),
+            ApplyResult::Applied
+        );
+        state.take_agent_status_transitions();
+        let mut expected = state.snapshot.clone().unwrap();
+        expected.panes[0].scroll = response.scroll.clone();
+        assert!(state.complete_pane_scroll_read(token, &response));
+        assert_eq!(state.snapshot, Some(expected));
+        assert!(state.snapshot.as_ref().unwrap().panes[0].focused);
+        assert_eq!(state.freshness, HostFreshness::Fresh);
+        assert_eq!(state.sync_status, HostSyncStatus::Synced);
+        assert!(!state.needs_resync);
+        assert!(state.take_agent_status_transitions().is_empty());
+    }
+
     pub(super) fn scroll_info(offset: f64) -> crate::herdr_api::HerdrPaneScrollInfo {
         crate::herdr_api::HerdrPaneScrollInfo {
             offset_from_bottom: offset,
