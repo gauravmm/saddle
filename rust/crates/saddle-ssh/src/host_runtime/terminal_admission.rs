@@ -18,11 +18,7 @@ pub(super) struct Arbitration {
     eligible: bool,
     geometry: HostTerminalGeometry,
     next_ticket: u64,
-    pending: VecDeque<u64>,
-    input_generation: u64,
-    reconnect_generation: u64,
-    consecutive_displacements: u32,
-    pub(super) yielded: bool,
+    pub(super) pending: VecDeque<u64>,
 }
 
 impl Arbitration {
@@ -53,48 +49,12 @@ impl Arbitration {
             geometry: HostTerminalGeometry::normalized(80, 24, 0, 0),
             next_ticket: 0,
             pending: VecDeque::new(),
-            input_generation: 0,
-            reconnect_generation: 0,
-            consecutive_displacements: 0,
-            yielded: false,
         }
-    }
-
-    pub(super) fn displaced(&mut self) -> bool {
-        if self.reconnect_generation != self.input_generation {
-            self.reconnect_generation = self.input_generation;
-            self.consecutive_displacements = 0;
-        }
-        self.consecutive_displacements = self.consecutive_displacements.saturating_add(1);
-        self.yielded = self.pending.is_empty() && self.consecutive_displacements >= 2;
-        self.yielded
-    }
-
-    fn resume(&mut self, user_input: bool) -> bool {
-        let reclaim = self.yielded;
-        if user_input {
-            self.input_generation = self.input_generation.wrapping_add(1);
-        }
-        if user_input || reclaim {
-            self.reconnect_generation = self.input_generation;
-            self.consecutive_displacements = 0;
-            self.yielded = false;
-        }
-        reclaim
     }
 
     pub(super) fn recovery_allowed(&self) -> bool {
-        self.eligible && !self.yielded
+        self.eligible
     }
-}
-
-#[derive(Clone, Debug, uniffi::Record)]
-pub struct TerminalAdmissionView {
-    pub state: HostTerminalState,
-    pub input_generation: u64,
-    pub reconnect_generation: u64,
-    pub consecutive_displacements: u32,
-    pub pending_inputs: u32,
 }
 
 #[derive(uniffi::Object)]
@@ -103,7 +63,6 @@ pub struct TerminalInputPermit {
     terminal_id: String,
     generation: u64,
     ticket: u64,
-    reclaim: bool,
     prepared: AtomicBool,
     finished: AtomicBool,
 }
@@ -147,9 +106,9 @@ impl TerminalInputPermit {
     fn active(&self, state: &super::RuntimeState) -> bool {
         state.connection == super::HostConnectionState::Connected
             && self.prepared.load(Ordering::Acquire)
-            && self.current(state).is_ok_and(|a| {
-                a.pending.front() == Some(&self.ticket) && a.ready && a.eligible && !a.yielded
-            })
+            && self
+                .current(state)
+                .is_ok_and(|a| a.pending.front() == Some(&self.ticket) && a.ready && a.eligible)
     }
 }
 
@@ -209,7 +168,7 @@ impl TerminalInputPermit {
                             runtime.open_ssh_shell(self.terminal_id.clone(), geometry.columns, geometry.rows,
                                 geometry.cell_width_px, geometry.cell_height_px).await
                         } else {
-                            runtime.open_terminal(self.terminal_id.clone(), true, geometry.columns, geometry.rows,
+                            runtime.open_terminal(self.terminal_id.clone(), geometry.columns, geometry.rows,
                                 geometry.cell_width_px, geometry.cell_height_px).await
                         }
                     } => result?,
@@ -225,13 +184,12 @@ impl TerminalInputPermit {
                 continue;
             }
             let geometry = a.geometry;
-            let force = self.reclaim && !self.prepared.load(Ordering::Acquire);
             if ssh {
                 let shell = state
                     .ssh_shells
                     .get_mut(&self.terminal_id)
                     .ok_or_else(stale)?;
-                if force || shell.dispatched_geometry != Some(geometry) {
+                if shell.dispatched_geometry != Some(geometry) {
                     super::current_ssh(&inner)?.resize_shell(
                         &self.terminal_id,
                         geometry.columns,
@@ -246,10 +204,7 @@ impl TerminalInputPermit {
                     drop(state);
                     continue;
                 }
-                if force
-                    || state.terminal_dispatched_geometries.get(&self.terminal_id)
-                        != Some(&geometry)
-                {
+                if state.terminal_dispatched_geometries.get(&self.terminal_id) != Some(&geometry) {
                     crate::herdr_terminal::herdr_terminal_resize(
                         inner.id.clone(),
                         self.terminal_id.clone(),
@@ -392,28 +347,6 @@ impl Drop for TerminalInputPermit {
 
 #[uniffi::export]
 impl HostRuntime {
-    pub fn resume_terminal(
-        &self,
-        terminal_id: String,
-        renderer: String,
-    ) -> Result<(), HostRuntimeError> {
-        let mut state = self.inner.state.lock();
-        let a = state
-            .terminal_admission
-            .get_mut(&terminal_id)
-            .filter(|a| a.renderer.as_ref() == Some(&renderer))
-            .ok_or_else(stale)?;
-        a.resume(false);
-        a.consecutive_displacements = 0;
-        if let Some(t) = state.terminals.get_mut(&terminal_id)
-            && t.state == HostTerminalState::Yielded
-        {
-            t.state = HostTerminalState::Failed;
-        }
-        drop(state);
-        self.inner.terminal_settled.notify_waiters();
-        Ok(())
-    }
     pub fn bind_terminal_renderer(&self, terminal_id: String, renderer: String, ssh: bool) {
         let mut state = self.inner.state.lock();
         if let Some(a) = state.terminal_admission.get_mut(&terminal_id) {
@@ -480,7 +413,6 @@ impl HostRuntime {
         &self,
         terminal_id: String,
         renderer: String,
-        user_input: bool,
     ) -> Result<Arc<TerminalInputPermit>, HostRuntimeError> {
         let mut state = self.inner.state.lock();
         let a = state
@@ -488,15 +420,10 @@ impl HostRuntime {
             .get_mut(&terminal_id)
             .filter(|a| a.renderer.as_ref() == Some(&renderer))
             .ok_or_else(stale)?;
-        let reclaim = a.resume(user_input);
         let ticket = a.next_ticket;
         a.next_ticket += 1;
         a.pending.push_back(ticket);
         let generation = a.generation;
-        if reclaim && let Some(t) = state.terminals.get_mut(&terminal_id) {
-            t.state = HostTerminalState::Failed;
-            t.retry_running = false;
-        }
         drop(state);
         self.inner.terminal_settled.notify_waiters();
         Ok(Arc::new(TerminalInputPermit {
@@ -504,33 +431,8 @@ impl HostRuntime {
             terminal_id,
             generation,
             ticket,
-            reclaim,
             prepared: AtomicBool::new(false),
             finished: AtomicBool::new(false),
         }))
-    }
-
-    pub fn terminal_admission(&self, terminal_id: String) -> Option<TerminalAdmissionView> {
-        let state = self.inner.state.lock();
-        let a = state.terminal_admission.get(&terminal_id)?;
-        Some(TerminalAdmissionView {
-            state: if a.yielded {
-                HostTerminalState::Yielded
-            } else if a.ssh {
-                state
-                    .ssh_shells
-                    .get(&terminal_id)
-                    .map_or(HostTerminalState::Closed, |t| t.state)
-            } else {
-                state
-                    .terminals
-                    .get(&terminal_id)
-                    .map_or(HostTerminalState::Closed, |t| t.state)
-            },
-            input_generation: a.input_generation,
-            reconnect_generation: a.reconnect_generation,
-            consecutive_displacements: a.consecutive_displacements,
-            pending_inputs: u32::try_from(a.pending.len()).unwrap_or(u32::MAX),
-        })
     }
 }

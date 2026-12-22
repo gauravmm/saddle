@@ -26,6 +26,7 @@ import {
   useSessionRuntimeManager,
   type SessionRuntimeController,
 } from './src/hooks/useSessionRuntimeManager';
+import { useRestoredBackupPrompt } from './src/hooks/useRestoredBackupPrompt';
 import { useStartupStorage } from './src/hooks/useStartupStorage';
 import { useTerminalHistory } from './src/hooks/useTerminalHistory';
 import { useTerminalSessions } from './src/hooks/useTerminalSessions';
@@ -145,6 +146,8 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
     telemetry,
   });
   sessionsRef.current = sessions;
+  // Startup reconnects can unlock credentials, so ask only after they settle.
+  useRestoredBackupPrompt(sessions.restoreComplete && !hosts.credentialRecoveryBusy, t);
 
   const remoteFiles = useRemoteFilesController({
     getSessions: sessions.getState,

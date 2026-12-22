@@ -54,7 +54,6 @@ function bridgeClient(protocol = 17) {
       _socketPath: string,
       _protocol: number,
       _terminalId: string,
-      _takeover: boolean,
       _columns: number,
       _rows: number,
       _cellWidthPx: number,
@@ -91,7 +90,7 @@ describe('terminal bridge channels', () => {
     const onFrame = jest.fn<undefined, [TerminalOutput]>();
     await client.connect(profile);
     const attachment = await client.terminal.openTerminal('term-1', onFrame);
-    const handler = jest.mocked(native.startHerdrBridge).mock.calls[0][8];
+    const handler = jest.mocked(native.startHerdrBridge).mock.calls[0][7];
     const textFrame = {
       type: 'terminal', seq: 41, full: true, width: 80, height: 24, bytes: '',
     };
@@ -215,7 +214,7 @@ describe('terminal bridge channels', () => {
       await client.connect(profile);
       const attachmentId = await client.terminal.openTerminal('term-1', jest.fn());
       await jest.advanceTimersByTimeAsync(120);
-      const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][8];
+      const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][7];
 
       await client.terminal.resizeTerminal('term-1', 100, 30, 8, 16);
       client.terminal.detachTerminal('term-1', attachmentId);
@@ -267,7 +266,7 @@ describe('terminal bridge channels', () => {
     await client.terminal.openTerminal('term-1', replacementOnFrame);
     client.terminal.detachTerminal('term-1', firstAttachmentId);
 
-    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][8];
+    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][7];
     bridgeHandler({
       type: 'terminal',
       seq: 1,
@@ -363,8 +362,8 @@ describe('terminal bridge channels', () => {
       await client.terminal.openTerminal('term-1', jest.fn(), undefined, undefined, size);
 
       expect(native.startHerdrBridge).toHaveBeenCalledTimes(1);
-      expect(native.startHerdrBridge.mock.calls[0].slice(2, 8)).toEqual([
-        'term-1', true, size.columns, size.rows, size.cellWidthPx, size.cellHeightPx,
+      expect(native.startHerdrBridge.mock.calls[0].slice(2, 7)).toEqual([
+        'term-1', size.columns, size.rows, size.cellWidthPx, size.cellHeightPx,
       ]);
       await client.terminal.resizeTerminal(
         'term-1', size.columns, size.rows, size.cellWidthPx, size.cellHeightPx,
@@ -479,7 +478,7 @@ describe('terminal bridge channels', () => {
       await client.terminal.openTerminal('term-1', jest.fn());
       await jest.advanceTimersByTimeAsync(120);
       expect(native.requestHerdrApi).not.toHaveBeenCalled();
-      const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][8];
+      const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][7];
 
       await client.terminal.resizeTerminal('term-1', 100, 30, 8, 16);
       await client.terminal.resizeTerminal('term-1', 100, 30, 8, 16);
@@ -522,7 +521,7 @@ describe('terminal bridge channels', () => {
       await client.terminal.openTerminal('term-1', jest.fn());
       await jest.advanceTimersByTimeAsync(120);
       jest.mocked(native.requestHerdrApi).mockClear();
-      const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][8];
+      const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][7];
 
       await client.terminal.resizeTerminal('term-1', 100, 30, 8, 16);
       await client.terminal.resizeTerminal('term-1', 100, 35, 8, 16);
@@ -579,7 +578,7 @@ describe('terminal bridge channels', () => {
     await client.connect(profile);
     await client.terminal.openTerminal('term-1', onFrame);
 
-    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][8];
+    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][7];
     bridgeHandler({ type: 'terminal_bell', count: 3 });
 
     expect(onFrame).toHaveBeenCalledWith({
@@ -601,7 +600,7 @@ describe('terminal bridge channels', () => {
     await client.connect(profile);
     await client.terminal.openTerminal('term-1', jest.fn(), undefined, onControl);
 
-    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][8];
+    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][7];
     bridgeHandler({ type: 'mouse_capture', flag: true });
     bridgeHandler({ type: 'kitty_keyboard_report_all', flag: true });
 
@@ -621,7 +620,7 @@ describe('terminal bridge channels', () => {
     await client.connect(profile);
     const attachmentId = await client.terminal.openTerminal('term-1', jest.fn(), undefined, jest.fn());
 
-    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][8];
+    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][7];
     bridgeHandler({ type: 'mouse_capture', flag: true });
     bridgeHandler({ type: 'kitty_keyboard_report_all', flag: true });
     client.terminal.detachTerminal('term-1', attachmentId);
@@ -645,7 +644,7 @@ describe('terminal bridge channels', () => {
     await client.connect(profile);
     await client.terminal.openTerminal('term-1', jest.fn(), undefined, onControl);
 
-    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][8];
+    const bridgeHandler = jest.mocked(native.startHerdrBridge).mock.calls[0][7];
     bridgeHandler({ type: 'clipboard', text: 'copied by opencode' });
     bridgeHandler({ type: 'title', text: 'OpenCode' });
 

@@ -57,6 +57,11 @@ class CredentialVaultModule(
   }
 
   @ReactMethod
+  fun isDeviceBackupPromptPending(promise: Promise) {
+    promise.resolve(DeviceBackup.restorePromptPending(context))
+  }
+
+  @ReactMethod
   fun setDeviceBackupEnabled(enabled: Boolean, promise: Promise) {
     try {
       DeviceBackup.setEnabled(context, enabled)

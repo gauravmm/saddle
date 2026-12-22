@@ -1965,7 +1965,6 @@ fn terminal_scroll_read_is_scoped_and_never_disables_host_readiness() {
             terminal_id.clone(),
             TerminalRuntime {
                 state: HostTerminalState::Attached,
-                takeover: true,
                 columns: 80,
                 rows: 24,
                 cell_width_px: 8,
@@ -2789,7 +2788,6 @@ fn confirmed_pane_close_cancels_terminal_retry_without_restarting_events() {
                 terminal_id.to_owned(),
                 TerminalRuntime {
                     state: HostTerminalState::Attached,
-                    takeover: true,
                     columns: 80,
                     rows: 24,
                     cell_width_px: 0,
@@ -3069,7 +3067,6 @@ fn terminal_notify_still_wakes_existing_open_waiter() {
             "terminal-1".to_owned(),
             TerminalRuntime {
                 state: HostTerminalState::Opening,
-                takeover: true,
                 columns: 80,
                 rows: 24,
                 cell_width_px: 8,
@@ -3153,7 +3150,6 @@ fn bridge_close_during_open_invalidates_owned_attempt_without_second_worker() {
         "terminal-1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Opening,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 8,
@@ -3191,7 +3187,6 @@ fn stale_bridge_close_cannot_invalidate_replacement() {
         "terminal-1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Attached,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 8,
@@ -3225,7 +3220,6 @@ fn bridge_claim_is_scoped_to_the_current_open_operation() {
         "terminal-1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Restoring,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 8,
@@ -3305,7 +3299,6 @@ fn herdr_timeout_with_healthy_ssh_selects_only_herdr_recovery() {
         "terminal-1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Attached,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 8,
@@ -3661,7 +3654,6 @@ fn disconnect_closes_terminal_intent_and_event_subscription() {
         "t1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Restoring,
-            takeover: true,
             columns: 91,
             rows: 33,
             cell_width_px: 8,
@@ -3737,7 +3729,6 @@ fn only_focus_operations_are_replayed() {
 fn terminal_geometry_survives_restoring_state() {
     let terminal = TerminalRuntime {
         state: HostTerminalState::Restoring,
-        takeover: true,
         columns: 132,
         rows: 47,
         cell_width_px: 9,
@@ -3756,7 +3747,6 @@ fn terminal_geometry_survives_restoring_state() {
         ),
         (132, 47, 9, 18)
     );
-    assert!(terminal.takeover);
     assert_eq!(terminal.reconnect_attempt, 2);
 }
 
@@ -3846,7 +3836,6 @@ fn old_subscription_cannot_survive_explicit_disconnect() {
 fn closing_terminal_during_restore_invalidates_operation() {
     let mut terminal = TerminalRuntime {
         state: HostTerminalState::Restoring,
-        takeover: true,
         columns: 80,
         rows: 24,
         cell_width_px: 0,
@@ -3872,7 +3861,6 @@ fn terminal_failure_does_not_change_host_connection_state() {
         "failed".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Failed,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 0,
@@ -3891,7 +3879,6 @@ fn terminal_failure_does_not_change_host_connection_state() {
 fn one_failed_terminal_does_not_close_other_terminal_intent() {
     let mut failed = TerminalRuntime {
         state: HostTerminalState::Restoring,
-        takeover: true,
         columns: 80,
         rows: 24,
         cell_width_px: 0,
