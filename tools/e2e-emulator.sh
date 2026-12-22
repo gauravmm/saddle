@@ -155,6 +155,8 @@ start() {
   local command=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -port "$PORT" -no-window -no-audio
     -no-boot-anim -no-snapshot -wipe-data -no-metrics -gpu "$GPU" -accel on
     -cores "$CORES" -memory "$MEMORY" -camera-back none -camera-front none)
+  # Offline from boot: the on-screen keyboard changes its looks when it has downloaded new settings.
+  if [[ "$suite" == journeys ]]; then command+=(-dns-server 127.0.0.1); fi
   if [[ "$system" == Linux && ! -w /dev/kvm ]]; then
     command=(sg kvm -c "exec $(printf '%q ' "${command[@]}")")
   fi

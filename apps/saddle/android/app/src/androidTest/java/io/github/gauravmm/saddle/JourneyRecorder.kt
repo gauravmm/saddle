@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.ScrollView
+import android.widget.TextView
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -90,7 +91,7 @@ class JourneyRecorder {
             SystemClock.sleep(850)
           }
         }
-        val image = if (step.optBoolean("fullHeight")) capturePage(activity) else screenshot()
+        val image = if (step.optBoolean("fullHeight")) capturePage(activity) else screenshot(activity)
         File(directory, "frame-$i.png").outputStream().use {
           image.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
@@ -105,7 +106,22 @@ class JourneyRecorder {
     }
   }
 
-  private fun screenshot() = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+  // Late layout, fades and the keyboard end at slightly different times in each run,
+  // so wait until nothing has moved for a second. A screen that never rests is captured as it is.
+  private fun screenshot(activity: Activity): Bitmap {
+    instrumentation.runOnMainSync { (activity.currentFocus as? TextView)?.isCursorVisible = false }
+    var image = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+    val deadline = SystemClock.elapsedRealtime() + 5000
+    var still = 0
+    while (still < 5 && SystemClock.elapsedRealtime() < deadline) {
+      SystemClock.sleep(200)
+      val next = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+      still = if (next.sameAs(image)) still + 1 else 0
+      image.recycle()
+      image = next
+    }
+    return image
+  }
 
   private fun View.descendants(): Sequence<View> = sequence {
     yield(this@descendants)
@@ -138,7 +154,7 @@ class JourneyRecorder {
   private fun capturePage(activity: Activity): Bitmap {
     var view: ScrollView? = null
     instrumentation.runOnMainSync { view = scrollContainer(activity) }
-    val scroll = view ?: return screenshot()
+    val scroll = view ?: return screenshot(activity)
     val bounds = Rect()
     var original = 0
     var scrollbar = false
@@ -155,7 +171,7 @@ class JourneyRecorder {
       var offset = 0
       while (true) {
         settle(scroll)
-        val frame = screenshot()
+        val frame = screenshot(activity)
         var next = offset
         instrumentation.runOnMainSync {
           scroll.scrollTo(0, offset + stride)

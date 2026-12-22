@@ -95,11 +95,31 @@ tools/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-and
 
 The report is written locally to `artifacts/journeys/index.html`. Add `--flow terminal` (repeatable) to re-record only some flows and keep the other frames.
 
-- Recording all 9 flows (27 frames) takes about 1 minute 40 seconds, including booting and stopping the emulator.
+- Recording all 9 flows (27 frames) takes about 2 minutes, including booting and stopping the emulator.
 - A rebuild after a change to JavaScript or the recorder takes about 1 minute, because Gradle reuses the native build. A JavaScript change needs no other route; a first build, or one after native changes, takes much longer.
 - A change to `tools/xr-journeys.json` alone needs no rebuild.
 
 Recording uses `~/saddle-e2e/journeys` on the Mac, with its own AVD, console port 5600 and adb server on port 5137, so it can run alongside the keyboard tests.
+
+### Compare with the accepted frames
+
+After a UI change, record with `--compare`:
+
+```bash
+tools/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py --compare
+```
+
+It compares every frame with the accepted baseline, prints the changed, new and deleted ones, and fails if there are any. Open `artifacts/journeys-diff/index.html` to see each change. Fix the ones you did not intend and record again. When the rest are intended, make the current frames the baseline:
+
+```bash
+python3 tools/record-android-journeys.py --accept
+```
+
+- The comparison has no tolerance: two recordings of the same build give identical frames. For that, the recorder takes the emulator offline, turns animations off, and fixes the clock, date, status bar and system colours; it does not restore them. It also waits for each screen to stop moving. New content that keeps moving or shows the time needs the same care.
+- To compare again without recording, use `--report-only --compare`.
+- The baseline is in the repository's shared git directory (`saddle-journeys/baseline`), so all worktrees use the same one and nothing is committed. A branch without an accepted change therefore shows that change as a difference.
+- `--accept` refuses frames that were not recorded from the current UI source. A build notes the source it used, so build and record again after any edit.
+- A passing comparison or an accept marks the UI source as reviewed in `artifacts/journeys/reviewed.json`. The `ui-journeys` push check needs that mark when the pushed commits change the UI. `tools/governance/check-ui-journeys.cjs` lists the files that count.
 
 ## Drive it from another machine
 
