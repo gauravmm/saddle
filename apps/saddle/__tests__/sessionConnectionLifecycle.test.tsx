@@ -209,6 +209,7 @@ function setup() {
     security: { isKeyProtectionEnabled: () => false },
     terminals: { restore, openSshShell, remove: jest.fn() },
     clearLatency: jest.fn(),
+    recordLatencyOutage: jest.fn(),
     handleAgentStateChange: jest.fn(),
     t: (key: string) => key,
   } as unknown as Parameters<typeof useSessionConnectionLifecycle>[0];

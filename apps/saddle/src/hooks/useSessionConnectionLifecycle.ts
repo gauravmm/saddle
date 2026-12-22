@@ -66,6 +66,7 @@ export function useSessionConnectionLifecycle({
   security,
   terminals,
   clearLatency,
+  recordLatencyOutage,
   handleAgentStateChange,
   handleRuntimeDiagnostic,
   handleLatencyMeasurement,
@@ -77,6 +78,7 @@ export function useSessionConnectionLifecycle({
   security: ReturnType<typeof useApplicationSecurity>;
   terminals: ReturnType<typeof useTerminalSessions>;
   clearLatency: (sessionId: string) => void;
+  recordLatencyOutage: (sessionId: string) => void;
   handleAgentStateChange: (change: {
     sessionId: string;
     hostName: string;
@@ -242,7 +244,7 @@ export function useSessionConnectionLifecycle({
             },
           );
           if (runtimeStateInvalidatesLiveHostLatency(event.state)) {
-            clearLatency(sessionId);
+            recordLatencyOutage(sessionId);
           }
           if (
             event.state === 'reconnecting' ||
@@ -342,7 +344,7 @@ export function useSessionConnectionLifecycle({
       appCore,
       commitAppCore,
       getState,
-      clearLatency,
+      recordLatencyOutage,
       handleAgentStateChange,
       handleLatencyMeasurement,
       handleReconnectRecovered,

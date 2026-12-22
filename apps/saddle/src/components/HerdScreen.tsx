@@ -15,7 +15,7 @@ import Sparkles from 'lucide-react-native/icons/sparkles';
 import SquareTerminal from 'lucide-react-native/icons/square-terminal';
 import TerminalIcon from 'lucide-react-native/icons/terminal';
 import X from 'lucide-react-native/icons/x';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -27,6 +27,7 @@ import {
   ScrollView,
   TextInput,
   View,
+  type FlatListInstance,
   type ListRenderItemInfo,
   type TextInputInstance,
 } from 'react-native';
@@ -42,8 +43,18 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
 import { type HerdHostQueue, type HerdQueueAgent } from '@/src/herdQueue';
+import {
+  LATENCY_HISTORY_WINDOW_MS,
+  LATENCY_OUTAGE_GAP_MS,
+  type LatencySample,
+} from '@/src/hooks/useLiveHostTelemetry';
+import {
+  HIGH_LATENCY_RECOVERY_MS,
+  HIGH_LATENCY_TRIGGER_MS,
+} from '@/src/lib/latencyWarning';
 import { useTranscriptTitle } from '@/src/hooks/useTranscriptTitle';
 import { useCachedRemoteGitState } from '@/src/hooks/useCachedRemoteGitState';
 import type { HerdrClient } from '@/src/services/HerdrClient';
@@ -63,7 +74,7 @@ import { runWithInFlightGuard } from '@/src/lib/inFlightSubmission';
 import { terminalFontFamily } from '@/src/lib/terminalFonts';
 import { cn } from '@/src/lib/utils';
 import { APP_FROSTED_GLASS_SURFACE_PROPS, appGlassBackgroundClassName } from '@/src/lib/appGlass';
-import { colorWithAlpha, sessionTabStatusColor, statusColor, useTheme } from '@/src/theme';
+import { colorWithAlpha, radii, sessionTabStatusColor, statusColor, useTheme } from '@/src/theme';
 import type { AgentInfo, HostProfile, WorkspaceInfo } from '@/src/types';
 import type { TabLaunchIntent } from '@/src/lib/herdrCreationFlows';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
@@ -73,7 +84,7 @@ import { AgentTypeIcon } from './AgentTypeIcon';
 import { AppAlertPopup, type AppAlertContent } from './AppAlertPopup';
 import { ConfirmationPopup } from './ConfirmationPopup';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
-import { LiveSessionRail, type LiveSessionRailItem } from './LiveSessionRail';
+import type { LiveSessionRailItem } from './LiveSessionRail';
 import {
   ResourceEditorField,
   ResourceEditorSheet,
@@ -90,8 +101,33 @@ import { WorkspaceRail } from './WorkspaceRail';
 
 const HERD_AGENT_ROW_MIN_HEIGHT = 64;
 const HERD_AGENT_LABEL_SEPARATOR = ' · ';
+const SEARCH_BAR_SLOT_HEIGHT = 60;
 
 type GroupPos = 'only' | 'first' | 'middle' | 'last';
+
+type FeedItem =
+  | { kind: 'section-header'; key: string; title: string; count: number }
+  | {
+      kind: 'host-header';
+      key: string;
+      queue: HerdHostQueue;
+      latencyMs: number | null;
+      latencyHistory: readonly LatencySample[];
+    }
+  | {
+      kind: 'agent';
+      key: string;
+      item: HerdQueueAgent;
+      showHostTag: boolean;
+      position: GroupPos;
+    }
+  | {
+      kind: 'offline-host';
+      key: string;
+      host: HostProfile;
+      connecting: boolean;
+      position: GroupPos;
+    };
 
 interface Props {
   getClient?: (hostId: string) => HerdrClient | undefined;
@@ -149,6 +185,7 @@ interface Props {
   connectedHostIds?: readonly string[];
   connectingHostIds?: readonly string[];
   latencyMsByHostId?: Readonly<Record<string, number | null>>;
+  latencyHistoryByHostId?: Readonly<Record<string, readonly LatencySample[]>>;
   onConnectSavedHost?: (host: HostProfile) => void;
   onEditHost?: (host: HostProfile) => void;
   onOpenBrowser?: () => void;
@@ -168,14 +205,11 @@ const HerdScreenContent = memo(function HerdContent({
   offline = false,
   queues,
   agents,
-  sessions,
   selectedHostId,
   workspaceFilterId,
   agentCommand,
   commandHistory,
-  onSelectHost,
   onWorkspaceFilterChange,
-  onCloseHost,
   onNewHost,
   onSelectWorkspace,
   onFocusWorkspace,
@@ -198,6 +232,7 @@ const HerdScreenContent = memo(function HerdContent({
   connectedHostIds = [],
   connectingHostIds = [],
   latencyMsByHostId = {},
+  latencyHistoryByHostId = {},
   onConnectSavedHost,
   onEditHost,
   onOpenBrowser,
@@ -226,10 +261,18 @@ const HerdScreenContent = memo(function HerdContent({
       return next;
     });
   }, []);
-  const [feedFilter, setFeedFilter] = useState<string>('all');
+  const [activeSection, setActiveSection] = useState<string>('all');
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const normalizedSearch = searchQuery.trim().toLowerCase();
+  const flatListRef = useRef<FlatListInstance | null>(null);
+  const [listViewportHeight, setListViewportHeight] = useState(0);
+  const contentHeightRef = useRef(0);
+  const hasInitializedSearchFoldRef = useRef(false);
+  const searchFocusedRef = useRef(false);
+  const scrollOffsetRef = useRef(SEARCH_BAR_SLOT_HEIGHT);
+  const snapFoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [workspaceEditorMode, setWorkspaceEditorMode] = useState<
     'create' | 'rename' | null
   >(null);
@@ -255,10 +298,49 @@ const HerdScreenContent = memo(function HerdContent({
   const commandInputRef = useRef<TextInputInstance | null>(null);
   const workspaceCwdInputRef = useRef<TextInputInstance | null>(null);
   const workspaceActionInFlight = useRef(false);
-  // One ready host needs no host selector; several hosts, or any host that is
-  // still connecting or has failed, do.
-  const showHostRail =
-    sessions.length > 1 || sessions.some(session => session.status !== 'ready');
+
+  useEffect(
+    () => () => {
+      if (snapFoldTimerRef.current) clearTimeout(snapFoldTimerRef.current);
+      if (scrollRetryTimerRef.current) clearTimeout(scrollRetryTimerRef.current);
+    },
+    [],
+  );
+
+  const tuckSearchAboveFoldIfReady = useCallback(
+    (viewportHeight: number, contentHeight: number) => {
+      if (
+        hasInitializedSearchFoldRef.current ||
+        viewportHeight <= 0 ||
+        contentHeight < viewportHeight + SEARCH_BAR_SLOT_HEIGHT ||
+        searchQuery.length > 0 ||
+        searchFocusedRef.current
+      ) {
+        return;
+      }
+      hasInitializedSearchFoldRef.current = true;
+      scrollOffsetRef.current = SEARCH_BAR_SLOT_HEIGHT;
+      flatListRef.current?.scrollToOffset({
+        offset: SEARCH_BAR_SLOT_HEIGHT,
+        animated: false,
+      });
+    },
+    [searchQuery],
+  );
+
+  const snapSearchFold = useCallback(
+    (offsetY: number) => {
+      if (offsetY <= 0 || offsetY >= SEARCH_BAR_SLOT_HEIGHT) return;
+      const keepOpen =
+        searchQuery.length > 0 ||
+        searchFocusedRef.current ||
+        offsetY < SEARCH_BAR_SLOT_HEIGHT / 2;
+      const target = keepOpen ? 0 : SEARCH_BAR_SLOT_HEIGHT;
+      scrollOffsetRef.current = target;
+      flatListRef.current?.scrollToOffset({ offset: target, animated: true });
+    },
+    [searchQuery],
+  );
 
   const showHerdrError = useCallback(
     (error: unknown) => {
@@ -395,15 +477,6 @@ const HerdScreenContent = memo(function HerdContent({
     [onRestartAgent, runAgentAction],
   );
 
-  const selectHost = (hostId: string | null) => {
-    setAgentMenuTarget(null);
-    setCopyTarget(null);
-    setWorkspaceEditorMode(null);
-    setCommandRunnerOpen(false);
-    setCommandRunnerHostId(null);
-    onSelectHost(hostId);
-  };
-
   const selectWorkspace = (workspaceId: string | null) => {
     setWorkspaceEditorMode(null);
     setCommandRunnerOpen(false);
@@ -527,100 +600,57 @@ const HerdScreenContent = memo(function HerdContent({
     [queueAgents],
   );
 
-  type FeedItem =
-    | { kind: 'section-header'; key: string; title: string; count: number }
-    | {
-        kind: 'host-header';
-        key: string;
-        queue: HerdHostQueue;
-        latencyMs: number | null;
-        counts: { blocked: number; working: number; done: number; idle: number };
-      }
-    | {
-        kind: 'agent';
-        key: string;
-        item: HerdQueueAgent;
-        showHostTag: boolean;
-        position: GroupPos;
-      }
-    | {
-        kind: 'offline-host';
-        key: string;
-        host: HostProfile;
-        connecting: boolean;
-        position: GroupPos;
-      };
-
   const feedItems = useMemo<FeedItem[]>(() => {
     const items: FeedItem[] = [];
     const posOf = (index: number, total: number): GroupPos =>
       total === 1 ? 'only' : index === 0 ? 'first' : index === total - 1 ? 'last' : 'middle';
 
-    const hostFilterId = feedFilter.startsWith('host:') ? feedFilter.slice(5) : null;
-    const includeActive = feedFilter !== 'offline';
-    const includeOffline = feedFilter === 'all' || feedFilter === 'offline';
-
-    if (includeActive) {
-      const blockedAgents = visibleSorted.filter(
-        item =>
-          attentionGroups.has(herdAttentionGroupKey(item)) &&
-          (!hostFilterId || item.hostId === hostFilterId),
-      );
-      if (blockedAgents.length > 0) {
+    const blockedAgents = visibleSorted.filter(item =>
+      attentionGroups.has(herdAttentionGroupKey(item)),
+    );
+    if (blockedAgents.length > 0) {
+      items.push({
+        kind: 'section-header',
+        key: 'sec:blocked',
+        title: 'Needs attention',
+        count: blockedAgents.filter(item => item.agent.agent_status === 'blocked').length,
+      });
+      blockedAgents.forEach((item, idx) => {
         items.push({
-          kind: 'section-header',
-          key: 'sec:blocked',
-          title: 'Needs attention',
-          count: blockedAgents.filter(item => item.agent.agent_status === 'blocked').length,
+          kind: 'agent',
+          key: `blocked:${herdAgentKey(item)}`,
+          item,
+          showHostTag: true,
+          position: posOf(idx, blockedAgents.length),
         });
-        blockedAgents.forEach((item, idx) => {
-          items.push({
-            kind: 'agent',
-            key: `blocked:${herdAgentKey(item)}`,
-            item,
-            showHostTag: true,
-            position: posOf(idx, blockedAgents.length),
-          });
-        });
-      }
-
-      if (feedFilter !== 'blocked') {
-        const targetQueues = hostFilterId
-          ? queues.filter(q => q.id === hostFilterId)
-          : queues;
-        for (const queue of targetQueues) {
-          const allHostAgents = visibleSorted.filter(item => item.hostId === queue.id);
-          const nonBlocked = allHostAgents.filter(
-            item => !attentionGroups.has(herdAttentionGroupKey(item)),
-          );
-          if (nonBlocked.length === 0 && normalizedSearch) continue;
-          const counts = {
-            blocked: allHostAgents.filter(a => a.agent.agent_status === 'blocked').length,
-            working: allHostAgents.filter(a => a.agent.agent_status === 'working').length,
-            done: allHostAgents.filter(a => a.agent.agent_status === 'done').length,
-            idle: allHostAgents.filter(a => a.agent.agent_status === 'idle' || a.agent.agent_status === 'unknown').length,
-          };
-          items.push({
-            kind: 'host-header',
-            key: `host:${queue.id}`,
-            queue,
-            latencyMs: latencyMsByHostId[queue.id] ?? null,
-            counts,
-          });
-          nonBlocked.forEach((item, idx) => {
-            items.push({
-              kind: 'agent',
-              key: `agent:${herdAgentKey(item)}`,
-              item,
-              showHostTag: false,
-              position: posOf(idx, nonBlocked.length),
-            });
-          });
-        }
-      }
+      });
     }
 
-    if (includeOffline && disconnectedHosts.length > 0) {
+    for (const queue of queues) {
+      const allHostAgents = visibleSorted.filter(item => item.hostId === queue.id);
+      const nonBlocked = allHostAgents.filter(
+        item => !attentionGroups.has(herdAttentionGroupKey(item)),
+      );
+      if (nonBlocked.length === 0 && normalizedSearch) continue;
+      items.push({
+        kind: 'host-header',
+        key: `host:${queue.id}`,
+        queue,
+        latencyMs: latencyMsByHostId[queue.id] ?? null,
+        latencyHistory: latencyHistoryByHostId[queue.id] ?? [],
+      });
+      nonBlocked.forEach((item, idx) => {
+        items.push({
+          kind: 'agent',
+          key: `agent:${herdAgentKey(item)}`,
+          item,
+          showHostTag: false,
+          position: posOf(idx, nonBlocked.length),
+        });
+      });
+    }
+
+    if (disconnectedHosts.length > 0) {
       items.push({
         kind: 'section-header',
         key: 'sec:offline',
@@ -643,12 +673,47 @@ const HerdScreenContent = memo(function HerdContent({
     attentionGroups,
     connectingHostIdSet,
     disconnectedHosts,
-    feedFilter,
+    latencyHistoryByHostId,
     latencyMsByHostId,
     normalizedSearch,
     queues,
     visibleSorted,
   ]);
+
+  const jumpToSection = useCallback(
+    (sectionId: string) => {
+      setActiveSection(sectionId);
+      const list = flatListRef.current;
+      if (!list) return;
+      const topFeedOffset =
+        searchQuery.length > 0 || searchFocusedRef.current
+          ? 0
+          : SEARCH_BAR_SLOT_HEIGHT;
+      if (sectionId === 'all') {
+        scrollOffsetRef.current = topFeedOffset;
+        list.scrollToOffset({ offset: topFeedOffset, animated: true });
+        return;
+      }
+      const targetKey =
+        sectionId === 'blocked'
+          ? 'sec:blocked'
+          : sectionId === 'offline'
+            ? 'sec:offline'
+            : sectionId;
+      const targetIndex = feedItems.findIndex(item => item.key === targetKey);
+      if (targetIndex <= 0) {
+        scrollOffsetRef.current = topFeedOffset;
+        list.scrollToOffset({ offset: topFeedOffset, animated: true });
+        return;
+      }
+      list.scrollToIndex({
+        index: targetIndex,
+        animated: true,
+        viewPosition: 0,
+      });
+    },
+    [feedItems, searchQuery],
+  );
 
   const totalCount = visibleSorted.length + disconnectedHosts.length;
   const menuItem = agentMenuTarget
@@ -672,15 +737,9 @@ const HerdScreenContent = memo(function HerdContent({
         );
       }
       if (item.kind === 'host-header') {
-        const { counts } = item;
-        const dotColor = counts.blocked > 0 ? colors.blocked : colors.working;
         return (
           <View className="mt-3.5 mb-1.5 flex-row items-center justify-between px-1">
             <View className="min-w-0 flex-1 flex-row items-center gap-2">
-              <View
-                className="size-2 rounded-full"
-                style={{ backgroundColor: dotColor }}
-              />
               <Text className="text-[12.5px] font-semibold" numberOfLines={1}>
                 {item.queue.label}
               </Text>
@@ -690,45 +749,11 @@ const HerdScreenContent = memo(function HerdContent({
                 </Text>
               ) : null}
             </View>
-            <View className="flex-row items-center gap-2.5">
-              <View className="flex-row items-center gap-0.5">
-                {counts.blocked > 0 ? (
-                  <View
-                    className="h-1.5 rounded-[2px]"
-                    style={{
-                      width: Math.min(28, 8 + counts.blocked * 5),
-                      backgroundColor: colors.blocked,
-                    }}
-                  />
-                ) : null}
-                {counts.working > 0 ? (
-                  <View
-                    className="h-1.5 rounded-[2px]"
-                    style={{
-                      width: Math.min(28, 8 + counts.working * 5),
-                      backgroundColor: colors.working,
-                    }}
-                  />
-                ) : null}
-                {counts.done > 0 ? (
-                  <View
-                    className="h-1.5 rounded-[2px]"
-                    style={{
-                      width: Math.min(28, 8 + counts.done * 5),
-                      backgroundColor: colors.done,
-                    }}
-                  />
-                ) : null}
-                {counts.idle > 0 ? (
-                  <View
-                    className="h-1.5 rounded-[2px]"
-                    style={{
-                      width: Math.min(24, 6 + counts.idle * 4),
-                      backgroundColor: colors.idle,
-                    }}
-                  />
-                ) : null}
-              </View>
+            <View className="flex-row items-center gap-2">
+              <LatencySparkline
+                samples={item.latencyHistory}
+                fallbackLatencyMs={item.latencyMs}
+              />
               <Pressable
                 accessibilityLabel={`New session on ${item.queue.label}`}
                 accessibilityRole="button"
@@ -748,7 +773,7 @@ const HerdScreenContent = memo(function HerdContent({
           <Pressable
             accessibilityLabel={`Connect to ${item.host.name}`}
             accessibilityRole="button"
-            className="relative flex-row items-center overflow-hidden py-2.5 pl-4 pr-3"
+            className="relative flex-row items-center overflow-hidden px-3.5 py-2.5"
             style={[
               radiusStyle,
               borderStyle,
@@ -762,17 +787,6 @@ const HerdScreenContent = memo(function HerdContent({
               onEditHost ? hapticPress(() => onEditHost(item.host)) : undefined
             }
           >
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 4,
-                backgroundColor: colors.disabled,
-              }}
-            />
             <View className="min-w-0 flex-1 pr-2">
               <Text className="text-[14px] font-medium" numberOfLines={1}>
                 {item.host.name}
@@ -843,103 +857,69 @@ const HerdScreenContent = memo(function HerdContent({
 
   return (
     <View className="flex-1 bg-background">
-      {/* Top M3 Search Bar + Utility Actions */}
-      <View className="px-4 pb-2 pt-2">
-        <View
-          className="h-12 flex-row items-center gap-2 rounded-full pl-3.5 pr-1.5"
-          style={{ backgroundColor: colors.surfaceContainer }}
-        >
-          <Icon as={Search} size={18} color={colors.textSecondary} />
-          <TextInput
-            accessibilityLabel={t('herd.searchAgents')}
-            autoCapitalize="none"
-            autoCorrect={false}
-            className="min-w-0 flex-1 text-[14px]"
-            placeholder="Search spaces, hosts..."
-            placeholderTextColor={colors.textTertiary}
-            returnKeyType="search"
-            style={{ color: colors.text }}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 ? (
-            <Pressable
-              accessibilityLabel={t('herd.closeSearch')}
-              accessibilityRole="button"
-              className="size-9 items-center justify-center rounded-full"
-              onPress={hapticPress(() => setSearchQuery(''))}
-            >
-              <Icon as={X} size={16} color={colors.textSecondary} />
-            </Pressable>
-          ) : null}
-          {onOpenBrowser ? (
-            <Pressable
-              accessibilityLabel={t('terminal.openBrowser')}
-              accessibilityRole="button"
-              className="size-9 items-center justify-center rounded-full"
-              onPress={hapticPress(onOpenBrowser)}
-            >
-              <Icon as={Globe2} size={18} color={colors.textSecondary} />
-            </Pressable>
-          ) : null}
-          {onOpenSettings ? (
-            <Pressable
-              accessibilityLabel={t('nav.more')}
-              accessibilityRole="button"
-              className="size-9 items-center justify-center rounded-full"
-              onPress={hapticPress(onOpenSettings)}
-            >
-              <Icon as={SettingsIcon} size={18} color={colors.textSecondary} />
-            </Pressable>
-          ) : null}
-        </View>
-
-        {/* Horizontal M3 Filter Chips */}
+      {/* Top M3 Jump Chips + Utility Actions */}
+      <View className="flex-row items-center gap-1.5 px-4 pb-2 pt-2">
         <ScrollView
+          className="min-w-0 flex-1"
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerClassName="mt-2.5 flex-row items-center gap-1.5 pr-2"
+          contentContainerClassName="flex-row items-center gap-1.5 pr-2"
         >
           <FilterChip
-            active={feedFilter === 'all'}
+            active={activeSection === 'all'}
             label={`All · ${totalCount}`}
-            onPress={() => setFeedFilter('all')}
+            onPress={() => jumpToSection('all')}
           />
           {blockedCount > 0 ? (
             <FilterChip
-              active={feedFilter === 'blocked'}
+              active={activeSection === 'blocked'}
               dotColor={colors.blocked}
               label={`Needs you · ${blockedCount}`}
-              onPress={() => setFeedFilter('blocked')}
+              onPress={() => jumpToSection('blocked')}
             />
           ) : null}
           {queues.map(queue => (
             <FilterChip
               key={queue.id}
-              active={feedFilter === `host:${queue.id}`}
+              active={activeSection === `host:${queue.id}`}
               label={queue.label}
-              onPress={() => setFeedFilter(`host:${queue.id}`)}
+              onPress={() => jumpToSection(`host:${queue.id}`)}
             />
           ))}
           {disconnectedHosts.length > 0 ? (
             <FilterChip
-              active={feedFilter === 'offline'}
+              active={activeSection === 'offline'}
               label={`Offline · ${disconnectedHosts.length}`}
-              onPress={() => setFeedFilter('offline')}
+              onPress={() => jumpToSection('offline')}
             />
           ) : null}
         </ScrollView>
+        {onOpenBrowser || onOpenSettings ? (
+          <View className="flex-row items-center gap-0.5">
+            {onOpenBrowser ? (
+              <Pressable
+                accessibilityLabel={t('terminal.openBrowser')}
+                accessibilityRole="button"
+                className="size-9 items-center justify-center rounded-full"
+                onPress={hapticPress(onOpenBrowser)}
+              >
+                <Icon as={Globe2} size={18} color={colors.textSecondary} />
+              </Pressable>
+            ) : null}
+            {onOpenSettings ? (
+              <Pressable
+                accessibilityLabel={t('nav.more')}
+                accessibilityRole="button"
+                className="size-9 items-center justify-center rounded-full"
+                onPress={hapticPress(onOpenSettings)}
+              >
+                <Icon as={SettingsIcon} size={18} color={colors.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
-      {showHostRail ? (
-        <LiveSessionRail
-          sessions={sessions}
-          activeHostId={resolvedHostId}
-          onSelect={selectHost}
-          onClose={onCloseHost}
-          onNew={onNewHost}
-        />
-      ) : null}
       {selectedQueue ? (
         <WorkspaceRail
           key={selectedQueue.id}
@@ -983,9 +963,21 @@ const HerdScreenContent = memo(function HerdContent({
       ) : null}
 
       <FlatList
+        ref={flatListRef}
         className="flex-1"
         contentContainerClassName="px-4"
-        contentContainerStyle={{ paddingBottom: Math.max(bottom, 16) + 92 }}
+        contentContainerStyle={{
+          paddingBottom: Math.max(bottom, 16) + 92,
+          minHeight:
+            listViewportHeight > 0
+              ? listViewportHeight + SEARCH_BAR_SLOT_HEIGHT
+              : undefined,
+        }}
+        contentOffset={
+          Platform.OS === 'ios'
+            ? { x: 0, y: SEARCH_BAR_SLOT_HEIGHT }
+            : undefined
+        }
         data={selectedQueue && !selectedQueue.running ? [] : feedItems}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -994,9 +986,67 @@ const HerdScreenContent = memo(function HerdContent({
         maxToRenderPerBatch={8}
         updateCellsBatchingPeriod={50}
         removeClippedSubviews={Platform.OS === 'android'}
+        scrollEventThrottle={16}
         keyExtractor={item => item.key}
         viewabilityConfig={ANIMATION_VIEWABILITY_CONFIG}
         onViewableItemsChanged={onViewableItemsChanged}
+        onLayout={event => {
+          const nextHeight = event.nativeEvent.layout.height;
+          if (nextHeight > 0 && nextHeight !== listViewportHeight) {
+            setListViewportHeight(nextHeight);
+          }
+          tuckSearchAboveFoldIfReady(nextHeight, contentHeightRef.current);
+        }}
+        onContentSizeChange={(_width, height) => {
+          contentHeightRef.current = height;
+          tuckSearchAboveFoldIfReady(listViewportHeight, height);
+        }}
+        onScroll={event => {
+          scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+        }}
+        onScrollBeginDrag={() => {
+          if (snapFoldTimerRef.current) {
+            clearTimeout(snapFoldTimerRef.current);
+            snapFoldTimerRef.current = null;
+          }
+        }}
+        onMomentumScrollBegin={() => {
+          if (snapFoldTimerRef.current) {
+            clearTimeout(snapFoldTimerRef.current);
+            snapFoldTimerRef.current = null;
+          }
+        }}
+        onScrollEndDrag={event => {
+          const y = event.nativeEvent.contentOffset.y;
+          scrollOffsetRef.current = y;
+          if (snapFoldTimerRef.current) clearTimeout(snapFoldTimerRef.current);
+          snapFoldTimerRef.current = setTimeout(() => {
+            snapFoldTimerRef.current = null;
+            snapSearchFold(scrollOffsetRef.current);
+          }, 60);
+        }}
+        onMomentumScrollEnd={event => {
+          const y = event.nativeEvent.contentOffset.y;
+          scrollOffsetRef.current = y;
+          snapSearchFold(y);
+        }}
+        onScrollToIndexFailed={info => {
+          flatListRef.current?.scrollToOffset({
+            offset: info.averageItemLength * info.index + SEARCH_BAR_SLOT_HEIGHT,
+            animated: true,
+          });
+          if (scrollRetryTimerRef.current) {
+            clearTimeout(scrollRetryTimerRef.current);
+          }
+          scrollRetryTimerRef.current = setTimeout(() => {
+            scrollRetryTimerRef.current = null;
+            flatListRef.current?.scrollToIndex({
+              index: info.index,
+              animated: true,
+              viewPosition: 0,
+            });
+          }, 120);
+        }}
         renderItem={renderFeedItem}
         refreshControl={
           <RefreshControl
@@ -1007,18 +1057,60 @@ const HerdScreenContent = memo(function HerdContent({
           />
         }
         ListHeaderComponent={
-          selectedQueue ? (
-            <HerdHostSetup
-              key={selectedQueue.id}
-              queue={selectedQueue}
-              progress={herdrInstallations[selectedQueue.id]}
-              onCheck={onCheckHerdr}
-              onInstall={onInstallHerdr}
-              onOpenInstallation={onOpenHerdrInstallation}
-              onStart={onStartServer}
-              onOpenSsh={onOpenSshShell}
-            />
-          ) : undefined
+          <View>
+            {/* M3 Search Bar tucked above the fold; pull down to reveal */}
+            <View
+              className="justify-end pb-1 pt-2"
+              style={{ height: SEARCH_BAR_SLOT_HEIGHT }}
+            >
+              <View
+                className="h-12 flex-row items-center gap-2 rounded-full pl-3.5 pr-1.5"
+                style={{ backgroundColor: colors.surfaceContainer }}
+              >
+                <Icon as={Search} size={18} color={colors.textSecondary} />
+                <TextInput
+                  accessibilityLabel={t('herd.searchAgents')}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  className="min-w-0 flex-1 text-[14px]"
+                  placeholder="Search spaces, hosts..."
+                  placeholderTextColor={colors.textTertiary}
+                  returnKeyType="search"
+                  style={{ color: colors.text }}
+                  value={searchQuery}
+                  onFocus={() => {
+                    searchFocusedRef.current = true;
+                  }}
+                  onBlur={() => {
+                    searchFocusedRef.current = false;
+                  }}
+                  onChangeText={setSearchQuery}
+                />
+                {searchQuery.length > 0 ? (
+                  <Pressable
+                    accessibilityLabel={t('herd.closeSearch')}
+                    accessibilityRole="button"
+                    className="size-9 items-center justify-center rounded-full"
+                    onPress={hapticPress(() => setSearchQuery(''))}
+                  >
+                    <Icon as={X} size={16} color={colors.textSecondary} />
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+            {selectedQueue ? (
+              <HerdHostSetup
+                key={selectedQueue.id}
+                queue={selectedQueue}
+                progress={herdrInstallations[selectedQueue.id]}
+                onCheck={onCheckHerdr}
+                onInstall={onInstallHerdr}
+                onOpenInstallation={onOpenHerdrInstallation}
+                onStart={onStartServer}
+                onOpenSsh={onOpenSshShell}
+              />
+            ) : null}
+          </View>
         }
         ListEmptyComponent={
           selectedQueue?.running === false ? undefined : (
@@ -1368,8 +1460,8 @@ function commandSheetStyle(bottomInset: number) {
 }
 
 function groupedLozengeRadius(position: 'only' | 'first' | 'middle' | 'last') {
-  const top = position === 'only' || position === 'first' ? 16 : 0;
-  const bottom = position === 'only' || position === 'last' ? 16 : 0;
+  const top = position === 'only' || position === 'first' ? radii.md : 0;
+  const bottom = position === 'only' || position === 'last' ? radii.md : 0;
   return {
     borderTopLeftRadius: top,
     borderTopRightRadius: top,
@@ -1387,9 +1479,212 @@ function groupedLozengeBorder(
     borderTopWidth: 1,
     borderRightWidth: 1,
     borderBottomWidth: position === 'only' || position === 'last' ? 1 : 0,
-    borderLeftWidth: 0,
+    borderLeftWidth: 1,
   };
 }
+
+const LATENCY_SPARKLINE_WIDTH = 56;
+const LATENCY_SPARKLINE_HEIGHT = 16;
+const LATENCY_SPARKLINE_PAD_X = 2;
+const LATENCY_SPARKLINE_PAD_Y = 2.5;
+const MIN_OUTAGE_BAND_WIDTH = 2.5;
+
+const LatencySparkline = memo(function LatencySparklineComponent({
+  samples,
+  fallbackLatencyMs,
+}: {
+  samples: readonly LatencySample[];
+  fallbackLatencyMs: number | null;
+}) {
+  const { colors } = useTheme();
+  const effectiveSamples: readonly LatencySample[] =
+    samples.length > 0
+      ? samples
+      : fallbackLatencyMs !== null
+        ? [{ timestampMs: 0, latencyMs: fallbackLatencyMs }]
+        : [];
+  if (effectiveSamples.length === 0) return null;
+
+  const endMs = effectiveSamples[effectiveSamples.length - 1].timestampMs;
+  const startMs = endMs - LATENCY_HISTORY_WINDOW_MS;
+  const visible = effectiveSamples.filter(
+    sample => sample.timestampMs >= startMs && sample.timestampMs <= endMs,
+  );
+  if (visible.length === 0) return null;
+
+  const plotW = LATENCY_SPARKLINE_WIDTH - LATENCY_SPARKLINE_PAD_X * 2;
+  const plotH = LATENCY_SPARKLINE_HEIGHT - LATENCY_SPARKLINE_PAD_Y * 2;
+  const xForTime = (timestampMs: number) => {
+    const t = Math.max(
+      0,
+      Math.min(1, (timestampMs - startMs) / LATENCY_HISTORY_WINDOW_MS),
+    );
+    return LATENCY_SPARKLINE_PAD_X + t * plotW;
+  };
+
+  let minVal = Infinity;
+  let maxVal = -Infinity;
+  let latestConnectedMs: number | null = null;
+  for (const sample of visible) {
+    if (sample.latencyMs === null) continue;
+    if (sample.latencyMs < minVal) minVal = sample.latencyMs;
+    if (sample.latencyMs > maxVal) maxVal = sample.latencyMs;
+    latestConnectedMs = sample.latencyMs;
+  }
+
+  const hasConnected = latestConnectedMs !== null;
+  const low = hasConnected ? Math.max(0, minVal - 5) : 0;
+  const high = hasConnected ? Math.max(maxVal + 5, low + 20) : 20;
+  const yForLatency = (latencyMs: number) =>
+    LATENCY_SPARKLINE_PAD_Y +
+    (1 - (latencyMs - low) / (high - low)) * plotH;
+
+  const strokeColor =
+    latestConnectedMs === null || latestConnectedMs >= HIGH_LATENCY_TRIGGER_MS
+      ? colors.blocked
+      : latestConnectedMs > HIGH_LATENCY_RECOVERY_MS
+        ? colors.warning
+        : colors.working;
+
+  const segments: Array<Array<{ x: number; y: number }>> = [];
+  const outages: Array<{ startX: number; endX: number }> = [];
+  let currentSegment: Array<{ x: number; y: number }> = [];
+  let prevConnectedSample: { timestampMs: number; latencyMs: number } | null = null;
+  let openOutageStartX: number | null = null;
+
+  for (const sample of visible) {
+    const x = xForTime(sample.timestampMs);
+    if (sample.latencyMs === null) {
+      if (currentSegment.length > 0) {
+        segments.push(currentSegment);
+        currentSegment = [];
+      }
+      if (openOutageStartX === null) {
+        openOutageStartX =
+          prevConnectedSample &&
+          sample.timestampMs - prevConnectedSample.timestampMs <= LATENCY_OUTAGE_GAP_MS
+            ? xForTime(prevConnectedSample.timestampMs)
+            : x;
+      }
+      continue;
+    }
+
+    if (openOutageStartX !== null) {
+      outages.push({ startX: openOutageStartX, endX: x });
+      openOutageStartX = null;
+    } else if (
+      prevConnectedSample &&
+      sample.timestampMs - prevConnectedSample.timestampMs > LATENCY_OUTAGE_GAP_MS
+    ) {
+      if (currentSegment.length > 0) {
+        segments.push(currentSegment);
+        currentSegment = [];
+      }
+      outages.push({
+        startX: xForTime(prevConnectedSample.timestampMs),
+        endX: x,
+      });
+    }
+
+    currentSegment.push({ x, y: yForLatency(sample.latencyMs) });
+    prevConnectedSample = {
+      timestampMs: sample.timestampMs,
+      latencyMs: sample.latencyMs,
+    };
+  }
+
+  if (currentSegment.length > 0) segments.push(currentSegment);
+  if (openOutageStartX !== null) {
+    outages.push({ startX: openOutageStartX, endX: xForTime(endMs) });
+  }
+
+  const lastSample = visible[visible.length - 1];
+  const lastX = xForTime(lastSample.timestampMs);
+  const lastY =
+    lastSample.latencyMs !== null
+      ? yForLatency(lastSample.latencyMs)
+      : LATENCY_SPARKLINE_HEIGHT - 1;
+  const endpointColor =
+    lastSample.latencyMs === null ? colors.blocked : strokeColor;
+  const outageBandFill = colorWithAlpha(colors.blocked, '30');
+
+  return (
+    <Svg
+      accessible={false}
+      importantForAccessibility="no"
+      width={LATENCY_SPARKLINE_WIDTH}
+      height={LATENCY_SPARKLINE_HEIGHT}
+      viewBox={`0 0 ${LATENCY_SPARKLINE_WIDTH} ${LATENCY_SPARKLINE_HEIGHT}`}
+    >
+      <Line
+        x1={LATENCY_SPARKLINE_PAD_X}
+        y1={LATENCY_SPARKLINE_HEIGHT - 1}
+        x2={LATENCY_SPARKLINE_WIDTH - LATENCY_SPARKLINE_PAD_X}
+        y2={LATENCY_SPARKLINE_HEIGHT - 1}
+        stroke={colors.divider}
+        strokeWidth={1}
+      />
+      {outages.map((outage, index) => {
+        const bandWidth = Math.max(
+          MIN_OUTAGE_BAND_WIDTH,
+          outage.endX - outage.startX,
+        );
+        const bandX = Math.min(
+          outage.startX,
+          LATENCY_SPARKLINE_WIDTH - LATENCY_SPARKLINE_PAD_X - bandWidth,
+        );
+        return (
+          <Fragment key={`outage-${index}`}>
+            <Rect
+              x={bandX}
+              y={1}
+              width={bandWidth}
+              height={LATENCY_SPARKLINE_HEIGHT - 2}
+              rx={1}
+              fill={outageBandFill}
+            />
+            <Line
+              x1={bandX}
+              y1={LATENCY_SPARKLINE_HEIGHT - 1}
+              x2={bandX + bandWidth}
+              y2={LATENCY_SPARKLINE_HEIGHT - 1}
+              stroke={colors.blocked}
+              strokeWidth={1.5}
+              strokeLinecap="round"
+            />
+          </Fragment>
+        );
+      })}
+      {segments.map((segment, index) =>
+        segment.length >= 2 ? (
+          <Path
+            key={`seg-${index}`}
+            d={segment
+              .map(
+                (point, pointIndex) =>
+                  `${pointIndex === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`,
+              )
+              .join(' ')}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <Circle
+            key={`seg-${index}`}
+            cx={segment[0].x}
+            cy={segment[0].y}
+            r={1.5}
+            fill={strokeColor}
+          />
+        ),
+      )}
+      <Circle cx={lastX} cy={lastY} r={1.8} fill={endpointColor} />
+    </Svg>
+  );
+});
 
 function FilterChip({
   active,
@@ -1646,18 +1941,20 @@ const AgentRow = memo(
             ]}
             {...panResponder.panHandlers}
           >
-            {/* Integrated 4px left status border */}
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 4,
-                backgroundColor: tone,
-              }}
-            />
+            {isBlocked ? (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  top: 8,
+                  right: 8,
+                  width: 7,
+                  height: 7,
+                  borderRadius: 999,
+                  backgroundColor: colors.blocked,
+                }}
+              />
+            ) : null}
             <Pressable
               accessibilityActions={
                 readOnly
@@ -1684,7 +1981,7 @@ const AgentRow = memo(
                 (agent.focused ? `, ${t('herd.focused')}` : '')
               }
               accessibilityRole="button"
-              className="min-h-[62px] w-full flex-row items-center gap-2.5 py-2.5 pl-4 pr-3.5"
+              className="min-h-[62px] w-full flex-row items-center gap-2.5 px-3.5 py-2.5"
               disabled={closing}
               onAccessibilityAction={event => {
                 if (readOnly || closing || actionPending) return;
@@ -1796,7 +2093,10 @@ const AgentRow = memo(
                 ) : null}
               </View>
 
-              <View className="items-end justify-center pl-1">
+              <View
+                className="items-end justify-center pl-1"
+                style={isBlocked ? { paddingTop: 6 } : undefined}
+              >
                 <Text
                   className="text-[11px] font-semibold"
                   style={{ color: tone }}

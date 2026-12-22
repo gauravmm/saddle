@@ -282,6 +282,12 @@ export function AppShell({
         ),
       ]),
     );
+    const latencyHistoryByHostId = Object.fromEntries(
+      sessions.presentationSessions.map(session => [
+        session.hostId,
+        telemetry.get(session.id).latencyHistory ?? [],
+      ]),
+    );
 
     return (
       <HerdScreen
@@ -293,6 +299,7 @@ export function AppShell({
         connectedHostIds={connectedHostIds}
         connectingHostIds={connectingHostIds}
         latencyMsByHostId={latencyMsByHostId}
+        latencyHistoryByHostId={latencyHistoryByHostId}
         selectedHostId={herdProjection.selectedHostId ?? null}
         workspaceFilterId={herdProjection.selectedWorkspaceId ?? null}
         offline={offline}

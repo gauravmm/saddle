@@ -46,7 +46,7 @@ export function useSessionRuntimeTelemetry({
   telemetry: ReturnType<typeof useLiveHostTelemetry>;
 }) {
   const latencyStateApplyTracesRef = useRef(new Set<AppPerformanceTrace>());
-  const { clearLatency, recordLatency } = telemetry;
+  const { clearLatency, recordLatency, recordLatencyOutage } = telemetry;
 
   useEffect(() => {
     for (const trace of latencyStateApplyTracesRef.current) {
@@ -93,21 +93,23 @@ export function useSessionRuntimeTelemetry({
       );
       if (
         diagnostic.operation === 'host-latency-probe' &&
-        diagnostic.outcome === 'failed' &&
-        !runtime.latencyDiagnosticFailureRecorded
+        diagnostic.outcome === 'failed'
       ) {
-        runtime.latencyDiagnosticFailureRecorded = true;
-        reportBackgroundFailure(
-          recordHostLatencyFailure(
-            sessionId,
-            diagnostic.durationMs,
-            diagnostic.error || 'Host latency probe failed',
-          ),
-          'host-latency-failure-persist',
-        );
+        recordLatencyOutage(sessionId);
+        if (!runtime.latencyDiagnosticFailureRecorded) {
+          runtime.latencyDiagnosticFailureRecorded = true;
+          reportBackgroundFailure(
+            recordHostLatencyFailure(
+              sessionId,
+              diagnostic.durationMs,
+              diagnostic.error || 'Host latency probe failed',
+            ),
+            'host-latency-failure-persist',
+          );
+        }
       }
     },
-    [],
+    [recordLatencyOutage],
   );
 
   const handleReconnectRecovered = useCallback(
@@ -151,6 +153,7 @@ export function useSessionRuntimeTelemetry({
 
   return {
     clearLatency,
+    recordLatencyOutage,
     handleReconnectRecovered,
     handleRuntimeDiagnostic,
     handleLatencyMeasurement,

@@ -25,6 +25,14 @@ jest.mock('react-native-saddle-ssh', () =>
   require('./mockSaddleSsh').createMockWhipSshModule(),
 );
 jest.mock('expo-blur', () => ({ BlurView: 'BlurView' }));
+jest.mock('react-native-svg', () => ({
+  __esModule: true,
+  default: 'Svg',
+  Circle: 'Circle',
+  Line: 'Line',
+  Path: 'Path',
+  Rect: 'Rect',
+}));
 jest.mock('react-native-svg/css', () => ({ LocalSvg: 'LocalSvg' }));
 jest.mock('../src/lib/bundledAsset', () => ({
   bundledAsset: (asset: unknown) => asset,
@@ -64,12 +72,14 @@ jest.mock('react-native', () => ({
   AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   FlatList: (listProps: {
     data: unknown[];
+    ListHeaderComponent?: unknown;
     renderItem: (item: { item: unknown }) => unknown;
   }) => {
     const React = jest.requireActual('react');
     return React.createElement(
       'FlatList',
       listProps,
+      listProps.ListHeaderComponent ?? null,
       listProps.data.map((item, index) =>
         React.createElement(
           React.Fragment,
@@ -364,17 +374,35 @@ describe('Herd workspace selection intent', () => {
     expect(screenProps.onFocusWorkspace).toHaveBeenCalledWith('host-1', 'space-b');
   });
 
-  test.each(['connecting', 'connected', 'reconnecting', 'disconnected', 'error'] as const)(
-    'a single host still shows its rail when %s',
-    status => {
-      act(() => {
-        renderer = create(<HerdScreen {...props({
-          sessions: [{ hostId: 'host-1', label: 'Host 1', status, agentStatus: 'idle', terminalCount: 1 }],
-        })} />);
-      });
-      expect(findHost(renderer.root, 'LiveSessionRail').props.sessions[0].status).toBe(status);
-    },
-  );
+  test('does not render the legacy LiveSessionRail and keeps all sections visible when tapping a top chip', () => {
+    const screenProps = props({
+      queues: [
+        { ...queue([workspace('space-a', true)]), id: 'host-1', label: 'Cherusci' },
+        { ...queue([workspace('space-b', true)]), id: 'host-2', label: 'Orchard' },
+      ],
+      sessions: [
+        { hostId: 'host-1', label: 'Cherusci', status: 'ready', agentStatus: 'idle', terminalCount: 1 },
+        { hostId: 'host-2', label: 'Orchard', status: 'connecting', agentStatus: 'idle', terminalCount: 1 },
+      ],
+    });
+    act(() => {
+      renderer = create(<HerdScreen {...screenProps} />);
+    });
+    expect(renderer.root.findAll(node => String(node.type) === 'LiveSessionRail')).toHaveLength(0);
+    const orchardChip = renderer.root.find(
+      node =>
+        String(node.type) === 'Pressable' &&
+        node.props.accessibilityRole === 'button' &&
+        node.findAll(child => String(child.type) === 'Text' && child.props.children === 'Orchard').length > 0,
+    );
+    act(() => {
+      orchardChip.props.onPress();
+    });
+    const hostHeaders = (findHost(renderer.root, 'FlatList').props.data as { kind: string; key: string }[])
+      .filter(entry => entry.kind === 'host-header')
+      .map(entry => entry.key);
+    expect(hostHeaders).toEqual(['host:host-1', 'host:host-2']);
+  });
 
   function agentTray(
     overrides: Record<string, unknown> = {},

@@ -218,6 +218,7 @@ export function useSessionRuntimeManager({
     security,
     terminals,
     clearLatency: runtimeTelemetry.clearLatency,
+    recordLatencyOutage: runtimeTelemetry.recordLatencyOutage,
     handleAgentStateChange,
     handleLatencyMeasurement: runtimeTelemetry.handleLatencyMeasurement,
     handleRuntimeDiagnostic: runtimeTelemetry.handleRuntimeDiagnostic,

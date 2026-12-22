@@ -8,6 +8,7 @@ import {
   type HerdHostQueue,
   type HerdQueueAgent,
 } from '../herdQueue';
+import { LATENCY_HISTORY_WINDOW_MS, type LatencySample } from '../hooks/useLiveHostTelemetry';
 import { aggregateAgentStatus } from '../lib/agentStatusAggregate';
 import type {
   AgentStatus,
@@ -119,6 +120,21 @@ function queueFor(host: HostProfile): HerdHostQueue {
   };
 }
 
+const DEMO_NOW_MS = 1_797_928_000_000;
+
+function demoLatencyHistory(values: readonly (number | null)[]): readonly LatencySample[] {
+  const stepMs = LATENCY_HISTORY_WINDOW_MS / Math.max(1, values.length - 1);
+  return values.map((latencyMs, index) => ({
+    timestampMs: DEMO_NOW_MS - LATENCY_HISTORY_WINDOW_MS + Math.round(index * stepMs),
+    latencyMs,
+  }));
+}
+
+const demoLatencyHistoryByHostId: Readonly<Record<string, readonly LatencySample[]>> = {
+  cherusci: demoLatencyHistory([13, 14, 13, 15, 16, 14, 13, 14, 15, 14, 13, 14]),
+  orchard: demoLatencyHistory([28, 30, 34, null, null, 39, 31, 29, 33, 36, 31, 32]),
+};
+
 // Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
 export function MainJourneys() {
   const [hosts, setHosts] = useState(initialHosts);
@@ -193,6 +209,7 @@ export function MainJourneys() {
         savedHosts={hosts}
         connectedHostIds={connectedIds}
         latencyMsByHostId={{ cherusci: 14, orchard: 32 }}
+        latencyHistoryByHostId={demoLatencyHistoryByHostId}
         selectedHostId={selectedHostId}
         workspaceFilterId={workspaceId}
         agentCommand="npm run typecheck"
