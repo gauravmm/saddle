@@ -111,6 +111,60 @@ fn lost_import_ack_never_overwrites_changes_or_resurrects_deletions() {
 }
 
 #[test]
+fn opening_scrubs_only_retired_voice_transcripts_and_never_accepts_them_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    let mut db = store(&path);
+    db.write(
+        vec![entry(TRUST, Some("trust")), entry(DRAFT, Some("draft"))],
+        true,
+    )
+    .unwrap();
+    // Older builds wrote these rows directly; current validation refuses them.
+    for key in RETIRED_VOICE_TRANSCRIPT_KEYS {
+        db.runtime
+            .block_on(db.connection.execute(
+                "INSERT INTO app_values (key, value, updated_at) VALUES (?1, 'transcript', 0)",
+                [key],
+            ))
+            .unwrap();
+    }
+    drop(db);
+    let stored = |db: &Store| -> Vec<String> {
+        db.runtime.block_on(async {
+            let mut rows = db
+                .connection
+                .query("SELECT key FROM app_values ORDER BY key", ())
+                .await
+                .unwrap();
+            let mut keys = Vec::new();
+            while let Some(row) = rows.next().await.unwrap() {
+                keys.push(row.get::<String>(0).unwrap());
+            }
+            keys
+        })
+    };
+    // Reopening again is a harmless no-op.
+    for _ in 0..2 {
+        let db = store(&path);
+        assert_eq!(stored(&db), [TRUST, DRAFT]);
+        assert!(db.migrated().unwrap());
+        drop(db);
+    }
+    let mut db = store(&path);
+    let mut fresh = store(&dir.path().join("fresh.db"));
+    for key in RETIRED_VOICE_TRANSCRIPT_KEYS {
+        assert!(super::select_legacy_app_data_keys(vec![key.into()]).is_empty());
+        for (db, importing) in [(&mut db, false), (&mut fresh, true)] {
+            assert!(matches!(
+                db.write(vec![entry(key, Some("transcript"))], importing),
+                Err(AppStorageError::InvalidEntry(_))
+            ));
+        }
+    }
+}
+
+#[test]
 fn failed_import_rolls_back_values_and_receipt_and_can_retry() {
     let dir = tempfile::tempdir().unwrap();
     let mut db = store(&dir.path().join("app.db"));

@@ -1,17 +1,37 @@
 import LegacyStorage from '@react-native-async-storage/async-storage';
 import { settledPromise } from '../lib/promises';
+import { reportBackgroundFailure } from './backgroundOperations';
 // Load the bridge when persistence starts; importing presentation-only helpers
 // need not install a native runtime (including in pure UI tests).
 function nativeStorage(): typeof import('react-native-saddle-ssh') {
   return require('react-native-saddle-ssh') as typeof import('react-native-saddle-ssh');
 }
 
+/** Transcripts left by the retired voice feature (owner decision, 2026-12-22). */
+export const RETIRED_VOICE_TRANSCRIPT_KEYS: readonly string[] = [
+  'whip.voice.live.transcripts',
+  'whip.voice.transcripts',
+];
+
+/** Removes only the retired voice transcripts from AsyncStorage; a no-op once
+ * they are gone. Rust removes the same keys from the app database on open.
+ */
+export async function scrubRetiredVoiceTranscripts(): Promise<void> {
+  const keys = new Set(await LegacyStorage.getAllKeys());
+  const present = RETIRED_VOICE_TRANSCRIPT_KEYS.filter(key => keys.has(key));
+  if (present.length) await LegacyStorage.multiRemove(present);
+}
+
 /** AsyncStorage is a read-only upgrade source, never a fallback persistent store.
  * Keep it installed for users upgrading directly from any supported old release.
  * Rust commits every imported value and the migration receipt atomically.
+ * The one exception to "never delete": RETIRED_VOICE_TRANSCRIPT_KEYS are removed
+ * once per launch, in the background, until they are gone. That scrub never
+ * blocks or fails initialization; a failure is reported and retried next launch.
  */
 export class AppStorage {
   private initialization: Promise<void> | undefined;
+  private voiceTranscriptScrub: Promise<void> | undefined;
   private operations: Promise<unknown> = Promise.resolve();
   private pendingRead: {
     keys: string[];
@@ -19,6 +39,10 @@ export class AppStorage {
   } | undefined;
 
   initialize(): Promise<void> {
+    if (!this.voiceTranscriptScrub) {
+      this.voiceTranscriptScrub = scrubRetiredVoiceTranscripts();
+      reportBackgroundFailure(this.voiceTranscriptScrub, 'retired-voice-transcript-scrub');
+    }
     if (!this.initialization) {
       this.initialization = this.importLegacy().catch(error => {
         this.initialization = undefined;
@@ -40,7 +64,8 @@ export class AppStorage {
     }
     await importLegacyAppData(keys.map(key => ({ key, value: values.get(key)! })));
     // Retain the old source. The native receipt prevents stale re-import after
-    // edits/deletions; no cross-store deletion can destroy recovery data.
+    // edits/deletions; no cross-store deletion can destroy recovery data. (The
+    // retired voice transcripts are never imported; see the class comment.)
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {

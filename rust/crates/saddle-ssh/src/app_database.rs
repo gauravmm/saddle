@@ -16,6 +16,10 @@ pub use known_hosts::*;
 
 const SCHEMA_VERSION: i64 = 1;
 const LEGACY_IMPORT: &str = "async-storage-v1";
+/// Transcripts written by the retired voice feature. They are removed on every
+/// open (owner decision, 2026-12-22) and are never imported or accepted again.
+const RETIRED_VOICE_TRANSCRIPT_KEYS: [&str; 2] =
+    ["whip.voice.live.transcripts", "whip.voice.transcripts"];
 static DATABASE: OnceLock<Mutex<Option<Result<AppDatabase, AppStorageError>>>> = OnceLock::new();
 
 #[derive(Clone, Debug, thiserror::Error, uniffi::Error)]
@@ -203,6 +207,19 @@ impl Store {
             tx.execute(format!("PRAGMA user_version = {SCHEMA_VERSION}"), ())
                 .await?;
             tx.commit().await?;
+            // Best effort and idempotent: a failure leaves the rows for the
+            // next open and never blocks application storage.
+            if let Err(error) = connection
+                .execute(
+                    "DELETE FROM app_values WHERE key IN (?1, ?2)",
+                    RETIRED_VOICE_TRANSCRIPT_KEYS,
+                )
+                .await
+            {
+                crate::host_runtime::diagnostics::log_lifecycle(format_args!(
+                    "retired voice transcript scrub failed: {error}"
+                ));
+            }
             Ok(Self {
                 downloads: None,
                 connection,
