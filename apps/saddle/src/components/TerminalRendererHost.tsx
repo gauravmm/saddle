@@ -971,7 +971,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     });
   }, [nativeBinding]);
 
-  const encodeSshPastes = useCallback((entry: RendererEntry, parts: readonly string[]): Promise<string[]> => {
+  const encodeInXterm = useCallback((entry: RendererEntry, parts: readonly string[]): Promise<string[]> => {
     const requestId = ++pasteSequence.current;
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => complete(null), PASTE_ENCODING_TIMEOUT_MS);
@@ -986,6 +986,19 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     });
   }, [inject]);
 
+  // Only xterm knows whether the program has asked for bracketed paste. SSH has no other
+  // encoder. A Herdr send must not depend on the page: if xterm is not ready, is interrupted or
+  // returns nothing (it drops input while showing offline scrollback), send the text unbracketed.
+  const encodePastes = useCallback(async (entry: RendererEntry, parts: readonly string[]): Promise<string[]> => {
+    if (entry.target.session.kind === 'ssh') return encodeInXterm(entry, parts);
+    const texts = parts.filter(Boolean);
+    if (hostReady.current && entry.rendererReady) {
+      const encoded = await encodeInXterm(entry, texts).catch(() => []);
+      if (encoded.length === texts.length && encoded.every(Boolean)) return encoded;
+    }
+    return texts.map(prepareTerminalPaste);
+  }, [encodeInXterm]);
+
   const pasteToSsh = useCallback((entry: RendererEntry, data: string) => afterNativeInput(() => {
     if (!usesNativeTerminalInput) {
       inject(`window.herdrPaste(${JSON.stringify(entry.target.key)}, ${JSON.stringify(data)});`);
@@ -994,9 +1007,9 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     // Reserve the queue position before xterm encodes bracketed paste, so
     // native typing cannot overtake the asynchronous WebView response.
     return enqueueInput(entry, async inputPermit => {
-      for (const value of await encodeSshPastes(entry, [data])) await reportQueuedInput(entry, value, inputPermit);
+      for (const value of await encodePastes(entry, [data])) await reportQueuedInput(entry, value, inputPermit);
     });
-  }), [afterNativeInput, encodeSshPastes, enqueueInput, inject, reportQueuedInput]);
+  }), [afterNativeInput, encodePastes, enqueueInput, inject, reportQueuedInput]);
 
   const focusInput = useCallback(() => {
     if (usesNativeTerminalInput) {
@@ -1090,7 +1103,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
           .catch(reason => reportError(entry.target, String(reason)));
         return;
       }
-      afterNativeInput(() => enqueueInput(entry, inputPermit => inputPermit.paste([prepareTerminalPaste(data)], false))).catch(
+      afterNativeInput(() => enqueueInput(entry, async inputPermit => inputPermit.paste(await encodePastes(entry, [data]), false))).catch(
         reason => reportError(entry.target, String(reason)),
       );
     },
@@ -1166,8 +1179,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         return afterNativeInput(() => enqueueInput(entry, async inputPermit => {
           inputPermit.bindSubmission(permit);
           permit.checkActive();
-          const prepared = entry.target.session.kind === 'ssh'
-            ? await encodeSshPastes(entry, parts) : parts.map(prepareTerminalPaste);
+          const prepared = await encodePastes(entry, parts);
           await inputPermit.prepare();
           inputPermit.checkActive();
           permit.checkActive();
@@ -1176,26 +1188,25 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       }
       if (entry.target.session.kind === 'ssh') {
         if (usesNativeTerminalInput) return afterNativeInput(() => enqueueInput(entry, async inputPermit => {
-          const encoded = await encodeSshPastes(entry, parts);
+          const encoded = await encodePastes(entry, parts);
           for (const value of terminalSubmissionWrites(encoded)) {
             await inputPermit.write(value);
           }
         }, newUserInput));
         return afterNativeInput(() => inject(`window.herdrSubmitPastes(${JSON.stringify(target.key)}, ${JSON.stringify(parts)});`));
       }
-      const prepared = parts.map(prepareTerminalPaste);
       const inputTrace = beginTerminalInputTrace(entry.target.key, 'submit');
       if (inputTrace && TERMINAL_NATIVE_DELIVERY_ENABLED) inject(`window.herdrTraceNextNative(${JSON.stringify(entry.target.key)});`);
       return afterNativeInput(() => enqueueInput(entry, inputPermit => withTerminalWriteTrace(
         inputTrace,
-        () => inputPermit.paste([...prepared], true),
+        async () => inputPermit.paste(await encodePastes(entry, parts), true),
       ), newUserInput)).catch(reason => {
         endTerminalWriteTrace(inputTrace, false);
         reportError(entry.target, String(reason));
         throw reason;
       });
     },
-  }), [activeCall, afterNativeInput, cancelResumeScroll, connectEntry, encodeSshPastes, enqueueInput, ensureEntry, focusInput, inject, pasteToSsh, renderingEnabled, reportQueuedInput, visible]);
+  }), [activeCall, afterNativeInput, cancelResumeScroll, connectEntry, encodePastes, enqueueInput, ensureEntry, focusInput, inject, pasteToSsh, renderingEnabled, reportQueuedInput, visible]);
 
   useEffect(() => {
     nativeInput.current?.setEnabled(keyboardEnabled.current && visible && renderingEnabled);
@@ -1978,9 +1989,9 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         await inputPermit.prepare();
         if (!value) return;
         if (entry.target.session.kind === 'ssh') {
-          for (const encoded of await encodeSshPastes(entry, [value])) await reportQueuedInput(entry, encoded, inputPermit);
+          for (const encoded of await encodePastes(entry, [value])) await reportQueuedInput(entry, encoded, inputPermit);
         } else {
-          await inputPermit.paste([prepareTerminalPaste(value)], false);
+          await inputPermit.paste(await encodePastes(entry, [value]), false);
         }
         reportPaste(entry.target, value);
       }));

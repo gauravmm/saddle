@@ -15,6 +15,12 @@ from .backend import Backend
 from .phone import AUTO_CORRECT, NO_SUGGESTIONS, HardwareKeyboard, Phone
 
 
+def submitted(draft: str, bracketed: bool = True) -> bytes:
+    """What Send puts on the wire: the draft as xterm encodes a paste, then Enter."""
+    text = draft.encode().replace(b"\n", b"\r")
+    return (b"\x1b[200~" + text + b"\x1b[201~" if bracketed else text) + b"\r"
+
+
 class Scenario(unittest.TestCase):
     phone: ClassVar[Phone]
     backend: ClassVar[Backend]
@@ -190,8 +196,26 @@ class Typing(Scenario):
         self.assertEqual(self.backend.received("t1", mark), b"", "text reached the shell before Send")
         with self.phone.transitions(settle=True):
             self.phone.tap(self.phone.by_id("terminal-compose-send"))
-        self.backend.expect("t1", mark, draft.encode() + b"\r", settle=True)
+        self.backend.expect("t1", mark, submitted(draft), settle=True)
         self.app.expect_mode("compose")
+
+    def test_compose_sends_two_lines_as_one_bracketed_paste(self) -> None:
+        self.send_two_lines(bracketed=True)
+
+    def test_compose_sends_two_lines_unbracketed_when_the_program_has_not_asked(self) -> None:
+        self.backend.set_bracketed_paste("t1", False)
+        try:
+            self.send_two_lines(bracketed=False)
+        finally:
+            self.backend.set_bracketed_paste("t1", True)
+
+    def send_two_lines(self, bracketed: bool) -> None:
+        self.app.enter("compose")
+        self.phone.type("zq\nvx")
+        draft = self.app.typed_draft("zq\nvx")
+        mark = self.backend.mark()
+        self.phone.tap(self.phone.by_id("terminal-compose-send"))
+        self.backend.expect("t1", mark, submitted(draft, bracketed), settle=True)
 
 
 class Expanding(Scenario):
@@ -214,7 +238,7 @@ class Expanding(Scenario):
                 draft = self.app.typed_draft(text)
         mark = self.backend.mark()
         self.phone.tap(self.phone.by_id("terminal-compose-send"))
-        self.backend.expect("t1", mark, draft.encode() + b"\r")
+        self.backend.expect("t1", mark, submitted(draft))
 
 
 class Returning(Scenario):
@@ -292,7 +316,7 @@ class Returning(Scenario):
         mark = self.backend.mark()
         draft = self.app.bubble().text
         self.phone.tap(self.phone.by_id("terminal-compose-send"))
-        self.backend.expect("t1", mark, draft.encode() + b"\r")
+        self.backend.expect("t1", mark, submitted(draft))
 
 
 class ColdStart(Scenario):
@@ -331,7 +355,7 @@ class ColdStart(Scenario):
         self.app.expect_draft(draft)
         mark = self.backend.mark()
         self.phone.tap(self.phone.by_id("terminal-compose-send"))
-        self.backend.expect("t1", mark, draft.encode() + b"\r")
+        self.backend.expect("t1", mark, submitted(draft))
 
 
 class Dismissal(Scenario):

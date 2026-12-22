@@ -303,7 +303,8 @@ impl TerminalInputPermit {
                         false,
                     )]
                 };
-                for (request, _) in requests {
+                for (index, (request, _)) in requests.into_iter().enumerate() {
+                    super::agents::settle_paste(index, &request).await;
                     {
                         let state = inner.state.lock();
                         if state.generation != generation || !self.active(&state) {
