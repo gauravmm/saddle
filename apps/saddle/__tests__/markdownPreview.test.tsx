@@ -6,7 +6,7 @@ import type { HerdrClient } from '../src/services/HerdrClient';
 import { cacheRemoteFile, type CachedRemoteFile } from '../src/services/remoteFileTransfer';
 import { acquireRemoteImage } from '../src/services/remoteImageCache';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native-saddle-ssh', () => require('../__mocks__/preparedMarkdown'));
 jest.mock('react-native', () => ({
   Platform: { OS: 'android', select: (options: { android: unknown }) => options.android },
@@ -143,4 +143,41 @@ test('enforces the image byte budget using fresh sizes instead of the directory 
   expect(cacheRemoteFile).toHaveBeenCalledTimes(2);
   expect(mockReadBase64).not.toHaveBeenCalledWith('/repo/third.png');
   expect(mockInject).toHaveBeenCalledWith('window.herdrFinishMarkdownImages(1); true;');
+});
+
+test('ignores malformed, unknown and remote-image bridge messages, and opens an ordinary web link', async () => {
+  const { Linking } = jest.requireMock<typeof import('react-native')>('react-native');
+  jest.mocked(Linking.openURL).mockResolvedValue(undefined);
+  await act(async () => { renderer = create(<MarkdownPreview {...props} />); });
+  await message({ type: 'ready' });
+  const injectedAfterRender = mockInject.mock.calls.length;
+  await act(async () => { webView().props.onMessage({ nativeEvent: { data: 'not json' } }); });
+  await message({ type: 'openFile', requestId: 1, target: '/etc/passwd' });
+  await message({ type: 'images', requestId: 1, targets: ['https://tracker.example/pixel.png', '//cdn.example/x.png', 'file:///etc/passwd', 'data:image/png;base64,cG5n'] });
+  expect(listDirectory).not.toHaveBeenCalled();
+  expect(statRemotePath).not.toHaveBeenCalled();
+  expect(cacheRemoteFile).not.toHaveBeenCalled();
+  expect(onOpenRemotePath).not.toHaveBeenCalled();
+  expect(Linking.openURL).not.toHaveBeenCalled();
+  expect(mockInject.mock.calls.slice(injectedAfterRender).map(([script]: [string]) => script))
+    .toEqual(['window.herdrFinishMarkdownImages(1); true;']);
+  // Positive control: a current-request web link is honoured, through the OS and not SFTP.
+  await message({ type: 'link', requestId: 1, target: 'https://example.com/docs' });
+  expect(Linking.openURL).toHaveBeenCalledWith('https://example.com/docs');
+  expect(onOpenRemotePath).not.toHaveBeenCalled();
+});
+
+// KNOWN GAP (reported, not fixed here): MarkdownPreview.tsx:149-151 hands every non-SFTP link
+// target to Linking.openURL without a scheme allowlist, relying on the WebView's DOMPurify pass.
+// Remove `.failing` once the native handler rejects non-web schemes itself.
+test.failing('does not hand intent, file, content or javascript link targets to the OS', async () => {
+  const { Linking } = jest.requireMock<typeof import('react-native')>('react-native');
+  jest.mocked(Linking.openURL).mockResolvedValue(undefined);
+  await act(async () => { renderer = create(<MarkdownPreview {...props} />); });
+  await message({ type: 'ready' });
+  for (const target of ['intent://scan/#Intent;scheme=zxing;end', 'file:///data/data/app/secret', 'content://com.example/secret', ['javascript', 'alert(1)'].join(':')]) {
+    await message({ type: 'link', requestId: 1, target });
+  }
+  expect(Linking.openURL).not.toHaveBeenCalled();
+  expect(onOpenRemotePath).not.toHaveBeenCalled();
 });
