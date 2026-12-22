@@ -1,4 +1,4 @@
-"""Emulator-only and arm64-v8a guards in android_emulator.Device and its callers."""
+"""Emulator-only and ABI guards in android_emulator.Device and its callers."""
 
 import unittest
 from unittest import mock
@@ -16,11 +16,13 @@ class EmulatorGuardTest(unittest.TestCase):
         with mock.patch.object(android_emulator.subprocess, "run", adb):
             smoke.run_smoke(Device("adb", "emulator-5554"), "app.apk", "test.apk")
 
-    def test_arm64_emulator_is_accepted(self) -> None:
-        adb = FakeAdb()
-        with mock.patch.object(android_emulator.subprocess, "run", adb):
-            Device("adb", "emulator-5554").verify_emulator()
-        self.assertEqual(len(adb.commands("shell", "getprop")), 2)
+    def test_64_bit_emulators_are_accepted(self) -> None:
+        for abi in ("arm64-v8a", "x86_64"):
+            with self.subTest(abi=abi):
+                adb = FakeAdb({"ro.product.cpu.abi": abi})
+                with mock.patch.object(android_emulator.subprocess, "run", adb):
+                    Device("adb", "emulator-5554").verify_emulator()
+                self.assertEqual(len(adb.commands("shell", "getprop")), 2)
 
     def test_physical_device_is_refused_before_install(self) -> None:
         adb = FakeAdb({"ro.kernel.qemu": "0", "ro.boot.qemu": ""})
@@ -29,8 +31,8 @@ class EmulatorGuardTest(unittest.TestCase):
         self.assertTrue(adb.calls)
         self.assertEqual(adb.commands("install") + adb.commands("shell", "am"), [])
 
-    def test_non_arm64_primary_abi_is_refused_before_install(self) -> None:
-        adb = FakeAdb({"ro.product.cpu.abi": "x86_64", "ro.product.cpu.abilist": "x86_64,arm64-v8a"})
+    def test_32_bit_primary_abi_is_refused_before_install(self) -> None:
+        adb = FakeAdb({"ro.product.cpu.abi": "x86", "ro.product.cpu.abilist": "x86,armeabi-v7a"})
         with self.assertRaisesRegex(EmulatorError, "arm64-v8a"):
             self.run_smoke(adb)
         self.assertTrue(adb.calls)

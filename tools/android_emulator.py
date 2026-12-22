@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 EMULATOR_SERIAL = re.compile(r"emulator-[0-9]+")
-REQUIRED_ABI = "arm64-v8a"
+SUPPORTED_ABIS = ("arm64-v8a", "x86_64")
 
 
 class EmulatorError(Exception):
@@ -61,8 +61,8 @@ class Device:
         if hardware != "1" and self.run("shell", "getprop", "ro.boot.qemu").strip() != "1":
             raise EmulatorError("The selected Android target did not identify itself as an emulator.")
         abi = self.run("shell", "getprop", "ro.product.cpu.abi").strip()
-        if abi != REQUIRED_ABI:
-            raise EmulatorError(f"The emulator's primary ABI must be {REQUIRED_ABI}.")
+        if abi not in SUPPORTED_ABIS:
+            raise EmulatorError(f"The emulator's primary ABI must be one of {', '.join(SUPPORTED_ABIS)}.")
 
     def install(self, apk: str) -> None:
         if self.windows_adb and PureWindowsPath(apk).drive:
