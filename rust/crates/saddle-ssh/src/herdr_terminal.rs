@@ -180,6 +180,11 @@ impl Bridge {
         if !self.is_active_for(terminal_id) {
             return;
         }
+        crate::host_runtime::terminal_bridge_received_output(
+            &self.client_key,
+            terminal_id,
+            self.id,
+        );
         if crate::terminal_delivery::deliver_bytes(
             &self.client_key,
             terminal_id,

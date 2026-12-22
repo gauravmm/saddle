@@ -607,6 +607,34 @@ fn rejected_terminal_attachments_exhaust_recovery_without_reconnecting_forever()
     })
 }
 
+#[test]
+fn terminal_output_resets_recovery_budget_only_for_the_current_bridge() -> TestResult {
+    use herdr_protocol::hc::wire::Kind;
+    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
+    crate::runtime()?.block_on(async {
+        let fixture = CoreTerminalFixture::new("core-terminal-output-budget").await?;
+        let (mut core, channel) = fixture.attached(None).await?;
+        let inner = &fixture.runtime.inner;
+        let old_bridge = live_terminal_bridge_id(inner, TERMINAL_ID).ok_or("no live bridge")?;
+        core.send(channel, Kind::Close, Vec::new()).await?;
+        let id = tokio::time::timeout(CORE_TEST_TIMEOUT, core.expect_attach()).await??;
+        let channel = core.attach(id).await?;
+        fixture
+            .wait_until(|inner| live_terminal_bridge_id(inner, TERMINAL_ID).is_some())
+            .await?;
+        let attempt =
+            |inner: &RuntimeInner| inner.state.lock().terminals[TERMINAL_ID].reconnect_attempt;
+        assert_eq!(attempt(inner), 1);
+        crate::host_runtime::terminal_bridge_received_output(&inner.id, TERMINAL_ID, old_bridge);
+        assert_eq!(attempt(inner), 1);
+        core.send(channel, Kind::Data, b"prompt".to_vec()).await?;
+        fixture.wait_until(|inner| attempt(inner) == 0).await?;
+        fixture.runtime.disconnect().await?;
+        Ok(())
+    })
+}
+
 /// Closes the committed attachment from inside the `Attached` callback, the
 /// earliest point at which a channel or input failure can be observed.
 struct CloseOnAttach {

@@ -77,7 +77,10 @@ use events::{
     begin_host_state_sync, reconcile_control_result, reconcile_host_state_subscription,
     refresh_host_state_inner, schedule_event_retry, start_desired_events,
 };
-pub(crate) use events::{core_state_changed, event_subscription_closed, terminal_bridge_closed};
+pub(crate) use events::{
+    core_state_changed, event_subscription_closed, terminal_bridge_closed,
+    terminal_bridge_received_output,
+};
 use host_latency::{
     clear_latency_transport, measure_application_latency_inner, measure_host_latency_inner,
 };
