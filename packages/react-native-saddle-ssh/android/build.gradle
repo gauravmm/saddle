@@ -111,7 +111,11 @@ def buildRustArm64 = tasks.register("buildRustArm64", Exec) {
     new File(repoRoot, "rust-toolchain.toml"),
     new File(repoRoot, "package-lock.json"),
     rustBuildScript,
+    new File(repoRoot, "tools/write-uniffi-bindings.cjs"),
+    new File(repoRoot, "tools/check-uniffi-bindings.cjs"),
     new File(repoRoot, "tools/instrument-terminal-bindings.ts"),
+    new File(repoRoot, ".prettierrc.js"),
+    new File(repoRoot, "packages/react-native-saddle-ssh/ubrn-cli.Cargo.lock"),
     new File(repoRoot, "patches/uniffi-bindgen-react-native+0.31.0-8.patch"),
   )
   ["saddle-ssh", "agent-transcript-core", "agent-transcript-view", "herdr-protocol"].each { crate ->

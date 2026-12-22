@@ -11,11 +11,10 @@ fi
 rust_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_dir="$(cd "$rust_dir/.." && pwd)"
 module_dir="$repo_dir/packages/react-native-saddle-ssh"
-ubrn="$repo_dir/node_modules/.bin/ubrn"
 out_xcframework="$module_dir/build/WhipSsh.xcframework"
 
-if [[ ! -x "$ubrn" ]]; then
-  echo "error: $ubrn is unavailable; run npm install first" >&2
+if [[ ! -f "$repo_dir/node_modules/uniffi-bindgen-react-native/package.json" ]]; then
+  echo "error: uniffi-bindgen-react-native is unavailable; run npm install first" >&2
   exit 1
 fi
 
@@ -33,15 +32,9 @@ device_lib="$rust_dir/target/aarch64-apple-ios/release/libwhip_ssh.a"
 sim_lib="$rust_dir/target/aarch64-apple-ios-sim/release/libwhip_ssh.a"
 
 echo "Generating UniFFI JSI bindings..."
-(
-  cd "$rust_dir"
-  "$ubrn" generate jsi bindings \
-    --library \
-    --ts-dir "$module_dir/src/generated" \
-    --cpp-dir "$module_dir/cpp/generated" \
-    "$device_lib"
-)
-node "$repo_dir/tools/instrument-terminal-bindings.ts"
+# The same pinned generator, --no-format, Prettier pass and instrumentation as
+# tools/check-uniffi-bindings.cjs, so the output is byte-identical to the check.
+node "$repo_dir/tools/write-uniffi-bindings.cjs" "$device_lib"
 
 echo "Creating $out_xcframework..."
 rm -rf "$out_xcframework"

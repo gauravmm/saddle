@@ -6,11 +6,13 @@
 // The generator is the pinned npm package uniffi-bindgen-react-native. Its
 // published tarball has no Cargo.lock, so the CLI is built --locked against
 // packages/react-native-saddle-ssh/ubrn-cli.Cargo.lock in a copy of the package
-// under rust/target/ubrn-cli/. Generation mirrors rust/build-android.sh: host
-// release build of saddle-ssh, `ubrn generate jsi bindings --library`, then
+// under rust/target/ubrn-cli/. Generation is host release build of
+// saddle-ssh, `ubrn generate jsi bindings --library`, then
 // tools/instrument-terminal-bindings.ts. Formatting is pinned rather than
 // environmental: --no-format, then the repo's Prettier over the TypeScript
-// only (the tracked C++ is not clang-formatted).
+// only (the tracked C++ is not clang-formatted). rust/build-android.sh and
+// rust/build-ios.sh write the tracked files through tools/write-uniffi-bindings.cjs,
+// which runs this same `generate`, so a build and this check cannot disagree.
 //
 // Usage: node tools/check-uniffi-bindings.cjs [--keep]
 //   --keep  leave the temporary generation directory in place and print it.
@@ -121,10 +123,11 @@ function instrument(scratch, cpp) {
   fs.copyFileSync(mirroredCpp, path.join(cpp, 'whip_ssh.cpp'));
 }
 
-function generate(scratch) {
+/** Generate the four bindings into `scratch`; `library` defaults to a host release build. */
+function generate(scratch, library) {
   requirePinned('prettier', path.join(root, 'node_modules/prettier'));
   const generator = buildGenerator();
-  const library = buildLibrary();
+  if (library === undefined) library = buildLibrary();
   const ts = path.join(scratch, 'ts');
   const cpp = path.join(scratch, 'cpp');
   fs.mkdirSync(ts);
@@ -186,7 +189,7 @@ function main(argv) {
   try {
     const problems = compare(generate(scratch));
     if (problems.length) {
-      console.error(`UniFFI bindings: ${problems.length} problem(s); regenerate with the pinned generator (rust/build-android.sh) and commit the result:`);
+      console.error(`UniFFI bindings: ${problems.length} problem(s); regenerate with the pinned generator (node tools/write-uniffi-bindings.cjs, or rust/build-android.sh) and commit the result:`);
       for (const problem of problems) console.error(`  ${problem}`);
       return 1;
     }
@@ -202,4 +205,6 @@ function main(argv) {
   }
 }
 
-process.exitCode = main(process.argv.slice(2));
+module.exports = { BINDINGS, MissingTool, generate, moduleDirectory };
+
+if (require.main === module) process.exitCode = main(process.argv.slice(2));
