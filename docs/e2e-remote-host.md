@@ -85,6 +85,22 @@ docker rm -f NAME
 limactl stop docker
 ```
 
+## Record the user journeys
+
+From the repository root on the build machine, rebuild the fixture app and re-record every flow:
+
+```bash
+tools/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py
+```
+
+The report is written locally to `artifacts/journeys/index.html`. Add `--flow terminal` (repeatable) to re-record only some flows and keep the other frames.
+
+- Recording all 9 flows (27 frames) takes about 1 minute 40 seconds, including booting and stopping the emulator.
+- A rebuild after a change to JavaScript or the recorder takes about 1 minute, because Gradle reuses the native build. A JavaScript change needs no other route; a first build, or one after native changes, takes much longer.
+- A change to `tools/xr-journeys.json` alone needs no rebuild.
+
+Recording uses `~/saddle-e2e/journeys` on the Mac, with its own AVD, console port 5600 and adb server on port 5137, so it can run alongside the keyboard tests.
+
 ## Drive it from another machine
 
 Forward the Mac's adb server to a spare local port:
@@ -127,7 +143,7 @@ Median time for `adb shell true` from the Linux machine, 10 runs each:
 
 ## Known caveats
 
-- The emulator warns that API 36 requires GLES 3.1, while `-gpu host` provides 3.0 on macOS, where host OpenGL is deprecated. Settings rendered correctly; the app has not been tried. If it renders wrongly, try `-gpu swiftshader_indirect`, which is untested here.
+- The emulator warns that API 36 requires GLES 3.1, while `-gpu host` provides 3.0 on macOS, where host OpenGL is deprecated. Settings and the journey fixture app rendered correctly. If something renders wrongly, try `-gpu swiftshader_indirect`, which is untested here.
 - The first boot stays busy after `sys.boot_completed`: it was still using 2–3 cores about 20 seconds later. Wait, or boot once beforehand, before timing anything.
 - The emulator writes crash-handler files to `/tmp/android-$USER`, outside the install directory. `remove` leaves them.
 - `sdkmanager` calls Google's `android` tool, which reports usage by default. Call `android --no-metrics` directly instead.

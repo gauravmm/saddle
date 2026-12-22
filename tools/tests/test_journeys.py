@@ -35,7 +35,9 @@ class RecordMainTest(unittest.TestCase):
             mock.patch.object(journeys, "FLOWS", flows_file),
             mock.patch.object(android_emulator.subprocess, "run", self.adb),
             mock.patch.object(sys, "argv", argv),
+            mock.patch.dict(os.environ),
         ):
+            os.environ.pop("SADDLE_E2E_HOST", None)
             try:
                 journeys.main()
             except SystemExit as error:

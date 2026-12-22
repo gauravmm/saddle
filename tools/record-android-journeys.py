@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Capture illustrated user stories from the separate Android emulator fixture."""
+"""Capture illustrated user stories from the separate Android emulator fixture.
+
+With SADDLE_E2E_HOST set, an emulator is booted on that ssh host, the APKs from
+tools/build-android-journeys.sh are recorded there, and the emulator is shut down again.
+"""
 
 import argparse
 import base64
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -17,6 +22,8 @@ RUNNER = f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"
 RECORDER = "io.github.gauravmm.saddle.JourneyRecorder"
 RECORDER_METHOD = "record"
 FLOWS = Path(__file__).with_name("xr-journeys.json")
+TOOLS = Path(__file__).resolve().parent
+OUTPUT = Path("artifacts/journeys")
 
 
 def record(device: Device, flow: dict[str, Any], output: Path) -> None:
@@ -53,6 +60,21 @@ def record(device: Device, flow: dict[str, Any], output: Path) -> None:
         write_confined(output, step["image"], ".png", data)
 
 
+def record_remotely(flows: list[dict[str, Any]]) -> None:
+    os.environ["SADDLE_E2E_SUITE"] = "journeys"
+    emulator = TOOLS / "e2e-emulator.sh"
+    started = subprocess.run([emulator, "start"], stdout=subprocess.PIPE, text=True, check=True)
+    try:
+        command = [TOOLS / "e2e-remote.sh", "tools/record-android-journeys.py"]
+        command += ["--serial", started.stdout.split()[0]]
+        command += ["--apk", "artifacts/saddle-journeys.apk", "--test-apk", "artifacts/saddle-journeys-test.apk"]
+        for flow in flows:
+            command += ["--flow", flow["id"]]
+        subprocess.run(command, check=True)
+    finally:
+        subprocess.run([emulator, "stop"], check=True)
+
+
 def check_destinations(output_dir: Path, flows: list[dict[str, Any]]) -> Path:
     """Confine index.html and every PNG to the output directory before any ADB call or file write."""
     output = output_root(output_dir)
@@ -77,9 +99,12 @@ def main() -> None:
     parser.add_argument("--apk")
     parser.add_argument("--test-apk")
     parser.add_argument("--flow", choices=[item["id"] for item in flows], action="append")
-    parser.add_argument("--output", type=Path, default=Path("artifacts/journeys"))
+    parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
-    if not args.report_only and not re.fullmatch(r"emulator-[0-9]+", args.serial or ""):
+    remote = bool(os.environ.get("SADDLE_E2E_HOST")) and not args.report_only
+    if remote and (args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != TOOLS.parent / OUTPUT):
+        parser.error("With SADDLE_E2E_HOST set, only --flow applies, from the repository root")
+    if not remote and not args.report_only and not re.fullmatch(r"emulator-[0-9]+", args.serial or ""):
         parser.error("Select an emulator-NNNN serial")
     if bool(args.apk) != bool(args.test_apk):
         parser.error("Supply both journey APKs or neither")
@@ -90,7 +115,9 @@ def main() -> None:
             step["image"] = f"{flow['id']}-{i:02}.png"
     try:
         output = check_destinations(args.output, flows)
-        if not args.report_only:
+        if remote:
+            record_remotely(flows)
+        elif not args.report_only:
             device = Device(args.adb, args.serial, args.port)
             device.verify_emulator()
             if args.apk:
