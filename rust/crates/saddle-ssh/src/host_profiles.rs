@@ -881,7 +881,15 @@ mod tests {
         .to_string();
         let view = store.hydrate(Some(persisted)).unwrap();
         assert_eq!(view.hosts.len(), 2);
-        assert!(view.hosts.iter().any(|h| h.id == "legacy-host" && h.herdr_enabled));
-        assert!(view.hosts.iter().any(|h| h.id == "auto-host" && !h.herdr_enabled));
+        assert!(
+            view.hosts
+                .iter()
+                .any(|h| h.id == "legacy-host" && h.herdr_enabled)
+        );
+        assert!(
+            view.hosts
+                .iter()
+                .any(|h| h.id == "auto-host" && !h.herdr_enabled)
+        );
     }
 }

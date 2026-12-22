@@ -153,8 +153,7 @@ impl LiveSession {
         ]);
         let remote =
             ReverseForwardFixture::with_commands(true, Duration::ZERO, Some(environment)).await?;
-        let connection =
-            HerdrConnection::new("live-poll-test".into(), String::new(), None, None, true);
+        let connection = HerdrConnection::new("live-poll-test".into(), String::new(), None, true);
         let _ = connection.install(1, remote.ssh.clone());
         let manager = AgentSessionManager::new(path.to_string_lossy().into_owned(), 1, connection);
         manager.connected();

@@ -3285,13 +3285,13 @@ mod tests {
             (
                 AgentSessionCore::Claude(Box::new(ClaudeSessionCore::new(SESSION))),
                 &include_bytes!(
-                    "../../../../crates/agent-transcript-core/tests/fixtures/claude/main.jsonl"
+                    "../../../crates/agent-transcript-core/tests/fixtures/claude/main.jsonl"
                 )[..],
             ),
             (
                 AgentSessionCore::Codex(Box::new(CodexSessionCore::new("thread-current"))),
                 &include_bytes!(
-                    "../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
+                    "../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
                 )[..],
             ),
             (
@@ -3338,7 +3338,7 @@ mod tests {
         AgentSessionManager::new(
             runtime_id.to_owned(),
             1,
-            HerdrConnection::new(runtime_id.to_owned(), String::new(), None, None, true),
+            HerdrConnection::new(runtime_id.to_owned(), String::new(), None, true),
         )
     }
 
@@ -4131,7 +4131,7 @@ mod tests {
     #[test]
     fn claude_checkpoint_opens_offline_and_archives_from_the_same_pane() {
         let fixture = include_bytes!(
-            "../../../../crates/agent-transcript-core/tests/fixtures/claude/main.jsonl"
+            "../../../crates/agent-transcript-core/tests/fixtures/claude/main.jsonl"
         );
         let mut core = ClaudeSessionCore::new(SESSION);
         let binding = core.bind_source("/transcript".into(), "1:2".into(), fixture.len() as u64);
@@ -4258,7 +4258,7 @@ mod tests {
         let ordinary = directory.join(format!("rollout-2026-08-26T10-20-30-{SESSION}.jsonl"));
         let reverted = directory.join(format!("rollout-{timestamp}-{SESSION}_{rollout_id}.jsonl"));
         let original_bytes = include_str!(
-            "../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
+            "../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
         )
         .replace("thread-current", SESSION);
         let reverted_bytes = original_bytes
@@ -4606,7 +4606,7 @@ mod tests {
         let database = manager.inner.database.as_ref().unwrap();
         let release = database.hold_worker();
         let mut bytes = include_bytes!(
-            "../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
+            "../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
         )
         .to_vec();
         bytes.extend_from_slice(
@@ -4712,7 +4712,7 @@ mod tests {
             )
             .unwrap();
         let bytes = include_bytes!(
-            "../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
+            "../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
         );
         let expected = {
             let mut state = manager.inner.state.lock();
@@ -5452,12 +5452,12 @@ mod tests {
         let old = AgentSessionManager::new(
             "host".to_owned(),
             1,
-            HerdrConnection::new("host-old".to_owned(), String::new(), None, None, true),
+            HerdrConnection::new("host-old".to_owned(), String::new(), None, true),
         );
         let replacement = AgentSessionManager::new(
             "host".to_owned(),
             2,
-            HerdrConnection::new("host-new".to_owned(), String::new(), None, None, true),
+            HerdrConnection::new("host-new".to_owned(), String::new(), None, true),
         );
         let old_binding = old.bind_codex("terminal".into(), SESSION.into()).unwrap();
         let replacement_binding = replacement

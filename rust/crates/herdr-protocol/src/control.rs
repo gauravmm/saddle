@@ -58,7 +58,10 @@ mod tests {
         T: Copy + Eq + std::fmt::Debug + Serialize + DeserializeOwned,
     {
         for &(variant, wire) in cases {
-            assert_eq!(serde_json::to_value(variant).unwrap(), Value::String(wire.into()));
+            assert_eq!(
+                serde_json::to_value(variant).unwrap(),
+                Value::String(wire.into())
+            );
             assert_eq!(
                 serde_json::from_value::<T>(Value::String(wire.into())).unwrap(),
                 variant

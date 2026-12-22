@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{
-    HostRuntime, HostRuntimeError, RuntimeInner,
-    authoritative_agent_chat_identity, control_request_inner,
+    HostRuntime, HostRuntimeError, RuntimeInner, authoritative_agent_chat_identity,
+    control_request_inner,
 };
 use crate::agent_sessions::ids::TranscriptKey;
 use crate::agent_sessions::{
@@ -14,8 +14,8 @@ use crate::agent_sessions::{
 };
 use crate::agent_transcript::AgentTranscriptState;
 use crate::herdr_api::{
-    HerdrAgentKind, HerdrControlError, HerdrControlRequest, HerdrControlResult,
-    HerdrTabLaunch, HerdrTabLaunchResult, HerdrTabLaunchStage,
+    HerdrAgentKind, HerdrControlError, HerdrControlRequest, HerdrControlResult, HerdrTabLaunch,
+    HerdrTabLaunchResult, HerdrTabLaunchStage,
 };
 use crate::host_state::{HostFreshness, HostSyncStatus};
 

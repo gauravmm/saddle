@@ -128,10 +128,12 @@ async fn update(
 mod tests {
     use super::*;
     #[test]
-    fn legacy_attention_controls_are_rejected_before_any_core_transport_is_opened()
+    fn attention_controls_without_herdr_are_rejected_before_any_core_transport_is_opened()
     -> Result<(), Box<dyn std::error::Error>> {
-        let (inner, _) = super::super::tests::agent_view_test_core();
-        assert!(!inner.herdr.is_core());
+        let mut config = super::super::tests::config();
+        config.herdr_enabled = false;
+        let state = super::super::RuntimeState::new(&config);
+        let inner = super::super::tests::runtime_inner_with_state("attention", config, state);
         let runtime = HostRuntime { inner };
         let before = runtime.host_state();
         runtime.set_viewed_agent(Some("terminal-pane-1".into()));

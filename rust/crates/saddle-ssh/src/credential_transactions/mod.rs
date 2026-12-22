@@ -312,8 +312,9 @@ impl Workflow {
                 .read_bound_host(&host, strict)
                 .await
                 .map(|credential| CredentialResult::Material { credential }),
-            CredentialCommand::EnsureIdentity { host, credential } => {
-                self.ensure_identity(host, credential).await
+            // Saddle has no per-host identity to provision; the material is returned as is.
+            CredentialCommand::EnsureIdentity { credential, .. } => {
+                Ok(CredentialResult::Material { credential })
             }
             CredentialCommand::Backup {
                 id,

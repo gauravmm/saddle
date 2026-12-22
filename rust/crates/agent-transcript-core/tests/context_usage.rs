@@ -16,19 +16,21 @@ fn usage(state: &AgentTranscriptState) -> Option<&AgentContextUsage> {
     state.info.as_ref()?.context_usage.as_ref()
 }
 
-fn replay(kind: AgentTranscriptKind, session: &str, text: &str, chunk: usize) -> SessionCore {
+fn replay(
+    kind: AgentTranscriptKind,
+    session: &str,
+    text: &str,
+    chunk: usize,
+) -> Result<SessionCore, Box<dyn std::error::Error>> {
     let mut core = SessionCore::new(kind, session);
-    let binding = core
-        .bind_source("/fixture".into(), "1".into(), text.len() as u64)
-        .unwrap();
+    let binding = core.bind_source("/fixture".into(), "1".into(), text.len() as u64)?;
     for bytes in text.as_bytes().chunks(chunk) {
         core.ingest(SourceRecords::Jsonl {
             generation: binding.source_generation,
             bytes,
-        })
-        .unwrap();
+        })?;
     }
-    core
+    Ok(core)
 }
 
 #[test]
@@ -121,10 +123,10 @@ fn real_file_captures_match_chunked_ingestion_checkpoint_reconnect_and_replaceme
         (AgentTranscriptKind::Claude, "claude-real", CLAUDE, 16_298),
         (AgentTranscriptKind::Pi, "pi-real", PI, 88_650),
     ] {
-        let full = replay(kind, session, text, text.len()).state();
+        let full = replay(kind, session, text, text.len())?.state();
         assert_eq!(usage(&full).unwrap().used_tokens, expected);
         for chunk in [37, 511] {
-            let mut core = replay(kind, session, text, chunk);
+            let mut core = replay(kind, session, text, chunk)?;
             assert_eq!(core.state().info, full.info);
             let blob = core.cache_blob()?;
             let mut restored = SessionCore::new(kind, session);
@@ -155,7 +157,7 @@ fn partial_malformed_foreign_sidechain_and_older_records_cannot_replace_usage() 
         "claude-real",
         CLAUDE,
         CLAUDE.len(),
-    );
+    )?;
     let before = core.state().info;
     let generation = core.source_generation();
     for record in [
@@ -222,7 +224,7 @@ fn real_opencode_snapshot_and_replacements_match_native_cache_accounting() -> Te
 
 #[test]
 fn missing_limits_model_switches_and_compaction_do_not_fabricate_percentages() -> TestResult {
-    let mut core = replay(AgentTranscriptKind::Codex, "codex-real", CODEX, CODEX.len());
+    let mut core = replay(AgentTranscriptKind::Codex, "codex-real", CODEX, CODEX.len())?;
     let generation = core.source_generation();
     let records = [
         json!({"type":"turn_context","timestamp":"2099-01-01T00:00:00Z","payload":{"model":"different-model","turn_id":"next"}}),
@@ -250,7 +252,7 @@ fn missing_limits_model_switches_and_compaction_do_not_fabricate_percentages() -
 
 #[test]
 fn real_agy_zero_cache_usage_is_estimated_and_unknown_cache_semantics_stay_stale() -> TestResult {
-    let mut core = replay(AgentTranscriptKind::Agy, "agy-real", AGY, 37);
+    let mut core = replay(AgentTranscriptKind::Agy, "agy-real", AGY, 37)?;
     let rows: Vec<Value> = AGY
         .lines()
         .map(serde_json::from_str)
@@ -298,7 +300,7 @@ fn branch_switches_and_item_only_compaction_invalidate_until_new_evidence() -> T
             "parentId",
         ),
     ] {
-        let mut core = replay(kind, session, text, text.len());
+        let mut core = replay(kind, session, text, text.len())?;
         let rows: Vec<Value> = text
             .lines()
             .map(serde_json::from_str)
@@ -320,7 +322,7 @@ fn branch_switches_and_item_only_compaction_invalidate_until_new_evidence() -> T
         })?;
         assert!(usage(&core.state()).unwrap().stale);
     }
-    let mut core = replay(AgentTranscriptKind::Codex, "codex-real", CODEX, CODEX.len());
+    let mut core = replay(AgentTranscriptKind::Codex, "codex-real", CODEX, CODEX.len())?;
     let record = json!({"type":"event_msg","timestamp":"2099-01-01T00:00:00Z","payload":{
         "type":"item_completed","thread_id":"codex-real","turn_id":"next",
         "item":{"type":"ContextCompaction","id":"compact-only"}
@@ -361,7 +363,7 @@ fn real_codex_tui_capture_matches_status_and_footer_at_the_same_boundary() {
     // Live Codex 0.172.0: "Context 2% used · Context 98% left · 475K window";
     // /status: "98% left (19.9K used / 475K)". Native JSONL retains 19,857.
     let text = include_str!("fixtures/context/codex-tui.jsonl");
-    let core = replay(AgentTranscriptKind::Codex, "codex-tui", text, 37);
+    let core = replay(AgentTranscriptKind::Codex, "codex-tui", text, 37).unwrap();
     let state = core.state();
     let snapshot = usage(&state).unwrap();
     assert_eq!(snapshot.used_tokens, 19_857);

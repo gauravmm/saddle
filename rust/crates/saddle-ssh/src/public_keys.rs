@@ -228,27 +228,7 @@ mod tests {
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILM+rvN+ot98qgEN796jTiQfZfG1KaT0PtFDJ/XFSqti";
 
     #[test]
-    fn verification_code_matches_whipair_and_ignores_comments() {
-        for key in [
-            KEY.to_owned(),
-            format!("  {}   phone  ", KEY.replace(' ', "   ")),
-        ] {
-            assert_eq!(public_key_verification_code(key).unwrap(), "610-862");
-        }
-    }
-
-    #[test]
-    fn verification_code_preserves_leading_zeroes() {
-        let key =
-            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI";
-        assert_eq!(
-            public_key_verification_code(key.to_owned()).unwrap(),
-            "079-539"
-        );
-    }
-
-    #[test]
-    fn verification_code_rejects_malformed_keys() {
+    fn inspection_rejects_malformed_keys() {
         for key in [
             String::new(),
             "-----BEGIN OPENSSH PRIVATE KEY-----".to_owned(),
@@ -260,7 +240,7 @@ mod tests {
             format!("{KEY} {}", "x".repeat(MAX_PUBLIC_KEY_BYTES)),
         ] {
             assert!(matches!(
-                public_key_verification_code(key),
+                inspect_public_key(key, false),
                 Err(HostRuntimeError::InvalidConfiguration(_))
             ));
         }

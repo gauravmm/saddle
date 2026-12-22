@@ -98,13 +98,9 @@ impl Server {
             uuid::Uuid::new_v4().to_string(),
             "test".into(),
             Some(self.environment["HC_SOCKET"].clone()),
-            None,
             true,
         );
-        connection.configure_backend(
-            crate::HostHerdrBackend::Core,
-            self.binary.to_str().unwrap().into(),
-        );
+        connection.configure_command(self.binary.to_str().unwrap().into());
         connection.install(1, ssh);
         connection
     }
@@ -156,14 +152,11 @@ fn real_core_socket_multiplex_documents_reconnect_and_exec_fallback() {
         let _renderer_guard = RendererGuard;
         crate::herdr_terminal::start_bridge_on_runtime(
             connection.clone(),
-            hc::GENERATION,
             root_pane.terminal_id.clone(),
-            false,
             80,
             24,
             8,
             16,
-            crate::HerdrTerminalAttachLaunchMode::LegacyTerminalAttach,
             |_| Ok(()),
         )
         .await

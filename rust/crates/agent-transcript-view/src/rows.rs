@@ -23,7 +23,7 @@ const JOURNAL_LIMIT: usize = 128;
 pub(crate) fn groupable_tool(part: &AgentTranscriptPart) -> Option<&str> {
     if let AgentTranscriptPart::Tool { tool, state, .. } = part
         && state.status == AgentToolStatus::Completed
-        && state.error.as_ref().is_none_or(|error| error.is_empty())
+        && state.error.as_ref().is_none_or(String::is_empty)
         && state.exit_code.is_none_or(|code| code == 0)
         && !state
             .diagnostics
@@ -681,21 +681,24 @@ impl RowProjection {
         let mut projected = Vec::new();
         let mut source = rows.into_iter().enumerate().peekable();
         for group in groups {
-            while source.peek().is_some_and(|(index, _)| *index < group.start) {
-                projected.push(source.next().unwrap().1);
+            while let Some((_, row)) = source.next_if(|(index, _)| *index < group.start) {
+                projected.push(row);
             }
+            // Groups are computed from these rows, so a group always starts at a row.
+            let Some(spacing) = source.peek().map(|(_, row)| row.spacing) else {
+                break;
+            };
             let expanded = self.expanded.contains(&group.id);
             projected.push(AgentChatRow {
                 id: group.id,
                 turn_id: turn.id.clone(),
-                spacing: source.peek().unwrap().1.spacing,
+                spacing,
                 content: AgentChatRowContent::ToolGroup {
                     count: row_index(group.end - group.start),
                     tools: group.tools,
                 },
             });
-            while source.peek().is_some_and(|(index, _)| *index < group.end) {
-                let mut row = source.next().unwrap().1;
+            while let Some((_, mut row)) = source.next_if(|(index, _)| *index < group.end) {
                 if expanded {
                     row.spacing = AgentChatRowSpacing::Part;
                     projected.push(row);

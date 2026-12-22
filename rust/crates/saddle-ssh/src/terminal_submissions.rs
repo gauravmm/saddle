@@ -445,41 +445,6 @@ fn invalidate(target: &Target) {
 }
 
 impl TerminalSubmissionQueue {
-    /// Call-owned receipt survives UI consumption of accepted messages.
-    #[cfg(test)]
-    pub(crate) fn observe(
-        &self,
-        key: &str,
-        id: &str,
-    ) -> Option<Arc<Mutex<TerminalSubmissionStatus>>> {
-        let mut state = self.state.lock();
-        let status = state
-            .targets
-            .get(key)
-            .and_then(|target| {
-                target
-                    .queue
-                    .iter()
-                    .chain(&target.completed)
-                    .find(|m| m.id == id)
-            })
-            .map(|m| m.status)
-            .or_else(|| {
-                state
-                    .recent
-                    .iter()
-                    .find(|(k, i, _, _)| k == key && i == id)
-                    .map(|(_, _, _, s)| *s)
-            })?;
-        let receipt = Arc::new(Mutex::new(status));
-        state
-            .observers
-            .retain(|_, observer| observer.strong_count() > 0);
-        state.observers.insert(id.into(), Arc::downgrade(&receipt));
-        drop(state);
-        Some(receipt)
-    }
-
     fn changed(&self, key: &str) {
         let platform = {
             let mut state = self.state.lock();

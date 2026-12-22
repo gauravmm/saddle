@@ -975,14 +975,12 @@ pub(super) async fn restore_ssh_shells(inner: Arc<RuntimeInner>, epoch: u64) -> 
 
 pub(super) async fn restore_resources(inner: Arc<RuntimeInner>, epoch: u64) -> u32 {
     let event_requested = inner.state.lock().event.is_some();
-    if event_requested {
-        if let Err(error) = start_desired_events(inner.clone(), epoch).await {
-            emit(HostRuntimeEvent::EventSubscriptionClosed {
-                runtime_id: inner.id.clone(),
-                reason: error.to_string(),
-            });
-            schedule_event_retry(inner.clone(), error.to_string());
-        }
+    if event_requested && let Err(error) = start_desired_events(inner.clone(), epoch).await {
+        emit(HostRuntimeEvent::EventSubscriptionClosed {
+            runtime_id: inner.id.clone(),
+            reason: error.to_string(),
+        });
+        schedule_event_retry(inner.clone(), error.to_string());
     }
     // Direct shells depend only on SSH, so do not delay them behind Herdr
     // readiness or terminal-bridge recovery.

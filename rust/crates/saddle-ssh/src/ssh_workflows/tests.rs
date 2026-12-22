@@ -95,21 +95,24 @@ impl SshWorkflowPlatform for Prompts {
         if self.revoke.load(Ordering::Acquire) {
             let edit = self.edit.lock().clone();
             if let Some((coordinator, id)) = edit {
-                let patch = serde_json::from_value(
-                    serde_json::json!({ "name": "Edited during biometric approval" }),
-                )
-                .unwrap();
-                let _ = coordinator
-                    .begin(
-                        crate::CredentialCommand::SaveMetadata {
-                            id,
-                            patch,
-                            source: None,
-                        },
-                        None,
-                    )
-                    .result()
-                    .await;
+                let profile = coordinator
+                    .view()
+                    .hosts
+                    .into_iter()
+                    .find(|host| host.id == id);
+                if let Some(mut profile) = profile {
+                    profile.name = "Edited during biometric approval".into();
+                    let _ = coordinator
+                        .begin(crate::CredentialCommand::SaveHost {
+                            profile,
+                            credential: CredentialMaterial {
+                                secret: "saved-secret".into(),
+                                passphrase: "passphrase".into(),
+                            },
+                        })
+                        .result()
+                        .await;
+                }
             }
         }
         Ok(!self.deny_auth.load(Ordering::Acquire))
@@ -223,20 +226,6 @@ impl Transport for FakeTransport {
             SshWorkflowRequest::Install { .. } => SshWorkflowResult::Installed {
                 outcome: PublicKeyInstallOutcome::Added,
             },
-            SshWorkflowRequest::Pair { .. } => SshWorkflowResult::Paired {
-                result: PairHostResult {
-                    tailcat_no_auth: false,
-                    ssh_host: "target.test".into(),
-                    ssh_port: 22,
-                    ssh_user: "user".into(),
-                    ssh_host_fingerprint: "pinned".into(),
-                    ssh_host_key_type: "ssh-ed25519".into(),
-                    ssh_host_public_key: KEY.into(),
-                    key_fingerprint: None,
-                    already_present: false,
-                    tailcat: None,
-                },
-            },
         })
     }
 }
@@ -249,11 +238,8 @@ fn host(id: &str, jump: Option<&str>) -> HostProfileRecord {
         username: "user".into(),
         jump_host_id: jump.map(str::to_owned),
         forward_agent: false,
-        tailcat_enabled: false,
-        tailcat_ssh_server: false,
         auth_mode: HostAuthMode::Password,
         herdr_enabled: true,
-        herdr_backend: crate::HostHerdrBackend::Legacy,
         herdr_command: "herdr".into(),
         herdr_socket_path: String::new(),
         session_name: String::new(),
@@ -270,22 +256,18 @@ struct Fixture {
     _directory: tempfile::TempDir,
 }
 impl Fixture {
-    fn new(hosts: Vec<HostProfileRecord>, pair: bool) -> Self {
+    fn new(hosts: Vec<HostProfileRecord>) -> Self {
         let storage = Arc::new(Storage::default());
         storage.metadata.lock().insert(
             format!("{:?}", CredentialStorageKey::Hosts),
             serde_json::to_string(&hosts).unwrap(),
         );
         for host in &hosts {
-            let identity = tailcat_client::Identity::generate();
             storage.secure.lock().insert(
                 host.id.clone(),
                 CredentialMaterial {
                     secret: "saved-secret".into(),
                     passphrase: "passphrase".into(),
-                    tailcat_address: host.tailcat_enabled.then(|| "tailcat-address".into()),
-                    tailcat_private_key: host.tailcat_enabled.then(|| identity.private_key()),
-                    tailcat_public_key: host.tailcat_enabled.then(|| identity.public_key()),
                 },
             );
         }
@@ -298,23 +280,10 @@ impl Fixture {
             .unwrap();
         let prompts = Arc::new(Prompts::default());
         let target = hosts.last().unwrap();
-        let request = if pair {
-            let fixture: serde_json::Value = serde_json::from_str(include_str!(
-                "../../../../../crates/whipair-protocol/tests/fixtures/wp4-pairing.json"
-            ))
-            .unwrap();
-            SshWorkflowRequest::Pair {
-                code: fixture["cases"][0]["code"].as_str().unwrap().into(),
-                public_key: KEY.into(),
-                device_name: "phone".into(),
-                jump_host_id: target.jump_host_id.clone(),
-            }
-        } else {
-            SshWorkflowRequest::Install {
-                host: target.clone(),
-                public_key: KEY.into(),
-                connected: false,
-            }
+        let request = SshWorkflowRequest::Install {
+            host: target.clone(),
+            public_key: KEY.into(),
+            connected: false,
         };
         let credentials = CredentialCoordinator::with_workflow_security(
             storage.clone(),
@@ -346,59 +315,49 @@ fn challenge(name: &str) -> HostKeyChallenge {
     }
 }
 #[test]
-fn direct_proxyjump_and_tailcat_preserve_routes_and_outcomes() {
-    for pair in [false, true] {
-        for tailcat in [false, true] {
-            let mut outer = host("outer", None);
-            outer.tailcat_enabled = tailcat;
-            let f = Fixture::new(
-                vec![
-                    outer,
-                    host("inner", Some("outer")),
-                    host("target", Some("inner")),
-                ],
-                pair,
-            );
-            let transport = FakeTransport::new(vec![Step::Success]);
-            assert!(f.run(&transport).is_ok());
-            let routes = transport.routes.lock();
-            let expected = if pair {
-                vec!["outer.test", "inner.test"]
-            } else {
-                vec!["outer.test", "inner.test", "target.test"]
-            };
-            assert_eq!(
-                routes[0]
-                    .iter()
-                    .map(|host| host.host.as_str())
-                    .collect::<Vec<_>>(),
-                expected
-            );
-            assert_eq!(routes[0][0].tailcat_address.is_some(), tailcat);
-            assert!(routes[0].iter().all(|host| !host.forward_agent));
-            drop(routes);
-        }
+fn direct_and_proxyjump_routes_are_preserved_without_agent_forwarding() {
+    for chain in [false, true] {
+        let hosts = if chain {
+            vec![
+                host("outer", None),
+                host("inner", Some("outer")),
+                host("target", Some("inner")),
+            ]
+        } else {
+            vec![host("target", None)]
+        };
+        let f = Fixture::new(hosts);
+        let transport = FakeTransport::new(vec![Step::Success]);
+        assert!(f.run(&transport).is_ok());
+        let routes = transport.routes.lock();
+        let expected = if chain {
+            vec!["outer.test", "inner.test", "target.test"]
+        } else {
+            vec!["target.test"]
+        };
+        assert_eq!(
+            routes[0]
+                .iter()
+                .map(|host| host.host.as_str())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        assert!(routes[0].iter().all(|host| !host.forward_agent));
+        drop(routes);
     }
-    let f = Fixture::new(vec![host("target", None)], true);
-    let transport = FakeTransport::new(vec![Step::Success]);
-    assert!(matches!(
-        f.run(&transport),
-        Ok(SshWorkflowResult::Paired { .. })
-    ));
-    assert!(transport.routes.lock()[0].is_empty());
 }
 #[test]
 fn credentials_and_prior_connection_are_required_before_network() {
     let mut target = host("target", None);
     target.last_connected_at = None;
-    let f = Fixture::new(vec![target], false);
+    let f = Fixture::new(vec![target]);
     let transport = FakeTransport::new(vec![]);
     assert!(matches!(
         f.run(&transport),
         Err(SshWorkflowError::NeverConnected)
     ));
     assert_eq!(*f.storage.reads.lock(), 0);
-    let f = Fixture::new(vec![host("target", None)], false);
+    let f = Fixture::new(vec![host("target", None)]);
     f.storage.secure.lock().clear();
     assert!(matches!(
         f.run(&transport),
@@ -411,7 +370,7 @@ fn biometric_denial_and_profile_edits_cannot_release_credentials_to_transport() 
     for edit in [false, true] {
         let mut target = host("target", None);
         target.auth_mode = HostAuthMode::Key;
-        let f = Fixture::new(vec![target], false);
+        let f = Fixture::new(vec![target]);
         let transport = FakeTransport::new(vec![]);
         f.prompts.deny_auth.store(!edit, Ordering::Release);
         f.prompts.revoke.store(edit, Ordering::Release);
@@ -432,7 +391,7 @@ fn biometric_denial_and_profile_edits_cannot_release_credentials_to_transport() 
 }
 #[test]
 fn unknown_key_requires_exact_durable_trust_and_retries_only_once_per_endpoint() {
-    let f = Fixture::new(vec![host("target", None)], false);
+    let f = Fixture::new(vec![host("target", None)]);
     let transport = FakeTransport::new(vec![Step::Unknown(challenge("target")), Step::Success]);
     assert!(matches!(
         f.run(&transport),
@@ -451,7 +410,7 @@ fn unknown_key_requires_exact_durable_trust_and_retries_only_once_per_endpoint()
             .iter()
             .all(|permit| permit.check_active().is_err())
     );
-    let f = Fixture::new(vec![host("target", None)], false);
+    let f = Fixture::new(vec![host("target", None)]);
     let transport = FakeTransport::new(vec![
         Step::Unknown(challenge("target")),
         Step::Unknown(challenge("target")),
@@ -469,7 +428,7 @@ fn rejection_changed_keys_and_foreign_challenges_never_auto_trust() {
         Step::Changed(challenge("target")),
         Step::Unknown(challenge("foreign")),
     ] {
-        let f = Fixture::new(vec![host("target", None)], false);
+        let f = Fixture::new(vec![host("target", None)]);
         f.prompts.deny_trust.store(true, Ordering::Release);
         let transport = FakeTransport::new(vec![step]);
         assert!(!matches!(
@@ -482,7 +441,7 @@ fn rejection_changed_keys_and_foreign_challenges_never_auto_trust() {
 }
 #[test]
 fn app_lock_during_approval_or_connection_cannot_resume_on_unlock() {
-    let f = Fixture::new(vec![host("target", None)], false);
+    let f = Fixture::new(vec![host("target", None)]);
     f.prompts.revoke.store(true, Ordering::Release);
     assert!(matches!(
         f.run(&FakeTransport::new(vec![Step::Unknown(challenge(
@@ -492,7 +451,7 @@ fn app_lock_during_approval_or_connection_cannot_resume_on_unlock() {
     ));
     assert!(f.operation.known_hosts.view().unwrap().hosts.is_empty());
     for step in [Step::Edit, Step::Lock] {
-        let f = Fixture::new(vec![host("target", None)], false);
+        let f = Fixture::new(vec![host("target", None)]);
         assert!(matches!(
             f.run(&FakeTransport::new(vec![step])),
             Ok(SshWorkflowResult::Cancelled)
@@ -502,7 +461,7 @@ fn app_lock_during_approval_or_connection_cannot_resume_on_unlock() {
 #[test]
 fn transport_failures_never_replay_mutations_and_report_lost_acknowledgements() {
     for dispatched in [false, true] {
-        let f = Fixture::new(vec![host("target", None)], false);
+        let f = Fixture::new(vec![host("target", None)]);
         let transport = FakeTransport::new(vec![Step::Fail(dispatched)]);
         let result = f.run(&transport);
         assert_eq!(
@@ -516,14 +475,13 @@ fn transport_failures_never_replay_mutations_and_report_lost_acknowledgements() 
 #[test]
 fn stale_target_port_missing_jump_and_deleted_profiles_stop_before_network() {
     for variant in 0..3 {
-        let mut f = Fixture::new(vec![host("target", None)], false);
+        let mut f = Fixture::new(vec![host("target", None)]);
         let request = &mut Arc::get_mut(&mut f.operation).unwrap().request;
-        if let SshWorkflowRequest::Install { host, .. } = request {
-            match variant {
-                0 => host.port = "2222".into(),
-                1 => host.jump_host_id = Some("missing".into()),
-                _ => host.id = "deleted".into(),
-            }
+        let SshWorkflowRequest::Install { host, .. } = request;
+        match variant {
+            0 => host.port = "2222".into(),
+            1 => host.jump_host_id = Some("missing".into()),
+            _ => host.id = "deleted".into(),
         }
         let transport = FakeTransport::new(vec![]);
         assert!(matches!(
@@ -537,7 +495,7 @@ fn stale_target_port_missing_jump_and_deleted_profiles_stop_before_network() {
 #[test]
 fn timeout_before_dispatch_is_safe_and_after_dispatch_is_indeterminate() {
     for dispatched in [false, true] {
-        let f = Fixture::new(vec![host("target", None)], false);
+        let f = Fixture::new(vec![host("target", None)]);
         let transport = FakeTransport::new(vec![Step::Hang(dispatched)]);
         let result = crate::runtime().unwrap().block_on(
             f.operation
@@ -557,25 +515,22 @@ fn timeout_before_dispatch_is_safe_and_after_dispatch_is_indeterminate() {
 
 #[test]
 fn exported_workflow_owns_runtime_and_consumes_result_once() {
-    let mut f = Fixture::new(vec![host("target", None)], true);
-    if let SshWorkflowRequest::Pair { code, .. } =
-        &mut Arc::get_mut(&mut f.operation).unwrap().request
-    {
-        *code = "invalid".into();
-    }
+    let mut target = host("target", None);
+    target.last_connected_at = None;
+    let f = Fixture::new(vec![target]);
     assert!(matches!(
         futures::executor::block_on(f.operation.clone().run()),
-        Err(SshWorkflowError::Pairing(PairHostError::BadPrefix))
+        Err(SshWorkflowError::NeverConnected)
     ));
     assert!(matches!(
-        futures::executor::block_on(f.operation.clone().run()),
+        futures::executor::block_on(f.operation.run()),
         Err(SshWorkflowError::ResultConsumed)
     ));
 }
 #[test]
 fn malformed_fingerprints_or_wrong_ports_never_reach_a_trust_prompt() {
     for fingerprint in [false, true] {
-        let f = Fixture::new(vec![host("target", None)], false);
+        let f = Fixture::new(vec![host("target", None)]);
         let mut challenge = challenge("target");
         if fingerprint {
             challenge.fingerprint = "SHA256:forged".into();
@@ -593,7 +548,7 @@ fn malformed_fingerprints_or_wrong_ports_never_reach_a_trust_prompt() {
 
 #[test]
 fn concurrent_trust_change_during_approval_cannot_authorize_the_old_challenge() {
-    let f = Fixture::new(vec![host("target", None)], false);
+    let f = Fixture::new(vec![host("target", None)]);
     *f.prompts.concurrent_trust.lock() = Some(f.operation.known_hosts.clone());
     let transport = FakeTransport::new(vec![Step::Unknown(challenge("target"))]);
     assert!(matches!(
@@ -606,31 +561,10 @@ fn concurrent_trust_change_during_approval_cannot_authorize_the_old_challenge() 
     assert_eq!(transport.routes.lock().len(), 1);
 }
 #[test]
-fn tailcat_builtin_ssh_first_hop_uses_its_canonical_trust_identity() {
-    let mut outer = host("outer", None);
-    outer.tailcat_enabled = true;
-    outer.tailcat_ssh_server = true;
-    outer.auth_mode = HostAuthMode::Key;
-    let f = Fixture::new(vec![outer, host("target", Some("outer"))], false);
-    let mut challenge = challenge("outer");
-    challenge.host = "tailcat-ssh:outer.test".into();
-    let transport = FakeTransport::new(vec![Step::Unknown(challenge), Step::Success]);
-    assert!(matches!(
-        f.run(&transport),
-        Ok(SshWorkflowResult::Installed { .. })
-    ));
-    assert_eq!(
-        *f.prompts.calls.lock(),
-        ["authenticate", "confirm", "trusted"]
-    );
-    assert!(transport.routes.lock()[0][0].tailcat_ssh_server);
-}
-
-#[test]
 fn a_keychain_read_that_finishes_after_cancellation_cannot_release_ssh_credentials() {
     let mut target = host("target", None);
     target.auth_mode = HostAuthMode::Key;
-    let f = Fixture::new(vec![target], false);
+    let f = Fixture::new(vec![target]);
     *f.storage.cancel_during_read.lock() = Some(Arc::downgrade(&f.operation.control));
     let transport = FakeTransport::new(vec![]);
     assert!(matches!(

@@ -186,17 +186,12 @@ impl SessionConnectionPlatform for Platform {
                     password: profile.credential.secret,
                 },
                 forward_agent: false,
-                tailcat_address: None,
-                tailcat_private_key: None,
-                tailcat_ssh_server: false,
             },
             jump_hosts: vec![],
             herdr_enabled: profile.host.herdr_enabled,
-            herdr_backend: crate::HostHerdrBackend::Legacy,
             session_name: "main".into(),
             herdr_command: "herdr".into(),
             socket_path: None,
-            cached_socket_path: None,
         })
         .expect("fake runtime");
         state.runtime = Some(runtime.clone());
@@ -285,10 +280,7 @@ impl Fixture {
             auth_mode: HostAuthMode::Password,
             jump_host_id: None,
             forward_agent: false,
-            tailcat_enabled: false,
-            tailcat_ssh_server: false,
             herdr_enabled: false,
-            herdr_backend: crate::HostHerdrBackend::Legacy,
             herdr_command: "herdr".into(),
             herdr_socket_path: String::new(),
             session_name: "main".into(),

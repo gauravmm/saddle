@@ -1009,7 +1009,8 @@ pub(super) async fn probe_herdr_readiness(
     generation: u64,
 ) -> Result<ReadyHerdrSnapshot, HerdrReadinessProbeError> {
     validate_generation(&inner, generation).map_err(HerdrReadinessProbeError::Permanent)?;
-    let result = request_on_runtime(inner.herdr.clone(), HerdrControlRequest::SessionSnapshot).await;
+    let result =
+        request_on_runtime(inner.herdr.clone(), HerdrControlRequest::SessionSnapshot).await;
     validate_generation(&inner, generation).map_err(HerdrReadinessProbeError::Permanent)?;
     let result = result.map_err(|error| readiness_probe_error(&inner, generation, error))?;
     let HerdrControlResult::SessionSnapshot { snapshot } = result else {

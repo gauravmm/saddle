@@ -173,8 +173,7 @@ impl Bridge {
         &self,
         terminal_id: &str,
         sequence: u64,
-        width: u16,
-        height: u16,
+        geometry: hc::terminal::Geometry,
         full: bool,
         bytes: Vec<u8>,
         generation: u64,
@@ -199,8 +198,8 @@ impl Bridge {
             self.client_key.clone(),
             terminal_id.to_owned(),
             sequence,
-            width,
-            height,
+            geometry.columns,
+            geometry.rows,
             full,
             STANDARD.encode(bytes),
         );
@@ -362,8 +361,7 @@ where
                             bridge.dispatch_terminal_frame(
                                 &terminal,
                                 sequence,
-                                geometry.columns,
-                                geometry.rows,
+                                geometry,
                                 sequence == 1,
                                 bytes,
                                 generation,
@@ -444,14 +442,16 @@ pub fn herdr_terminal_resize(
 pub fn herdr_terminal_scroll(
     client_key: String,
     terminal_id: String,
-    _up: bool,
-    _lines: u32,
-    _column: Option<f64>,
-    _row: Option<f64>,
-    _modifiers: u8,
+    up: bool,
+    lines: u32,
+    column: Option<f64>,
+    row: Option<f64>,
+    modifiers: u8,
 ) -> Result<(), HerdrBridgeError> {
     let _bridge = require_active_bridge(&client_key, &terminal_id)?;
-    // Core sends ANSI output; its scrollback belongs to the local renderer.
+    // Core sends ANSI output; its scrollback belongs to the local renderer, so
+    // the exported signature is kept but the scroll itself is not forwarded.
+    let _ = (up, lines, column, row, modifiers);
     Ok(())
 }
 

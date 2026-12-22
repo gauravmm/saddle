@@ -34,14 +34,8 @@ fn posix_arguments_round_trip_without_changing_command_structure() -> std::io::R
 }
 
 #[test]
+#[ignore = "requires fish"]
 fn nested_posix_apostrophes_survive_a_fish_login_shell() -> std::io::Result<()> {
-    if !Command::new("fish")
-        .arg("--version")
-        .output()
-        .is_ok_and(|output| output.status.success())
-    {
-        return Ok(());
-    }
     // Remote Git commands enter through the SSH login shell before sh -c.
     // Keep the mobile apostrophe encoding; POSIX's alternative '\'' encoding
     // changes command structure when nested through Fish.

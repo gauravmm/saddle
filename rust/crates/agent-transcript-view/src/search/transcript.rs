@@ -185,7 +185,7 @@ pub fn documents_with_user_text(
                 for part in &message.parts {
                     match part {
                         AgentTranscriptPart::Text { text: value, .. } => {
-                            text.push(&user_text(value))
+                            text.push(&user_text(value));
                         }
                         AgentTranscriptPart::Attachment {
                             name,

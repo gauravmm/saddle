@@ -549,8 +549,7 @@ impl Workflow {
             .runtime
             .as_ref()
             .ok_or_else(|| platform_failure(SessionConnectionFailureKind::Platform))?;
-        if runtime.runtime_id() != host_id
-            || runtime.herdr_enabled() != profile.host.herdr_enabled
+        if runtime.runtime_id() != host_id || runtime.herdr_enabled() != profile.host.herdr_enabled
         {
             return Err(platform_failure(SessionConnectionFailureKind::StaleProfile));
         }

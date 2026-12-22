@@ -327,7 +327,6 @@ impl Fixture {
         }
         let ssh = Arc::new(SshSession {
             inner: Arc::new(Session {
-                builtin_tailcat_ssh: false,
                 handle: Arc::new(handle),
                 agent,
                 lifecycle,
@@ -341,15 +340,6 @@ impl Fixture {
 
     pub(crate) fn deny_streamlocal(&self) {
         self.state.deny_streamlocal.store(true, Ordering::Relaxed);
-    }
-
-    pub(crate) fn local_port(&self, remote_port: u16) -> Option<u16> {
-        self.ssh
-            .inner
-            .reverse_forwards
-            .read()
-            .get(&remote_port)
-            .map(|route| route.target.port())
     }
 
     pub(crate) fn home_lookups(&self) -> usize {

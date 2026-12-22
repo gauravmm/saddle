@@ -250,16 +250,16 @@ fn direct_old_version_import_and_metadata_credential_guard() {
         )
         .is_err()
     );
-    for (key, value) in [
-        (
-            "whip.credentials.transactions.v1",
-            r#"{"pending":{"secret":"private"}}"#,
-        ),
-        ("herdr.hosts.v2", r#"[{"tailcatPrivateKey":"private"}]"#),
-        ("herdr.hosts.v2", r#"[{"tailcatAddress":"private"}]"#),
-    ] {
-        assert!(db.write(vec![entry(key, Some(value))], false).is_err());
-    }
+    assert!(
+        db.write(
+            vec![entry(
+                "whip.credentials.transactions.v1",
+                Some(r#"{"pending":{"secret":"private"}}"#)
+            )],
+            false
+        )
+        .is_err()
+    );
     assert_eq!(
         db.read(vec!["whip.credentials.transactions.v1".into()])
             .unwrap(),
@@ -332,40 +332,6 @@ fn concurrent_worker_transactions_are_atomic_and_survive_reopen() {
             vec![entry(&key, Some(&n.to_string()))]
         );
     }
-}
-
-#[test]
-fn unified_voice_chats_and_legacy_live_captions_survive_reopen() {
-    let directory = tempfile::tempdir().unwrap_or_else(|error| panic!("{error}"));
-    let path = directory.path().join("app.db");
-    let live_key = "whip.voice.live.transcripts";
-    let realtime_key = "whip.voice.transcripts";
-    let live = r#"[{"id":"live-call","endedAtMs":1000,"fragments":[{"id":"caption","role":"user","text":"hello","startMs":0,"endMs":50}]}]"#;
-    let realtime = r#"[{"id":"realtime-call","model":"gpt-realtime-1.5","endedAtMs":2000,"fragments":[{"id":"caption","role":"assistant","text":"hello back"}]},{"id":"local-call","model":"local","endedAtMs":3000,"fragments":[{"id":"caption","role":"user","text":"local text"}]}]"#;
-    let mut database = store(&path);
-    assert!(database.write(Vec::new(), true).is_ok());
-    assert!(
-        database
-            .write(
-                vec![
-                    entry(live_key, Some(live)),
-                    entry(realtime_key, Some(realtime))
-                ],
-                false
-            )
-            .is_ok()
-    );
-    drop(database);
-    let database = store(&path);
-    assert_eq!(
-        database
-            .read(vec![live_key.into(), realtime_key.into()])
-            .ok(),
-        Some(vec![
-            entry(live_key, Some(live)),
-            entry(realtime_key, Some(realtime))
-        ])
-    );
 }
 
 #[test]

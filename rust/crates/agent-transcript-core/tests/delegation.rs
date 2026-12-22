@@ -22,7 +22,7 @@ fn recorded_claude_background_delegations() {
         bytes: &data,
     })
     .unwrap();
-    let state = checked(&core);
+    let state = checked(&core).unwrap();
     assert!(
         cards(&state)
             .iter()
@@ -32,32 +32,30 @@ fn recorded_claude_background_delegations() {
     );
 }
 
-fn replay(agent: AgentTranscriptKind, records: &[Value]) -> AgentTranscriptState {
+type HelperResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn replay(agent: AgentTranscriptKind, records: &[Value]) -> HelperResult<AgentTranscriptState> {
     let mut bytes = String::new();
     for record in records {
-        writeln!(bytes, "{record}").unwrap();
+        writeln!(bytes, "{record}")?;
     }
     let mut core = SessionCore::new(agent, "parent");
     let generation = core
-        .bind_source("/parent".into(), "file".into(), bytes.len() as u64)
-        .unwrap()
+        .bind_source("/parent".into(), "file".into(), bytes.len() as u64)?
         .source_generation;
     core.ingest(SourceRecords::Jsonl {
         generation,
         bytes: bytes.as_bytes(),
-    })
-    .unwrap();
+    })?;
     checked(&core)
 }
 
-fn checked(core: &SessionCore) -> AgentTranscriptState {
+fn checked(core: &SessionCore) -> HelperResult<AgentTranscriptState> {
     let state = core.state();
-    let offline =
-        decode_cached_transcript(state.agent, &state.session_id, &core.cache_blob().unwrap())
-            .unwrap();
+    let offline = decode_cached_transcript(state.agent, &state.session_id, &core.cache_blob()?)?;
     assert_eq!(offline.messages, state.messages);
     assert_eq!(offline.turns, state.turns);
-    state
+    Ok(state)
 }
 
 fn cards(state: &AgentTranscriptState) -> Vec<(&str, &AgentToolState)> {
@@ -100,7 +98,7 @@ fn codex_parallel_children_update_the_original_cards_across_turns() {
             records.push(event(json!({"type":"item_completed","turn_id":"one","item":{"id":call,"type":"CollabAgentToolCall","tool":"spawn_agent","status":"completed","receiver_thread_ids":[child],"agents_states":{(child):"running"}}})));
             records.push(response(json!({"type":"function_call_output","call_id":call,"output":json!({"agent_id":child}).to_string()})));
         }
-        let before = replay(AgentTranscriptKind::Codex, &records);
+        let before = replay(AgentTranscriptKind::Codex, &records).unwrap();
         assert_eq!(cards(&before).len(), 2);
         assert!(
             cards(&before)
@@ -112,7 +110,7 @@ fn codex_parallel_children_update_the_original_cards_across_turns() {
             event(json!({"type":"collab_agent_interaction_end","call_id":"f","receiver_thread_id":"a","prompt":"also check links","status":"running"})),
             event(json!({"type":"collab_waiting_end","call_id":"wait","statuses":{"b":{"errored":"test failure"},"a":{"completed":"links checked"}}})),
         ]);
-        let after = replay(AgentTranscriptKind::Codex, &records);
+        let after = replay(AgentTranscriptKind::Codex, &records).unwrap();
         let c = cards(&after);
         assert_eq!(c.len(), 2);
         assert!(
@@ -130,7 +128,7 @@ fn codex_parallel_children_update_the_original_cards_across_turns() {
         };
         assert_eq!(owner(&before), owner(&after));
         records.push(event(json!({"type":"thread_rolled_back","num_turns":1})));
-        let reverted = replay(AgentTranscriptKind::Codex, &records);
+        let reverted = replay(AgentTranscriptKind::Codex, &records).unwrap();
         assert_eq!(cards(&reverted), cards(&before));
     }
 }
@@ -142,10 +140,10 @@ fn claude_background_launch_and_delivered_task_notification() {
         json!({"type":"assistant","uuid":"a","parentUuid":"u","message":{"role":"assistant","content":[{"type":"tool_use","id":"call","name":"Agent","input":{"prompt":"review docs","subagent_type":"reviewer","run_in_background":true}}]}}),
         json!({"type":"user","uuid":"r","parentUuid":"a","toolUseResult":{"status":"async_launched","agentId":"child"},"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"call","content":"launched"}]}}),
     ];
-    let before = replay(AgentTranscriptKind::Claude, &rows);
+    let before = replay(AgentTranscriptKind::Claude, &rows).unwrap();
     assert_eq!(cards(&before)[0].1.status, AgentToolStatus::Running);
     rows.push(json!({"type":"attachment","uuid":"n","parentUuid":"r","attachment":{"type":"queued_command","origin":{"kind":"task-notification"},"prompt":"<task-notification>\n<task-id>child</task-id>\n<tool-use-id>call</tool-use-id>\n<status>completed</status>\n<summary>done</summary>\n<result>Reviewed docs</result>\n</task-notification>"}}));
-    let after = replay(AgentTranscriptKind::Claude, &rows);
+    let after = replay(AgentTranscriptKind::Claude, &rows).unwrap();
     assert_eq!(cards(&after)[0].1.output.as_deref(), Some("Reviewed docs"));
     assert!(has(cards(&after)[0].1, "agent", "reviewer"));
     assert_eq!(before.turns.len(), after.turns.len());
@@ -164,7 +162,10 @@ fn opencode_background_report_survives_incremental_sync_and_rollback() {
         sequence: Some(1),
     }))
     .unwrap();
-    assert_eq!(cards(&checked(&core))[0].1.status, AgentToolStatus::Running);
+    assert_eq!(
+        cards(&checked(&core).unwrap())[0].1.status,
+        AgentToolStatus::Running
+    );
     let report = json!({"id":"n","type":"synthetic","metadata":{"source":"subagent","state":"completed","childID":"child"},"text":"<subagent sessionID=\"child\" state=\"completed\">\nReviewed docs\n</subagent>"});
     for (sequence, ids, rows, want) in [
         (2, vec!["a", "n"], vec![report], Some("Reviewed docs")),
@@ -179,7 +180,7 @@ fn opencode_background_report_survives_incremental_sync_and_rollback() {
             messages: rows,
         }))
         .unwrap();
-        let state = checked(&core);
+        let state = checked(&core).unwrap();
         assert_eq!(state.messages.len(), 1);
         assert_eq!(cards(&state)[0].1.output.as_deref(), want);
         let blob = core.cache_blob().unwrap();
@@ -195,8 +196,8 @@ fn pi_parallel_extension_results_stay_with_each_assignment() {
         json!({"type":"message","id":"a","message":{"role":"assistant","content":[{"type":"toolCall","id":"s","name":"subagent","arguments":{"tasks":[{"agent":"reader","task":"read docs"},{"agent":"tester","task":"run tests"}]}}]}}),
         json!({"type":"message","id":"r","parentId":"a","message":{"role":"toolResult","toolCallId":"s","toolName":"subagent","content":[{"type":"text","text":"batch done"}],"details":{"results":[{"agent":"reader","task":"read docs","exitCode":0,"messages":[{"role":"assistant","content":[{"type":"text","text":"docs checked"}]}]},{"agent":"tester","task":"run tests","exitCode":1,"stderr":"tests failed"}]}}}),
     ];
-    let before = replay(AgentTranscriptKind::Pi, &rows[..2]);
-    let after = replay(AgentTranscriptKind::Pi, &rows);
+    let before = replay(AgentTranscriptKind::Pi, &rows[..2]).unwrap();
+    let after = replay(AgentTranscriptKind::Pi, &rows).unwrap();
     let c = cards(&after);
     assert_eq!(c.len(), 2);
     assert_eq!(cards(&before)[1].0, c[1].0);
@@ -293,7 +294,7 @@ fn codex_activity_and_notification_share_the_spawn_identity() {
             json!({"type":"function_call_output","call_id":"wait","output":"{\"timed_out\":true,\"status\":{}}"}),
         ),
     ];
-    let before = replay(AgentTranscriptKind::Codex, &rows);
+    let before = replay(AgentTranscriptKind::Codex, &rows).unwrap();
     let pending = cards(&before);
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].1.status, AgentToolStatus::Running);
@@ -302,7 +303,7 @@ fn codex_activity_and_notification_share_the_spawn_identity() {
     rows.push(response(
         json!({"type":"message","role":"user","content":[{"type":"input_text","text":text}]}),
     ));
-    let after = replay(AgentTranscriptKind::Codex, &rows);
+    let after = replay(AgentTranscriptKind::Codex, &rows).unwrap();
     assert_eq!(after.messages.len(), before.messages.len());
     assert_eq!(cards(&after)[0].1.output.as_deref(), Some("Files verified"));
 }

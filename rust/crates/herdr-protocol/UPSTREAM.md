@@ -2,8 +2,8 @@
 
 The hc generation-1 implementation selectively adapts the desktop client and core wire contracts, rather than depending on their server or GUI packages.
 
-- herdr-core 0.1.16: https://github.com/herdrdev/herdr-core/tree/7a54c2975225a859b7e7d67302df5efc249fb9d0
-- herdr-app 0.1.11: https://github.com/herdrdev/herdr-app/tree/1581a587919dddd6f1efd5f78eb542c4b2b02cb5
+- herdr-core 0.1.16: <https://github.com/herdrdev/herdr-core/tree/7a54c2975225a859b7e7d67302df5efc249fb9d0>
+- herdr-app 0.1.11: <https://github.com/herdrdev/herdr-app/tree/1581a587919dddd6f1efd5f78eb542c4b2b02cb5>
 - OpenRPC SHA-256: 91253bfed7e8835b973579e8f32eb4ed534c2fbfaee3f664a62a0c71f81b9b2d
 
 The reuse audit found no separately packaged upstream client. Core exposes a library but has publish=false and server, PTY, platform, and Ghostty dependencies. The desktop client is an application module with local process/thread ownership. The unrelated third-party herdr-client 0.1.0 on crates.io is yanked. Neither is a suitable mobile dependency.

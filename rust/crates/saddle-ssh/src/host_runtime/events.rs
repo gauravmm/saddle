@@ -302,35 +302,21 @@ pub(crate) fn terminal_bridge_closed(
     true
 }
 
-#[cfg(test)]
-pub(crate) fn terminal_bridge_received_output(
-    client_key: &str,
-    terminal_id: &str,
-    bridge_id: HerdrBridgeId,
-) {
-    let runtime = runtimes().read().get(client_key).cloned();
-    let Some(runtime) = runtime else { return };
-    let mut state = runtime.state.lock();
-    if let Some(terminal) = state.terminals.get_mut(terminal_id)
-        && terminal.bridge_id == Some(bridge_id)
-    {
-        terminal.reconnect_attempt = 0;
-    }
-}
-
 pub(super) async fn start_desired_events(
     inner: Arc<RuntimeInner>,
     epoch: u64,
 ) -> Result<(), HerdrControlError> {
-    let (pane_count, operation_epoch) = {
-        let state = inner.state.lock();
-        let event = state.event.as_ref().ok_or_else(|| {
+    let (pane_count, operation_epoch) = inner
+        .state
+        .lock()
+        .event
+        .as_ref()
+        .map(|event| (event.pane_ids.len(), event.operation_epoch))
+        .ok_or_else(|| {
             HerdrControlError::TransportDisconnected(
                 "event subscription is not requested".to_owned(),
             )
         })?;
-        (event.pane_ids.len(), event.operation_epoch)
-    };
     let started_at = Instant::now();
     let result = inner.herdr.core().await.map(|_| ());
     super::log_lifecycle(format_args!(

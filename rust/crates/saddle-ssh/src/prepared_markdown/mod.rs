@@ -256,8 +256,10 @@ impl PreparedMarkdown {
         source: String,
         diagrams: bool,
         revision: u32,
-        _identity: String,
+        identity: String,
     ) -> String {
+        // Kept for the exported signature; preparation no longer depends on it.
+        drop(identity);
         let previous = {
             let mut generation = self.generation.lock();
             if generation.disposed || revision <= generation.revision {

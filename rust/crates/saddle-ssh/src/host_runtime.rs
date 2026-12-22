@@ -77,9 +77,7 @@ use events::{
     begin_host_state_sync, reconcile_control_result, reconcile_host_state_subscription,
     refresh_host_state_inner, schedule_event_retry, start_desired_events,
 };
-pub(crate) use events::{
-    core_state_changed, event_subscription_closed, terminal_bridge_closed,
-};
+pub(crate) use events::{core_state_changed, event_subscription_closed, terminal_bridge_closed};
 use host_latency::{
     clear_latency_transport, measure_application_latency_inner, measure_host_latency_inner,
 };
@@ -936,13 +934,6 @@ mod tests;
 #[cfg(test)]
 pub(crate) fn terminal_delivery_test_guard() -> parking_lot::MutexGuard<'static, ()> {
     tests::EVENT_SINK_TEST_LOCK.lock()
-}
-
-#[cfg(test)]
-pub(crate) fn register_connected_test_runtime(id: &str) -> Arc<HostRuntime> {
-    let inner = tests::connected_runtime_inner(id);
-    runtimes().write().insert(id.to_owned(), inner.clone());
-    Arc::new(HostRuntime { inner })
 }
 
 #[cfg(test)]

@@ -15,10 +15,8 @@ impl super::Session {
     ) -> Result<SessionChannel, russh::Error> {
         let handle = self.handle.clone();
         let path = path.to_owned();
-        self.open_socket_channel(
-            async move { handle.channel_open_direct_streamlocal(path).await },
-        )
-        .await
+        self.open_socket_channel(async move { handle.channel_open_direct_streamlocal(path).await })
+            .await
     }
 
     pub(super) async fn open_tcpip(
@@ -43,8 +41,6 @@ impl super::Session {
     }
 }
 
-#[cfg(test)]
-use super::{RemoteForward, sessions};
 use super::{
     CommandOutput, ExecDelivery, NEXT_TEMP_ID, REMOTE_HOME_COMMAND, Session, SessionChannel,
     SftpEntry, SftpFileServer, SftpMetadata, ShellCommand, ShellDelivery, SshConnectionConfig,
@@ -56,6 +52,8 @@ use super::{
     sftp_transfer_file_on, shell_command_for_id, shells, start_sftp_file_server_on, start_shell_on,
     unix_socket_channel_command_for_key, write_unix_socket_channel_for_key,
 };
+#[cfg(test)]
+use super::{RemoteForward, sessions};
 
 impl SshSession {
     pub(crate) async fn open_browser_proxy(&self) -> Result<u16, SshFailure> {

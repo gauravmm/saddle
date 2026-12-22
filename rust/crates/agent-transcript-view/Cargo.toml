@@ -12,3 +12,6 @@ readme = "README.md"
 [dependencies]
 agent-transcript-core = { version = "0.5.0", path = "../agent-transcript-core" }
 serde_json = "1"
+
+[lints]
+workspace = true
