@@ -25,6 +25,15 @@ def recordJourneys = (findProperty('saddle.journeys') ?: 'false').toBoolean()
 if (recordJourneys && !(findProperty('saddle.xrPreview') ?: 'false').toBoolean()) {
     throw new GradleException("Journey recording requires the local XR preview build")
 }
+// End-to-end tests install beside every other Saddle build and may add the
+// x86_64 emulator ABI. The flag changes packaging only; the app code is the same.
+def e2eBuild = (findProperty('saddle.e2e') ?: 'false').toBoolean()
+if (e2eBuild && (recordJourneys || !(findProperty('saddle.xrPreview') ?: 'false').toBoolean())) {
+    throw new GradleException("End-to-end builds require the local XR preview build and exclude journey recording")
+}
+if (!e2eBuild && (findProperty('reactNativeArchitectures') ?: '').split(',').any { it.trim() == 'x86_64' }) {
+    throw new GradleException("x86_64 is packaged only for end-to-end tests (-Psaddle.e2e=true)")
+}
 react {
     entryFile = recordJourneys ? file("${projectRoot}/index.journeys.js") : file(nodeOutput(["-e", "require('expo/scripts/resolveAppEntry')", projectRoot, "android", "absolute"]))
     reactNativeDir = reactNativeDirectory
@@ -134,7 +143,10 @@ android {
             if (recordJourneys) {
                 applicationIdSuffix = ".journeys"
             }
-            manifestPlaceholders.whipLauncherLabel = recordJourneys ? "Saddle Journeys" : "Saddle"
+            if (e2eBuild) {
+                applicationIdSuffix = ".e2e"
+            }
+            manifestPlaceholders.whipLauncherLabel = recordJourneys ? "Saddle Journeys" : e2eBuild ? "Saddle E2E" : "Saddle"
         } else {
             manifestPlaceholders.whipLauncherLabel = "@string/app_name"
         }
