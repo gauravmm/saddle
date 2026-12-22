@@ -22,21 +22,19 @@ fn exhausted_terminal_setup_can_be_retried_instead_of_waiting_forever() -> TestR
             true,
             HostTerminalGeometry::normalized(80, 24, 8, 16),
         );
-        let first = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into(), true)?;
-        let second = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into(), true)?;
+        let first = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
+        let second = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
         assert!(
             runtime
-                .open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16)
+                .open_terminal(TERMINAL_ID.into(), 80, 24, 8, 16)
                 .await
                 .is_err()
         );
         let state = inner.state.lock().terminals[TERMINAL_ID].clone();
-        assert_eq!(
-            runtime
-                .terminal_admission(TERMINAL_ID.into())
-                .unwrap()
-                .pending_inputs,
-            0
+        assert!(
+            inner.state.lock().terminal_admission[TERMINAL_ID]
+                .pending
+                .is_empty()
         );
         assert!(first.prepare().await.is_err());
         assert!(second.prepare().await.is_err());
@@ -44,7 +42,7 @@ fn exhausted_terminal_setup_can_be_retried_instead_of_waiting_forever() -> TestR
         second.finish();
         let retried = tokio::time::timeout(
             Duration::from_secs(20),
-            runtime.open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16),
+            runtime.open_terminal(TERMINAL_ID.into(), 80, 24, 8, 16),
         )
         .await;
         runtime.close_terminal(TERMINAL_ID.into());
@@ -410,7 +408,7 @@ impl CoreTerminalFixture {
         let runtime = self.runtime.clone();
         tokio::spawn(async move {
             runtime
-                .open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16)
+                .open_terminal(TERMINAL_ID.into(), 80, 24, 8, 16)
                 .await
         })
     }
@@ -546,7 +544,7 @@ fn reopening_a_retained_bridge_republishes_readiness_without_reattaching() -> Te
             CORE_TEST_TIMEOUT,
             fixture
                 .runtime
-                .open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16),
+                .open_terminal(TERMINAL_ID.into(), 80, 24, 8, 16),
         )
         .await??;
 
@@ -604,6 +602,34 @@ fn rejected_terminal_attachments_exhaust_recovery_without_reconnecting_forever()
             "rejected attachments must have a bounded retry budget"
         );
         assert_eq!(fixture.runtime.inner.state.lock().generation, 1);
+        fixture.runtime.disconnect().await?;
+        Ok(())
+    })
+}
+
+#[test]
+fn terminal_output_resets_recovery_budget_only_for_the_current_bridge() -> TestResult {
+    use herdr_protocol::hc::wire::Kind;
+    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
+    crate::runtime()?.block_on(async {
+        let fixture = CoreTerminalFixture::new("core-terminal-output-budget").await?;
+        let (mut core, channel) = fixture.attached(None).await?;
+        let inner = &fixture.runtime.inner;
+        let old_bridge = live_terminal_bridge_id(inner, TERMINAL_ID).ok_or("no live bridge")?;
+        core.send(channel, Kind::Close, Vec::new()).await?;
+        let id = tokio::time::timeout(CORE_TEST_TIMEOUT, core.expect_attach()).await??;
+        let channel = core.attach(id).await?;
+        fixture
+            .wait_until(|inner| live_terminal_bridge_id(inner, TERMINAL_ID).is_some())
+            .await?;
+        let attempt =
+            |inner: &RuntimeInner| inner.state.lock().terminals[TERMINAL_ID].reconnect_attempt;
+        assert_eq!(attempt(inner), 1);
+        crate::host_runtime::terminal_bridge_received_output(&inner.id, TERMINAL_ID, old_bridge);
+        assert_eq!(attempt(inner), 1);
+        core.send(channel, Kind::Data, b"prompt".to_vec()).await?;
+        fixture.wait_until(|inner| attempt(inner) == 0).await?;
         fixture.runtime.disconnect().await?;
         Ok(())
     })
@@ -690,10 +716,9 @@ fn renderer_detach_cancels_input_during_handshake_without_closing_terminal() -> 
             true,
             HostTerminalGeometry::normalized(80, 24, 8, 16),
         );
-        let permit =
-            fixture
-                .runtime
-                .reserve_terminal_input(TERMINAL_ID.into(), "r".into(), true)?;
+        let permit = fixture
+            .runtime
+            .reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
         // Preparing input with no bridge opens the terminal.
         let pending = {
             let permit = permit.clone();
@@ -807,7 +832,7 @@ fn input_waits_for_readiness_and_foreground_and_uses_geometry_measured_during_op
             true,
             HostTerminalGeometry::normalized(80, 24, 8, 16),
         );
-        let permit = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into(), true)?;
+        let permit = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
         let pending = {
             let permit = permit.clone();
             tokio::spawn(async move { permit.prepare().await })
@@ -869,26 +894,12 @@ fn input_waits_for_readiness_and_foreground_and_uses_geometry_measured_during_op
     })
 }
 
-/// Report a takeover of the current bridge through the bridge-close callback.
-/// The hc transport never produces this reason itself (see the A3/A7 witness
-/// report): it wraps core close reasons, so the callback is driven directly.
-fn displace_current_bridge(runtime: &HostRuntime) -> TestResult {
-    let bridge = live_terminal_bridge_id(&runtime.inner, TERMINAL_ID).ok_or("no live bridge")?;
-    assert!(crate::host_runtime::terminal_bridge_closed(
-        &runtime.inner.id,
-        TERMINAL_ID,
-        bridge,
-        crate::herdr_terminal::TERMINAL_TAKEN_OVER_REASON.to_owned(),
-    ));
-    Ok(())
-}
-
 #[test]
-fn takeover_churn_yields_and_input_forces_geometry_before_ordered_writes() -> TestResult {
+fn input_queued_across_a_lost_bridge_is_written_in_order_after_reattach() -> TestResult {
     let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
     clear_host_runtime_event_sink();
     crate::runtime()?.block_on(async {
-        let fixture = CoreTerminalFixture::new("core-terminal-takeover").await?;
+        let fixture = CoreTerminalFixture::new("core-terminal-queued-input").await?;
         let runtime = &fixture.runtime;
         runtime.bind_terminal_renderer(TERMINAL_ID.into(), "renderer".into(), false);
         runtime.update_terminal_renderer(
@@ -898,41 +909,18 @@ fn takeover_churn_yields_and_input_forces_geometry_before_ordered_writes() -> Te
             true,
             HostTerminalGeometry::normalized(80, 24, 8, 16),
         );
-        let admission = || runtime.terminal_admission(TERMINAL_ID.into()).unwrap();
         let (mut core, first) = fixture.attached(None).await?;
 
-        displace_current_bridge(runtime)?;
-        let id = tokio::time::timeout(CORE_TEST_TIMEOUT, core.expect_attach()).await??;
-        let second = core.attach(id).await?;
-        fixture
-            .wait_until(|inner| live_terminal_bridge_id(inner, TERMINAL_ID).is_some())
-            .await?;
-        assert_ne!(first, second);
-        // A successful reconnect alone does not end the displacement episode.
-        assert_eq!(admission().consecutive_displacements, 1);
-
-        displace_current_bridge(runtime)?;
-        fixture
-            .wait_until(|inner| {
-                inner.state.lock().terminals[TERMINAL_ID].state == HostTerminalState::Yielded
-            })
-            .await?;
-        assert_eq!(admission().state, HostTerminalState::Yielded);
-        // A yielded client sends neither automatic geometry nor a reattach.
-        assert_eq!(
-            runtime.resize_terminal(TERMINAL_ID.into(), 80, 24, 8, 16, true)?,
-            HostTerminalResizeOutcome::Deferred
-        );
-        tokio::time::timeout(
-            CORE_TEST_TIMEOUT,
-            runtime.open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16),
-        )
-        .await??;
-        assert!(!runtime.has_terminal(TERMINAL_ID.into()));
-
-        // User input reclaims the terminal; both writes keep their order.
-        let input = runtime.reserve_terminal_input(TERMINAL_ID.into(), "renderer".into(), true)?;
-        let later = runtime.reserve_terminal_input(TERMINAL_ID.into(), "renderer".into(), true)?;
+        let bridge =
+            live_terminal_bridge_id(&runtime.inner, TERMINAL_ID).ok_or("no live bridge")?;
+        assert!(crate::host_runtime::terminal_bridge_closed(
+            &runtime.inner.id,
+            TERMINAL_ID,
+            bridge,
+            "connection lost".to_owned(),
+        ));
+        let input = runtime.reserve_terminal_input(TERMINAL_ID.into(), "renderer".into())?;
+        let later = runtime.reserve_terminal_input(TERMINAL_ID.into(), "renderer".into())?;
         let writer = tokio::spawn(async move {
             let result = input.write("first".into()).await;
             input.finish();
@@ -943,25 +931,26 @@ fn takeover_churn_yields_and_input_forces_geometry_before_ordered_writes() -> Te
             later.finish();
             result
         });
-        // The next RPC is the reclaim's attach: the yielded open sent nothing.
         let id = tokio::time::timeout(CORE_TEST_TIMEOUT, core.expect_attach()).await??;
-        let reclaimed = core.attach(id).await?;
-        let focus = core.next_channel_frame(reclaimed).await?;
+        let second = core.attach(id).await?;
+        assert_ne!(first, second);
+        let focus = core.next_channel_frame(second).await?;
         assert_eq!(focus.kind, herdr_protocol::hc::wire::Kind::Focus);
-        // Reclaim resizes explicitly even though attach used the same tuple.
-        core.expect_resize(reclaimed, 80, 24).await?;
-        core.expect_input(reclaimed, b"first").await?;
-        core.expect_input(reclaimed, b"later").await?;
+        core.expect_input(second, b"first").await?;
+        core.expect_input(second, b"later").await?;
         tokio::time::timeout(CORE_TEST_TIMEOUT, writer).await???;
         tokio::time::timeout(CORE_TEST_TIMEOUT, later_writer).await???;
-        assert_eq!(admission().pending_inputs, 0);
-        assert_eq!(admission().consecutive_displacements, 0);
+        assert!(
+            runtime.inner.state.lock().terminal_admission[TERMINAL_ID]
+                .pending
+                .is_empty()
+        );
         assert!(
             !core
                 .channel_frames
                 .iter()
-                .any(|frame| frame.channel == reclaimed),
-            "no frames beyond the reclaim geometry and the two writes"
+                .any(|frame| frame.channel == second),
+            "no frames beyond the two writes"
         );
         // Surface detachment invalidates input without closing the bridge.
         runtime.detach_terminal_renderer(TERMINAL_ID.into(), "renderer".into());

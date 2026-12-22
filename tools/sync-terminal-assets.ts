@@ -1844,6 +1844,7 @@ const terminalSessionHtml = `<!doctype html>
       }
       if (!touch.moved && !touch.longPressed && point) {
         focusTerminal();
+        send({ type: 'tap' });
         const now = { time: Date.now(), x: point.clientX, y: point.clientY };
         if (doubleTapAction !== 'none' && lastTap && now.time - lastTap.time <= doubleTapTimeoutMs && Math.hypot(now.x - lastTap.x, now.y - lastTap.y) <= doubleTapDistancePx) {
           event.preventDefault();

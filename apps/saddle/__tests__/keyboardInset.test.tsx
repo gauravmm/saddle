@@ -81,6 +81,22 @@ test('rapid show → hide → show uses the latest keyboard geometry', () => {
   expect(result.animatedInset.value).toBe(0);
 });
 
+test.each(['during', 'after'])('a hide confirmed in JS %s the next show cannot pin the geometry at the bottom', when => {
+  render(); keyboard(true);
+  const confirm = () => act(() => { commitKeyboardState(false); commitKeyboardState(true); });
+  act(() => {
+    startKeyboard(false); moveKeyboard(0); endKeyboard(false);
+    startKeyboard(true); moveKeyboard(100);
+  });
+  if (when === 'during') confirm();
+  act(() => { moveKeyboard(300); endKeyboard(true); });
+  if (when === 'after') confirm();
+  expect(result.animatedInset.value).toBe(300);
+  expect(result).toMatchObject({ visible: true, inset: 300 });
+  keyboard(false);
+  expect(result.animatedInset.value).toBe(0);
+});
+
 test('a hidden animation end clears a retained IME height without a React commit', () => {
   render(); keyboard(true);
   const count = renders.length;

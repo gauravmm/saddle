@@ -146,13 +146,6 @@ export function terminalScrollbackMode(
   };
 }
 
-export function directTerminalKeyboardEnabled(
-  requested: boolean,
-  composerOpen: boolean,
-): boolean {
-  return requested && !composerOpen;
-}
-
 /** Preserve edit keys as individual keys for the shared modifier/Kitty encoder. */
 export function nativeTerminalInputWrites(data: string): string[] {
   // Native edit streams intentionally contain terminal control characters.

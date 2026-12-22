@@ -57,6 +57,26 @@ fn initialization_failure_reaches_storage_operations_and_bootstrap_can_retry() {
 }
 
 #[test]
+fn the_terminal_input_mode_survives_a_reopen_but_is_never_imported() {
+    const INPUT: &str = "whip.terminal.input.v1";
+    let mode = entry(
+        INPUT,
+        Some(r#"{"mode":"compose","lastOpenMode":"compose"}"#),
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    let mut database = store(&path);
+    assert!(matches!(
+        database.write(vec![mode.clone()], true),
+        Err(AppStorageError::InvalidEntry(key)) if key == INPUT
+    ));
+    database.write(Vec::new(), true).unwrap();
+    database.write(vec![mode.clone()], false).unwrap();
+    drop(database);
+    assert_eq!(store(&path).read(vec![INPUT.into()]).unwrap(), vec![mode]);
+}
+
+#[test]
 fn creation_import_reopen_and_committed_observer() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("app.db");
@@ -304,15 +324,22 @@ fn direct_old_version_import_and_metadata_credential_guard() {
         )
         .is_err()
     );
-    assert!(
-        db.write(
-            vec![entry(
-                "whip.credentials.transactions.v1",
-                Some(r#"{"pending":{"secret":"private"}}"#)
-            )],
-            false
-        )
-        .is_err()
+    for (key, value) in [
+        (
+            "whip.credentials.transactions.v1",
+            r#"{"pending":{"secret":"private"}}"#,
+        ),
+        ("herdr.hosts.v2", r#"[{"tailcatPrivateKey":"private"}]"#),
+        ("herdr.hosts.v2", r#"[{"tailcatAddress":"private"}]"#),
+    ] {
+        assert!(matches!(
+            db.write(vec![entry(key, Some(value))], false),
+            Err(AppStorageError::InvalidEntry(rejected)) if rejected == key
+        ));
+    }
+    assert_eq!(
+        db.read(vec!["herdr.hosts.v2".into()]).unwrap(),
+        vec![entry("herdr.hosts.v2", None)]
     );
     assert_eq!(
         db.read(vec!["whip.credentials.transactions.v1".into()])
@@ -324,6 +351,78 @@ fn direct_old_version_import_and_metadata_credential_guard() {
         vec![TRUST, DRAFT]
     );
     drop(db);
+}
+
+#[test]
+fn legacy_import_leaves_retired_tailcat_fields_behind_and_keeps_everything_else() {
+    const HOSTS: &str = "herdr.hosts.v2";
+    const LEGACY: &str = "herdr.connection.v1";
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    let mut db = store(&path);
+    // Spacing shows that a value without the fields is not re-encoded.
+    let untouched = r#"{ "host": "old.example", "tailcatEnabled": true }"#;
+    db.write(
+        vec![
+            entry(
+                HOSTS,
+                Some(
+                    r#"[{"id":"a","host":"a.example","tailcatEnabled":true,"tailcatPrivateKey":"privkey:x","tailcatAddress":"tc-x"},{"id":"b","host":"b.example","nested":{"tailcatAddress":"tc-y","kept":1}}]"#,
+                ),
+            ),
+            entry(LEGACY, Some(untouched)),
+            entry(TRUST, Some("trust")),
+            entry(DRAFT, Some("tailcatPrivateKey is only a word here")),
+        ],
+        true,
+    )
+    .unwrap();
+    drop(db);
+    let mut db = store(&path);
+    assert!(db.migrated().unwrap());
+    let stored = db
+        .read(vec![
+            HOSTS.into(),
+            LEGACY.into(),
+            TRUST.into(),
+            DRAFT.into(),
+        ])
+        .unwrap();
+    let hosts: serde_json::Value =
+        serde_json::from_str(stored[0].value.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        hosts,
+        serde_json::json!([
+            {"id": "a", "host": "a.example", "tailcatEnabled": true},
+            {"id": "b", "host": "b.example", "nested": {"kept": 1}},
+        ])
+    );
+    assert_eq!(
+        stored[1..],
+        [
+            entry(LEGACY, Some(untouched)),
+            entry(TRUST, Some("trust")),
+            entry(DRAFT, Some("tailcatPrivateKey is only a word here")),
+        ]
+    );
+    // The imported record stays editable under the restored write guard.
+    db.write(vec![stored[0].clone()], false).unwrap();
+    drop(db);
+
+    // Other plaintext credentials still fail the whole import, with no receipt.
+    let mut fresh = store(&dir.path().join("fresh.db"));
+    assert!(matches!(
+        fresh.write(
+            vec![entry(
+                HOSTS,
+                Some(r#"[{"tailcatAddress":"tc-x","secret":"plaintext"}]"#)
+            )],
+            true,
+        ),
+        Err(AppStorageError::InvalidEntry(_))
+    ));
+    assert!(!fresh.migrated().unwrap());
+    drop(fresh);
 }
 
 #[test]

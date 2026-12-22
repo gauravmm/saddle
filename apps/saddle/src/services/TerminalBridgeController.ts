@@ -107,14 +107,10 @@ export class TerminalBridgeController {
     this.inputRenderers.delete(terminalId);
   }
 
-  reserveInput(terminalId: string, identity: string, userInput: boolean): TerminalInputPermitLike {
+  reserveInput(terminalId: string, identity: string): TerminalInputPermitLike {
     if (this.inputRenderers.get(terminalId)?.identity !== identity) throw new Error('Terminal renderer was replaced');
-    return this.requireRuntime().reserveTerminalInput(terminalId, identity, userInput);
+    return this.requireRuntime().reserveTerminalInput(terminalId, identity);
   }
-
-  admission(terminalId: string) { return this.currentRuntime()?.terminalAdmission(terminalId); }
-
-  resumeTerminal(terminalId: string, identity: string): void { this.requireRuntime().resumeTerminal(terminalId, identity); }
 
   async openTerminal(
     terminalId: string,
@@ -175,10 +171,6 @@ export class TerminalBridgeController {
         state: this.requireRuntime().herdrBridgeProtocolState(terminalId),
       });
     } catch (error) {
-      // Native arbitration may yield while an attachment is opening. Keep its
-      // renderer mailbox; the next explicit input can reclaim it.
-      if (this.attachments.get(terminalId)?.attachmentId === attachmentId
-        && this.currentRuntime()?.terminalAdmission(terminalId)?.state === 'yielded') return attachmentId;
       if (this.attachments.get(terminalId)?.attachmentId === attachmentId) {
         this.attachments.get(terminalId)?.delivery?.detach();
         this.attachments.delete(terminalId);
@@ -558,7 +550,6 @@ export class TerminalBridgeController {
     const size = initialGeometry ?? runtime.herdrBridgeGeometry(terminalId) ?? DEFAULT_TERMINAL_SIZE;
     await runtime.startHerdrBridge(
       terminalId,
-      true,
       size.columns,
       size.rows,
       size.cellWidthPx,

@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.backup.FullBackupDataOutput
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -48,5 +49,14 @@ class SaddleBackupAgentTest {
     DeviceBackup.setEnabled(agent, true)
     val written = runFullBackup()
     assertTrue("expected ${saved.absolutePath} in $written", saved.absolutePath in written)
+  }
+
+  @Test fun aFinishedRestoreRequestsThePromptWithoutEnablingBackup() {
+    assertFalse(DeviceBackup.restorePromptPending(agent))
+    agent.onRestoreFinished()
+    assertTrue(File(agent.noBackupFilesDir, "device-backup-restored").isFile)
+    assertTrue(DeviceBackup.restorePromptPending(agent))
+    assertFalse(DeviceBackup.enabled(agent))
+    assertEquals(emptyList<String>(), runFullBackup())
   }
 }

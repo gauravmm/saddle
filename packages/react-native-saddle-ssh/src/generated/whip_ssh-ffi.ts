@@ -1676,7 +1676,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_fn_method_hostruntime_open_terminal(
     uniffiSelf: bigint,
     terminalId: Uint8Array,
-    takeover: number,
     columns: number,
     rows: number,
     cellWidthPx: number,
@@ -1737,7 +1736,6 @@ interface NativeModuleInterface {
     uniffiSelf: bigint,
     terminalId: Uint8Array,
     renderer: Uint8Array,
-    userInput: number,
     uniffi_out_err: UniffiRustCallStatus,
   ): bigint;
   ubrn_uniffi_whip_ssh_fn_method_hostruntime_resize_ssh_shell(
@@ -1779,12 +1777,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_fn_method_hostruntime_restore_agent_preferences(
     uniffiSelf: bigint,
     value: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_hostruntime_resume_terminal(
-    uniffiSelf: bigint,
-    terminalId: Uint8Array,
-    renderer: Uint8Array,
     uniffi_out_err: UniffiRustCallStatus,
   ): void;
   ubrn_uniffi_whip_ssh_fn_method_hostruntime_runtime_id(
@@ -1903,11 +1895,6 @@ interface NativeModuleInterface {
     terminalId: Uint8Array,
     uniffi_out_err: UniffiRustCallStatus,
   ): void;
-  ubrn_uniffi_whip_ssh_fn_method_hostruntime_terminal_admission(
-    uniffiSelf: bigint,
-    terminalId: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): Uint8Array;
   ubrn_uniffi_whip_ssh_fn_method_hostruntime_terminal_geometry(
     uniffiSelf: bigint,
     terminalId: Uint8Array,
@@ -2677,7 +2664,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_respond_agent_interaction(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_restart_agent(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_restore_agent_preferences(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_hostruntime_resume_terminal(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_runtime_id(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_runtime_incarnation(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_scroll_terminal(): number;
@@ -2702,7 +2688,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_stop_preview(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_submit_pastes(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_suspend_terminal(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_hostruntime_terminal_admission(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_terminal_geometry(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_terminal_input(): number;
   ubrn_uniffi_whip_ssh_checksum_method_hostruntime_terminal_kitty_keyboard_report_all(): number;

@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Rust's whip-app.db contains durable data and encrypted credential backups. Legacy AsyncStorage databases remain included for direct upgrades and restores. -->
+    <!-- Rust's whip-app.db contains durable data and encrypted credential backups. The legacy AsyncStorage database (RKStorage) is only an upgrade source and may hold retired plaintext secrets, so it is excluded. -->
     <include domain="database" path="." />
     <!-- User-selected backgrounds and local usage history. -->
     <include domain="file" path="app-backgrounds/" />
     <include domain="file" path="terminal-backgrounds/" />
     <include domain="file" path="usage/usage.json" />
+    <exclude domain="database" path="RKStorage" />
+    <exclude domain="database" path="RKStorage-journal" />
+    <exclude domain="database" path="RKStorage-wal" />
+    <exclude domain="database" path="RKStorage-shm" />
 </full-backup-content>

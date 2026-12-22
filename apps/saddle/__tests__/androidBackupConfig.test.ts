@@ -5,16 +5,21 @@ import { DOMParser } from '@xmldom/xmldom';
 const appRoot = join(__dirname, '..');
 const projectFile = (path: string) => readFileSync(join(appRoot, path), 'utf8');
 
-// Independent expected policy. whip-app.db and the read-only legacy
-// AsyncStorage database share the `database` domain; neither holds plaintext
-// credentials (Keychain and the wrapped recovery key live outside it).
+// Independent expected policy. The `database` domain covers whip-app.db.
+// RKStorage is AsyncStorage's database and may hold retired plaintext secrets.
+// Rules match exact paths, so its SQLite sidecar files are listed separately.
 const EXPECTED_INCLUDES = [
   ['database', '.'],
   ['file', 'app-backgrounds/'],
   ['file', 'terminal-backgrounds/'],
   ['file', 'usage/usage.json'],
 ];
-const EXPECTED_EXCLUDES: string[][] = [];
+const EXPECTED_EXCLUDES = [
+  ['database', 'RKStorage'],
+  ['database', 'RKStorage-journal'],
+  ['database', 'RKStorage-wal'],
+  ['database', 'RKStorage-shm'],
+];
 
 test('Android enables legacy and modern backup rules for the app', () => {
   const manifest = projectFile('android/app/src/main/AndroidManifest.xml');

@@ -94,7 +94,7 @@ const mockAppState = jest.requireMock('react-native').AppState as {
   addEventListener: jest.Mock;
 };
 const mockNativeInput = {
-  setEnabled: jest.fn(), focus: jest.fn(), blur: jest.fn(), reset: jest.fn(),
+  setEnabled: jest.fn(), handOver: jest.fn(), focus: jest.fn(), blur: jest.fn(), reset: jest.fn(),
   cursorKeys: jest.fn(), kittyKeyboard: jest.fn(), modifiedInput: jest.fn(), hold: false, pending: [] as Array<() => void>,
 };
 
@@ -232,9 +232,7 @@ describe('TerminalRendererHost lifecycle', () => {
         registerInputRenderer: jest.fn((terminalId: string, identity: string) => { rendererIdentities.set(terminalId, identity); }),
         updateInputRenderer: jest.fn(),
         detachInputRenderer: jest.fn((terminalId: string, identity: string) => { if (rendererIdentities.get(terminalId) === identity) rendererIdentities.delete(terminalId); }),
-        admission: jest.fn(),
         reserveInput,
-        resumeTerminal: jest.fn(),
         focusTerminal:jest.fn(),
         localScrollback:false,
         closeTerminalBridge,
@@ -735,7 +733,49 @@ describe('TerminalRendererHost lifecycle', () => {
     expect(client.openTerminal.mock.calls[0][4]).toMatchObject({ columns: 90, rows: 30 });
   });
 
-  test('Android touches keep WebView keyboard focus disabled', async () => {
+  test('handing the keyboard over stops native input without disabling it with a hide', async () => {
+    const client = createClient({ 'term-1': latestScroll });
+    const { handle, eventCallbacks, webView, injected } = await mountReadyHost(createTarget('term-1', client, latestScroll));
+    act(() => handle.current!.setKeyboardEnabled(true));
+    mockNativeInput.setEnabled.mockClear();
+    mockNativeInput.focus.mockClear();
+    act(() => handle.current!.handOverKeyboard());
+    expect(mockNativeInput.handOver).toHaveBeenCalledTimes(1);
+    expect(mockNativeInput.setEnabled).not.toHaveBeenCalled();
+    expect(mockNativeInput.blur).not.toHaveBeenCalled();
+    expect(injected.join('')).toContain('herdrSetKeyboardEnabled');
+    const input = renderer.root.findByType('WhipTerminalInput' as never);
+    await act(async () => { input.props.onTerminalInput({ nativeEvent: { binding: input.props.binding, data: 'late' } }); });
+    expect(eventCallbacks.onInput).not.toHaveBeenCalled();
+    await sendRendererMessage(webView, { type: 'tap', key: 'term-1' });
+    expect(mockNativeInput.focus).not.toHaveBeenCalled();
+  });
+
+  test('native Back is requested only with a handler and reaches it only from the current terminal on screen', async () => {
+    const client = createClient({ 'term-1': latestScroll });
+    const { eventCallbacks, setPresentation } = await mountReadyHost(createTarget('term-1', client, latestScroll));
+    const input = () => renderer.root.findByType('WhipTerminalInput' as never);
+    const back = async (binding = input().props.binding) => {
+      await act(async () => { input().props.onTerminalInput({ nativeEvent: { binding, back: true } }); });
+    };
+    expect(input().props.interceptBack).toBe(false);
+    await back();
+
+    const onInputBack = jest.fn();
+    Object.assign(eventCallbacks, { onInputBack });
+    await setPresentation(true);
+    expect(input().props.interceptBack).toBe(true);
+    await back('retired');
+    expect(onInputBack).not.toHaveBeenCalled();
+    await back();
+    expect(onInputBack).toHaveBeenCalledTimes(1);
+    expect(eventCallbacks.onInput).not.toHaveBeenCalled();
+    await setPresentation(true, false);
+    await back();
+    expect(onInputBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('Android taps, and only taps, ask for the native keyboard while WebView focus stays disabled', async () => {
     const scroll = { offset_from_bottom: 0, max_offset_from_bottom: 100, viewport_rows: 24 };
     const client = createClient({ 'term-1': scroll });
     const target = createTarget('term-1', client, scroll);
@@ -748,6 +788,10 @@ describe('TerminalRendererHost lifecycle', () => {
       mockNativeInput.focus.mockClear();
       injected.length = 0;
       act(() => { webView.props.onTouchStart(); });
+      expect(mockNativeInput.focus).not.toHaveBeenCalled();
+      await sendRendererMessage(webView, { type: 'tap', key: 'another-terminal' });
+      expect(mockNativeInput.focus).not.toHaveBeenCalled();
+      await sendRendererMessage(webView, { type: 'tap', key: target.key });
       expect(requestFocus).not.toHaveBeenCalled();
       expect(mockNativeInput.focus).toHaveBeenCalledTimes(enabled ? 1 : 0);
       expect(injected).toEqual(enabled ? [`window.herdrFocus("${target.key}"); true;`] : []);
@@ -988,30 +1032,32 @@ describe('TerminalRendererHost lifecycle', () => {
     } finally { platform.OS = 'android'; }
   });
 
-  test.each(['android', 'ios'])('%s restores keyboard access without native focus after entering a tab', async os => {
+  test.each(['android', 'ios'])('%s native input follows the requested keyboard and visibility without focusing by itself', async os => {
     const platform = jest.requireMock('react-native').Platform;
     platform.OS = os;
     try {
         const client = createClient({ 'term-1': latestScroll, 'term-2': latestScroll });
       const first = createTarget('term-1', client, latestScroll);
       const second = createTarget('term-2', client, latestScroll);
-      const { handle, activateTarget, setPresentation, webView } = await mountReadyHost(first, [first, second]);
+      const { handle, activateTarget, setPresentation } = await mountReadyHost(first, [first, second]);
       act(() => handle.current!.setKeyboardEnabled(true));
-      expect(mockNativeInput.setEnabled).toHaveBeenLastCalledWith(false);
-      act(() => handle.current!.focus());
       expect(mockNativeInput.setEnabled).toHaveBeenLastCalledWith(true);
-      mockNativeInput.focus.mockClear();
 
       await setPresentation(true, false);
+      expect(mockNativeInput.setEnabled).toHaveBeenLastCalledWith(false);
       await setPresentation(true, true);
+      expect(mockNativeInput.setEnabled).toHaveBeenLastCalledWith(true);
+      // Disabling between two tabs would drop the keyboard and raise it again.
+      mockNativeInput.setEnabled.mockClear();
       await activateTarget(second);
       await activateTarget(first);
+      expect(mockNativeInput.setEnabled).not.toHaveBeenCalledWith(false);
       expect(mockNativeInput.focus).not.toHaveBeenCalled();
-      expect(mockNativeInput.setEnabled).toHaveBeenLastCalledWith(false);
 
-      act(() => { webView.props.onTouchStart(); });
-      expect(mockNativeInput.focus).toHaveBeenCalledTimes(1);
-      expect(mockNativeInput.setEnabled).toHaveBeenLastCalledWith(true);
+      act(() => handle.current!.setKeyboardEnabled(false));
+      expect(mockNativeInput.setEnabled).toHaveBeenLastCalledWith(false);
+      act(() => handle.current!.focus());
+      expect(mockNativeInput.focus).not.toHaveBeenCalled();
     } finally { platform.OS = 'android'; }
   });
 

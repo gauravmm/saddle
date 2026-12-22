@@ -140,7 +140,7 @@ function createMockWhipSshModule() {
         for (const client of oldClients.reverse()) client.disconnect?.();
         for (const [terminalId, bridge] of bridges) {
           await runtime.controlClient.startHerdrBridge(
-            await socketPath(), protocol || 20, terminalId, bridge.takeover,
+            await socketPath(), protocol || 20, terminalId,
             bridge.columns, bridge.rows, bridge.cellWidthPx, bridge.cellHeightPx,
             bridge.handler, LEGACY_TERMINAL_ATTACH_LAUNCH_MODE,
           );
@@ -231,16 +231,15 @@ function createMockWhipSshModule() {
           return call();
         }
       },
-      async startHerdrBridge(terminalId, takeover, columns, rows, cellWidthPx, cellHeightPx, handler) {
+      async startHerdrBridge(terminalId, columns, rows, cellWidthPx, cellHeightPx, handler) {
         const geometry = { columns, rows, cellWidthPx, cellHeightPx };
         bridgeGeometries.set(terminalId, geometry);
         const existing = bridges.get(terminalId);
         if (existing?.state === 'attached') {
-          Object.assign(existing, { takeover, handler });
+          Object.assign(existing, { handler });
           return;
         }
         const bridge = {
-          takeover,
           ...geometry,
           handler,
           kittyKeyboardReportAll: false,
@@ -261,7 +260,7 @@ function createMockWhipSshModule() {
           protocol = result.protocol;
         }
         await runtime.controlClient.startHerdrBridge(
-          await socketPath(), protocol || 20, terminalId, takeover, columns, rows,
+          await socketPath(), protocol || 20, terminalId, columns, rows,
           cellWidthPx, cellHeightPx, forward, LEGACY_TERMINAL_ATTACH_LAUNCH_MODE,
         );
         bridge.state = 'attached';
@@ -309,7 +308,6 @@ function createMockWhipSshModule() {
         bridgeGeometries.delete(terminalId);
         runtime.controlClient?.suspendHerdrBridge?.(terminalId);
       },
-      terminalAdmission() { return undefined; },
       closeAllHerdrBridges() {
         bridges.clear();
         bridgeGeometries.clear();
