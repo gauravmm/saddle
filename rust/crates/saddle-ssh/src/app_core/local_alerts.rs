@@ -189,6 +189,15 @@ struct CoordinatorState {
     reset_persistent: bool,
 }
 
+fn alert_priority(status: HerdrAgentStatus) -> u8 {
+    match status {
+        HerdrAgentStatus::Blocked => 3,
+        HerdrAgentStatus::Done => 2,
+        HerdrAgentStatus::Idle => 1,
+        HerdrAgentStatus::Working | HerdrAgentStatus::Unknown => 0,
+    }
+}
+
 impl CoordinatorState {
     fn effect(
         &mut self,
@@ -222,7 +231,7 @@ impl CoordinatorState {
             .is_none_or(|runtime| runtime.is_some() && runtime.as_ref() == source)
     }
 
-    fn admit(&mut self, request: LocalAlertRequest) -> Vec<LocalAlertEffect> {
+    fn admit(&mut self, mut request: LocalAlertRequest) -> Vec<LocalAlertEffect> {
         if !self.runtime_current(&request)
             || self
                 .suppressions
@@ -231,7 +240,6 @@ impl CoordinatorState {
         {
             return Vec::new();
         }
-        let mut output = Vec::new();
         let previous: Vec<_> = self
             .alerts
             .iter()
@@ -240,9 +248,15 @@ impl CoordinatorState {
             })
             .map(|(token, _)| token.clone())
             .collect();
-        for token in previous {
-            self.cancel_speech(&token, &mut output);
+        let previous_max_priority = previous
+            .iter()
+            .filter_map(|id| self.alerts.get(id))
+            .map(|alert| alert_priority(alert.request.status))
+            .max();
+        if previous_max_priority.is_some_and(|prev| alert_priority(request.status) <= prev) {
+            request.delivery = LocalAlertDelivery::Silent;
         }
+        let mut output = self.dismiss_ids(previous);
         let id = uuid::Uuid::new_v4().to_string();
         self.effect(
             LocalAlertAction::Schedule {

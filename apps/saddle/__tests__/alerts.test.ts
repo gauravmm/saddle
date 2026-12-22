@@ -1,7 +1,8 @@
 jest.mock('expo-notifications', () => ({
-  AndroidImportance: { NONE: 'none', DEFAULT: 'default', HIGH: 'high' },
+  AndroidImportance: { NONE: 'none', LOW: 'low', DEFAULT: 'default', HIGH: 'high' },
   AndroidNotificationPriority: { DEFAULT: 'default', MAX: 'max' },
   dismissNotificationAsync: jest.fn(),
+  getPresentedNotificationsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
@@ -84,7 +85,10 @@ import {
   dismissAgentAlerts,
   dismissAgentAlertsForPane,
   dismissAgentAlertsForTab,
+  isCoreAgentSeen,
   prepareAlerts,
+  reconcilePresentedAgentAlerts,
+  suppressAgentAlertsForPane,
   suppressAgentAlertsForTab,
   retainAgentAlertSpeech,
   setAgentAlertSpeechEnabled,
@@ -168,6 +172,7 @@ beforeEach(() => {
     .mocked(Notifications.scheduleNotificationAsync)
     .mockResolvedValue('notification-1');
   jest.mocked(Notifications.dismissNotificationAsync).mockResolvedValue();
+  jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([]);
   jest.mocked(armPersistentAgentAlert).mockResolvedValue();
   jest.mocked(prepareSpokenAgentAlert).mockResolvedValue();
   jest.mocked(dismissPersistentAgentAlert).mockResolvedValue();
@@ -909,4 +914,85 @@ test('a speech stop effect does not block unrelated notification cleanup', async
     'cleanup',
     new LocalAlertOutcome.Done(),
   );
+});
+
+test('non-escalating per-pane replacements update quietly without buzzing or heads-up banner', async () => {
+  mockNative.transition.mockImplementation(({ request }: { request: LocalAlertRequest }) => {
+    request.delivery = LocalAlertDelivery.Silent;
+    return [
+      effect(
+        'dismiss-old',
+        new LocalAlertAction.DismissNotification({ notificationId: 'old-blocked' }),
+      ),
+      effect('schedule', new LocalAlertAction.Schedule({ request })),
+    ];
+  });
+  await transitionAgentAlert({ ...agent, agent_status: 'done' }, 'done', target, {
+    enabled: true,
+    previousStatus: 'blocked',
+    speak: false,
+    foreground: false,
+    delivery: 'persistent',
+    timeoutMs: 30_000,
+  });
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('old-blocked');
+  const scheduled = jest.mocked(Notifications.scheduleNotificationAsync).mock.calls[0][0];
+  expect(scheduled.trigger).toEqual({ channelId: 'agent-state-quiet-v1' });
+  expect(scheduled.content.vibrate).toBeUndefined();
+  expect(scheduled.content.data).toMatchObject({
+    ...target,
+    status: 'done',
+    quietReplacement: true,
+  });
+  expect(prepareSpokenAgentAlert).not.toHaveBeenCalled();
+  expect(
+    await notificationHandler.handleNotification({
+      request: { content: scheduled.content },
+    } as unknown as Notifications.Notification),
+  ).toMatchObject({
+    shouldPlaySound: false,
+    shouldShowBanner: false,
+    shouldShowList: true,
+  });
+});
+
+test('reconcilePresentedAgentAlerts preemptively closes closed, working, stale-status, and Core-seen notifications', async () => {
+  expect(isCoreAgentSeen({ state_labels: { 'herdr.seen': '3', 'hc.turn': '3' } })).toBe(true);
+  expect(isCoreAgentSeen({ state_labels: { 'herdr.seen': '2', 'hc.turn': '3' } })).toBe(false);
+
+  jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([
+    { request: { identifier: 'n-closed', content: { data: { hostId: 'host-1', paneId: 'pane-closed', status: 'blocked' } } } },
+    { request: { identifier: 'n-working', content: { data: { hostId: 'host-1', paneId: 'pane-working', status: 'blocked' } } } },
+    { request: { identifier: 'n-stale', content: { data: { hostId: 'host-1', paneId: 'pane-stale', status: 'blocked' } } } },
+    { request: { identifier: 'n-seen', content: { data: { hostId: 'host-1', paneId: 'pane-seen', status: 'blocked' } } } },
+    { request: { identifier: 'n-active', content: { data: { hostId: 'host-1', paneId: 'pane-active', status: 'blocked' } } } },
+    { request: { identifier: 'n-other-host', content: { data: { hostId: 'host-2', paneId: 'pane-1', status: 'blocked' } } } },
+  ] as unknown as Notifications.Notification[]);
+
+  await reconcilePresentedAgentAlerts('host-1', [
+    { ...agent, pane_id: 'pane-working', agent_status: 'working' },
+    { ...agent, pane_id: 'pane-stale', agent_status: 'idle' },
+    { ...agent, pane_id: 'pane-seen', agent_status: 'blocked', state_labels: { 'herdr.seen': '4', 'hc.turn': '4' } },
+    { ...agent, pane_id: 'pane-active', agent_status: 'blocked', state_labels: { 'herdr.seen': '3', 'hc.turn': '4' } },
+  ]);
+
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-closed');
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-working');
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-stale');
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-seen');
+  expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith('n-active');
+  expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith('n-other-host');
+});
+
+test('suppressAgentAlertsForPane suppresses the pane and clears presented notifications', async () => {
+  jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([
+    { request: { identifier: 'n-viewed', content: { data: { hostId: 'host-1', paneId: 'pane-1' } } } },
+  ] as unknown as Notifications.Notification[]);
+  const release = suppressAgentAlertsForPane('viewed-pane', 'host-1', 'pane-1');
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(mockNative.setSuppression).toHaveBeenCalledWith('viewed-pane', expect.anything());
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-viewed');
+  release();
+  expect(mockNative.setSuppression).toHaveBeenCalledWith('viewed-pane', undefined);
 });

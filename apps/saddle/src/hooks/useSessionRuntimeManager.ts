@@ -206,6 +206,7 @@ export function useSessionRuntimeManager({
     afkMode,
     agentAlertLevel,
     persistentAlertDurationSeconds,
+    herdVisible: navigation.state.tab === 'herd' && !hosts.editorProfile,
   });
   const runtimeTelemetry = useSessionRuntimeTelemetry({
     runtimesRef,

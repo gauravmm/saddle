@@ -2,7 +2,11 @@ import { parseAgentNotificationTarget } from '../lib/notificationNavigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 
-import { dismissAgentNotification, prepareAlerts } from '../services/alerts';
+import {
+  dismissAgentAlertsForPane,
+  dismissAgentNotification,
+  prepareAlerts,
+} from '../services/alerts';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
 import {
   operationalErrorDetails,
@@ -28,7 +32,10 @@ export function useAgentNotifications() {
       const target = parseAgentNotificationTarget(value, Notifications.DEFAULT_ACTION_IDENTIFIER);
       if (target) {
         reportBackgroundFailure(
-          dismissAgentNotification(target.notificationId),
+          Promise.all([
+            dismissAgentAlertsForPane(target.hostId, target.paneId),
+            dismissAgentNotification(target.notificationId),
+          ]).then(() => undefined),
           'agent-alert-tap-dismiss',
         );
       }

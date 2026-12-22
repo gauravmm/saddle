@@ -725,3 +725,44 @@ fn concurrent_admissions_remain_bounded_and_each_notification_can_start() {
     assert_eq!(notifications.len(), 8);
     assert_eq!(owner.state.lock().waiting.len(), MAX_WAITING);
 }
+
+#[test]
+fn same_pane_replacement_dismisses_old_notification_and_only_realerts_on_escalation() {
+    let owner = LocalAlertCoordinator::new();
+    // Blocked -> Done is non-escalating: dismisses old notification and downgrades to Silent.
+    let blocked_effects = owner.alert(request("host", "a", HerdrAgentStatus::Blocked, false));
+    let blocked_sched = schedule(&blocked_effects);
+    begin(&owner, &blocked_sched);
+    let arm_blocked = one(scheduled(&owner, &blocked_sched, "notif-blocked"));
+    begin(&owner, &arm_blocked);
+    complete(&owner, &arm_blocked, LocalAlertOutcome::Done);
+
+    let done_effects = owner.alert(request("host", "a", HerdrAgentStatus::Done, false));
+    assert!(done_effects.iter().any(|e| matches!(
+        &e.action,
+        LocalAlertAction::DismissNotification { notification_id } if notification_id == "notif-blocked"
+    )));
+    assert!(done_effects.iter().any(|e| matches!(
+        &e.action,
+        LocalAlertAction::DismissPersistent { notification_id } if notification_id.as_deref() == Some("notif-blocked")
+    )));
+    let done_sched = schedule(&done_effects);
+    assert!(matches!(
+        &done_sched.action,
+        LocalAlertAction::Schedule { request } if request.delivery == LocalAlertDelivery::Silent
+    ));
+    begin(&owner, &done_sched);
+    assert!(scheduled(&owner, &done_sched, "notif-done").is_empty());
+
+    // Done -> Blocked is an escalation: dismisses old notification and preserves Persistent delivery.
+    let escalated_effects = owner.alert(request("host", "a", HerdrAgentStatus::Blocked, false));
+    assert!(escalated_effects.iter().any(|e| matches!(
+        &e.action,
+        LocalAlertAction::DismissNotification { notification_id } if notification_id == "notif-done"
+    )));
+    let escalated_sched = schedule(&escalated_effects);
+    assert!(matches!(
+        &escalated_sched.action,
+        LocalAlertAction::Schedule { request } if request.delivery == LocalAlertDelivery::Persistent
+    ));
+}

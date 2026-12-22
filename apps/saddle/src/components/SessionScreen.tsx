@@ -15,6 +15,7 @@ import {
 import { useChatViewportRetention } from '../hooks/useChatViewportRetention';
 import { PRIORITY_CHAT_VIEWPORT_CAPACITY } from '../lib/chatViewportState';
 import { useViewedAgent } from '../hooks/useViewedAgent';
+import { suppressAgentAlertsForPane } from '../services/alerts';
 import { useGithubRepository } from '../hooks/useGithubRepository';
 import { useSshShellDirectory } from '../hooks/useSshShellDirectory';
 import { useTranscriptTabTitles } from '../hooks/useTranscriptTabTitles';
@@ -666,7 +667,12 @@ function SessionContent({
     activeTarget?.session.kind === 'herdr' && activeTarget.session.status === 'connected' &&
     (!activeTarget.session.chatSelected || chatPresentationVisible(activeChatView?.presentation))
     ? activeTarget.session.terminalId : undefined;
+  const viewedPaneId = viewedTerminal ? activeTarget?.session.paneId : undefined;
   useViewedAgent(viewedNative, viewedTerminal);
+  useEffect(() => {
+    if (!viewedPaneId) return;
+    return suppressAgentAlertsForPane('viewed-pane', hostSessionId, viewedPaneId);
+  }, [hostSessionId, viewedPaneId]);
   const restoringChat = Boolean(activeTarget && chatRestoreIntents.has(activeTarget.key));
   const chatControlLoading =
     (restoringChat &&
