@@ -3,11 +3,11 @@
     "id": "main",
     "nav": "Feed",
     "title": "Monitor hosts and open a session",
-    "goal": "I want to see all my hosts and agents in one unified list, filter by host, and jump straight into a session.",
+    "goal": "I want to collapse directories on one machine and open a session on another.",
     "steps": [
-      {"action": "Unified M3 Tonal Feed", "fullHeight": true, "description": "The host rail sits above the list. Blocked sessions pin to the top, active sessions group by host with sparkbars and leading agent icons, and offline hosts sit at the bottom."},
-      {"action": "Select Orchard", "tap": "Open Orchard, Done", "fullHeight": true, "description": "The host rail narrows the list to Orchard and shows its spaces."},
-      {"action": "Choose the docs space", "tap": "docs, done", "fullHeight": true, "description": "Only sessions in docs remain. Run and Open act on this space."},
+      {"action": "Review the feed", "fullHeight": true, "description": "Each machine shows its icon and recent latency. Directory titles show how many windows are open."},
+      {"action": "Collapse whip-xr", "tap": "whip-xr on Cherusci, 2 windows, 1 blocked", "fullHeight": true, "description": "The blocked count remains visible after the windows are folded away."},
+      {"action": "Collapse docs on Cherusci", "tap": "docs on Cherusci, 1 window", "fullHeight": true, "description": "The docs directory on Orchard stays open independently."},
       {"action": "Open a session", "tap": "Open Publish release notes terminal on Orchard, Done", "settle": 3000, "description": "The shell opens with the recent output for this project."}
     ]
   },
@@ -15,9 +15,9 @@
     "id": "search",
     "nav": "Search",
     "title": "Find a running task",
-    "goal": "I remember part of a task name and want to find it immediately from the top search bar.",
+    "goal": "I remember part of a task name and want to find it immediately from the search bar.",
     "steps": [
-      {"action": "Start on the feed", "fullHeight": true, "description": "The M3 search bar sits right at the top of the unified feed."},
+      {"action": "Reveal search", "start": "Add host", "scrollToStart": true, "fullHeight": true, "description": "Scroll to the top of the feed to reveal the search field."},
       {"action": "Enter viewport", "field": "Search tabs or paths", "text": "viewport", "description": "Matching tasks filter live across hosts and spaces."}
     ]
   },

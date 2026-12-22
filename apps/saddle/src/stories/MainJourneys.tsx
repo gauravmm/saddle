@@ -27,6 +27,7 @@ function profile(name: string): HostProfile {
   return {
     id,
     name,
+    machineIcon: name === 'Orchard' ? 'server' : 'monitor',
     host: id + '.example',
     port: '22',
     username: 'dev',

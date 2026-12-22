@@ -63,6 +63,12 @@ class JourneyRecorder {
           instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
           SystemClock.sleep(step.optLong("settle", 1200))
         } else {
+          if (step.optBoolean("scrollToStart")) {
+            if (step.has("start")) find(step.getString("start"))
+            SystemClock.sleep(500)
+            instrumentation.runOnMainSync { scrollContainer(activity)?.scrollTo(0, 0) }
+            SystemClock.sleep(500)
+          }
           if (step.optBoolean("scrollToEnd")) {
             instrumentation.runOnMainSync {
               scrollContainer(activity)?.let { it.scrollTo(0, it.getChildAt(0).height) }

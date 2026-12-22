@@ -108,7 +108,7 @@ const SEARCH_BAR_SLOT_HEIGHT = 60;
 type GroupPos = 'only' | 'first' | 'middle' | 'last';
 
 type FeedItem =
-  | { kind: 'directory'; key: string; title: string; path: string; count: number; blocked: number; done: number; expanded: boolean }
+  | { kind: 'directory'; key: string; host: string; title: string; path: string; count: number; blocked: number; done: number; expanded: boolean }
   | { kind: 'section-header'; key: string; title: string; count: number }
   | {
       kind: 'host-header';
@@ -608,7 +608,7 @@ const HerdScreenContent = memo(function HerdContent({
         const key = JSON.stringify([queue.id, group.path]);
         const expanded = !!normalizedSearch || !collapsedGroups.has(key);
         items.push({
-          kind: 'directory', key, expanded,
+          kind: 'directory', key, expanded, host: queue.label,
           path: group.path, title: group.label, count: group.items.length,
           blocked: group.blocked, done: group.done,
         });
@@ -714,6 +714,12 @@ const HerdScreenContent = memo(function HerdContent({
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: item.expanded, disabled: !!normalizedSearch }}
+            accessibilityLabel={t('herd.directoryOnHost', { directory: item.title || t('herd.unknownDirectory'), host: item.host })}
+            accessibilityValue={{ text: [
+              t('herd.windowCount', { count: item.count }),
+              item.blocked ? t('herd.directoryBlocked', { count: item.blocked }) : '',
+              item.done ? t('herd.directoryDone', { count: item.done }) : '',
+            ].filter(Boolean).join(', ') }}
             accessibilityHint={item.path || undefined}
             disabled={!!normalizedSearch}
             onPress={hapticPress(() => toggleGroup(item.key))}
