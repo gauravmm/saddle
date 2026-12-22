@@ -101,6 +101,7 @@ Split a file when it holds multiple jobs a reader must hold in their head at onc
 In Saddle, prime candidates are high-churn god-components (`TerminalScreen.tsx`, `SessionScreen.tsx`, `TerminalRendererHost.tsx`, `AgentChatView.tsx`, `HerdScreen.tsx`, `RemoteFileManager.tsx`, `SettingsScreen.tsx`) and their 2,000–3,500 LOC test files.
 
 When splitting:
+
 - Prefer moving *out* the piece that does not belong to the file's name (e.g., XR viewport wiring out of `TerminalScreen.tsx`, or a dedicated sub-sheet out of `SettingsScreen.tsx`).
 - Watch dependency direction: never make a lower-level module (`src/lib/`, `herdr-protocol`, `agent-transcript-core`) import from a higher-level one (`src/components/`, `saddle-ssh`). Invert by passing data in.
 - Trace module-level mutable state (singleton registries, caches, event listeners, React Query client) before moving code so you do not introduce import cycles or split writer/reader bindings.
@@ -149,13 +150,14 @@ Check test hermeticity when moving paths or state: tests must never read from mu
 - **A callback that cannot carry what it must record:** Prefer explicit native ownership/permits or consumer-side state queries over widening ad hoc JS callback chains across FFI.
 - **A producer awaiting or blocking on work it discards:** Look for unnecessary `await` on fire-and-forget UI/telemetry work or blocking the RN JS thread / Tokio worker with database or file I/O (keep DB I/O on dedicated Rust workers; use explicit background-operation helpers rather than empty `.catch(() => {})`, which ESLint forbids).
 
-## 15. Run the tool or library. Do not reason about it.
+## 15. Run the tool or library. Do not reason about it
 
 Never guess how ESLint, `@typescript-eslint/no-restricted-imports`, TypeScript program membership, Jest ESM transforms, Metro, UniFFI codegen, Cargo `[workspace.lints]` / `[lib] name` artifacts, Android Gradle `preBuild` graphs, or Turso behave. Run the exact command or a one-paragraph throwaway check on affected targets and observe the output before putting a claim in a plan.
 
 ## 16. Changing a representation breaks its sentinels
 
 When replacing types:
+
 - Audit falsy values (`0`, `""`, `false`, `null`, `undefined`, `0n`) — note Saddle's ESLint disables `prefer-nullish-coalescing` specifically because some UI paths rely on `||` semantics; verify each site before changing `||` to `??`.
 - Enumerate every persisted value before tightening a Turso/JSON schema or Rust enum (especially `known_hosts`, host profiles, saved terminal metadata, and `conversations.db` checkpoints).
 - Verify empty-collection and `NaN` boundaries (e.g., XREAL IMU pitch `Float.NaN`, empty agent lists in Herd ordering).
@@ -170,6 +172,7 @@ rg -l 'readFileSync|execFileSync|spawnSync|no-restricted-imports|no-restricted-s
 ```
 
 Load-bearing invariants in Saddle include:
+
 - Native Rust library target naming (`libwhip_ssh.a` vs `libsaddle_ssh.a`), all four UniFFI generated binding files (`whip_ssh.ts`, `whip_ssh-ffi.ts`, `whip_ssh.cpp`, `whip_ssh.hpp`), C++ callback signatures (`tools/check-terminal-callback-cleanup.ts`, `uniffiBufferOwnership.test.ts`), and direct native terminal delivery (`terminal_delivery.rs`, `terminal-native.cpp`, `WhipTerminalWebViewBridge.mm`).
 - Active native module/event names shared across Kotlin/Swift/TS (`WhipDevice`, `HerdrCredentialVault`, `whipPresentationSize`, `WhipTerminalWebViewBridge`).
 - `patches/react-native-enriched-markdown+*.patch` (and security-sensitive WebView/Keychain/UniFFI patches), `tools/sync-terminal-assets.ts` input/output lists, and `packages/webview-assets/code-editor-*.ts`.
@@ -181,12 +184,14 @@ Name every affected invariant in the plan, state how it is re-pointed, and verif
 ## 18. Write phased plans that keep checks green
 
 Order phases so mechanical, reviewable diffs land first:
+
 1. **Pure moves and dead-code deletions** (behavior-preserving, easy to verify).
 2. **Structural simplifications** (one subsystem at a time: e.g., Rust workspace lints, opt-in Jest mock helper, or one god-component split).
 3. **Specs/docs updates** (`docs/ARCHITECTURE.md`, `docs/feature-map.md`, `GOVERNANCE.md`).
 4. **Remaining collapses and test pruning.**
 
 Prove behavior is unchanged proportionately on high-risk refactors:
+
 - **Byte-sensitive formats** (binary protocol frames, UniFFI generated bindings, generated WebView assets — checking exact directory inventory equality so unexpected extra files fail too): compare exact file sets and bytes over real fixtures before and after.
 - **Ordinary persisted JSON & protocol projections:** compare semantic equivalence plus historical-record read compatibility over real fixtures (do not require brittle JSON key-order identity unless the wire format depends on it).
 - **Comment/prose-only edits:** compare stripped ASTs (ignoring comments/docstrings/source locations) and keep user-visible strings untouched.
@@ -196,6 +201,7 @@ End every plan with a **Considered and not doing** section: one line per inspect
 ## 19. Attack the plan before building
 
 Before executing a large cleanup, run independent adversarial review across separate axes:
+
 - **Technical:** Are all file paths, tool behaviors, and dependency claims verified on disk?
 - **Over-engineering:** Which proposed abstractions or splits fail to earn their maintenance cost?
 - **Invariants:** What security, FFI ownership, persistence, or XR lifecycle boundary could this silently break?
@@ -205,6 +211,7 @@ Verify every reviewer claim yourself (reviewers over-claim in both directions). 
 ## 20. Running large passes with worker agents
 
 When delegating across Saddle's subsystems:
+
 - Partition workers strictly by **disjoint file ownership** (`rust/crates/*`, `apps/saddle/src/*`, `apps/saddle/__tests__/*`, `tools/*`, `docs/*`), never by overlapping plan items.
 - Give every worker a shared preamble specifying repo rules, its exclusive file list, forbidden Git operations (`stash`, `checkout`, `reset`, `add`, `commit`), and **affected checks for its owned area** (avoiding concurrent native codegen/build writes across workers).
 - Keep combined-stage validation, shared native generation, and commits in the parent agent (committing only when authorized). Report `git diff --numstat` split by area (TS src, TS tests, Rust, Android/iOS, tools, docs).

@@ -48,6 +48,21 @@ cargo check --manifest-path rust/Cargo.toml --workspace
 npm run build:android-xr
 ```
 
+See [docs/README.build.md](docs/README.build.md) for device builds and app versions.
+
+## Checks
+
+Every check lives in one catalog, [`tools/governance/catalog.json`](tools/governance/catalog.json), run by `npm run gate`. Stages are cumulative: `commit` -> `push` -> `ci` -> `release`, so a stage runs its own checks and every earlier stage's.
+
+```bash
+npm run gate -- --list            # every check, its stage, tools, and risk
+npm run gate -- --stage commit    # fast checks before a commit
+npm run gate -- --stage push      # commit checks plus type checks, lint, and formatting
+npm run gate -- --check markdown  # one check, for diagnosis
+```
+
+CI runs each check up to the `ci` stage. To run the `commit` and `push` stages from Git hooks, install [pre-commit](https://pre-commit.com/) and run `pre-commit install --hook-type pre-commit --hook-type pre-push`; [`.pre-commit-config.yaml`](.pre-commit-config.yaml) calls the same gate.
+
 ## License
 
 AGPL-3.0-or-later — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Derived from [Whip](https://github.com/kosumic/whip).

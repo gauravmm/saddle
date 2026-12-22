@@ -1,0 +1,4 @@
+{
+  "description": "Reviewed exceptions for tools/governance/check-unicode-safety.cjs. Each entry is {\"path\": tracked repository path, \"codepoint\": \"U+XXXX\", \"reason\": why it is intentional}. Only intentional security-test fixtures should need one; an entry that stops matching fails the check.",
+  "entries": []
+}

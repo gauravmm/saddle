@@ -39,12 +39,14 @@ Maintain **stage- and platform-scoped reviewed per-case inventories** (for examp
   - `packages/react-native-saddle-ssh/android/build.gradle` hooks `buildRustArm64` onto `preBuild` and `packages/expo-saddle-terminal-input/android/build.gradle:16-26` configures a remote Robolectric runtime repository via test-task `systemProperty`. Because Gradle forks separate test worker JVMs, passing `-Drobolectric.offline=true` only to the Gradle daemon does **not** automatically configure the worker JVM. Configure `systemProperty("robolectric.offline", "true")` and the provisioned Robolectric dependency directory explicitly on every relevant Gradle `Test` task (decoupling JVM tests from `buildRustArm64` or provisioning Rust+NDK), and verify from a clean checkout without pre-built archives.
 - **JVM unit tests (`ci`):**
   - For authoritative CI execution (preventing Gradle build-cache `FROM-CACHE` / `UP-TO-DATE` restoration from faking a fresh run while preserving normal caching for ordinary developer runs), run:
+
     ```sh
     apps/saddle/android/gradlew -p apps/saddle/android \
       :app:testDebugUnitTest \
       :expo-saddle-terminal-input:testDebugUnitTest \
       --offline --no-build-cache --rerun-tasks --no-daemon
     ```
+
   - Parse the fresh JUnit XML reports against the reviewed Kotlin mandatory inventory (`classname#name`), rejecting missing, duplicated, skipped, cached, or failed cases.
 - **Android instrumentation tests (`androidTest`, `release`):**
   - Run on an ARM64 emulator and parse `INSTRUMENTATION_STATUS: class=...` and `INSTRUMENTATION_STATUS: test=...` alongside status codes (`1`, `0`), `OK (N tests)`, and `INSTRUMENTATION_CODE: -1` — confirming exact expected class/method identities, multiplicity, and completion (not merely a single passing count) in both `test-android-xr-ui.py` and `record-android-journeys.py`.
@@ -64,6 +66,7 @@ Maintain **stage- and platform-scoped reviewed per-case inventories** (for examp
 ## Verification checklist (negative controls)
 
 Prove every runner gate against these temporary mutations before marking it blocking:
+
 1. Deleting or renaming one mandatory case ID (or removing one C++ callback scenario) fails the gate.
 2. Adding `.skip` / `test.todo` / `#[ignore]` / `@Ignore` / `@unittest.skip` to a mandatory case fails the gate.
 3. Introducing a duplicate test definition, stale JUnit XML, or zero-test run fails the gate.

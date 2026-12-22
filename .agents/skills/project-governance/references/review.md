@@ -31,6 +31,7 @@ git diff --raw --no-renames --no-ext-diff --no-textconv --ignore-submodules=none
 Evaluate rules in strict precedence order: **`G-engine` > `G-deps` > `N` > `I`**, with unknown paths defaulting to `G-engine` (fail closed).
 
 ### 1. `G-engine` (Governance engine, security/build manifests, security patches, and promoted witnesses)
+
 - Governance & skills: `GOVERNANCE.md`, `.agents/**`, `.codex/**`, `CODEOWNERS`
 - CI & lint/test configs: `.github/**`, `.eslintrc.js`, `.eslintignore`, `.prettierrc.js`, `.prettierignore`, `.markdownlint-cli2.jsonc`, `.pre-commit-config.yaml`, `apps/saddle/tsconfig.json`, `tools/tsconfig.json`, `packages/webview-assets/tsconfig.json`, `apps/saddle/jest.config.js`, `apps/saddle/jest.setup.js`, `apps/saddle/app.config.js`, `apps/saddle/app.json`, plus any newly introduced nested lint/type/test config (`.eslintrc*`, `eslint.config.*`, `clippy.toml`, `jest.config.*`, `tsconfig*.json`, `pyproject.toml`, `ruff.toml`)
 - Native build, signing & test configs:
@@ -51,14 +52,17 @@ Evaluate rules in strict precedence order: **`G-engine` > `G-deps` > `N` > `I`**
 - Promoted governance test files (from the reviewed inventories) and shared test harnesses: `apps/saddle/__tests__/mockSaddleSsh.js`, `apps/saddle/test-support/**`, `apps/saddle/__mocks__/**`
 
 ### 2. `G-deps` (Dependencies, lockfiles, non-security patches, and license metadata)
+
 - `package.json`, `package-lock.json`, `apps/saddle/package.json`, `packages/*/package.json`, `rust/Cargo.toml`, `rust/Cargo.lock`, `rust/crates/*/Cargo.toml`, `apps/saddle/ios/Podfile`, `apps/saddle/ios/Podfile.lock`, remaining `patches/**`, `licenses/**`
 - Apply **parsed policy-key comparison** between base and head across **every** workspace and member `package.json` and `Cargo.toml` (checking `scripts`, lint tables `[workspace.lints.*]`/`[lints.*]`, `[workspace].members`/`exclude`, `[[test]]`/target paths, `package.build` scripts, `lib.name`). Any policy-key change upgrades the file to `G-engine`; **any manifest parse failure fails closed as an infrastructure error (`exit 1`)** consistent with the decision table below.
 
 ### 3. `N` (Neutral documentation — zero build or test consumer)
+
 - Narrative docs only: `README.md`, `docs/*.md`, `packages/*/README.md`, `packages/*/PROVENANCE.md`, `rust/crates/agent-transcript-core/BENCHMARKS.md`, `rust/crates/herdr-protocol/UPSTREAM.md`
 - **Excluded from `N` (classified as `I`):** `rust/crates/herdr-protocol/README.md`, `rust/crates/agent-transcript-core/README.md`, and `rust/crates/agent-transcript-view/README.md` — all three are compiled into Rust crates via `#![doc = include_str!("../README.md")]` and `agent-transcript-core/README.md` executes Rust doctests. Never couple tests to `N` files.
 
 ### 4. `I` (Implementation and ordinary feature tests)
+
 - `apps/saddle/src/**`, `apps/saddle/App.tsx`, `apps/saddle/index*.js`, `apps/saddle/__tests__/**` (excluding promoted witnesses and `mockSaddleSsh.js`)
 - `packages/react-native-saddle-ssh/{src,cpp,android,ios}/**` (excluding `android/build.gradle`, `android/CMakeLists.txt`, `android/src/**/AndroidManifest.xml`, and promoted/generated targets)
 - `packages/expo-saddle-terminal-input/{src,android,ios}/**` (excluding `android/build.gradle` and manifests)
@@ -71,6 +75,7 @@ Evaluate rules in strict precedence order: **`G-engine` > `G-deps` > `N` > `I`**
 ## Inline suppression & weakening detection across `I` files
 
 Active suppressions pass `--report-unused-disable-directives` and `allow_attributes_without_reason = "deny"`. Scan added lines in `I` files for newly introduced suppressions or test skips:
+
 - TS/JS: `eslint-disable`, `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`, `test.skip`, `it.skip`, `describe.skip`, `xit`, `xtest`, `test.todo`, `it.todo`
 - Rust: `#[allow(`, `#![allow(`, `#[expect(`, `#![expect(`, `#[ignore`
 - Kotlin: `@Suppress`, `@Ignore`
@@ -80,13 +85,13 @@ Active suppressions pass `--report-unused-disable-directives` and `allow_attribu
 
 Evaluate from top to bottom; first matching row wins. Keep fixtures testing every row.
 
-| Priority | Diff condition | Exit | Required handling |
-| --- | --- | --- | --- |
-| 1 | Classifier error, invalid SHA, ambiguous merge base, parse failure, or symlink redirect of protected path | `1` | Infrastructure failure — block merge. |
-| 2 | `G-engine` **weakening/removal/bypass** (deleted/relaxed lint rule, removed/weakened mandatory witness or inventory case, weakened security manifest/patch, or new suppression inside a protected witness) **AND** any `I` change (with or without `G-deps`/`N`) | `3` | **Mixed weakening blocked** — split PR or require explicit scoped policy-owner exception with before/after invariant evidence. |
-| 3 | Any `G-engine` change (pure `G-engine`, `G-engine + N`, `G-engine + G-deps`, or inseparable `G-engine + I` **strengthening/wiring** such as bug fix + stronger witness or adapter + CMake update) | `2` | **Policy-owner review required** (bound to `POLICY_SHA` + `HEAD_SHA`; for inseparable `G-engine + I`, reviewer verifies no control was weakened). |
-| 4 | Any `G-deps` change (pure or combined with `I`/`N`) OR newly introduced inline suppression in `I` | `2` | **Security/maintainer review required** (bound to `HEAD_SHA`). |
-| 5 | Pure `I`, pure `N`, or `I + N` with zero new suppressions | `0` | Ordinary CI checks required. |
+| Priority | Diff condition                                                                                                                                                                                                                                                   | Exit | Required handling                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | Classifier error, invalid SHA, ambiguous merge base, parse failure, or symlink redirect of protected path                                                                                                                                                        | `1`  | Infrastructure failure — block merge.                                                                                                             |
+| 2        | `G-engine` **weakening/removal/bypass** (deleted/relaxed lint rule, removed/weakened mandatory witness or inventory case, weakened security manifest/patch, or new suppression inside a protected witness) **AND** any `I` change (with or without `G-deps`/`N`) | `3`  | **Mixed weakening blocked** — split PR or require explicit scoped policy-owner exception with before/after invariant evidence.                    |
+| 3        | Any `G-engine` change (pure `G-engine`, `G-engine + N`, `G-engine + G-deps`, or inseparable `G-engine + I` **strengthening/wiring** such as bug fix + stronger witness or adapter + CMake update)                                                                | `2`  | **Policy-owner review required** (bound to `POLICY_SHA` + `HEAD_SHA`; for inseparable `G-engine + I`, reviewer verifies no control was weakened). |
+| 4        | Any `G-deps` change (pure or combined with `I`/`N`) OR newly introduced inline suppression in `I`                                                                                                                                                                | `2`  | **Security/maintainer review required** (bound to `HEAD_SHA`).                                                                                    |
+| 5        | Pure `I`, pure `N`, or `I + N` with zero new suppressions                                                                                                                                                                                                        | `0`  | Ordinary CI checks required.                                                                                                                      |
 
 ## Rollout, waivers, and solo-maintainer fallback
 

@@ -45,6 +45,7 @@ Maintain **one project-owned executable gate catalog** (for example `tools/gover
 ## 3. Enforce independent change control
 
 Follow [independent review](references/review.md) to govern sensitive changes proportionately:
+
 - Use **one concrete blocking controller**: a dedicated **GitHub App** selected as the expected required-check source in branch protection, paired with strict branch freshness or merge-queue (`merge_group`) enforcement, isolated from untrusted PR execution, publishing via the Checks API and preventing authorization reuse across target branches or PRs sharing a `HEAD_SHA`.
 - Classify diffs with `git diff --raw -z` (to inspect file modes/symlinks) across `G-engine` > `G-deps` > `N` > `I` (deriving protected runner/harness paths from the trusted gate catalog, covering qualified Android resource dirs `res/xml*/**` and library resources, classifying compiled crate READMEs as `I`, and failing closed with `exit 1` on any manifest parse error).
 - Reserve exceptional mixed-change blocks (`exit 3`) for changes that **weaken, remove, or bypass** an applicable control/witness alongside `I` edits; allow inseparable strengthening changes (bug fix + stronger witness, adapter + CMake update) under owner review (`exit 2`).
@@ -54,6 +55,7 @@ Follow [independent review](references/review.md) to govern sensitive changes pr
 ## 4. Document and verify
 
 After installing or modifying any governance gate:
+
 1. Run the target stage on a clean checkout and record exact collected counts, pass/fail totals, and measured wall-clock runtime.
 2. Mutate one real invariant per gate (and revert) — including a missing mandatory case, a weakened backup policy, stale generated bindings, an unauthorized SSH trust transition, an untrusted WebView message, and a crate missing `[lints] workspace = true` — to prove the real gate rejects each violation.
 3. Update `GOVERNANCE.md` with the exact command, scope, owner, waiver authority, measured runtime, and any provider-side branch protection or GitHub App settings requiring manual configuration.

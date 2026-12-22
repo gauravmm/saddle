@@ -15,6 +15,7 @@ Use **both** `markdownlint-cli2` (linter) and `mdformat` (formatter), because th
 - **`mdformat`** parses CommonMark/GFM to an AST and reprints canonical layout (lists, spacing, table alignment). A formatter cannot report semantic defects it does not rewrite; a linter cannot normalize whole-document layout reliably.
 
 **Execution order is mandatory:**
+
 1. `markdownlint-cli2` runs **first** (`--fix` locally; read-only in CI).
 2. `mdformat` runs **second** (`--check` in CI) so the formatter has the last word on layout.
 
@@ -32,31 +33,14 @@ Drive **all three** Markdown checks (`markdownlint-cli2`, `mdformat`, and the of
 git ls-files -z -- '*.md' ':!THIRD_PARTY_NOTICES.md' ':!licenses/**'
 ```
 
-### `.markdownlint-cli2.jsonc`
+### Implementation in Saddle
 
-```jsonc
-{
-  "config": {
-    // Allow prose lines longer than 80 chars; mdformat runs with --wrap no.
-    "MD013": false,
-    // Allow intentional inline HTML (e.g., centered logo <img> in README.md).
-    "MD033": false,
-    // mdformat owns table alignment and runs last; disable table-style conflicts.
-    "MD060": false
-  },
-  // Keep exclusions aligned with mdformat and the link checker.
-  "ignores": [
-    "node_modules/**",
-    "rust/target/**",
-    "build/**",
-    "artifacts/**",
-    "licenses/**",
-    "THIRD_PARTY_NOTICES.md"
-  ]
-}
-```
+- Inventory: `tools/governance/markdown-inventory.cjs` prints the list NUL-separated, or runs `-- <command> [args...]` with the files appended (no shell).
+- Lint config: `.markdownlint-cli2.jsonc`. Only `MD013` (line length; `--wrap no`), `MD041` (GitHub templates and asset notes start without an H1) and `MD060` (mdformat owns table padding) are disabled; `MD033` allows only `<p>` and `<img>`. Each choice is justified in the file.
+- Gates: `markdown` (lint, then `mdformat --check`), `markdown-links` (zero-dependency relative-link and fragment checker) and `docs-links` (lychee, `ci` only) in `tools/governance/catalog.json`. Run them with `npm run gate -- --check <id>`.
 
 Rules for fixing linter findings:
+
 - When rolling out, run `markdownlint-cli2 --fix` over the shared tracked Markdown inventory once and inspect the diff.
 - Do **not** disable `MD040` (fenced code language). Add an explicit language tag to every bare fence; use `text` for directory trees, terminal output, paths, and pseudo-code.
 - Exempt generated or third-party notice files (`THIRD_PARTY_NOTICES.md`, `licenses/**`) explicitly rather than weakening rules globally. Keep repo-owned `.agents/skills/**` checked.
@@ -64,6 +48,7 @@ Rules for fixing linter findings:
 ### `mdformat` flags and pinned plugins
 
 Always run `mdformat` with:
+
 - `--wrap no` (prevents noisy prose reflow diffs across long sentences and tables)
 - `--number` (ordered lists remain explicitly numbered `1.`, `2.`, `3.`)
 - Pinned `mdformat-gfm==<ver>` (preserves GFM tables, task lists, strikethrough, autolinks)
@@ -71,27 +56,9 @@ Always run `mdformat` with:
 
 Note: `mdformat` flattens dialects its parser does not model (MDX, Liquid, MyST directives). Saddle uses plain CommonMark + GFM + YAML frontmatter.
 
-### Pre-commit hook snippet (verify and pin exact versions before installing)
+### Pre-commit hooks
 
-Check current versions via `npm view markdownlint-cli2 version`, PyPI JSON API for `mdformat`, `mdformat-gfm`, and `mdformat-frontmatter`, and GitHub releases before committing `.pre-commit-config.yaml`:
-
-```yaml
-  - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: <pinned-tag>
-    hooks:
-      - id: markdownlint-cli2
-        args: [--fix]
-  # mdformat runs after markdownlint-cli2 so it owns final layout.
-  - repo: https://github.com/hukkin/mdformat
-    rev: <pinned-tag>
-    hooks:
-      - id: mdformat
-        args: [--wrap, "no", --number]
-        additional_dependencies:
-          - mdformat-gfm==<pinned-ver>
-          - mdformat-frontmatter==<pinned-ver>
-        exclude: ^(THIRD_PARTY_NOTICES\.md|licenses/)
-```
+`.pre-commit-config.yaml` holds only `repo: local` hooks that run `node tools/governance-gate.cjs --stage commit` and `--stage push`, so the gate catalog stays the single source of truth for tool versions and file sets. Pin versions in the catalog (`mdformat==1.0.0`, `mdformat-gfm==1.0.0`, `mdformat-frontmatter==2.3.0` via `uvx`) and in `package.json` (`markdownlint-cli2`); check the registries before bumping them.
 
 In CI, run both checks **read-only** (no `--fix`, and pass `--check` to `mdformat`).
 
@@ -100,13 +67,15 @@ In CI, run both checks **read-only** (no `--fix`, and pass `--check` to `mdforma
 Saddle is a multilingual/CJK terminal and chat application whose production code, UI copy, and docs legitimately contain non-ASCII glyphs (for example, `AgentChatView.tsx`, `SftpDownloadService.kt`, `apps/saddle/src/locales/en.ts`, `apps/saddle/assets/terminal-fonts/README.md`, and `README.md`). Blanket strict-ASCII enforcement across the whole repository is disproportionate.
 
 Use a **targeted Unicode policy** across all tracked text files (code, configs, skills, and docs):
+
 1. **Hard-block dangerous bidi & invisible controls everywhere** (narrowly reviewed per-file exemptions only for intentional security-test fixtures testing those exact code points):
    - Bidirectional override/isolate controls (Trojan Source, CVE-2021-42574): `U+202A`–`U+202E`, `U+2066`–`U+2069`, `U+200E`, `U+200F`, `U+061C`.
    - Zero-width space / word joiner / mid-file BOM: `U+200B`, `U+2060`, `U+FEFF` (after byte 0).
-2. **Allow narrowly reviewed ZWJ/ZWNJ (`U+200D`, `U+200C`) where legitimate:** `U+200D` is required by UTS #51 emoji sequences and script shaping in terminal/chat rendering fixtures, localization, and Unicode tests; flag `U+200C`/`U+200D` in ordinary code identifiers/configs while permitting reviewed exemptions in rendering, locale, and Unicode fixture files.
-3. **Scope smart-quote detection to syntactic contexts:** Reject curly quotes (`‘`, `’`, `“`, `”`) in shell, YAML, JSON, TOML, and code syntax outside string literals / documented locale exemptions (`apps/saddle/src/locales/en.ts`), while allowing intentional prose typography (`—`, `→`, `×`, `·`, `…`, box-drawing, CJK, UI glyphs) in Markdown docs and UI strings.
+2. **Allow ZWJ/ZWNJ (`U+200D`, `U+200C`):** UTS #51 emoji sequences and script shaping need them.
+3. **Scope smart-quote detection to syntactic contexts:** in source and config files, after comments and ASCII string literals are masked, reject an opening curly quote preceded by `= ( [ { , : ;` or a closing one followed by `) ] } , ;`. Never flag Markdown, XML resources, JSX text, comments, string contents, or `apps/saddle/src/locales/**`. Prose typography (`—`, `→`, `×`, `·`, `…`, box-drawing, CJK, UI glyphs) is always allowed.
+4. **Reject a leading BOM too:** no tracked text file has one and no toolchain here needs it.
 
-Implement this as a small self-contained Python check in the governance catalog over `git ls-files -z` with unit tests covering bidi overrides, zero-width spaces, legitimate ZWJ emoji fixtures, syntactic smart quotes, and allowed CJK/box-drawing prose.
+`tools/governance/check-unicode-safety.cjs` implements this (gate `unicode-safety`) with positive and negative controls in `check-unicode-safety.test.cjs`. Exceptions are reviewed `{path, codepoint, reason}` entries in `tools/governance/unicode-allowlist.json`; a stale entry fails the check.
 
 ## 4. Local link, path, and fragment integrity
 
@@ -120,6 +89,7 @@ git ls-files -z -- '*.md' ':!THIRD_PARTY_NOTICES.md' ':!licenses/**' \
 ```
 
 Requirements (whether using `lychee --offline --include-fragments` or an AST-based script):
+
 - Pass `--include-fragments` explicitly (`lychee --offline` alone does not validate heading anchors).
 - Use the shared NUL-safe tracked inventory so `THIRD_PARTY_NOTICES.md` and `licenses/**` are excluded consistently and whitespace in paths is safe.
 - Skip fenced code blocks and inline code unless explicitly opted in.
@@ -129,6 +99,7 @@ Requirements (whether using `lychee --offline --include-fragments` or an AST-bas
 ## 5. Writing discipline for docs and specs
 
 Apply plain, dense technical writing to `GOVERNANCE.md`, `docs/*.md`, `.agents/skills/**`, and design notes:
+
 - Short sentences, one claim each; use bullet lists or tables wherever prose carries a set.
 - Ban historical narration ("previously we did X, then we refactored Y") — Git history holds it. State current ownership, invariants, and boundaries.
 - Never couple unit tests to live `README.md`, `docs/*.md`, or `docs/*.svg` files; move test inputs into `apps/saddle/__tests__/fixtures/` so documentation edits cannot break CI. (Note that `rust/crates/{herdr-protocol,agent-transcript-core,agent-transcript-view}/README.md` are compiled via `include_str!` and run Rust doctests, so treat them as code/test inputs rather than neutral docs.)

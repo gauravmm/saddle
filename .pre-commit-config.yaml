@@ -1,0 +1,21 @@
+# Local hooks only: the governance gate catalog (tools/governance/catalog.json)
+# is the single source of truth for what runs at each stage.
+# Install with: pre-commit install --hook-type pre-commit --hook-type pre-push
+default_install_hook_types: [pre-commit, pre-push]
+repos:
+  - repo: local
+    hooks:
+      - id: governance-commit
+        name: governance gate (commit stage)
+        entry: node tools/governance-gate.cjs --stage commit
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: governance-push
+        name: governance gate (push stage)
+        entry: node tools/governance-gate.cjs --stage push
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

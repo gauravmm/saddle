@@ -1,0 +1,23 @@
+// markdownlint-cli2 configuration. The file set comes from
+// tools/governance/markdown-inventory.cjs (the `markdown` gate), not from
+// globs here; mdformat runs after markdownlint and owns final layout.
+{
+  "config": {
+    "default": true,
+    // mdformat runs with --wrap no, so paragraphs and table rows are one line.
+    "MD013": false,
+    // GitHub templates (.github/PULL_REQUEST_TEMPLATE.md) start at `##` because
+    // GitHub inserts them into a page that already has a title; asset READMEs
+    // are short notes without a title.
+    "MD041": false,
+    // mdformat owns table padding and runs second; a hand-edited table would
+    // otherwise fail lint until mdformat realigns it.
+    "MD060": false,
+    // Inline HTML only for the centred logo block in README.md.
+    "MD033": { "allowed_elements": ["p", "img"] }
+  },
+  // Read only the inventory passed on the command line.
+  "gitignore": false,
+  "noBanner": true,
+  "noProgress": true
+}
