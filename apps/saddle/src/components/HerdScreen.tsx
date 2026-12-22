@@ -78,7 +78,9 @@ import { colorWithAlpha, radii, sessionTabStatusColor, statusColor, useTheme } f
 import type { AgentInfo, HostProfile, WorkspaceInfo } from '@/src/types';
 import type { TabLaunchIntent } from '@/src/lib/herdrCreationFlows';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
-import { hapticPress, StatusBadge } from './app-ui';
+import { herdDirectories, herdStatus } from '../lib/herdDirectories';
+import { MachineIcon } from './MachineIcon';
+import { hapticPress } from './app-ui';
 import { AgentActionsPopup } from './AgentActionsPopup';
 import { AgentTypeIcon } from './AgentTypeIcon';
 import { AppAlertPopup, type AppAlertContent } from './AppAlertPopup';
@@ -106,6 +108,7 @@ const SEARCH_BAR_SLOT_HEIGHT = 60;
 type GroupPos = 'only' | 'first' | 'middle' | 'last';
 
 type FeedItem =
+  | { kind: 'directory'; key: string; title: string; path: string; count: number; blocked: number; done: number; expanded: boolean }
   | { kind: 'section-header'; key: string; title: string; count: number }
   | {
       kind: 'host-header';
@@ -118,7 +121,6 @@ type FeedItem =
       kind: 'agent';
       key: string;
       item: HerdQueueAgent;
-      showHostTag: boolean;
       position: GroupPos;
     }
   | {
@@ -252,10 +254,9 @@ const HerdScreenContent = memo(function HerdContent({
   );
   const queueAgents = agents;
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => new Set());
-  const toggleGroup = useCallback((item: HerdQueueAgent) => {
+  const toggleGroup = useCallback((key: string) => {
     setCollapsedGroups(current => {
       const next = new Set(current);
-      const key = herdAgentKey(item);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
@@ -464,8 +465,8 @@ const HerdScreenContent = memo(function HerdContent({
     (item: HerdQueueAgent) => {
       if (!onRestartAgent) return;
       if (
-        item.agent.agent_status === 'working' ||
-        item.agent.agent_status === 'blocked'
+        herdStatus(item) === 'working' ||
+        herdStatus(item) === 'blocked'
       ) {
         setRestartTarget(item);
       } else {
@@ -549,7 +550,7 @@ const HerdScreenContent = memo(function HerdContent({
 
   const connectedHostIdSet = useMemo(() => {
     const ids = new Set<string>(connectedHostIds);
-    for (const q of queues) ids.add(q.id);
+    for (const q of queues) ids.add(q.profileId ?? q.id);
     return ids;
   }, [connectedHostIds, queues]);
   const connectingHostIdSet = useMemo(() => new Set(connectingHostIds), [connectingHostIds]);
@@ -559,8 +560,7 @@ const HerdScreenContent = memo(function HerdContent({
       queueAgents.filter(
         item =>
           closingTabKey !== `${item.hostId}:${item.agent.tab_id}` &&
-          (normalizedSearch || !item.coreHierarchy?.ancestors.some(terminal =>
-            collapsedGroups.has(`${item.hostId}:${terminal}`))) &&
+          !(item.coreHierarchy?.delegated && item.coreHierarchy.parentTerminalId) &&
           (!normalizedSearch ||
             [item.tabLabel, item.workspaceLabel, item.hostLabel, item.agent.cwd, item.agent.foreground_cwd,
               ...(item.coreHierarchy ? [herdAgentLabel(item), item.agent.terminal_id] : []),
@@ -568,7 +568,7 @@ const HerdScreenContent = memo(function HerdContent({
               value => value?.toLowerCase().includes(normalizedSearch),
             )),
       ),
-    [closingTabKey, collapsedGroups, normalizedSearch, queueAgents],
+    [closingTabKey, normalizedSearch, queueAgents],
   );
 
   const disconnectedHosts = useMemo(
@@ -585,19 +585,8 @@ const HerdScreenContent = memo(function HerdContent({
   );
 
   const blockedCount = useMemo(
-    () => visibleSorted.filter(item => item.agent.agent_status === 'blocked').length,
+    () => visibleSorted.filter(item => herdStatus(item) === 'blocked').length,
     [visibleSorted],
-  );
-
-  // A Core hierarchy needs attention as a whole when any member is blocked, so
-  // delegated children stay beneath their parent instead of being split off.
-  const attentionGroups = useMemo(
-    () => new Set(
-      queueAgents
-        .filter(item => item.agent.agent_status === 'blocked')
-        .map(herdAttentionGroupKey),
-    ),
-    [queueAgents],
   );
 
   const feedItems = useMemo<FeedItem[]>(() => {
@@ -605,49 +594,33 @@ const HerdScreenContent = memo(function HerdContent({
     const posOf = (index: number, total: number): GroupPos =>
       total === 1 ? 'only' : index === 0 ? 'first' : index === total - 1 ? 'last' : 'middle';
 
-    const blockedAgents = visibleSorted.filter(item =>
-      attentionGroups.has(herdAttentionGroupKey(item)),
-    );
-    if (blockedAgents.length > 0) {
-      items.push({
-        kind: 'section-header',
-        key: 'sec:blocked',
-        title: 'Needs attention',
-        count: blockedAgents.filter(item => item.agent.agent_status === 'blocked').length,
-      });
-      blockedAgents.forEach((item, idx) => {
-        items.push({
-          kind: 'agent',
-          key: `blocked:${herdAgentKey(item)}`,
-          item,
-          showHostTag: true,
-          position: posOf(idx, blockedAgents.length),
-        });
-      });
-    }
-
     for (const queue of queues) {
-      const allHostAgents = visibleSorted.filter(item => item.hostId === queue.id);
-      const nonBlocked = allHostAgents.filter(
-        item => !attentionGroups.has(herdAttentionGroupKey(item)),
-      );
-      if (nonBlocked.length === 0 && normalizedSearch) continue;
+      const windows = visibleSorted.filter(item => item.hostId === queue.id);
+      if (!windows.length && normalizedSearch) continue;
       items.push({
         kind: 'host-header',
         key: `host:${queue.id}`,
         queue,
-        latencyMs: latencyMsByHostId[queue.id] ?? null,
-        latencyHistory: latencyHistoryByHostId[queue.id] ?? [],
+        latencyMs: latencyMsByHostId[queue.profileId ?? queue.id] ?? null,
+        latencyHistory: latencyHistoryByHostId[queue.profileId ?? queue.id] ?? [],
       });
-      nonBlocked.forEach((item, idx) => {
+      for (const group of herdDirectories(windows)) {
+        const key = JSON.stringify([queue.id, group.path]);
+        const expanded = !!normalizedSearch || !collapsedGroups.has(key);
         items.push({
-          kind: 'agent',
-          key: `agent:${herdAgentKey(item)}`,
-          item,
-          showHostTag: false,
-          position: posOf(idx, nonBlocked.length),
+          kind: 'directory', key, expanded,
+          path: group.path, title: group.label, count: group.items.length,
+          blocked: group.blocked, done: group.done,
         });
-      });
+        if (expanded) group.items.forEach((item, idx) => {
+          items.push({
+            kind: 'agent',
+            key: `agent:${herdAgentKey(item)}`,
+            item,
+            position: posOf(idx, group.items.length),
+          });
+        });
+      }
     }
 
     if (disconnectedHosts.length > 0) {
@@ -670,7 +643,7 @@ const HerdScreenContent = memo(function HerdContent({
 
     return items;
   }, [
-    attentionGroups,
+    collapsedGroups,
     connectingHostIdSet,
     disconnectedHosts,
     latencyHistoryByHostId,
@@ -696,7 +669,7 @@ const HerdScreenContent = memo(function HerdContent({
       }
       const targetKey =
         sectionId === 'blocked'
-          ? 'sec:blocked'
+          ? feedItems.find(item => item.kind === 'directory' && item.blocked)?.key
           : sectionId === 'offline'
             ? 'sec:offline'
             : sectionId;
@@ -736,20 +709,46 @@ const HerdScreenContent = memo(function HerdContent({
           </View>
         );
       }
+      if (item.kind === 'directory') {
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: item.expanded, disabled: !!normalizedSearch }}
+            accessibilityHint={item.path || undefined}
+            disabled={!!normalizedSearch}
+            onPress={hapticPress(() => toggleGroup(item.key))}
+            className="min-h-11 flex-row items-center gap-2 px-1"
+          >
+            <Text className="shrink text-[12.5px] font-semibold text-muted-foreground" numberOfLines={1} ellipsizeMode="head">
+              {item.title || t('herd.unknownDirectory')}
+            </Text>
+            <Text className="font-mono text-[11px] text-muted-foreground">{item.count}</Text>
+            <View className="flex-1" />
+            {!item.expanded && item.blocked > 0 && (
+              <Text className="text-[11px]" style={{ color: colors.blocked }}>{t('herd.directoryBlocked', { count: item.blocked })}</Text>
+            )}
+            {!item.expanded && item.done > 0 && (
+              <Text className="text-[11px]" style={{ color: colors.done }}>{t('herd.directoryDone', { count: item.done })}</Text>
+            )}
+            {!normalizedSearch && <Icon as={ChevronRight} size={14} color={colors.textSecondary} style={{ transform: [{ rotate: item.expanded ? '90deg' : '0deg' }] }} />}
+          </Pressable>
+        );
+      }
       if (item.kind === 'host-header') {
         return (
           <View className="mt-3.5 mb-1.5 flex-row items-center justify-between px-1">
             <View className="min-w-0 flex-1 flex-row items-center gap-2">
-              <Text className="text-[12.5px] font-semibold" numberOfLines={1}>
+              <MachineIcon value={savedHosts.find(host => host.id === (item.queue.profileId ?? item.queue.id))?.machineIcon} />
+              <Text className="shrink text-[14px] font-semibold" numberOfLines={1}>
                 {item.queue.label}
               </Text>
+            </View>
+            <View className="flex-row items-center gap-2">
               {item.latencyMs !== null ? (
                 <Text className="font-mono text-[11px] text-muted-foreground">
                   {item.latencyMs}ms
                 </Text>
               ) : null}
-            </View>
-            <View className="flex-row items-center gap-2">
               <LatencySparkline
                 samples={item.latencyHistory}
                 fallbackLatencyMs={item.latencyMs}
@@ -787,7 +786,8 @@ const HerdScreenContent = memo(function HerdContent({
               onEditHost ? hapticPress(() => onEditHost(item.host)) : undefined
             }
           >
-            <View className="min-w-0 flex-1 pr-2">
+            <MachineIcon value={item.host.machineIcon} />
+            <View className="min-w-0 flex-1 pl-2 pr-2">
               <Text className="text-[14px] font-medium" numberOfLines={1}>
                 {item.host.name}
               </Text>
@@ -813,16 +813,13 @@ const HerdScreenContent = memo(function HerdContent({
       }
       return (
         <AnimationVisibilityProvider
-          enabled={viewableKeys.has(herdAgentKey(item.item))}
+          enabled={viewableKeys.has(item.key)}
         >
           <AgentRow
             client={getClient?.(item.item.hostId)}
-            collapsed={collapsedGroups.has(herdAgentKey(item.item))}
-            onToggleGroup={toggleGroup}
             item={item.item}
             position={item.position}
             preference={item.item.control}
-            showHostTag={item.showHostTag}
             onOpenTerminal={onOpenTerminal}
             onOpenFiles={onOpenFiles}
             readOnly={offline}
@@ -841,7 +838,9 @@ const HerdScreenContent = memo(function HerdContent({
       agentActionKey,
       closeTab,
       closingTabKey,
-      collapsedGroups,
+      normalizedSearch,
+      savedHosts,
+      t,
       colors,
       getClient,
       offline,
@@ -1733,10 +1732,7 @@ const AgentRow = memo(
     client,
     item,
     position,
-    collapsed,
-    onToggleGroup,
     preference,
-    showHostTag,
     closing,
     readOnly,
     onCloseTab,
@@ -1749,10 +1745,7 @@ const AgentRow = memo(
     client?: HerdrClient;
     item: HerdQueueAgent;
     position: GroupPos;
-    collapsed: boolean;
-    onToggleGroup: (item: HerdQueueAgent) => void;
     preference?: AgentControlView;
-    showHostTag: boolean;
     closing: boolean;
     readOnly: boolean;
     onCloseTab: (item: HerdQueueAgent) => Promise<boolean>;
@@ -1787,17 +1780,18 @@ const AgentRow = memo(
       chatAgentForPane(agent) &&
       (preference?.sessionId?.trim() || agent.chat?.identityAvailable),
     );
-    const isBlocked = agent.agent_status === 'blocked';
+    const status = herdStatus(item);
+    const isBlocked = status === 'blocked';
     const rawState = busy
       ? t('herd.applyingAgentAction')
-      : agent.state_labels?.[agent.agent_status] || agent.agent_status;
+      : agent.state_labels?.[status] || status;
     const stateLabel =
       rawState.length > 0
         ? rawState.charAt(0).toUpperCase() + rawState.slice(1)
         : rawState;
-    const tone = agent.agent_status === 'idle'
-      ? sessionTabStatusColor(agent.agent_status, item.terminalStatus, colors)
-      : statusColor(agent.agent_status, colors);
+    const tone = status === 'idle'
+      ? sessionTabStatusColor(status, item.terminalStatus, colors)
+      : statusColor(status, colors);
     const spaceName =
       item.workspaceLabel ||
       (agent.foreground_cwd || agent.cwd || '').split('/').filter(Boolean).pop() ||
@@ -1892,11 +1886,6 @@ const AgentRow = memo(
         style={[
           radiusStyle,
           rowStyle,
-          {
-            marginLeft: item.coreHierarchy
-              ? Math.min(item.coreHierarchy.depth, 3) * 12
-              : 0,
-          },
         ]}
       >
         <View
@@ -1969,7 +1958,6 @@ const AgentRow = memo(
                         name: 'close-tab',
                         label: t('session.closeTab', { tab: item.tabLabel }),
                       }] : []),
-                      ...(item.coreHierarchy?.descendantCount ? [{ name: 'toggle-agent-children', label: t('herd.toggleChildren') }] : []),
                     ]
               }
               accessibilityLabel={
@@ -1991,8 +1979,6 @@ const AgentRow = memo(
                   onOpenFiles(item.hostId, agent);
                 } else if (event.nativeEvent.actionName === 'close-tab') {
                   if (!delegated) commitClose();
-                } else if (event.nativeEvent.actionName === 'toggle-agent-children') {
-                  onToggleGroup(item);
                 }
               }}
               onPress={hapticPress(() => onOpenTerminal(item.hostId, agent))}
@@ -2002,17 +1988,6 @@ const AgentRow = memo(
                   : hapticPress(() => onActions(item))
               }
             >
-              {item.coreHierarchy?.descendantCount ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('herd.toggleChildren')}
-                  accessibilityState={{ expanded: !collapsed }}
-                  className="p-1"
-                  onPress={event => { event.stopPropagation(); onToggleGroup(item); }}
-                >
-                  <Icon as={ChevronRight} size={15} style={{ transform: [{ rotate: collapsed ? '0deg' : '90deg' }] }} />
-                </Pressable>
-              ) : null}
               <View className="min-w-0 flex-1">
                 <View className="flex-row items-center gap-1.5">
                   <Text
@@ -2026,12 +2001,6 @@ const AgentRow = memo(
                       as={BookOpen}
                       size={13}
                       color={colors.textTertiary}
-                    />
-                  ) : null}
-                  {item.coreHierarchy?.descendantCount ? (
-                    <StatusBadge
-                      status={item.coreHierarchy.groupStatus}
-                      label={t('herd.childCount', { count: item.coreHierarchy.descendantCount })}
                     />
                   ) : null}
                   {item.corePinned ? (
@@ -2061,26 +2030,6 @@ const AgentRow = memo(
                       ? `${spaceName}${HERD_AGENT_LABEL_SEPARATOR}${gitLabel}`
                       : spaceName}
                   </Text>
-                  {showHostTag ? (
-                    <View
-                      className="rounded px-1.5 py-0.5"
-                      style={{
-                        backgroundColor: isBlocked
-                          ? colorWithAlpha(colors.blocked, '22')
-                          : colors.surfaceRaised,
-                      }}
-                    >
-                      <Text
-                        className="font-mono text-[10.5px] leading-[13px]"
-                        style={{
-                          color: isBlocked ? colors.blocked : colors.textSecondary,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {item.hostLabel}
-                      </Text>
-                    </View>
-                  ) : null}
                 </View>
 
                 {conversationTitle ? (
@@ -2120,9 +2069,6 @@ const AgentRow = memo(
     previous.item.corePinned === next.item.corePinned &&
     previous.item.coreHierarchy === next.item.coreHierarchy &&
     previous.position === next.position &&
-    previous.collapsed === next.collapsed &&
-    previous.onToggleGroup === next.onToggleGroup &&
-    previous.showHostTag === next.showHostTag &&
     previous.closing === next.closing &&
     previous.readOnly === next.readOnly &&
     previous.busy === next.busy &&
@@ -2135,10 +2081,6 @@ const AgentRow = memo(
 
 function herdAgentKey(item: HerdQueueAgent): string {
   return `${item.hostId}:${item.agent.terminal_id}`;
-}
-
-function herdAttentionGroupKey(item: HerdQueueAgent): string {
-  return `${item.hostId}:${item.coreHierarchy?.ancestors[0] ?? item.agent.terminal_id}`;
 }
 
 function herdAgentLabel(item: HerdQueueAgent): string {

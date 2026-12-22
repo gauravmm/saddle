@@ -13,7 +13,6 @@ import { agentTranscriptService } from '../src/services/NativeTranscriptService'
 import type { ChatAgent } from '../src/lib/agentChatSession';
 import { AgentChatPresentationPhase } from '../src/lib/agentChatPresentation';
 import { TerminalResidencyEndReason } from '../src/lib/terminalResidency';
-import { terminalControlBarInset } from '../src/lib/floatingChrome';
 import { browserRegistry, connectedBrowserRuntimes } from '../src/browser/registry';
 import { supportsBrowserControl } from '../src/browser/native';
 import type { HerdrSnapshot, PaneInfo } from '../src/types';
@@ -52,6 +51,8 @@ jest.mock('react-native-reanimated', () => require('../test-support/keyboardAnim
 jest.mock('react-native-saddle-ssh', () => ({
   ...require('./mockSaddleSsh').createMockWhipSshModule(),
 }));
+jest.mock('../src/services/alerts', () => ({ suppressAgentAlertsForPane: jest.fn() }));
+jest.mock('lucide-react-native/icons/panels-top-left', () => 'PanelsTopLeft');
 jest.mock('lucide-react-native/icons/chevron-left', () => ('ChevronLeft'));
 jest.mock('lucide-react-native/icons/earth', () => ('Globe2'));
 jest.mock('lucide-react-native/icons/pencil', () => ('Pencil'));
@@ -102,6 +103,7 @@ jest.mock('../src/components/TerminalScreen', () => {
         mockChatFrames.push({ visible: props.visible, chat: props.chatViewEnabled });
       });
       return element('TerminalScreen', props,
+        props.sessionControls,
         element(TerminalRendererHost, {
           activeTarget: props.activeTarget, targets: props.targets,
           preferences: props.preferences, visible: props.visible,
@@ -586,29 +588,23 @@ test.each(['hidden', 'background', 'offline', 'stale', 'different-terminal'] as 
   },
 );
 
-test('session rail follows native keyboard frames before the JS hide event without a React commit', async () => {
+test('shell navigation is only shown on demand and reserves no terminal space', async () => {
   const host = setup('codex');
-  const commits = jest.fn();
-  await act(async () => { renderer = create(<Profiler id="rail" onRender={commits}><SessionScreen {...host.props} /></Profiler>); });
-  const back = renderer.root.findByProps({ accessibilityLabel: 'session.backToHerd' });
-  const rail = back.parent!;
-  const railContainer = rail.parent!.parent!;
-  const measuredBottom = terminalControlBarInset(34) + 8;
-
-  expect(railContainer.props.style.bottom).toBe(terminalControlBarInset(0));
-  act(() => { ui('TerminalScreen').props.onControlBarHeightChange(measuredBottom); });
-  act(() => publishKeyboard(true));
-  commits.mockClear();
-  for (const height of [300, 120, 1, 0, 100, 0]) {
+  await act(async () => { renderer = create(<SessionScreen {...host.props} />); });
+  const surface = ui('TerminalScreen');
+  const sheet = () => renderer.root.findAllByType(Modal).find(node => node.findAllByType(TerminalTabRail).length)!;
+  expect(surface.props.sessionChromeInset ?? 0).toBe(0);
+  expect(sheet().props.visible).toBe(false);
+  act(() => { renderer.root.findByProps({ accessibilityLabel: 'session.shells' }).props.onPress(); });
+  expect(sheet().props.visible).toBe(true);
+  expect(renderer.root.findByType(SessionExitGesture).props.enabled).toBe(false);
+  act(() => { sheet().props.onRequestClose(); });
+  expect(sheet().props.visible).toBe(false);
+  for (const height of [300, 120, 0]) {
     act(() => moveKeyboard(height));
-    const visible = height === 0;
-    expect(railContainer.props.style.bottom).toBe(measuredBottom);
-    expect(rail.props.animatedProps.pointerEvents).toBe(visible ? 'auto' : 'none');
-    expect(rail.props.style.opacity).toBe(visible ? 1 : 0);
-    expect(rail.props.animatedProps.accessibilityElementsHidden).toBe(!visible);
-    expect(renderer.root.findByProps({ accessibilityLabel: 'session.backToHerd' }).parent).toBe(rail);
+    expect(ui('TerminalScreen')).toBe(surface);
+    expect(sheet().props.visible).toBe(false);
   }
-  expect(commits).not.toHaveBeenCalled();
 });
 
 test.each([false, true])('offline terminal shows cached chat (restored selection=%s)', async chatSelected => {

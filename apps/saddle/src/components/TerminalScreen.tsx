@@ -181,6 +181,7 @@ interface Props {
   controlUsage: TerminalControlUsage;
   historyEntries: readonly string[];
   compact?: boolean;
+  sessionControls?: ReactNode;
   sessionChromeInset?: number;
   onControlBarHeightChange?: (height: number) => void;
   latencyMs?: number | null;
@@ -426,6 +427,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       controlUsage,
       historyEntries,
       compact = false,
+      sessionControls,
       sessionChromeInset = 0,
       onControlBarHeightChange,
       latencyMs = null,
@@ -2245,6 +2247,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           <View pointerEvents="box-none" className="flex-row items-center"
             style={{ paddingTop: 7, paddingBottom: 7 + bottomSafeAreaInset }}>
             <View className="flex-row items-center gap-[5px] pl-1.5">{renderModeButtons()}</View>
+            {inputMode === 'hidden' && sessionControls}
             {(inputMode !== 'hidden' || chatViewEnabled || xr?.tracking) && (
               <ScrollView
                 {...controlScroll}

@@ -9684,6 +9684,7 @@ export type HostProfileRecord = {
   herdrSocketPath: string;
   sessionName: string;
   agentInstructions: string;
+  machineIcon?: string;
   createdAt: string;
   updatedAt: string;
   lastConnectedAt?: string;
@@ -9724,6 +9725,7 @@ const FfiConverterTypeHostProfileRecord = (() => {
         herdrSocketPath: FfiConverterString.readFromCursor(c),
         sessionName: FfiConverterString.readFromCursor(c),
         agentInstructions: FfiConverterString.readFromCursor(c),
+        machineIcon: FfiConverterOptionalString.readFromCursor(c),
         createdAt: FfiConverterString.readFromCursor(c),
         updatedAt: FfiConverterString.readFromCursor(c),
         lastConnectedAt: FfiConverterOptionalString.readFromCursor(c),
@@ -9743,6 +9745,7 @@ const FfiConverterTypeHostProfileRecord = (() => {
       FfiConverterString.writeIntoCursor(value.herdrSocketPath, c);
       FfiConverterString.writeIntoCursor(value.sessionName, c);
       FfiConverterString.writeIntoCursor(value.agentInstructions, c);
+      FfiConverterOptionalString.writeIntoCursor(value.machineIcon, c);
       FfiConverterString.writeIntoCursor(value.createdAt, c);
       FfiConverterString.writeIntoCursor(value.updatedAt, c);
       FfiConverterOptionalString.writeIntoCursor(value.lastConnectedAt, c);
@@ -9762,6 +9765,7 @@ const FfiConverterTypeHostProfileRecord = (() => {
         FfiConverterString.allocationSize(value.herdrSocketPath) +
         FfiConverterString.allocationSize(value.sessionName) +
         FfiConverterString.allocationSize(value.agentInstructions) +
+        FfiConverterOptionalString.allocationSize(value.machineIcon) +
         FfiConverterString.allocationSize(value.createdAt) +
         FfiConverterString.allocationSize(value.updatedAt) +
         FfiConverterOptionalString.allocationSize(value.lastConnectedAt)

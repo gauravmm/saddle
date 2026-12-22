@@ -251,6 +251,7 @@ fn host(id: &str, jump: Option<&str>) -> HostProfileRecord {
         herdr_command: "herdr".into(),
         herdr_socket_path: String::new(),
         session_name: String::new(),
+        machine_icon: None,
         agent_instructions: String::new(),
         created_at: "2026-01-01".into(),
         updated_at: "2026-01-01".into(),

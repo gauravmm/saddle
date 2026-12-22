@@ -284,6 +284,7 @@ impl Fixture {
             herdr_command: "herdr".into(),
             herdr_socket_path: String::new(),
             session_name: "main".into(),
+            machine_icon: None,
             agent_instructions: String::new(),
             created_at: "created".into(),
             updated_at: "updated".into(),

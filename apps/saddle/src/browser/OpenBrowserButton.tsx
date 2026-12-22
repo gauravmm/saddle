@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { browserRegistry } from './registry';
 import { Button } from '../components/ui/button';
 import { hapticPress } from '../components/app-ui';
-import { SESSION_TAB_BAR_HEIGHT } from '../lib/floatingChrome';
 import { cn } from '../lib/utils';
 import { useTheme } from '../theme';
 
@@ -35,7 +34,7 @@ export function OpenBrowserButton({
         'rounded-none px-0 py-0',
         Platform.OS === 'ios' ? 'w-14' : 'w-11',
       )}
-      style={{ height: SESSION_TAB_BAR_HEIGHT }}
+      style={{ height: 44 }}
       onPress={hapticPress(() =>
         entry && !disabled && browserRegistry.open(entry.identity.sessionId),
       )}

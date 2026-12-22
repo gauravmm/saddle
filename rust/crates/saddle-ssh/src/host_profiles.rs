@@ -42,6 +42,8 @@ pub struct HostProfileRecord {
     pub session_name: String,
     #[serde(default)]
     pub agent_instructions: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine_icon: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     pub last_connected_at: Option<String>,
@@ -274,6 +276,7 @@ impl HostProfileStore {
                     .unwrap_or_else(|| DEFAULT_HERDR_COMMAND.to_owned()),
                 herdr_socket_path: legacy.herdr_socket_path.unwrap_or_default(),
                 session_name: legacy.session_name.unwrap_or_default(),
+                machine_icon: None,
                 agent_instructions: String::new(),
                 created_at: now.clone(),
                 updated_at: now.clone(),
@@ -673,6 +676,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let store = HostProfileStore::new();
         let mut profile = host("mini", None);
+        profile.machine_icon = Some("cloud".into());
         profile.agent_instructions = "# Mini\n\nUse system Xcode.\n".into();
         let saved = store.upsert(profile.clone(), "today".into())?;
         let restored = HostProfileStore::new().hydrate(Some(saved.persisted_value))?;
@@ -680,6 +684,8 @@ mod tests {
             restored.hosts[0].agent_instructions,
             profile.agent_instructions
         );
+        assert_eq!(restored.hosts[0].machine_icon, profile.machine_icon);
+        profile.machine_icon = None;
         let mut legacy = serde_json::to_value(profile)?;
         legacy
             .as_object_mut()
@@ -687,6 +693,7 @@ mod tests {
             .remove("agentInstructions");
         let restored = store.hydrate(Some(serde_json::to_string(&vec![legacy])?))?;
         assert!(restored.hosts[0].agent_instructions.is_empty());
+        assert_eq!(restored.hosts[0].machine_icon, None);
         let mut oversized = host("large", None);
         oversized.agent_instructions = "a".repeat(MAX_AGENT_INSTRUCTIONS + 1);
         assert!(matches!(
@@ -740,6 +747,7 @@ mod tests {
             herdr_command: "hc".to_owned(),
             herdr_socket_path: String::new(),
             session_name: String::new(),
+            machine_icon: None,
             agent_instructions: String::new(),
             created_at: "2026-01-01".to_owned(),
             updated_at: "2026-01-01".to_owned(),

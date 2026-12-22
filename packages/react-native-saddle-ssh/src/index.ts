@@ -1215,6 +1215,7 @@ export type NativeHostProfile = {
   herdrSocketPath: string;
   sessionName: string;
   agentInstructions?: string;
+  machineIcon?: string;
   createdAt: string;
   updatedAt: string;
   lastConnectedAt?: string;

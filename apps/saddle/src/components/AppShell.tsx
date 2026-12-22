@@ -244,10 +244,10 @@ export function AppShell({
           terminalCount: terminalStates.get(session.id)?.sessions.length ?? 0,
         };
       });
-      const herdQueues: HerdHostQueue[] = herdProjection.hosts.map(host => ({
-        ...host,
-        herdrEnabled: presentationSessions.find(session => session.id === host.id)?.host.herdrEnabled !== false,
-      }));
+      const herdQueues: HerdHostQueue[] = herdProjection.hosts.map(host => {
+        const profile = presentationSessions.find(session => session.id === host.id)?.host;
+        return { ...host, profileId: profile?.id, herdrEnabled: profile?.herdrEnabled !== false };
+      });
       const agents = herdProjection.agents.map(item => ({
         ...item,
         terminalStatus: terminalStatuses.get(item.hostId)?.get(item.agent.terminal_id),

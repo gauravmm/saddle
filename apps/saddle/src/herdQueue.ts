@@ -4,6 +4,7 @@ import { agentStatusPriority } from './lib/agentStatusPriority';
 import type { AgentInfo, AgentStatus, TabInfo, WorkspaceInfo } from './types';
 
 export interface HerdHostQueue {
+  profileId?: string;
   id: string;
   label: string;
   address: string;

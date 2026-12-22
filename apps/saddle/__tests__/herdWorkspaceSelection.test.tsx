@@ -41,6 +41,7 @@ jest.mock('../src/components/ui/switch', () => ({ Switch: 'Switch' }));
 jest.mock('../src/browser/native', () => ({
   supportsBrowserControl: () => true,
 }));
+jest.mock('../src/components/MachineIcon', () => ({ MachineIcon: 'MachineIcon' }));
 jest.mock('lucide-react-native/icons/book-open', () => ('BookOpen'));
 jest.mock('lucide-react-native/icons/bot', () => ('Bot'));
 jest.mock('lucide-react-native/icons/chevron-right', () => ('ChevronRight'));
@@ -167,6 +168,7 @@ jest.mock(
   () => ({
     appGlassControlStyle: () => undefined,
     colorWithAlpha: (color: string) => color,
+    radii: { sm: 8, md: 12, lg: 18, xl: 24, full: 999 },
     statusColor: () => '#000',
     sessionTabStatusColor: jest.requireActual('../src/theme').sessionTabStatusColor,
     useTheme: () => ({
@@ -263,7 +265,7 @@ function props(overrides: Record<string, unknown> = {}) {
     onLaunchTab: jest.fn(),
     onOpenSpace: jest.fn(),
     onStartServer: jest.fn(),
-    onCheckHerdr: jest.fn(),
+    onCheckHerdr: jest.fn().mockResolvedValue({ installed: true, installCommand: '' }),
     onInstallHerdr: jest.fn(),
     onOpenHerdrInstallation: jest.fn(),
     herdrInstallations: {},
@@ -736,7 +738,7 @@ describe('Herd workspace selection intent', () => {
     ).toBe(true);
   });
 
-  test('Core groups collapse recursively and child actions target only the selected terminal', () => {
+  test('directories collapse independently and surface delegated work on the main window', () => {
     const screenProps = agentTray();
     const template = screenProps.agents[0];
     const parent = {
@@ -755,28 +757,30 @@ describe('Herd workspace selection intent', () => {
     };
     screenProps.agents = [parent, child, grandchild];
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    const toggles = () => renderer.root.findAll(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.toggleChildren');
-    const openButtons = () => renderer.root.findAll(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'));
     const list = () => feedAgents(renderer.root);
-    expect(list()).toEqual([parent, child, grandchild]);
-    expect(rowStatusLabels(renderer.root)).toEqual(['Idle', 'Blocked', 'Unknown']);
-    expect(renderer.root.findAll(node => String(node.type) === 'StatusBadge' && node.props.label === 'herd.childCount').map(node => node.props.status)).toEqual(['blocked', 'blocked']);
-    expect(openButtons()[1].props.accessibilityActions.map((action: { name: string }) => action.name)).not.toContain('close-tab');
-    act(() => { openButtons()[1].props.onPress(); });
-    expect(screenProps.onOpenTerminal).toHaveBeenCalledWith('host-1', child.agent);
-    act(() => { openButtons()[1].props.onAccessibilityAction({ nativeEvent: { actionName: 'close-tab' } }); });
-    expect(screenProps.onCloseTab).not.toHaveBeenCalled();
-    act(() => { toggles()[1].props.onPress({ stopPropagation: jest.fn() }); });
-    expect(list()).toEqual([parent, child]);
-    act(() => { toggles()[0].props.onPress({ stopPropagation: jest.fn() }); });
+    const directory = () => renderer.root.find(node => String(node.type) === 'Pressable'
+      && node.props.accessibilityState?.expanded !== undefined && node.props.accessibilityHint === undefined
+      && node.props.accessibilityState?.disabled === false);
     expect(list()).toEqual([parent]);
-    expect(toggles()[0].props.accessibilityState.expanded).toBe(false);
-    act(() => { renderer.root.find(node => String(node.type) === 'TextInput' && node.props.accessibilityLabel === 'herd.searchAgents').props.onChangeText('worker'); });
-    expect(list()).toEqual([child]);
+    expect(rowStatusLabels(renderer.root)).toEqual(['Blocked']);
+    act(() => { directory().props.onPress(); });
+    expect(list()).toEqual([]);
+    expect(directory().props.accessibilityState.expanded).toBe(false);
+    expect(directory().findAll(node => node.props.children === 'herd.directoryBlocked').length).toBeGreaterThan(0);
+    act(() => { renderer.root.find(node => String(node.type) === 'TextInput' && node.props.accessibilityLabel === 'herd.searchAgents').props.onChangeText(parent.tabLabel); });
+    expect(list()).toEqual([parent]);
     act(() => { renderer.root.find(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.closeSearch').props.onPress(); });
+    expect(list()).toEqual([]);
+    act(() => { directory().props.onPress(); });
     const orphan = { ...child, coreHierarchy: { ...child.coreHierarchy, parentTerminalId: undefined, ancestors: [], depth: 0 } };
     act(() => { renderer.update(<HerdScreen {...screenProps} agents={[orphan]} />); });
     expect(list()).toEqual([orphan]);
+    const open = renderer.root.find(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'));
+    act(() => { open.props.onPress(); });
+    expect(screenProps.onOpenTerminal).toHaveBeenCalledWith('host-1', child.agent);
+    expect(open.props.accessibilityActions.map((action: { name: string }) => action.name)).not.toContain('close-tab');
+    act(() => { open.props.onAccessibilityAction({ nativeEvent: { actionName: 'close-tab' } }); });
+    expect(screenProps.onCloseTab).not.toHaveBeenCalled();
   });
 
   test('legacy parent-like labels never create a hierarchy or hide rows', () => {
