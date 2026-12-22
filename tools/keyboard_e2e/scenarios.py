@@ -1,0 +1,359 @@
+"""The terminal keyboard's lifecycle, on the real app, keyboard and shell.
+
+Each class is one scenario group. Android's own reports are the evidence: which way the keyboard
+moved and how often, its input type, and the bytes that reached the shell.
+"""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import ClassVar
+import unittest
+
+from .app import CONTAINER, App, Mode
+from .backend import Backend
+from .phone import AUTO_CORRECT, NO_SUGGESTIONS, HardwareKeyboard, Phone
+
+
+class Scenario(unittest.TestCase):
+    phone: ClassVar[Phone]
+    backend: ClassVar[Backend]
+    app: ClassVar[App]
+    output: ClassVar[Path]
+    seeded: ClassVar[bool] = False
+    needs_modes: ClassVar[bool] = True
+    modes_seen: ClassVar[bool] = False
+
+    def setUp(self) -> None:
+        if not Scenario.seeded:
+            self.app.seed()
+            Scenario.seeded = True
+        if self.needs_modes:
+            self.app.open_tab("t1")
+            if not Scenario.modes_seen:
+                self.phone.wait_for("a terminal input mode", lambda node: node.id.startswith(CONTAINER))
+                Scenario.modes_seen = True
+            self.app.enter("hidden")
+
+    def run(self, result: unittest.TestResult | None = None) -> unittest.TestResult | None:
+        before = len(result.failures) + len(result.errors) if result else 0
+        outcome = super().run(result)
+        if result and len(result.failures) + len(result.errors) > before:
+            # A failed scenario leaves an unknown state, so the next one starts from a fresh install.
+            Scenario.seeded = False
+            self.capture()
+        return outcome
+
+    def capture(self) -> None:
+        self.output.mkdir(parents=True, exist_ok=True)
+        (self.output / f"{self.id().rpartition('scenarios.')[2]}.png").write_bytes(
+            self.phone.device.read("exec-out", "screencap", "-p")
+        )
+
+
+class Harness(Scenario):
+    """Proves the rig itself; uses only labels, so it also runs on builds without the three modes."""
+
+    needs_modes = False
+
+    def test_typing_on_the_real_keyboard_reaches_the_shell(self) -> None:
+        self.app.open_tab("t1")
+        with self.phone.transitions("show"):
+            self.phone.tap(self.phone.by_label("Enable keyboard"))
+        mark = self.backend.mark()
+        self.phone.type("whoami\n")
+        self.backend.expect("t1", mark, b"whoami\r")
+        self.assertEqual(self.backend.received("t2", mark), b"")
+        with self.phone.transitions("hide"):
+            self.phone.tap(self.phone.by_label("Disable keyboard and enable text selection"))
+
+
+class ModeButtons(Scenario):
+    """Group 1: the six transitions, each moving the keyboard at most once."""
+
+    def test_hidden_to_keys(self) -> None:
+        with self.phone.transitions("show"):
+            self.app.press("show")
+        self.app.expect_mode("keys")
+        self.phone.by_id("terminal-key-row")
+
+    def test_keys_to_hidden(self) -> None:
+        self.app.enter("keys")
+        with self.phone.transitions("hide"):
+            self.app.press("hide")
+        self.app.expect_mode("hidden")
+
+    def test_keys_to_compose(self) -> None:
+        self.app.enter("keys")
+        self.phone.expect_keyboard(True)
+        with self.phone.transitions():
+            self.app.press("switch")
+        self.app.expect_mode("compose")
+        self.assertTrue(self.app.bubble().focused)
+
+    def test_compose_to_keys(self) -> None:
+        self.app.enter("compose")
+        self.phone.expect_keyboard(True)
+        with self.phone.transitions():
+            self.app.press("switch")
+        self.app.expect_mode("keys")
+
+    def test_compose_to_hidden(self) -> None:
+        self.app.enter("compose")
+        self.phone.expect_keyboard(True)
+        with self.phone.transitions("hide"):
+            self.app.press("hide")
+        self.app.expect_mode("hidden")
+
+    def test_hidden_to_compose_when_compose_was_last_open(self) -> None:
+        self.app.enter("hidden", last_open="compose")
+        with self.phone.transitions("show"):
+            self.app.press("show")
+        self.app.expect_mode("compose")
+
+
+class Back(Scenario):
+    """Group 2: one Back, one step, by gesture and by key."""
+
+    def test_keys_closes_in_one_press(self) -> None:
+        for name, back in (("gesture", self.phone.back_gesture), ("key", self.phone.back_key)):
+            with self.subTest(back=name):
+                self.app.enter("keys")
+                self.phone.expect_keyboard(True)
+                with self.phone.transitions("hide"):
+                    back()
+                self.app.expect_mode("hidden")
+
+    def test_compose_first_loses_the_keyboard_then_closes(self) -> None:
+        for name, back in (("gesture", self.phone.back_gesture), ("key", self.phone.back_key)):
+            with self.subTest(back=name):
+                self.app.enter("compose")
+                self.phone.expect_keyboard(True)
+                with self.phone.transitions("hide"):
+                    back()
+                self.app.expect_mode("compose")
+                with self.phone.transitions():
+                    back()
+                self.app.expect_mode("hidden")
+
+    def test_expanded_composer_collapses_before_it_closes(self) -> None:
+        self.app.enter("compose")
+        self.phone.tap(self.phone.by_id("terminal-compose-expand"))
+        self.phone.by_label("Collapse composer")
+        if self.phone.keyboard().shown:
+            self.phone.back_gesture()
+            self.phone.expect_keyboard(False)
+            self.phone.by_label("Collapse composer")
+        self.phone.back_gesture()
+        self.phone.by_label("Expand composer")
+        self.app.expect_mode("compose")
+
+    def test_hidden_leaves_the_terminal(self) -> None:
+        with self.phone.transitions():
+            self.phone.back_gesture()
+            self.app.expect_herd()
+        self.app.open_terminal()
+
+
+class Typing(Scenario):
+    """Group 3: what is typed and what the shell gets."""
+
+    def test_keys_sends_a_misspelling_untouched(self) -> None:
+        self.app.enter("keys")
+        kind = self.phone.expect_keyboard(True).input_type
+        mark = self.backend.mark()
+        self.phone.type("qiuck teh \n")
+        self.backend.expect("t1", mark, b"qiuck teh \r")
+        self.assertTrue(kind & NO_SUGGESTIONS, f"input type {kind:#x} allows suggestions")
+        self.assertFalse(kind & AUTO_CORRECT, f"input type {kind:#x} asks for autocorrect")
+
+    def test_compose_corrects_and_sends_one_line(self) -> None:
+        self.app.enter("compose")
+        mark = self.backend.mark()
+        self.phone.type("qiuck brown")
+        draft = self.app.bubble().text
+        self.assertEqual(draft.lower(), "quick brown")
+        self.assertEqual(self.backend.received("t1", mark), b"", "text reached the shell before Send")
+        with self.phone.transitions():
+            self.phone.tap(self.phone.by_id("terminal-compose-send"))
+        self.backend.expect("t1", mark, b"\x1b[200~" + draft.encode() + b"\x1b[201~\r")
+        self.app.expect_mode("compose")
+
+
+class Returning(Scenario):
+    """Groups 4 and 6: away and back by the launcher, Herd and tabs."""
+
+    def away_and_back(self) -> dict[str, tuple[Callable[[], None], Callable[[], None]]]:
+        return {
+            "launcher": (self.phone.home, self.phone.launch),
+            "herd": (self.app.to_herd, self.app.open_terminal),
+        }
+
+    def test_hidden_stays_hidden(self) -> None:
+        for name, (leave, come_back) in self.away_and_back().items():
+            with self.subTest(route=name):
+                with self.phone.transitions():
+                    leave()
+                    come_back()
+                self.app.expect_mode("hidden")
+
+    def test_keys_shows_the_keyboard_once(self) -> None:
+        for name, (leave, come_back) in self.away_and_back().items():
+            with self.subTest(route=name):
+                self.app.enter("keys")
+                self.phone.expect_keyboard(True)
+                leave()
+                self.phone.expect_keyboard(False)
+                with self.phone.transitions("show"):
+                    come_back()
+                self.app.expect_mode("keys")
+                mark = self.backend.mark()
+                self.phone.type("ok")
+                self.backend.expect("t1", mark, b"ok")
+
+    def test_compose_keeps_the_draft_and_leaves_the_keyboard_alone(self) -> None:
+        for name, (leave, come_back) in self.away_and_back().items():
+            with self.subTest(route=name):
+                self.app.enter("compose")
+                self.phone.type("zq")
+                draft = self.app.bubble().text
+                self.assertEqual(draft.lower(), "zq")
+                self.phone.dismiss_keyboard()
+                self.phone.expect_keyboard(False)
+                with self.phone.transitions():
+                    leave()
+                    come_back()
+                self.app.expect_mode("compose")
+                self.app.expect_draft(draft)
+                self.discard_draft()
+
+    def test_switching_tabs_in_keys_keeps_the_keyboard_up(self) -> None:
+        self.app.enter("keys")
+        self.phone.expect_keyboard(True)
+        with self.phone.transitions():
+            self.app.open_tab("t2")
+        self.app.expect_mode("keys")
+        mark = self.backend.mark()
+        self.phone.type("two")
+        self.backend.expect("t2", mark, b"two")
+        self.assertEqual(self.backend.received("t1", mark), b"")
+
+    def test_each_tab_keeps_its_own_draft(self) -> None:
+        self.app.enter("compose")
+        self.phone.type("zq")
+        draft = self.app.bubble().text
+        self.app.open_tab("t2")
+        self.phone.wait_for("an empty bubble", lambda node: node.id == "terminal-compose-input" and node.text != draft)
+        self.app.expect_mode("compose")
+        self.app.open_tab("t1")
+        self.app.expect_draft(draft)
+        self.discard_draft()
+
+    def discard_draft(self) -> None:
+        mark = self.backend.mark()
+        draft = self.app.bubble().text
+        self.phone.tap(self.phone.by_id("terminal-compose-send"))
+        self.backend.expect("t1", mark, b"\x1b[200~" + draft.encode() + b"\x1b[201~\r")
+
+
+class ColdStart(Scenario):
+    """Group 5: the process dies and the app is opened again."""
+
+    def restart(self) -> None:
+        self.phone.kill()
+        self.phone.launch()
+        self.app.open_terminal()
+
+    def test_hidden(self) -> None:
+        self.restart()
+        self.app.expect_mode("hidden")
+        self.phone.expect_keyboard(False)
+
+    def test_keys(self) -> None:
+        self.app.enter("keys")
+        self.phone.kill()
+        with self.phone.transitions("show"):
+            self.phone.launch()
+            self.app.open_terminal()
+        self.app.expect_mode("keys")
+        mark = self.backend.mark()
+        self.phone.type("ok")
+        self.backend.expect("t1", mark, b"ok")
+
+    def test_compose_with_an_unsent_draft(self) -> None:
+        self.app.enter("compose")
+        self.phone.type("zq")
+        draft = self.app.bubble().text
+        self.phone.kill()
+        with self.phone.transitions():
+            self.phone.launch()
+            self.app.open_terminal()
+        self.app.expect_mode("compose")
+        self.app.expect_draft(draft)
+        mark = self.backend.mark()
+        self.phone.tap(self.phone.by_id("terminal-compose-send"))
+        self.backend.expect("t1", mark, b"\x1b[200~" + draft.encode() + b"\x1b[201~\r")
+
+
+class Dismissal(Scenario):
+    """Group 7: the user puts the keyboard away with Android's own control."""
+
+    def test_keys_mode_survives_and_a_tap_restores(self) -> None:
+        self.app.enter("keys")
+        self.phone.keys()
+        with self.phone.transitions("hide"):
+            self.phone.dismiss_keyboard()
+        self.app.expect_mode("keys")
+        with self.phone.transitions("show"):
+            self.app.tap_terminal()
+        self.app.expect_mode("keys")
+
+    def test_scrolling_the_terminal_leaves_the_keyboard_up(self) -> None:
+        self.app.enter("keys")
+        self.phone.expect_keyboard(True)
+        width, height = self.phone.size()
+        with self.phone.transitions():
+            self.phone.shell(f"input swipe {width // 2} {height // 5} {width // 2} {height * 2 // 5} 300")
+        self.app.expect_mode("keys")
+
+
+class RapidToggling(Scenario):
+    """Group 8: taps faster than the keyboard can animate."""
+
+    def switch(self, times: int) -> None:
+        x, y = self.phone.by_id("terminal-input-switch").center
+        self.phone.shell("; ".join([f"input tap {x} {y}"] * times))
+
+    def test_switching(self) -> None:
+        self.app.enter("keys")
+        self.phone.expect_keyboard(True)
+        cases: tuple[tuple[int, Mode], ...] = ((6, "keys"), (5, "compose"))
+        for times, mode in cases:
+            with self.subTest(times=times):
+                with self.phone.transitions():
+                    self.switch(times)
+                self.app.expect_mode(mode)
+
+    def test_double_tapping_hide_and_show(self) -> None:
+        self.app.enter("keys")
+        self.phone.expect_keyboard(True)
+        x, y = self.phone.by_id("terminal-input-hide").center
+        with self.phone.transitions("hide"):
+            self.phone.shell(f"input tap {x} {y}; input tap {x} {y}")
+        self.app.expect_mode("hidden")
+        x, y = self.phone.by_id("terminal-input-show").center
+        with self.phone.transitions("show"):
+            self.phone.shell(f"input tap {x} {y}; input tap {x} {y}")
+        self.app.expect_mode("keys")
+
+
+class HardwareKeys(Scenario):
+    """Group 9: a USB keyboard types without the on-screen one."""
+
+    def test_typing_reaches_the_shell_with_no_keyboard_on_screen(self) -> None:
+        with HardwareKeyboard(self.phone) as keyboard:
+            with self.phone.transitions():
+                self.app.press("show")
+                self.app.expect_mode("keys")
+                mark = self.backend.mark()
+                keyboard.type("ls\n")
+                self.backend.expect("t1", mark, b"ls\r")
