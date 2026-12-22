@@ -41,7 +41,7 @@ class Scenario(unittest.TestCase):
         if result and len(result.failures) + len(result.errors) > before:
             # A failed scenario leaves an unknown state, so the next one starts from a fresh install.
             Scenario.seeded = False
-            print("".join(trace for test, trace in (*result.failures, *result.errors)[before:]), file=sys.stderr)
+            print("".join(trace for _, trace in (*result.failures, *result.errors)[before:]), file=sys.stderr)
             self.capture()
         return outcome
 
