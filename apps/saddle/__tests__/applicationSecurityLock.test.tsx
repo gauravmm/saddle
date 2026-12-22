@@ -126,10 +126,7 @@ test('backgrounding locks the UI and SSH workflows; a denied prompt keeps both l
   expect(sshWorkflowLocked()).toBe(false);
 });
 
-// KNOWN BUG (reported, not fixed here): authenticateLockedApp has no lock generation, so a
-// prompt that started before a newer background transition unlocks on its late success.
-// Remove `.failing` once useApplicationSecurity.ts fences unlocks by lock generation.
-test.failing('a late success from a prompt that began before a newer background lock does not clear it', async () => {
+test('a late success from a prompt that began before a newer background lock does not clear it', async () => {
   await mount({ biometricOnResume: true, preferencesLoaded: true });
 
   await transition('background');

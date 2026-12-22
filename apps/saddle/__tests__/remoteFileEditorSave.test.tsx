@@ -209,11 +209,7 @@ test('rejected, stale and in-flight save messages cannot write a remote file; an
   await act(async () => { finishUpload(); });
 });
 
-// KNOWN BUG (reported, not fixed here): CodeSurface's bridge handler has no unmount guard and
-// RemoteFileManager.savePreview writes to previewRef.current, not to the document the editor
-// was opened for, so a late save from a.ts's editor uploads a.ts's text over b.ts.
-// Remove `.failing` once saves are bound to their document.
-test.failing('a save from a previous file\'s editor cannot write into the file now open', async () => {
+test('a save from a previous file\'s editor cannot write into the file now open', async () => {
   await mount();
   const staleSave = await editFile('a.ts');
   await act(async () => { button('files.cancelEdit').props.onPress(); });

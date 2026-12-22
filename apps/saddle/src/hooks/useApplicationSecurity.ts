@@ -34,6 +34,8 @@ export function useApplicationSecurity(options: ApplicationSecurityOptions) {
   const [locked, setLocked] = useState(false);
   const [authenticating, setAuthenticating] = useState(false);
   const authenticationInFlightRef = useRef(false);
+  // Counts lock transitions so a prompt can only clear the lock it was started for.
+  const lockGenerationRef = useRef(0);
   const settingChangeInFlightRef = useRef(false);
   const preferencesLoadedRef = useRef(preferencesLoaded);
   const biometricForKeysRef = useRef(biometricForKeys);
@@ -46,8 +48,11 @@ export function useApplicationSecurity(options: ApplicationSecurityOptions) {
     if (authenticationInFlightRef.current) return;
     authenticationInFlightRef.current = true;
     setAuthenticating(true);
+    const lockGeneration = lockGenerationRef.current;
     try {
       await authenticateAppAccess();
+      // The app was locked again while this prompt was open; that lock needs its own prompt.
+      if (lockGenerationRef.current !== lockGeneration) return;
       setSshWorkflowLocked(false);
       setLocked(false);
     } catch (error) {
@@ -116,6 +121,7 @@ export function useApplicationSecurity(options: ApplicationSecurityOptions) {
       );
       previousState = state;
       if (action === 'lock') {
+        lockGenerationRef.current += 1;
         setSshWorkflowLocked(true);
         setLocked(true);
       } else if (action === 'authenticate') {

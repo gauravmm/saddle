@@ -167,10 +167,7 @@ test('ignores malformed, unknown and remote-image bridge messages, and opens an 
   expect(onOpenRemotePath).not.toHaveBeenCalled();
 });
 
-// KNOWN GAP (reported, not fixed here): MarkdownPreview.tsx:149-151 hands every non-SFTP link
-// target to Linking.openURL without a scheme allowlist, relying on the WebView's DOMPurify pass.
-// Remove `.failing` once the native handler rejects non-web schemes itself.
-test.failing('does not hand intent, file, content or javascript link targets to the OS', async () => {
+test('does not hand intent, file, content or javascript link targets to the OS', async () => {
   const { Linking } = jest.requireMock<typeof import('react-native')>('react-native');
   jest.mocked(Linking.openURL).mockResolvedValue(undefined);
   await act(async () => { renderer = create(<MarkdownPreview {...props} />); });
