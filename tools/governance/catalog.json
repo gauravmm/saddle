@@ -133,6 +133,19 @@
       ]
     },
     {
+      "id": "mandatory-push",
+      "stage": "push",
+      "summary": "The portable push witnesses: Jest witness files and the Python unittest suite, then the push witness inventory check over their results.",
+      "risk": "A protected Jest or Python witness that was deleted, renamed, skipped, marked todo or test.failing, or no longer passes, before a branch is shared.",
+      "tools": ["node", "node_modules", "python3"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-witness-inventory.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "run-jest", "--stage", "push", "--output", "build/governance/push-jest.json"] },
+        { "argv": ["python3", "-I", "-B", "tools/governance/unittest_results.py", "--output", "build/governance/push-python.json"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "push", "--jest", "build/governance/push-jest.json", "--python", "build/governance/push-python.json"] }
+      ]
+    },
+    {
       "id": "rust-clippy",
       "stage": "ci",
       "summary": "cargo clippy over every workspace target with warnings denied.",
@@ -145,34 +158,38 @@
     {
       "id": "rust-test",
       "stage": "ci",
-      "summary": "cargo test across the Rust workspace (nextest and JUnit inventories come in a later phase).",
-      "risk": "Rust behavioural regressions in saddle-ssh, herdr-protocol, agent-transcript-core and agent-transcript-view.",
-      "tools": ["cargo"],
+      "summary": "cargo test across the Rust workspace (every test binary, then doc tests), then the ci witness inventory check over the libtest output.",
+      "risk": "Rust behavioural regressions in saddle-ssh, herdr-protocol, agent-transcript-core and agent-transcript-view, and inventoried Rust witnesses that are missing, #[ignore]d or failing.",
+      "tools": ["node", "cargo"],
       "steps": [
-        { "argv": ["cargo", "test", "--manifest-path", "rust/Cargo.toml", "--workspace", "--locked"] }
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "capture", "--output", "build/governance/rust-test.txt", "--", "cargo", "test", "--manifest-path", "rust/Cargo.toml", "--workspace", "--locked", "--no-fail-fast"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "ci", "--rust-libtest", "build/governance/rust-test.txt"] }
       ]
     },
     {
       "id": "jest-full",
       "stage": "ci",
-      "summary": "The full Jest suite in --ci mode.",
-      "risk": "TypeScript and React Native behavioural regressions.",
-      "tools": ["node", "npm", "node_modules"],
+      "summary": "The full Jest suite in --ci mode, then the ci witness inventory check (no pending or todo tests anywhere in the run).",
+      "risk": "TypeScript and React Native behavioural regressions, and inventoried Jest witnesses that are missing, skipped, todo or failing.",
+      "tools": ["node", "node_modules"],
       "steps": [
-        { "argv": ["npm", "test", "--silent", "--", "--ci"] }
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "run-jest", "--all", "--output", "build/governance/jest-full.json"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "ci", "--jest", "build/governance/jest-full.json"] }
       ]
     },
     {
       "id": "kotlin-jvm-test",
       "stage": "ci",
-      "summary": "Offline, uncached Gradle JVM unit tests for :app and :expo-saddle-terminal-input.",
-      "risk": "Kotlin regressions in XREAL IMU, backup and credential vault, and the terminal IME and key encoder.",
+      "summary": "Offline, uncached Gradle JVM unit tests for :app and :expo-saddle-terminal-input, then the ci witness inventory check over their fresh JUnit XML.",
+      "risk": "Kotlin regressions in XREAL IMU, backup and credential vault, and the terminal IME and key encoder, and inventoried Kotlin witnesses that are missing, skipped or failing.",
       "tools": ["java", "android-sdk", "node", "node_modules"],
       "steps": [
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "clean", "apps/saddle/android/app/build/test-results/testDebugUnitTest", "packages/expo-saddle-terminal-input/android/build/test-results/testDebugUnitTest"] },
         {
           "argv": ["./gradlew", "--no-daemon", "--offline", "--no-build-cache", "--rerun-tasks", ":app:testDebugUnitTest", ":expo-saddle-terminal-input:testDebugUnitTest"],
           "cwd": "apps/saddle/android"
-        }
+        },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "ci", "--kotlin-junit", "apps/saddle/android/app/build/test-results/testDebugUnitTest", "--kotlin-junit", "packages/expo-saddle-terminal-input/android/build/test-results/testDebugUnitTest"] }
       ]
     },
     {
@@ -186,14 +203,26 @@
       ]
     },
     {
+      "id": "uniffi-bindings",
+      "stage": "ci",
+      "summary": "Regenerate the four whip_ssh UniFFI binding files with the pinned, locked generator and byte-compare them with the tracked copies.",
+      "risk": "Stale tracked bindings: an API checksum mismatch at startup or wrong native argument marshalling after a Rust API change.",
+      "tools": ["node", "npm", "node_modules", "cargo"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "check:uniffi-bindings"] }
+      ]
+    },
+    {
       "id": "python-test-and-types",
       "stage": "ci",
-      "summary": "pyright over tools/ and the isolated unittest runner.",
-      "risk": "Flow-ID validation, path confinement, HTML escaping, emulator-only refusal, and instrumentation parsing in tools/*.py.",
-      "tools": ["pyright", "python3"],
+      "summary": "pyright over tools/, the isolated unittest runner, and the ci witness inventory check over per-test unittest results.",
+      "risk": "Flow-ID validation, path confinement, HTML escaping, emulator-only refusal, and instrumentation parsing in tools/*.py, and inventoried Python witnesses that are missing, skipped or failing.",
+      "tools": ["pyright", "python3", "node"],
       "steps": [
         { "argv": ["pyright", "tools/"] },
-        { "argv": ["python3", "-I", "-B", "tools/tests/run.py"] }
+        { "argv": ["python3", "-I", "-B", "tools/tests/run.py"] },
+        { "argv": ["python3", "-I", "-B", "tools/governance/unittest_results.py", "--output", "build/governance/ci-python.json"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "ci", "--python", "build/governance/ci-python.json"] }
       ]
     },
     {
@@ -226,6 +255,17 @@
         { "argv": ["node", "--test", "tools/governance/check-workflows.test.cjs"] },
         { "argv": ["node", "tools/governance/check-workflows.cjs"] },
         { "argv": ["actionlint", "-config-file", ".github/actionlint.yaml"] }
+      ]
+    },
+    {
+      "id": "release-witness-inventory",
+      "stage": "release",
+      "summary": "Every manual release witness (live OpenSSH and Android instrumentation tests) still resolves to a real test, and the list is printed for release sign-off.",
+      "risk": "A device-only or live-service release witness that was deleted or renamed, so release sign-off silently stops covering it.",
+      "tools": ["node", "cargo"],
+      "steps": [
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "capture", "--output", "build/governance/rust-list.txt", "--", "cargo", "test", "--manifest-path", "rust/Cargo.toml", "--workspace", "--locked", "--", "--list"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "release", "--rust-list", "build/governance/rust-list.txt"] }
       ]
     }
   ]

@@ -43,11 +43,18 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      # The mandatory-push check runs the Python witnesses through python3.
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.12.16
+
       - name: Report toolchain
         id: provisioned
         run: |
           node --version
           npm --version
+          python3 --version
           c++ --version
 
       # Verification
@@ -67,13 +74,63 @@ jobs:
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
         run: node tools/governance-gate.cjs --check assets-patches-version
 
-      - name: Full Jest suite
+      - name: Push witnesses and inventory
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check mandatory-push
+
+      - name: Full Jest suite and witness inventory
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
         run: node tools/governance-gate.cjs --check jest-full
 
       - name: C++ terminal callback cleanup harness
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
         run: node tools/governance-gate.cjs --check ffi-cpp
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  uniffi-bindings:
+    name: Generated UniFFI bindings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Install the Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Cache Rust build
+        id: provisioned
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+
+      # Verification. The generator is built with --locked from its own lockfile, so this
+      # step needs crates.io for the first build.
+      - name: Regenerate and compare the bindings
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check uniffi-bindings
 
       - name: Assert the working tree is unchanged
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
