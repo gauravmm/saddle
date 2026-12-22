@@ -26,7 +26,7 @@ export function herdDirectories(agents: readonly HerdQueueAgent[]) {
     const parts = path.split('/');
     let label = parts.pop() || path;
     while (parts.length && paths.some(other => other !== path && (other === label || other.endsWith('/' + label)))) {
-      label = parts.pop() + '/' + label;
+      label = parts.pop()! + '/' + label;
     }
     return {
       path, label, items,

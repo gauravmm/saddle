@@ -380,7 +380,7 @@ async function dismissPresentedNotificationsMatching(
     const ids = presented
       .filter(notification => {
         const data = notification.request.content.data;
-        return Boolean(data && typeof data === 'object' && matches(data as Record<string, unknown>));
+        return Boolean(data && typeof data === 'object' && matches(data));
       })
       .map(notification => notification.request.identifier);
     if (ids.length === 0) return;

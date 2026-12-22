@@ -1977,8 +1977,8 @@ const AgentRow = memo(
                   onActions(item);
                 } else if (event.nativeEvent.actionName === 'open-files') {
                   onOpenFiles(item.hostId, agent);
-                } else if (event.nativeEvent.actionName === 'close-tab') {
-                  if (!delegated) commitClose();
+                } else if (event.nativeEvent.actionName === 'close-tab' && !delegated) {
+                  commitClose();
                 }
               }}
               onPress={hapticPress(() => onOpenTerminal(item.hostId, agent))}

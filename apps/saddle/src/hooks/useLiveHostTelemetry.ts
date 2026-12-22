@@ -82,8 +82,7 @@ export function recordLiveHostLatencyOutage(
   const current = state.get(sessionId) ?? emptyTelemetry;
   const lastSample = current.latencyHistory[current.latencyHistory.length - 1];
   if (
-    lastSample &&
-    lastSample.latencyMs === null &&
+    lastSample?.latencyMs === null &&
     current.latencyMs === null &&
     timestampMs - lastSample.timestampMs < MIN_IDENTICAL_SAMPLE_INTERVAL_MS
   ) {

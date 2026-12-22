@@ -35,6 +35,16 @@ jest.mock('react-i18next', () => {
   const t = (key: string, options?: { issues?: string }) => options?.issues ? `${key}: ${options.issues}` : key;
   return { useTranslation: () => ({ t }) };
 });
+jest.mock('lucide-react-native/icons/monitor', () => 'monitor');
+jest.mock('lucide-react-native/icons/laptop', () => 'laptop');
+jest.mock('lucide-react-native/icons/server', () => 'server');
+jest.mock('lucide-react-native/icons/cloud', () => 'cloud');
+jest.mock('lucide-react-native/icons/database', () => 'database');
+jest.mock('lucide-react-native/icons/hard-drive', () => 'hard-drive');
+jest.mock('lucide-react-native/icons/cpu', () => 'cpu');
+jest.mock('lucide-react-native/icons/globe', () => 'globe');
+jest.mock('lucide-react-native/icons/house', () => 'house');
+jest.mock('lucide-react-native/icons/rocket', () => 'rocket');
 jest.mock('lucide-react-native/icons/chevron-down', () => (undefined));
 jest.mock('lucide-react-native/icons/chevron-left', () => ('ChevronLeft'));
 jest.mock('lucide-react-native/icons/chevron-up', () => (undefined));
@@ -163,6 +173,7 @@ test('credential edits preserve profile edits queued before the next render', as
   });
   const inputs = view.root.findAllByType('Input' as never);
   act(() => {
+    view.root.findByProps({ accessibilityLabel: 'machineIcon.cloud' }).props.onPress();
     inputs.find(input => input.props.value === host.name)!.props.onChangeText('Updated name');
     inputs.find(input => input.props.value === host.secret)!.props.onChangeText('updated-password');
   });
@@ -171,7 +182,7 @@ test('credential edits preserve profile edits queued before the next render', as
   act(() => { button(view, 'connection.saveHost').props.onPress(); });
 
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-    name: 'Updated name', authMode: 'password', secret: 'updated-password', passphrase: '',
+    name: 'Updated name', machineIcon: 'cloud', authMode: 'password', secret: 'updated-password', passphrase: '',
   }));
   await act(async () => { view.unmount(); });
 });
