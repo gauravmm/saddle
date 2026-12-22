@@ -146,6 +146,17 @@
       ]
     },
     {
+      "id": "ui-journeys",
+      "stage": "push",
+      "summary": "A push that changes the app's UI has journey frames recorded from that UI and reviewed (matching the baseline, or accepted); not applicable in CI.",
+      "risk": "Unnoticed visual changes: UI edits shared without anyone looking at the screens they alter.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-ui-journeys.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-ui-journeys.cjs"] }
+      ]
+    },
+    {
       "id": "rust-clippy",
       "stage": "ci",
       "summary": "cargo clippy over every workspace target with warnings denied.",

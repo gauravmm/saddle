@@ -1,6 +1,6 @@
 ---
 name: project-governance
-description: Set up, audit, or extend Saddle repository governance across TypeScript/React Native, Rust/UniFFI, Android/Kotlin XR, iOS/Swift, Python tooling, and Markdown docs. Use when promoting existing invariants to protected witnesses, wiring staged lint/test/security gates, or setting up independent policy review. Ordinary feature tests alone do not need this skill.
+description: Set up, audit, or extend Saddle repository governance across TypeScript/React Native, Rust/UniFFI, Android/Kotlin XR, iOS/Swift, Python tooling, and Markdown docs. Use when promoting existing invariants to protected witnesses, wiring staged lint/test/security gates, or setting up independent policy review. Also read section 5 after changing the app's UI. Ordinary feature tests alone do not need this skill.
 ---
 
 # Saddle project governance
@@ -59,3 +59,7 @@ After installing or modifying any governance gate:
 1. Run the target stage on a clean checkout and record exact collected counts, pass/fail totals, and measured wall-clock runtime.
 2. Mutate one real invariant per gate (and revert) — including a missing mandatory case, a weakened backup policy, stale generated bindings, an unauthorized SSH trust transition, an untrusted WebView message, and a crate missing `[lints] workspace = true` — to prove the real gate rejects each violation.
 3. Update `GOVERNANCE.md` with the exact command, scope, owner, waiver authority, measured runtime, and any provider-side branch protection or GitHub App settings requiring manual configuration.
+
+## 5. After changing the app's UI
+
+Record the user journeys with `--compare` and look at every changed frame in the report ([commands](../../../docs/e2e-remote-host.md#compare-with-the-accepted-frames)). Fix the changes you did not intend, accept the intended ones with `--accept`, and name the accepted frames in your hand-off report. The `ui-journeys` push check fails until this is done.

@@ -74,6 +74,10 @@ jobs:
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
         run: node tools/governance-gate.cjs --check assets-patches-version
 
+      - name: UI journey review self-test
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check ui-journeys
+
       - name: Push witnesses and inventory
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
         run: node tools/governance-gate.cjs --check mandatory-push

@@ -16,6 +16,11 @@ import type { HerdrSnapshot } from '../types';
 const hostId = 'orchard';
 const workspaceId = 'whip';
 const directory = '/home/dev/whip';
+// A blinking cursor would differ between two recordings.
+const terminalPreferences = {
+  ...defaultDevicePreferences.terminal,
+  cursorBlink: false,
+};
 const ignore = () => undefined;
 const complete = () => Promise.resolve();
 
@@ -231,7 +236,7 @@ export function Terminal({
         appBackgroundDimming={defaultDevicePreferences.appBackgroundDimming}
         latencyMs={32}
         latencyWarningActive={false}
-        terminalPreferences={defaultDevicePreferences.terminal}
+        terminalPreferences={terminalPreferences}
         terminalControlUsage={defaultDevicePreferences.terminalControlUsage}
         terminalHistory={[]}
         composerStore={composerStore}
