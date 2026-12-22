@@ -15,48 +15,6 @@ export interface OpenSourceLicenseNotice {
 
 export const OPEN_SOURCE_LICENSES: readonly OpenSourceLicenseNotice[] = [
   {
-    id: 'codex-realtime-voice',
-    projectName: 'OpenAI Codex Realtime voice',
-    sourceUrl: 'https://github.com/openai/codex/tree/f2b94ef8b52196f127d162c6db71e390b9bb265c',
-    attribution: 'Realtime audio processing and response lifecycle adapted from Codex voice-host and core. Modified for native mobile devices and the public OpenAI Realtime API.',
-    licenseName: 'Apache-2.0',
-    copyright: 'Copyright OpenAI',
-    licenseAsset: bundledAsset(require('../../assets/licenses/codex-Apache-2.0.txt')),
-  },
-  {
-    id: 'smart-turn-v3',
-    projectName: 'Smart Turn v3.2',
-    sourceUrl: 'https://huggingface.co/pipecat-ai/smart-turn-v3',
-    attribution: 'Optional local end-of-turn detection. FP32 model files download only at your request.',
-    licenseName: 'BSD-2-Clause and MIT',
-    licenseAsset: bundledAsset(require('../../assets/licenses/smart-turn-BSD-2-Clause.txt')),
-  },
-  {
-    id: 'phonon-31m-en',
-    projectName: 'Phonon 31M English',
-    sourceUrl: 'https://huggingface.co/gradium/phonon-31m-en',
-    attribution: 'Optional local English speech synthesis with the default checkpoint voice. Model files download only at your request.',
-    licenseName: 'Apache-2.0',
-    licenseAsset: bundledAsset(require('../../assets/licenses/phonon-Apache-2.0.txt')),
-  },
-  {
-    id: 'phonon-voices',
-    projectName: 'Phonon voice catalog',
-    sourceUrl: 'https://huggingface.co/gradium/phonon-voices',
-    attribution: 'Optional English voices for local Phonon speech, downloaded individually at your request.',
-    licenseName: 'Apache-2.0',
-    licenseAsset: bundledAsset(require('../../assets/licenses/phonon-Apache-2.0.txt')),
-  },
-  {
-    id: 'shizuku-api',
-    projectName: 'Shizuku API',
-    sourceUrl: 'https://github.com/RikkaApps/Shizuku-API',
-    attribution: 'Whip uses Shizuku API and its provider to request privileged Android access.',
-    licenseName: 'MIT License',
-    copyright: 'Copyright (c) 2021 RikkaW',
-    licenseAsset: bundledAsset(require('../../assets/licenses/shizuku-MIT.txt')),
-  },
-  {
     id: 'whip',
     projectName: 'Whip',
     sourceUrl: 'https://github.com/kosumic/whip',
@@ -75,19 +33,6 @@ export const OPEN_SOURCE_LICENSES: readonly OpenSourceLicenseNotice[] = [
     copyright: 'Copyright (c) 2025 opencode',
     licenseAsset: bundledAsset(require('../../assets/licenses/opencode-MIT.txt')),
   },
-  {
-    id: 'mika',
-    projectName: 'Mika',
-    sourceUrl: 'https://github.com/wangzan101/Mika',
-    attribution:
-      'Checked browser step execution is ported/adapted from Mika, including automatic settling, combined expectations, UI guards and action verification.',
-    licenseName: 'Apache License 2.0',
-    copyright: 'Copyright 2026 wangzan101',
-    licenseAsset: bundledAsset(
-      require('../../assets/licenses/mika-Apache-2.0.txt'),
-    ),
-  },
-
   {
     id: 'inter',
     projectName: 'Inter',
@@ -141,15 +86,6 @@ export const OPEN_SOURCE_LICENSES: readonly OpenSourceLicenseNotice[] = [
     licenseName: 'MIT and ISC Licenses',
     copyright: 'Copyright (c) 2026 kepano\nCopyright (c) 2026 Lucide Icons and Contributors',
     licenseAsset: bundledAsset(require('../../assets/licenses/pele-MIT-and-ISC.txt')),
-  },
-  {
-    id: 'tailcat',
-    projectName: 'Tailcat',
-    sourceUrl: 'https://github.com/tailscale/tailcat',
-    attribution: 'Whip uses Tailcat for encrypted SSH transport across networks.',
-    licenseName: 'BSD-3-Clause and dependency licenses',
-    copyright: 'Copyright (c) Tailscale Inc & contributors',
-    licenseAsset: bundledAsset(require('../../assets/licenses/tailcat-dependencies.txt')),
   },
   {
     id: 'xterm-js',

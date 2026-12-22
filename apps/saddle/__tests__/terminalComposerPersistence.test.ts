@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { appStorage } from '../src/services/appStorage';
 import { TerminalComposerStore } from '../src/lib/terminalComposerStore';
 import { terminalRendererKey } from '../src/lib/terminalRenderer';
-import { COMPOSER_SAVE_DEBOUNCE_MS, TerminalComposerPersistence } from '../src/services/terminalComposerPersistence';
+import { COMPOSER_SAVE_DEBOUNCE_MS, TERMINAL_INPUT_STORAGE_KEY, TerminalComposerPersistence } from '../src/services/terminalComposerPersistence';
 import { recordStorageDiagnostic } from '../src/services/storageDiagnostics';
 
 jest.mock('../src/services/appStorage', () => ({
@@ -14,6 +16,15 @@ jest.mock('../src/services/storageDiagnostics', () => ({
 jest.mock('../src/services/backgroundOperations', () => ({
   reportBackgroundFailure: (promise: Promise<unknown>) => { void promise.catch(jest.fn()); },
 }));
+
+// The real database refuses a write to any key its source does not list.
+const nativeKeys = [...readFileSync(join(__dirname, '../../../rust/crates/saddle-ssh/src/app_database.rs'), 'utf8')
+  .matchAll(/"((?:whip|herdr)\.[^"]+)"/g)].map(match => match[1]);
+function requireNativeKey(id: string) {
+  if (!nativeKeys.some(listed => listed === id || (/[.:]$/.test(listed) && id.startsWith(listed)))) {
+    throw new Error(`InvalidEntry: ${id}`);
+  }
+}
 
 const STORAGE_KEY = 'whip.terminal.composers.v1.host';
 const OTHER_STORAGE_KEY = 'whip.terminal.composers.v1.other-host';
@@ -33,10 +44,10 @@ function setup() {
 beforeEach(() => {
   jest.useFakeTimers();
   instances = [];
-  disk = new Map();
+  disk = new Map([[TERMINAL_INPUT_STORAGE_KEY, JSON.stringify({ mode: 'hidden', lastOpenMode: 'keys' })]]);
   jest.mocked(appStorage.getItem).mockReset().mockImplementation(async id => disk.get(id) ?? null);
-  jest.mocked(appStorage.setItem).mockReset().mockImplementation(async (id, value) => { disk.set(id, value); });
-  jest.mocked(appStorage.removeItem).mockReset().mockImplementation(async id => { disk.delete(id); });
+  jest.mocked(appStorage.setItem).mockReset().mockImplementation(async (id, value) => { requireNativeKey(id); disk.set(id, value); });
+  jest.mocked(appStorage.removeItem).mockReset().mockImplementation(async id => { requireNativeKey(id); disk.delete(id); });
   jest.mocked(recordStorageDiagnostic).mockClear();
 });
 afterEach(async () => {
@@ -213,4 +224,104 @@ test('a later edit can persist after a failed write', async () => {
   store.setText(key, 'retry');
   await persistence.flush();
   expect(JSON.parse(disk.get(STORAGE_KEY)!)).toEqual({ term: { ...defaults, text: 'retry' } });
+});
+
+test('an expanded terminal composer is restored although Chat has none open', async () => {
+  const { store, persistence } = setup();
+  await persistence.bind('runtime', 'host');
+  store.setToggles(key, false, true);
+  await persistence.flush();
+  const restarted = setup();
+  await restarted.persistence.bind('runtime', 'host');
+  expect(restarted.store.snapshot(key)).toMatchObject({ composeOpen: false, composeExpanded: true });
+});
+
+describe('input mode', () => {
+  const savedMode = () => JSON.parse(disk.get(TERMINAL_INPUT_STORAGE_KEY) ?? 'null');
+  const compose = { mode: 'compose', lastOpenMode: 'compose' };
+
+  test('is written at once and restored across restarts', async () => {
+    const { store, persistence } = setup();
+    await persistence.bind('runtime', 'host');
+    store.inputMode.dispatch('compose');
+    store.inputMode.dispatch('hide');
+    await persistence.flush();
+    expect(savedMode()).toEqual({ mode: 'hidden', lastOpenMode: 'compose' });
+    const restarted = setup();
+    await restarted.persistence.bind('new-runtime', 'other-host');
+    expect(restarted.store.inputMode.snapshot()).toEqual({ mode: 'hidden', lastOpenMode: 'compose' });
+  });
+
+  test('a late read cannot override what the user did meanwhile', async () => {
+    disk.set(TERMINAL_INPUT_STORAGE_KEY, JSON.stringify(compose));
+    let finish!: () => void;
+    jest.mocked(appStorage.getItem).mockImplementation(async id => {
+      const value = disk.get(id) ?? null;
+      if (id === TERMINAL_INPUT_STORAGE_KEY) await new Promise<void>(resolve => { finish = resolve; });
+      return value;
+    });
+    const { store, persistence } = setup();
+    const loading = persistence.bind('runtime', 'host');
+    store.inputMode.dispatch('show');
+    finish();
+    await loading;
+    expect(store.inputMode.snapshot()).toEqual({ mode: 'keys', lastOpenMode: 'keys' });
+    await persistence.flush();
+    expect(savedMode()).toEqual({ mode: 'keys', lastOpenMode: 'keys' });
+  });
+
+  test.each([
+    ['an open composer', { term: { ...defaults, text: 'draft', composeOpen: true } }, compose],
+    ['only closed composers', { term: { ...defaults, text: 'draft' } }, { mode: 'hidden', lastOpenMode: 'keys' }],
+  ])('migrates once from %s', async (_name, records, expected) => {
+    disk.delete(TERMINAL_INPUT_STORAGE_KEY);
+    disk.set(STORAGE_KEY, JSON.stringify(records));
+    disk.set(OTHER_STORAGE_KEY, JSON.stringify({ term: saved }));
+    const { store, persistence } = setup();
+    await persistence.bind('runtime', 'host');
+    expect(store.inputMode.snapshot()).toEqual(expected);
+    expect(store.snapshot(key).text).toBe('draft');
+    await persistence.flush();
+    expect(savedMode()).toEqual(expected);
+    // From now on an open composer in a host record is Chat's alone.
+    const restarted = setup();
+    await restarted.persistence.bind('runtime', 'other-host');
+    expect(restarted.store.inputMode.snapshot()).toEqual(expected);
+  });
+
+  test.each(['one after the other', 'at the same time'])('only the first host decides the migration when two bind %s', async order => {
+    disk.delete(TERMINAL_INPUT_STORAGE_KEY);
+    disk.set(STORAGE_KEY, JSON.stringify({ term: { ...defaults, text: 'draft' } }));
+    disk.set(OTHER_STORAGE_KEY, JSON.stringify({ term: saved }));
+    const { store, persistence } = setup();
+    const first = persistence.bind('runtime', 'host');
+    if (order === 'one after the other') await first;
+    await Promise.all([first, persistence.bind('other-runtime', 'other-host')]);
+    await persistence.flush();
+    expect(store.inputMode.snapshot()).toEqual({ mode: 'hidden', lastOpenMode: 'keys' });
+    expect(savedMode()).toEqual({ mode: 'hidden', lastOpenMode: 'keys' });
+    expect(jest.mocked(appStorage.setItem).mock.calls.filter(([id]) => id === TERMINAL_INPUT_STORAGE_KEY)).toHaveLength(1);
+  });
+
+  test('migration cannot override what the user did meanwhile', async () => {
+    disk.delete(TERMINAL_INPUT_STORAGE_KEY);
+    disk.set(STORAGE_KEY, JSON.stringify({ term: saved }));
+    const { store, persistence } = setup();
+    const loading = persistence.bind('runtime', 'host');
+    store.inputMode.dispatch('show');
+    await loading;
+    await persistence.flush();
+    expect(savedMode()).toEqual({ mode: 'keys', lastOpenMode: 'keys' });
+  });
+
+  test.each(['invalid json', '{"mode":"keys","lastOpenMode":"compose"}'])('a malformed record keeps the default and is not migrated over: %s', async value => {
+    disk.set(TERMINAL_INPUT_STORAGE_KEY, value);
+    disk.set(STORAGE_KEY, JSON.stringify({ term: saved }));
+    const { store, persistence } = setup();
+    await persistence.bind('runtime', 'host');
+    expect(store.inputMode.snapshot()).toEqual({ mode: 'hidden', lastOpenMode: 'keys' });
+    expect(store.snapshot(key)).toMatchObject(saved);
+    expect(disk.get(TERMINAL_INPUT_STORAGE_KEY)).toBe(value);
+    expect(recordStorageDiagnostic).toHaveBeenCalledWith('error', 'storage-read-failed', expect.objectContaining({ storageKey: TERMINAL_INPUT_STORAGE_KEY }));
+  });
 });

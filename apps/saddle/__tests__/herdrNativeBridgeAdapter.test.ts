@@ -10,7 +10,6 @@ jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () =>
   createHostRuntime: jest.fn(),
   listSavedAgentTranscripts: jest.fn(),
   readSavedAgentTranscript: jest.fn(),
-  voiceHandoffRequest: jest.fn(),
   deleteAgentTranscriptsForHost: jest.fn(),
   clearAgentTranscriptCache: jest.fn(),
   agentTranscriptCacheSize: jest.fn(),
@@ -269,30 +268,6 @@ const mockRuntimeEventSink =
   mockGenerated.setHostRuntimeEventSink.mock.calls[0][0];
 const mockAgentEventSink =
   mockGenerated.setAgentTranscriptEventSink.mock.calls[0][0];
-
-test.each([[0, 'claude'], [1, 'codex'], [2, 'opencode'], [3, 'pi']] as const)(
-  'saved %s (%s) handoffs retain source text and attach native presentation only to user messages', async (nativeAgent, agent) => {
-    const source = '[Whip voice handoff 27862c16-5d20-4564-97b8-56cdc592125c; tracking metadata]\nFit3D context and presentation metadata';
-    const request = 'like how many exercises does it have';
-    mockGenerated.voiceHandoffRequest.mockImplementation((text: string) => text === source ? request : undefined);
-    const message = (id: string, role: number, text: string) => ({
-      id, role, parts: [{ tag: 'Text', inner: { id: `${id}:text`, text } }], diffs: [],
-    });
-    const nativeState = {
-      sessionId: 'voice-session', agent: nativeAgent, revision: 2n, status: 2, turns: [],
-      messages: [message('voice', 0, source), message('ordinary', 0, 'ordinary prompt'), message('assistant', 1, source)],
-    };
-    mockGenerated.readSavedAgentTranscript.mockResolvedValueOnce(nativeState);
-    const state = await readSavedAgentTranscript('host', agent, 'voice-session');
-    expect(state?.messages[0].parts[0]).toMatchObject({ type: 'text', text: source, voiceRequest: request });
-    expect(state?.messages[1].parts[0]).toMatchObject({ type: 'text', text: 'ordinary prompt' });
-    expect(state?.messages[1].parts[0]).not.toHaveProperty('voiceRequest');
-    expect(state?.messages[2].parts[0]).toMatchObject({ type: 'text', text: source });
-    expect(state?.messages[2].parts[0]).not.toHaveProperty('voiceRequest');
-    expect(nativeState.messages[0].parts[0].inner.text).toBe(source);
-    mockGenerated.voiceHandoffRequest.mockReset();
-  },
-);
 
 describe('native HostRuntime adapter', () => {
   it.each([
@@ -955,36 +930,6 @@ describe('native HostRuntime adapter', () => {
     });
     await expect(runtime.connect()).rejects.not.toHaveProperty('details');
     consoleError.mockRestore();
-  });
-
-  it('preserves structured Herdr protocol mismatch fields', async () => {
-    const rustRuntime = {
-      runtimeId: jest.fn(() => 'runtime-protocol-mismatch'),
-      startHerdrServer: jest.fn().mockRejectedValue({
-        tag: 'HerdrProtocolMismatch',
-        inner: { expected: '17–22', received: 23 },
-      }),
-    };
-    mockGenerated.createHostRuntime.mockReturnValueOnce(rustRuntime);
-    const runtime = createHostRuntime({
-      runtimeId: 'runtime-protocol-mismatch',
-      ssh: {
-        host: 'host.test',
-        port: 22,
-        username: 'me',
-        authMode: 'password',
-        secret: 'secret',
-      },
-      jumpHosts: [],
-      sessionName: 'main',
-      herdrCommand: 'herdr',
-    });
-
-    await expect(runtime.startHerdrServer()).rejects.toMatchObject({
-      code: 'HERDR_PROTOCOL_MISMATCH',
-      expected: '17–22',
-      received: 23,
-    });
   });
 
   it.each([[1, 'codex'], [2, 'opencode'], [0, 'claude']] as const)('projects native %s (%s) snapshots and callbacks without JSON', async (nativeAgent, agent) => {

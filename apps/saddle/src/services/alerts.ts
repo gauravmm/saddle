@@ -46,8 +46,12 @@ const PERSISTENT_CHANNEL_ID = 'agent-state-v3';
 const BRIEF_CHANNEL_ID = 'agent-state-brief-v1';
 const REGULAR_CHANNEL_ID = 'agent-state-regular-v1';
 const SILENT_CHANNEL_ID = 'agent-state-silent-v1';
+const QUIET_CHANNEL_ID = 'agent-state-quiet-v1';
 const MAX_CHAT_PREVIEW_LENGTH = 480;
 const ALERT_LEVEL_DATA_KEY = 'agentAlertLevel';
+const QUIET_REPLACEMENT_DATA_KEY = 'quietReplacement';
+const CORE_SEEN_LABEL = 'herdr.seen';
+const CORE_TURN_LABEL = 'hc.turn';
 const ALERT_VIBRATION_PATTERN = [
   300, 100, 300, 100, 300, 100, 300, 2000, 300, 100, 300, 100, 300, 100, 300,
   2000, 300, 100, 300, 100, 300, 100, 300, 2000,
@@ -67,6 +71,28 @@ const STATUS: Record<AgentStatus, HerdrAgentStatus> = {
   done: HerdrAgentStatus.Done,
   unknown: HerdrAgentStatus.Unknown,
 };
+const STATUS_NAME: Record<HerdrAgentStatus, AgentStatus> = {
+  [HerdrAgentStatus.Idle]: 'idle',
+  [HerdrAgentStatus.Working]: 'working',
+  [HerdrAgentStatus.Blocked]: 'blocked',
+  [HerdrAgentStatus.Done]: 'done',
+  [HerdrAgentStatus.Unknown]: 'unknown',
+};
+
+function parseCoreTurn(value: string | undefined): number | null {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+/** True when Herdr Core records that the user already saw the agent's latest turn. */
+export function isCoreAgentSeen(agent: Pick<AgentInfo, 'state_labels'> | undefined): boolean {
+  const labels = agent?.state_labels;
+  if (!labels) return false;
+  const seen = parseCoreTurn(labels[CORE_SEEN_LABEL]);
+  const turn = parseCoreTurn(labels[CORE_TURN_LABEL]);
+  return seen !== null && turn !== null && seen >= turn;
+}
 function alertLabels(lng?: string) {
   return {
     needsAttention: (name: string) => i18n.t('alerts.needsAttention', { name, lng }),
@@ -123,7 +149,17 @@ subscribeNotificationRuntimeChanges(hostId => {
 
 Notifications.setNotificationHandler({
   handleNotification: notification => {
-    const delivery = notification.request.content.data?.[ALERT_LEVEL_DATA_KEY];
+    const data = notification.request.content.data;
+    if (data?.[QUIET_REPLACEMENT_DATA_KEY] === true) {
+      return Promise.resolve({
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+        shouldShowBanner: false,
+        shouldShowList: true,
+        priority: Notifications.AndroidNotificationPriority.DEFAULT,
+      });
+    }
+    const delivery = data?.[ALERT_LEVEL_DATA_KEY];
     return Promise.resolve({
       // Local agent audio belongs to the native playback unit. Android still
       // needs channel presentation; iOS must suppress the system's second tone.
@@ -166,6 +202,12 @@ export async function prepareAlerts(): Promise<void> {
         enableLights: true,
         enableVibrate: true,
         vibrationPattern: BRIEF_VIBRATION_PATTERN,
+      });
+      await Notifications.setNotificationChannelAsync(QUIET_CHANNEL_ID, {
+        name: i18n.t('alerts.regularChannelName'),
+        importance: Notifications.AndroidImportance.LOW,
+        sound: null,
+        enableVibrate: false,
       });
       // The existing channels retain the user's ringtone/vibration settings
       // for native playback. Presentation must not trigger a second ringtone.
@@ -329,9 +371,40 @@ export function transitionAgentAlert(
   );
 }
 
-export function dismissAgentAlerts(): Promise<void> {
+async function dismissPresentedNotificationsMatching(
+  matches: (data: Record<string, unknown>) => boolean,
+): Promise<void> {
+  if (typeof Notifications.getPresentedNotificationsAsync !== 'function') return;
+  try {
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    const ids = presented
+      .filter(notification => {
+        const data = notification.request.content.data;
+        return Boolean(data && typeof data === 'object' && matches(data));
+      })
+      .map(notification => notification.request.identifier);
+    if (ids.length === 0) return;
+    await Promise.all(ids.map(id => dismissAgentNotification(id)));
+  } catch (error) {
+    if (!isExpectedDismissalRace(error)) {
+      recordNotificationFailure(
+        'warn',
+        'presented-notification-reconcile-failed',
+        error,
+        { stage: 'dismiss' },
+      );
+    }
+  }
+}
+
+export async function dismissAgentAlerts(): Promise<void> {
   const owner = native();
-  return runEffects(owner, owner.dismiss(new LocalAlertScope.All()));
+  await Promise.all([
+    runEffects(owner, owner.dismiss(new LocalAlertScope.All())),
+    dismissPresentedNotificationsMatching(
+      data => typeof data.hostId === 'string' && typeof data.paneId === 'string',
+    ),
+  ]);
 }
 
 export async function dismissAgentNotification(notificationId: string): Promise<void> {
@@ -341,18 +414,20 @@ export async function dismissAgentNotification(notificationId: string): Promise<
   ]);
 }
 
-export function dismissAgentAlertsForTab(
+export async function dismissAgentAlertsForTab(
   hostId: string,
   tabId: string,
 ): Promise<void> {
   const owner = native();
-  return runEffects(
-    owner,
-    owner.dismiss(new LocalAlertScope.Tab({ hostId, tabId })),
-  );
+  await Promise.all([
+    runEffects(owner, owner.dismiss(new LocalAlertScope.Tab({ hostId, tabId }))),
+    dismissPresentedNotificationsMatching(
+      data => data.hostId === hostId && data.tabId === tabId,
+    ),
+  ]);
 }
 
-/** The call owns suppression independently of its screen presentation. */
+/** Suppress incoming alerts for a tab and dismiss any existing ones. */
 export function suppressAgentAlertsForTab(
   token: string,
   hostId: string,
@@ -360,29 +435,96 @@ export function suppressAgentAlertsForTab(
 ): () => void {
   const owner = native();
   reportBackgroundFailure(
-    runEffects(
-      owner,
-      owner.setSuppression(token, new LocalAlertScope.Tab({ hostId, tabId })),
-    ),
-    'voice-chat-alert-suppression',
+    Promise.all([
+      runEffects(
+        owner,
+        owner.setSuppression(token, new LocalAlertScope.Tab({ hostId, tabId })),
+      ),
+      dismissPresentedNotificationsMatching(
+        data => data.hostId === hostId && data.tabId === tabId,
+      ),
+    ]).then(() => undefined),
+    'tab-alert-suppression',
   );
   return () => {
     reportBackgroundFailure(
       runEffects(owner, owner.setSuppression(token, undefined)),
-      'voice-chat-alert-suppression-release',
+      'tab-alert-suppression-release',
     );
   };
 }
 
-export function dismissAgentAlertsForPane(
+/** Suppress incoming alerts for a pane while viewed and dismiss stale ones. */
+export function suppressAgentAlertsForPane(
+  token: string,
+  hostId: string,
+  paneId: string,
+): () => void {
+  const owner = native();
+  reportBackgroundFailure(
+    Promise.all([
+      runEffects(
+        owner,
+        owner.setSuppression(token, new LocalAlertScope.Pane({ hostId, paneId })),
+      ),
+      dismissPresentedNotificationsMatching(
+        data => data.hostId === hostId && data.paneId === paneId,
+      ),
+    ]).then(() => undefined),
+    'pane-alert-suppression',
+  );
+  return () => {
+    reportBackgroundFailure(
+      runEffects(owner, owner.setSuppression(token, undefined)),
+      'pane-alert-suppression-release',
+    );
+  };
+}
+
+export async function dismissAgentAlertsForPane(
   hostId: string,
   paneId: string,
 ): Promise<void> {
   const owner = native();
-  return runEffects(
-    owner,
-    owner.dismiss(new LocalAlertScope.Pane({ hostId, paneId })),
+  await Promise.all([
+    runEffects(owner, owner.dismiss(new LocalAlertScope.Pane({ hostId, paneId }))),
+    dismissPresentedNotificationsMatching(
+      data => data.hostId === hostId && data.paneId === paneId,
+    ),
+  ]);
+}
+
+/**
+ * Reconcile OS-presented notifications against the latest fresh host snapshot
+ * so notifications orphaned across restarts or seen on another client close
+ * preemptively.
+ */
+export async function reconcilePresentedAgentAlerts(
+  hostId: string,
+  agents: readonly AgentInfo[],
+): Promise<void> {
+  const byPane = new Map(agents.map(agent => [agent.pane_id, agent] as const));
+  const owner = native();
+  const seenPanes = agents
+    .filter(agent => isCoreAgentSeen(agent))
+    .map(agent => agent.pane_id);
+  const dismissCoordinator = seenPanes.map(paneId =>
+    runEffects(owner, owner.dismiss(new LocalAlertScope.Pane({ hostId, paneId }))),
   );
+  const dismissOrphans = dismissPresentedNotificationsMatching(data => {
+    if (data.hostId !== hostId || typeof data.paneId !== 'string') return false;
+    const agent = byPane.get(data.paneId);
+    if (!agent) return true;
+    if (agent.agent_status === 'working' || agent.agent_status === 'unknown') {
+      return true;
+    }
+    if (isCoreAgentSeen(agent)) return true;
+    const recordedStatus =
+      typeof data.status === 'string' ? data.status : undefined;
+    if (recordedStatus && recordedStatus !== agent.agent_status) return true;
+    return false;
+  });
+  await Promise.all([...dismissCoordinator, dismissOrphans]);
 }
 
 /** Snapshot identity and voice preferences also change without a status edge. */
@@ -421,6 +563,9 @@ async function runEffects(
   effects: LocalAlertEffect[],
   presentation?: AlertPresentation,
 ): Promise<void> {
+  const replacedNotification = effects.some(
+    effect => effect.action.tag === LocalAlertAction_Tags.DismissNotification,
+  );
   await Promise.all(
     effects.map(async effect => {
       // Yield before native TTS admission so an immediate dismissal can fence it.
@@ -434,7 +579,7 @@ async function runEffects(
         outcome = new LocalAlertOutcome.Skipped();
       else {
         try {
-          outcome = await performEffect(effect, presentation);
+          outcome = await performEffect(effect, presentation, replacedNotification);
         } catch (error) {
           outcome = new LocalAlertOutcome.Failed({
             message: error instanceof Error ? error.message : String(error),
@@ -493,6 +638,7 @@ function chatAlertContent(
 async function performEffect(
   { action, id }: LocalAlertEffect,
   presentation?: AlertPresentation,
+  replacedNotification = false,
 ): Promise<LocalAlertOutcome> {
   switch (action.tag) {
     case LocalAlertAction_Tags.Speak:
@@ -504,19 +650,26 @@ async function performEffect(
       const regular = request.delivery === LocalAlertDelivery.Regular;
       const persistent = request.delivery === LocalAlertDelivery.Persistent;
       const silent = request.delivery === LocalAlertDelivery.Silent;
-      const channelId = silent
-        ? SILENT_CHANNEL_ID
-        : regular
-          ? REGULAR_CHANNEL_ID
-          : persistent
-            ? PERSISTENT_CHANNEL_ID
-            : BRIEF_CHANNEL_ID;
+      const quietReplacement =
+        silent &&
+        (replacedNotification || request.status !== HerdrAgentStatus.Idle);
+      const channelId = quietReplacement
+        ? QUIET_CHANNEL_ID
+        : silent
+          ? SILENT_CHANNEL_ID
+          : regular
+            ? REGULAR_CHANNEL_ID
+            : persistent
+              ? PERSISTENT_CHANNEL_ID
+              : BRIEF_CHANNEL_ID;
       if (Platform.OS === 'android') {
         const channel = await Notifications.getNotificationChannelAsync(channelId);
         if (channel?.importance === Notifications.AndroidImportance.NONE)
           return new LocalAlertOutcome.Skipped();
       }
-      if (Platform.OS !== 'android' && !regular) Vibration.vibrate();
+      if (Platform.OS !== 'android' && !regular && !quietReplacement) {
+        Vibration.vibrate();
+      }
       const delivery: AgentAlertDelivery | 'silent' = silent
         ? 'silent'
         : regular
@@ -529,15 +682,22 @@ async function performEffect(
         body: request.body,
         ...(presentation && chatAlertContent(request, presentation)),
         threadIdentifier: AGENT_NOTIFICATION_THREAD_ID,
-        priority: Notifications.AndroidNotificationPriority.MAX,
+        priority: quietReplacement
+          ? Notifications.AndroidNotificationPriority.DEFAULT
+          : Notifications.AndroidNotificationPriority.MAX,
         data: {
           hostId: request.hostId,
           paneId: request.paneId,
+          tabId: request.tabId,
+          status: STATUS_NAME[request.status],
           [ALERT_LEVEL_DATA_KEY]: delivery,
+          ...(quietReplacement ? { [QUIET_REPLACEMENT_DATA_KEY]: true } : {}),
         },
       };
       content.sound = false;
-      if (silent) content.vibrate = BRIEF_VIBRATION_PATTERN;
+      if (quietReplacement) {
+        // Non-escalating per-pane replacement updates the shade without buzzing.
+      } else if (silent) content.vibrate = BRIEF_VIBRATION_PATTERN;
       else if (Platform.OS === 'android') {
         // Expo marks notifications with neither sound nor a vibration pattern
         // SILENT, which also suppresses heads-up banners. A zero-length pulse
@@ -548,10 +708,13 @@ async function performEffect(
       const notificationId = await Notifications.scheduleNotificationAsync({
         content,
         trigger: {
-          channelId: Platform.OS === 'android' && !silent ? AGENT_BANNER_CHANNEL_ID : channelId,
+          channelId:
+            Platform.OS === 'android' && !silent
+              ? AGENT_BANNER_CHANNEL_ID
+              : channelId,
         },
       });
-      if (Platform.OS === 'android' || Platform.OS === 'ios') {
+      if (!quietReplacement && (Platform.OS === 'android' || Platform.OS === 'ios')) {
         await prepareSpokenAgentAlert(
           notificationId,
           channelId,

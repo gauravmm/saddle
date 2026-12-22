@@ -2,9 +2,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { BrowserDownloadIndicator } from '../src/browser/BrowserDownloadIndicator';
 import type { BrowserSavedDownload } from '../src/browser/library';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   View: 'View',
   ActivityIndicator: 'ActivityIndicator',

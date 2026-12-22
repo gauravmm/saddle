@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.WindowManager
 import android.view.contentcapture.ContentCaptureManager
 import java.io.FileDescriptor
 import java.io.PrintWriter
@@ -87,6 +88,15 @@ class MainActivity : ReactActivity() {
     // The capture session is created asynchronously after activity startup.
     // Reapply to the live session when the activity or one of its dialogs gains focus.
     disableContentCapture()
+  }
+
+  // With an unspecified state, Android may raise the keyboard for a focused field each time the
+  // app is opened from the launcher. The manifest cannot say so: react-native-keyboard-controller
+  // sets the whole soft input mode while the app runs, and drops the state from it.
+  override fun onWindowAttributesChanged(params: WindowManager.LayoutParams) {
+    params.softInputMode = (params.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE.inv()) or
+      WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
+    super.onWindowAttributesChanged(params)
   }
 
   private fun disableContentCapture() {

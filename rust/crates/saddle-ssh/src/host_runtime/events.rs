@@ -302,7 +302,8 @@ pub(crate) fn terminal_bridge_closed(
     true
 }
 
-#[cfg(test)]
+/// Output proves the bridge works, so its next loss gets a full retry budget.
+/// Output from a replaced bridge says nothing about the current one.
 pub(crate) fn terminal_bridge_received_output(
     client_key: &str,
     terminal_id: &str,
@@ -322,15 +323,17 @@ pub(super) async fn start_desired_events(
     inner: Arc<RuntimeInner>,
     epoch: u64,
 ) -> Result<(), HerdrControlError> {
-    let (pane_count, operation_epoch) = {
-        let state = inner.state.lock();
-        let event = state.event.as_ref().ok_or_else(|| {
+    let (pane_count, operation_epoch) = inner
+        .state
+        .lock()
+        .event
+        .as_ref()
+        .map(|event| (event.pane_ids.len(), event.operation_epoch))
+        .ok_or_else(|| {
             HerdrControlError::TransportDisconnected(
                 "event subscription is not requested".to_owned(),
             )
         })?;
-        (event.pane_ids.len(), event.operation_epoch)
-    };
     let started_at = Instant::now();
     let result = inner.herdr.core().await.map(|_| ());
     super::log_lifecycle(format_args!(

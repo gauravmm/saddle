@@ -52,8 +52,6 @@ test.each([
         host: expect.objectContaining({
           id: 'target',
           port: '2222',
-          tailcatEnabled: true,
-          tailcatSshServer: true,
           jumpHostId: 'outer',
         }),
       },

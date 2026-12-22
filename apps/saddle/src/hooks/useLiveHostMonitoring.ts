@@ -14,12 +14,7 @@ interface LiveHostMonitoringOptions {
   alertsEnabled: boolean;
   restoreComplete: boolean;
   hostsVisible: boolean;
-  appAccessLocked: boolean;
-  setRuntimeMonitoringState: (
-    appActive: boolean,
-    hostsVisible: boolean,
-    accessLocked: boolean,
-  ) => void;
+  setRuntimeMonitoringState: (appActive: boolean, hostsVisible: boolean) => void;
   onBackgroundMonitoringError: (error: unknown) => void;
 }
 
@@ -29,7 +24,6 @@ export function useLiveHostMonitoring({
   alertsEnabled,
   restoreComplete,
   hostsVisible,
-  appAccessLocked,
   setRuntimeMonitoringState,
   onBackgroundMonitoringError,
 }: LiveHostMonitoringOptions): void {
@@ -56,33 +50,25 @@ export function useLiveHostMonitoring({
       });
       previousState = state;
       if (state === 'active') {
-        updateRuntimeMonitoring(true, hostsVisible, appAccessLocked);
+        updateRuntimeMonitoring(true, hostsVisible);
       } else {
-        updateRuntimeMonitoring(false, hostsVisible, appAccessLocked);
+        updateRuntimeMonitoring(false, hostsVisible);
         reportBackgroundFailure(
           flushLatencyDiagnosticWrites(),
           'latency-diagnostics-flush',
         );
       }
     });
-    updateRuntimeMonitoring(
-      AppState.currentState === 'active',
-      hostsVisible,
-      appAccessLocked,
-    );
+    updateRuntimeMonitoring(AppState.currentState === 'active', hostsVisible);
     return () => {
       subscription.remove();
       // Detaching the UI stops visible latency polling. It does not change
       // native background health policy or disconnect process-owned runtimes.
-      updateRuntimeMonitoring(false, false, appAccessLocked);
+      updateRuntimeMonitoring(false, false);
     };
-  }, [appAccessLocked, hostsVisible, liveHostCount]);
+  }, [hostsVisible, liveHostCount]);
 
   useEffect(() => {
-    updateRuntimeMonitoring(
-      AppState.currentState === 'active',
-      hostsVisible,
-      appAccessLocked,
-    );
-  }, [appAccessLocked, hostsVisible, liveHostCount]);
+    updateRuntimeMonitoring(AppState.currentState === 'active', hostsVisible);
+  }, [hostsVisible, liveHostCount]);
 }

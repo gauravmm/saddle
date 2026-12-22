@@ -13,7 +13,7 @@ const CODEX: &str = include_str!("fixtures/codex/user-shell.jsonl");
 const CLAUDE_ID: &str = "1648db5b-fc59-4a00-ac19-914cdbea9479";
 const CLAUDE: &str = include_str!("fixtures/claude/user-shell.jsonl");
 
-fn check_result(core: &SessionCore, exit: Option<i64>) {
+fn check_result(core: &SessionCore, exit: Option<i64>) -> Result<(), Box<dyn std::error::Error>> {
     let state = core.state();
     let [prompt, result] = &state.messages[..] else {
         panic!("expected one command and one result")
@@ -32,45 +32,49 @@ fn check_result(core: &SessionCore, exit: Option<i64>) {
         state.turns[0].assistant_message_ids.as_slice(),
         std::slice::from_ref(&result.id)
     );
-    let offline =
-        decode_cached_transcript(state.agent, &state.session_id, &core.cache_blob().unwrap())
-            .unwrap();
+    let offline = decode_cached_transcript(state.agent, &state.session_id, &core.cache_blob()?)?;
     assert_eq!(offline.messages, state.messages);
     assert_eq!(offline.turns, state.turns);
+    Ok(())
 }
 
-fn replay(agent: AgentTranscriptKind, id: &str, input: &str) -> SessionCore {
+fn replay(
+    agent: AgentTranscriptKind,
+    id: &str,
+    input: &str,
+) -> Result<SessionCore, Box<dyn std::error::Error>> {
     let mut core = SessionCore::new(agent, id);
     let generation = core
-        .bind_source("/session".into(), "1:2".into(), input.len() as u64)
-        .unwrap()
+        .bind_source("/session".into(), "1:2".into(), input.len() as u64)?
         .source_generation;
     for bytes in input.as_bytes().chunks(83) {
-        core.ingest(SourceRecords::Jsonl { generation, bytes })
-            .unwrap();
+        core.ingest(SourceRecords::Jsonl { generation, bytes })?;
     }
-    core
+    Ok(core)
 }
 
 #[test]
 fn direct_commands_replay_once_with_the_recorded_output_and_exit_code() {
     check_result(
-        &replay(AgentTranscriptKind::Codex, CODEX_ID, CODEX),
+        &replay(AgentTranscriptKind::Codex, CODEX_ID, CODEX).unwrap(),
         Some(7),
-    );
+    )
+    .unwrap();
     // Legacy Codex sessions can contain only the contextual command record.
     let legacy = CODEX.replace(
         "\"history_mode\":\"paginated\"",
         "\"history_mode\":\"legacy\"",
     );
     check_result(
-        &replay(AgentTranscriptKind::Codex, CODEX_ID, &legacy),
+        &replay(AgentTranscriptKind::Codex, CODEX_ID, &legacy).unwrap(),
         Some(7),
-    );
+    )
+    .unwrap();
     check_result(
-        &replay(AgentTranscriptKind::Claude, CLAUDE_ID, CLAUDE),
+        &replay(AgentTranscriptKind::Claude, CLAUDE_ID, CLAUDE).unwrap(),
         None,
-    );
+    )
+    .unwrap();
 
     let mut core = SessionCore::new(AgentTranscriptKind::OpenCode, "session");
     let shell: Value =
@@ -99,14 +103,14 @@ fn direct_commands_replay_once_with_the_recorded_output_and_exit_code() {
         messages: vec![shell],
     }))
     .unwrap();
-    check_result(&core, Some(7));
+    check_result(&core, Some(7)).unwrap();
     core.ingest(SourceRecords::Projected(OpenCodeV2Sync::Changes {
         info: info.clone(),
         history,
         messages: vec![],
     }))
     .unwrap();
-    check_result(&core, Some(7));
+    check_result(&core, Some(7)).unwrap();
     core.ingest(SourceRecords::Projected(OpenCodeV2Sync::Changes {
         info,
         history: OpenCodeV2History {
@@ -146,7 +150,8 @@ fn legacy_codex_combines_execution_events_and_the_context_record() {
         writeln!(wire, "{value}").unwrap();
     }
     check_result(
-        &replay(AgentTranscriptKind::Codex, CODEX_ID, &wire),
+        &replay(AgentTranscriptKind::Codex, CODEX_ID, &wire).unwrap(),
         Some(7),
-    );
+    )
+    .unwrap();
 }

@@ -30,38 +30,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const reportPath = resolve(root, 'build/npm-direct-licenses.json');
 const noticesPath = resolve(root, 'build/npm-direct-license-notices.json');
 const unknownLicenseValues = new Set(['', 'n/a', 'none', 'unknown', 'unlicensed']);
-const audioApacheLicense = {
-  asset: 'apps/saddle/assets/licenses/phonon-Apache-2.0.txt',
-  sha256: 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30',
-};
 
 const noticeSources: BundledNoticeSource[] = [
-  {
-    id: 'codex-realtime-voice',
-    asset: 'apps/saddle/assets/licenses/codex-Apache-2.0.txt',
-    sha256: '44df5f8580879da59d8dd3d0b3af6e925db766b9f7ee5e4d8baf5cbb63575c44',
-  },
-  { id: 'phonon-31m-en', ...audioApacheLicense },
-  { id: 'phonon-voices', ...audioApacheLicense },
-  {
-    id: 'mika',
-    asset: 'apps/saddle/assets/licenses/mika-Apache-2.0.txt',
-    sha256: '9bcd0579e3895ccc3680e3e0a935cdec699a71763391340a7ac98dc8175455c0',
-  },
-  {
-    id: 'smart-turn-v3',
-    asset: 'apps/saddle/assets/licenses/smart-turn-BSD-2-Clause.txt',
-    sha256: '5bcfb946e519e8e56ea2c34d2769c8a032a48a0b011b7f1b9864e0971f1d976d',
-  },
-  {
-    id: 'tailcat',
-    asset: 'apps/saddle/assets/licenses/tailcat-dependencies.txt',
-  },
-  {
-    id: 'shizuku-api',
-    asset: 'apps/saddle/assets/licenses/shizuku-MIT.txt',
-    sha256: '64870037f294b6f2b75c8ebe77cc0702acb3b64f86b4b0e58bf8558525303686',
-  },
   {
     id: 'whip',
     asset: 'apps/saddle/assets/licenses/whip-AGPL-3.0.txt',

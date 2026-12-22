@@ -70,6 +70,7 @@ export function toHostProfile(profile: ConnectionProfile, previous?: HostProfile
     herdrCommand: profile.herdrCommand,
     herdrSocketPath: profile.herdrSocketPath ?? '',
     sessionName: profile.sessionName,
+    machineIcon: profile.machineIcon,
     agentInstructions: profile.agentInstructions ?? '',
     createdAt: previous?.createdAt || profile.createdAt || now,
     updatedAt: now,

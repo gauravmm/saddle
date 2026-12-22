@@ -378,8 +378,10 @@ mod tests {
     async fn retried_partial_record_preserves_inherited_history_and_cache() {
         let root = tempfile::tempdir().unwrap();
         let active = directory(root.path(), "sessions");
-        let original = include_str!("../../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl")
-            .replace("thread-current", THREAD);
+        let original = include_str!(
+            "../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
+        )
+        .replace("thread-current", THREAD);
         let lines = original.split_inclusive('\n').take(15).collect::<Vec<_>>();
         let prefix = lines.concat();
         let ancestor = active.join(format!("rollout-2026-08-26T10-20-30-{THREAD}.jsonl"));
@@ -475,10 +477,12 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let active = directory(root.path(), "sessions");
         let archived = directory(root.path(), "archived_sessions");
-        let original = include_str!("../../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl")
-            .replace("thread-current", THREAD)
-            .replace("Build it", "Build 日本語")
-            .replace('\n', "\r\n");
+        let original = include_str!(
+            "../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
+        )
+        .replace("thread-current", THREAD)
+        .replace("Build it", "Build 日本語")
+        .replace('\n', "\r\n");
         let prefix = original.split_inclusive('\n').take(15).collect::<String>();
         let original_path = archived.join(format!("rollout-2026-08-26T10-20-30-{THREAD}.jsonl"));
         std::fs::write(&original_path, &original).unwrap();
@@ -693,8 +697,10 @@ mod tests {
     async fn reopening_replacement_reuses_resolved_history_in_memory_and_after_restore() {
         let root = tempfile::tempdir().unwrap();
         let active = directory(root.path(), "sessions");
-        let original = include_str!("../../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl")
-            .replace("thread-current", THREAD);
+        let original = include_str!(
+            "../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
+        )
+        .replace("thread-current", THREAD);
         let ancestor = active.join(format!("rollout-2026-08-26T10-20-30-{THREAD}.jsonl"));
         std::fs::write(&ancestor, &original).unwrap();
         let prefix = original.split_inclusive('\n').take(15).collect::<String>();
@@ -768,8 +774,10 @@ mod tests {
     async fn cached_prefix_falls_back_when_rollout_or_coverage_differs() {
         let root = tempfile::tempdir().unwrap();
         let active = directory(root.path(), "sessions");
-        let original = include_str!("../../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl")
-            .replace("thread-current", THREAD);
+        let original = include_str!(
+            "../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
+        )
+        .replace("thread-current", THREAD);
         let ancestor = active.join(format!("rollout-2026-08-26T10-20-30-{THREAD}.jsonl"));
         std::fs::write(&ancestor, &original).unwrap();
         let prefix = original.split_inclusive('\n').take(15).collect::<String>();
@@ -819,8 +827,10 @@ mod tests {
     async fn cached_prefix_preserves_remote_validation_of_invalid_history() {
         let root = tempfile::tempdir().unwrap();
         let active = directory(root.path(), "sessions");
-        let original = include_str!("../../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl")
-            .replace("thread-current", THREAD);
+        let original = include_str!(
+            "../../../../crates/agent-transcript-core/tests/fixtures/codex/paginated-rollout.jsonl"
+        )
+        .replace("thread-current", THREAD);
         let ancestor = active.join(format!("rollout-2026-08-26T10-20-30-{THREAD}.jsonl"));
         std::fs::write(&ancestor, &original).unwrap();
         let prefix = original.split_inclusive('\n').take(15).collect::<String>();

@@ -13,7 +13,7 @@ jest.mock('react-native-saddle-ssh/src/terminalSubmissions', () => require('./te
 jest.mock('react-native-saddle-ssh/src/transcriptCache', () => require('./test-support/mockTranscriptCache'));
 jest.mock('react-native-saddle-ssh/src/credentialTransactions', () => require('./test-support/mockCredentialTransactions'));
 jest.mock('react-native-saddle-ssh/src/sshWorkflows', () => require('./test-support/mockSshWorkflows'));
-jest.mock('react-native-saddle-ssh/src/sessionConnections', () => require('./packages/react-native-saddle-ssh/src/generated/whip_ssh'));
+jest.mock('react-native-saddle-ssh/src/sessionConnections', () => require('react-native-saddle-ssh/src/generated/whip_ssh'));
 
 jest.mock('react-native-keyboard-controller', () => {
   // Several component suites intentionally provide a minimal React Native mock.

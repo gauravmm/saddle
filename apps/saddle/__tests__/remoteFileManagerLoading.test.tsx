@@ -27,7 +27,7 @@ import { refreshRemoteFilesOnAgentDone } from '../src/services/remoteFilesAgentR
 import type { HerdrSnapshot } from '../src/types';
 import { loadGitReviewState } from '../src/services/gitReviewState';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native-css-interop', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   return { createElement, createInteropElement: createElement };
@@ -1005,6 +1005,11 @@ it.each([false, true])('caches the directory and Git state for one minute across
   expect(native.gitSummary).toHaveBeenCalledTimes(enabled ? 2 : 0);
 });
 
+// The agent whose working directory is /repo reports completion.
+const agentFinishedInRepo = (previous: 'working' | 'blocked') => refreshRemoteFilesOnAgentDone(client,
+  { agents: [{ pane_id: 'pane', cwd: '/repo' }], panes: [] } as unknown as HerdrSnapshot,
+  [{ paneId: 'pane', previous, current: 'done', revision: 2 }]);
+
 it('finishes opening a directory before refreshing it when its agent completes during the first read', async () => {
   const pending = deferred<RuntimeRemoteDirectoryListing>();
   native.listDirectory.mockReturnValueOnce(pending.promise);
@@ -1013,9 +1018,7 @@ it('finishes opening a directory before refreshing it when its agent completes d
   native.listDirectory.mockResolvedValueOnce(fresh);
   let refresh!: Promise<void>;
   await act(async () => {
-    refresh = refreshRemoteFilesOnAgentDone(client,
-      { agents: [{ pane_id: 'pane', cwd: '/repo' }], panes: [] } as unknown as HerdrSnapshot,
-      [{ paneId: 'pane', previous: 'working', current: 'done', revision: 2 }]);
+    refresh = agentFinishedInRepo('working');
     pending.resolve(listing('/repo'));
     await refresh;
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -1029,9 +1032,7 @@ it('updates an open directory view when its agent finishes', async () => {
   const fresh = { path: '/repo', entries: [{ name: 'latest.txt', path: '/repo/latest.txt', kind: 'file', size: 10 }] };
   native.listDirectory.mockResolvedValueOnce(fresh);
   await act(async () => {
-    await refreshRemoteFilesOnAgentDone(client,
-      { agents: [{ pane_id: 'pane', cwd: '/repo' }], panes: [] } as unknown as HerdrSnapshot,
-      [{ paneId: 'pane', previous: 'working', current: 'done', revision: 2 }]);
+    await agentFinishedInRepo('working');
     await new Promise(resolve => setTimeout(resolve, 0));
   });
   expect(tree.root.findByType(FlatList).props.data).toEqual(fresh.entries);
@@ -1046,9 +1047,7 @@ it('keeps Git changes visible while completion refreshes them in the background'
   native.gitStatus.mockReturnValueOnce(pending.promise);
   let refresh!: Promise<void>;
   await act(async () => {
-    refresh = refreshRemoteFilesOnAgentDone(client,
-      { agents: [{ pane_id: 'pane', cwd: '/repo' }], panes: [] } as unknown as HerdrSnapshot,
-      [{ paneId: 'pane', previous: 'blocked', current: 'done', revision: 2 }]);
+    refresh = agentFinishedInRepo('blocked');
     await new Promise(resolve => setTimeout(resolve, 0));
   });
   expect(hasButton('files.gitOpenChange')).toBe(true);

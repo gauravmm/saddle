@@ -37,8 +37,10 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
         for bytes in [
             include_bytes!("../../../../apps/saddle/assets/gui-fonts/Inter-Regular.ttf").as_slice(),
             include_bytes!("../../../../apps/saddle/assets/gui-fonts/Inter-Bold.ttf").as_slice(),
-            include_bytes!("../../../../apps/saddle/assets/terminal-fonts/JetBrainsMono-Regular.ttf")
-                .as_slice(),
+            include_bytes!(
+                "../../../../apps/saddle/assets/terminal-fonts/JetBrainsMono-Regular.ttf"
+            )
+            .as_slice(),
         ] {
             db.load_font_data(bytes.to_vec());
         }

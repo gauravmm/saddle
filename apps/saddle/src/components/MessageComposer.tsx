@@ -25,7 +25,7 @@ import {
 } from '../services/attachmentPaste';
 import { useTheme } from '../theme';
 import { GlassSurface } from './GlassSurface';
-import { Button, type ButtonProps } from './ui/button';
+import { Button } from './ui/button';
 import { Input } from './ui/input';
 
 const COMPOSER_LINE_HEIGHT = 24;
@@ -127,16 +127,23 @@ interface MessageComposerProps extends ComposerInputProps {
     actionColor: ColorValue;
     attachLabel: string;
     expandLabel: string;
+    expandTestID?: string;
     onAttach: () => void;
     onExpand: () => void;
     onSend: () => boolean;
     sendLabel: string;
+    sendTestID?: string;
     sendClassName?: string;
     sendColor: ColorValue;
     sendDisabled?: boolean;
   };
   beforeInput?: ReactNode;
   className?: string;
+  /**
+   * Fill the parent with these instead of the bubble's own controls. The text
+   * field stays mounted either way, so it keeps focus, selection and keyboard.
+   */
+  fullScreen?: { backdrop: ReactNode; header: ReactNode; footer: ReactNode };
   glass?: boolean;
   inputClassName?: string;
   inputRef?: Ref<TextInputInstance>;
@@ -148,6 +155,7 @@ export function MessageComposer({
   actions,
   beforeInput,
   className,
+  fullScreen,
   glass = false,
   inputClassName,
   inputRef,
@@ -172,21 +180,23 @@ export function MessageComposer({
     : { height: expanded ? Math.max(minInputHeight, Math.min(contentHeight, maxInputHeight)) : minInputHeight };
   const surfaceContent = (
     <>
+      {fullScreen && <View className="absolute inset-0">{fullScreen.backdrop}</View>}
+      {fullScreen?.header}
       {beforeInput}
       {/* Keep the native input parent mounted when focus changes the layout. */}
       <View
         collapsable={false}
-        className="min-w-0"
-        style={{ paddingTop: expanded ? 0 : 4, paddingBottom: expanded ? COMPOSER_TOOLBAR_HEIGHT : 4 }}
+        className={cn('min-w-0', fullScreen && 'min-h-0 flex-1')}
+        style={fullScreen ? undefined : { paddingTop: expanded ? 0 : 4, paddingBottom: expanded ? COMPOSER_TOOLBAR_HEIGHT : 4 }}
       >
-        <Button
+        {!fullScreen && <Button
           accessibilityLabel={actions.attachLabel}
           className={cn(COMPOSER_CONTROL_CLASS, 'absolute bottom-1.5 left-1.5 z-10')}
           variant="ghost"
           onPress={actions.onAttach}
         >
           <Plus size={26} color={actionColor} />
-        </Button>
+        </Button>}
         <ComposerInput
           {...inputProps}
           ref={inputRef}
@@ -194,7 +204,7 @@ export function MessageComposer({
             'rounded-none border-0 bg-transparent px-4 py-3 text-[17px] leading-6 shadow-none dark:bg-transparent',
             inputClassName,
           )}
-          style={[inputProps.style, {
+          style={[inputProps.style, !fullScreen && {
             ...inputSize,
             paddingLeft: expanded ? 16 : COMPOSER_COMPACT_INPUT_LEFT,
             paddingRight: expanded ? 16 : COMPOSER_COMPACT_INPUT_RIGHT,
@@ -211,11 +221,12 @@ export function MessageComposer({
             setFocused(false);
             inputProps.onBlur?.(event);
           }}
-          scrollEnabled={expanded && (intrinsicHeight || contentHeight > maxInputHeight)}
+          scrollEnabled={!!fullScreen || expanded && (intrinsicHeight || contentHeight > maxInputHeight)}
         />
-        <View collapsable={false} className="absolute bottom-1.5 right-1.5 flex-row items-center justify-end">
+        {!fullScreen && <View collapsable={false} className="absolute bottom-1.5 right-1.5 flex-row items-center justify-end">
           {expanded && (
             <Button
+              testID={actions.expandTestID}
               accessibilityLabel={actions.expandLabel}
               className={COMPOSER_CONTROL_CLASS}
               variant="ghost"
@@ -225,6 +236,7 @@ export function MessageComposer({
             </Button>
           )}
           <Button
+            testID={actions.sendTestID}
             accessibilityLabel={actions.sendLabel}
             className={COMPOSER_CONTROL_CLASS}
             disabled={actions.sendDisabled}
@@ -235,18 +247,22 @@ export function MessageComposer({
               <ArrowUp size={22} color={actions.sendColor} />
             </View>
           </Button>
-        </View>
+        </View>}
       </View>
+      {fullScreen?.footer}
     </>
   );
+  // Keep every ancestor of the text field native, so that a layout change never moves it.
   return (
-    <View className={cn('min-w-0', className)}>
+    <View collapsable={false} className={cn('min-w-0', fullScreen && 'flex-1', className)}>
       {glass ? (
         <GlassSurface
+          collapsable={false}
           className={cn(
             'min-w-0 overflow-hidden rounded-[28px]',
             APP_GLASS_BORDER_CLASS_NAME,
             surfaceClassName,
+            fullScreen && 'flex-1 rounded-none border-0',
           )}
           {...COMPOSER_GLASS_SURFACE_PROPS}
         >
@@ -254,9 +270,11 @@ export function MessageComposer({
         </GlassSurface>
       ) : (
         <View
+          collapsable={false}
           className={cn(
             'min-w-0 overflow-hidden rounded-[28px] border border-border bg-card',
             surfaceClassName,
+            fullScreen && 'flex-1 rounded-none border-0',
           )}
         >
           {surfaceContent}

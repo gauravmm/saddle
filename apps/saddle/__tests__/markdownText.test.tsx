@@ -22,9 +22,7 @@ import {
   WHIP_MARKDOWN_STREAMING_CONFIG,
 } from '../src/components/MarkdownText';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native-enriched-markdown', () => ({
   EnrichedMarkdownText: 'EnrichedMarkdownText',
 }));

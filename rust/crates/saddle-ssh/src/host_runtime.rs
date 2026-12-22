@@ -23,7 +23,7 @@ mod host_latency;
 mod shell_directory;
 mod terminal_admission;
 pub use herdr_setup::{HerdrInstallOutcome, HerdrInstallationStatus, HerdrSetup};
-pub use terminal_admission::{TerminalAdmissionView, TerminalInputPermit};
+pub use terminal_admission::TerminalInputPermit;
 mod interaction;
 pub use interaction::{AgentInteractionChoice, AgentInteractionKind, AgentInteractionPrompt};
 mod monitoring;
@@ -79,6 +79,7 @@ use events::{
 };
 pub(crate) use events::{
     core_state_changed, event_subscription_closed, terminal_bridge_closed,
+    terminal_bridge_received_output,
 };
 use host_latency::{
     clear_latency_transport, measure_application_latency_inner, measure_host_latency_inner,
@@ -170,7 +171,6 @@ pub enum HostTerminalState {
     Restoring,
     Closed,
     Failed,
-    Yielded,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -351,8 +351,6 @@ pub enum HostRuntimeError {
     SshConnectionFailure { code: SshErrorCode, message: String },
     #[error("{0}")]
     HerdrUnavailable(String),
-    #[error("Herdr protocol mismatch: Whip supports {expected}, server reports {received}")]
-    HerdrProtocolMismatch { expected: String, received: u32 },
     #[error("Herdr did not become ready within {timeout_ms} ms: {last_error}")]
     HerdrReadinessTimeout { timeout_ms: u64, last_error: String },
     #[error("{0}")]
@@ -399,7 +397,6 @@ impl From<SshFailure> for HostRuntimeError {
 #[derive(Clone, Debug)]
 struct TerminalRuntime {
     state: HostTerminalState,
-    takeover: bool,
     columns: u32,
     rows: u32,
     cell_width_px: u32,
@@ -448,7 +445,6 @@ struct RuntimeState {
     terminal_kitty_keyboard_report_all: HashMap<String, bool>,
     ssh_shells: HashMap<String, SshShellRuntime>,
     host_state: HostState,
-    agent_order: Option<Vec<String>>,
 }
 
 impl RuntimeState {
@@ -471,7 +467,6 @@ impl RuntimeState {
             terminal_kitty_keyboard_report_all: HashMap::new(),
             ssh_shells: HashMap::new(),
             host_state: HostState::default(),
-            agent_order: None,
         }
     }
 
@@ -510,7 +505,6 @@ impl RuntimeState {
         if self.epoch != epoch || self.explicit_disconnect {
             return false;
         }
-        self.agent_order = None;
         self.generation = self.generation.wrapping_add(1);
         self.connection = HostConnectionState::Connected;
         self.reconnect_attempt = 0;
@@ -533,7 +527,6 @@ impl RuntimeState {
         }) {
             return None;
         }
-        self.agent_order = None;
         self.epoch = self.epoch.wrapping_add(1);
         self.connection = HostConnectionState::Reconnecting;
         self.reconnect_running = true;
@@ -566,7 +559,6 @@ impl RuntimeState {
         self.reconnect_running = false;
         self.reconnect_attempt = 0;
         self.event = None;
-        self.agent_order = None;
         for terminal in self.terminals.values_mut() {
             terminal.operation_epoch = terminal.operation_epoch.wrapping_add(1);
             terminal.state = HostTerminalState::Closed;
@@ -751,7 +743,7 @@ pub extern "C" fn whip_detach_runtime_ui() {
     crate::ssh::clear_event_sink();
     let registered: Vec<_> = runtimes().read().values().cloned().collect();
     for inner in registered {
-        monitoring::set_monitoring_state(&inner, false, false, false);
+        monitoring::set_monitoring_state(&inner, false, false);
     }
     log_lifecycle(format_args!(
         "React bridge detached; process runtimes retained"
@@ -859,7 +851,7 @@ pub fn create_host_runtime(
     log_lifecycle(format_args!(
         "runtime created: {id} incarnation={incarnation}"
     ));
-    monitoring::set_monitoring_state(&inner, false, false, false);
+    monitoring::set_monitoring_state(&inner, false, false);
     Ok(Arc::new(HostRuntime { inner }))
 }
 
@@ -881,8 +873,8 @@ impl HostRuntime {
         self.inner.state.lock().host_state.projection()
     }
 
-    pub fn set_monitoring_state(&self, app_active: bool, hosts_visible: bool, access_locked: bool) {
-        monitoring::set_monitoring_state(&self.inner, app_active, hosts_visible, access_locked);
+    pub fn set_monitoring_state(&self, app_active: bool, hosts_visible: bool) {
+        monitoring::set_monitoring_state(&self.inner, app_active, hosts_visible);
     }
 }
 
@@ -894,10 +886,6 @@ impl HostRuntime {
             state.host_state.projection(),
             state.host_state.is_connection_ready(),
         )
-    }
-
-    pub(crate) fn herd_agent_order(&self) -> Option<Vec<String>> {
-        self.inner.state.lock().agent_order.clone()
     }
 
     pub(crate) fn core_backend(&self) -> bool {
@@ -936,13 +924,6 @@ mod tests;
 #[cfg(test)]
 pub(crate) fn terminal_delivery_test_guard() -> parking_lot::MutexGuard<'static, ()> {
     tests::EVENT_SINK_TEST_LOCK.lock()
-}
-
-#[cfg(test)]
-pub(crate) fn register_connected_test_runtime(id: &str) -> Arc<HostRuntime> {
-    let inner = tests::connected_runtime_inner(id);
-    runtimes().write().insert(id.to_owned(), inner.clone());
-    Arc::new(HostRuntime { inner })
 }
 
 #[cfg(test)]

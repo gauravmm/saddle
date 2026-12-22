@@ -9,7 +9,7 @@ let mockVisiblePage: number | undefined;
 const mockScrollToOffset = jest.fn();
 let mockBackground: ((state: string) => void) | undefined;
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator', ScrollView: 'ScrollView', View: 'View',
   StyleSheet: { create: (styles: unknown) => styles },

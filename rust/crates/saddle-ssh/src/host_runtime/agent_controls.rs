@@ -724,7 +724,15 @@ impl HostRuntime {
         };
         let result: Result<(), HerdrControlError> = async {
             change_directory(&self.inner, generation, &root_pane, cwd).await?;
-            start_in_pane(&self.inner, generation, &root_pane, &tab, launch.clone(), None).await?;
+            start_in_pane(
+                &self.inner,
+                generation,
+                &root_pane,
+                &tab,
+                launch.clone(),
+                None,
+            )
+            .await?;
             self.inner
                 .agent_preferences
                 .lock()
@@ -753,71 +761,49 @@ mod tests {
     }
 
     #[test]
-    fn managed_restart_waits_for_herdr_identity_and_the_bound_handshake()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn managed_restart_waits_for_herdr_identity() -> Result<(), Box<dyn std::error::Error>> {
         let initial = agent_chat_snapshot(Some(("codex", "original")), Some("codex"));
-        let mut preference = AgentPreferences::default().for_pane(&initial.panes[0])?;
-        preference.reverse_control = true;
+        let preference = AgentPreferences::default().for_pane(&initial.panes[0])?;
         let booting = agent_chat_snapshot(None, Some("codex"));
         assert_eq!(
-            resume_verification(&booting.panes[0], &preference, false, false)?,
+            resume_verification(&booting.panes[0], &preference, false)?,
             ResumeVerification::Pending
         );
         assert_eq!(
-            resume_verification(&booting.panes[0], &preference, true, false)?,
-            ResumeVerification::Pending
-        );
-        assert_eq!(
-            resume_verification(&initial.panes[0], &preference, true, false)?,
+            resume_verification(&initial.panes[0], &preference, false)?,
             ResumeVerification::Verified
         );
 
         let shell = agent_chat_snapshot(None, None);
         assert_eq!(
-            resume_verification(&shell.panes[0], &preference, true, false)?,
+            resume_verification(&shell.panes[0], &preference, false)?,
             ResumeVerification::Pending
         );
         let replacement = agent_chat_snapshot(Some(("codex", "replacement")), Some("codex"));
-        assert!(resume_verification(&replacement.panes[0], &preference, true, false).is_err());
-
-        assert_eq!(
-            resume_verification(&initial.panes[0], &preference, false, false)?,
-            ResumeVerification::Pending
-        );
-
-        preference.reverse_control = false;
-        assert_eq!(
-            resume_verification(&booting.panes[0], &preference, false, false)?,
-            ResumeVerification::Pending
-        );
-        assert_eq!(
-            resume_verification(&initial.panes[0], &preference, false, false)?,
-            ResumeVerification::Verified
-        );
+        assert!(resume_verification(&replacement.panes[0], &preference, false).is_err());
         Ok(())
     }
 
     #[test]
-    fn environment_resume_reports_missing_identity_only_after_the_bound_handshake()
+    fn environment_resume_reports_missing_identity_only_when_requested()
     -> Result<(), Box<dyn std::error::Error>> {
         let initial = agent_chat_snapshot(Some(("opencode", "original")), Some("opencode"));
-        let mut preference = AgentPreferences::default().for_pane(&initial.panes[0])?;
-        preference.reverse_control = true;
+        let preference = AgentPreferences::default().for_pane(&initial.panes[0])?;
         let booting = agent_chat_snapshot(None, Some("opencode"));
         assert_eq!(
-            resume_verification(&booting.panes[0], &preference, false, true)?,
+            resume_verification(&booting.panes[0], &preference, false)?,
             ResumeVerification::Pending
         );
         assert_eq!(
-            resume_verification(&booting.panes[0], &preference, true, true)?,
+            resume_verification(&booting.panes[0], &preference, true)?,
             ResumeVerification::ReportIdentity
         );
         assert_eq!(
-            resume_verification(&initial.panes[0], &preference, true, true)?,
+            resume_verification(&initial.panes[0], &preference, true)?,
             ResumeVerification::Verified
         );
         let replacement = agent_chat_snapshot(Some(("opencode", "replacement")), Some("opencode"));
-        assert!(resume_verification(&replacement.panes[0], &preference, true, true).is_err());
+        assert!(resume_verification(&replacement.panes[0], &preference, true).is_err());
         Ok(())
     }
 
@@ -850,7 +836,6 @@ mod tests {
             let requests = std::cell::RefCell::new(Vec::new());
             let attempts = std::cell::Cell::new(0);
             crate::runtime()?.block_on(start_in_pane_using(
-                "restart-test",
                 pane,
                 &snapshot.tabs[0],
                 launch,
@@ -932,7 +917,6 @@ mod tests {
             let attempts = std::cell::Cell::new(0);
             let preference = AgentPreferences::default().for_pane(original)?;
             let result = crate::runtime()?.block_on(start_in_pane_using(
-                "restart-replacement-test",
                 original,
                 &initial.tabs[0],
                 resume_launch(&preference)?,
@@ -1024,31 +1008,26 @@ mod tests {
                 kind: HerdrAgentKind::Codex,
                 args: strings(&["--model", "test"]),
             },
-            true,
-            true,
         );
         let serialized = serde_json::to_string(&preferences)?;
         let restored: AgentPreferences = serde_json::from_str(&serialized)?;
-        assert!(restored.agents[0].reverse_control);
-        assert!(restored.agents[0].shizuku_access);
         assert_eq!(restored.agents[0].args, strings(&["--model", "test"]));
         assert!(resume_launch(&restored.agents[0]).is_err());
         Ok(())
     }
 
     #[test]
-    fn existing_reverse_control_preferences_default_shizuku_access_off()
-    -> Result<(), serde_json::Error> {
+    fn legacy_phone_control_preference_fields_still_restore() -> Result<(), serde_json::Error> {
         let preferences: AgentPreferences = serde_json::from_value(serde_json::json!({"agents":[{
-            "terminalId":"terminal", "kind":"codex", "reverseControl":true
+            "terminalId":"terminal", "kind":"codex", "reverseControl":true, "shizukuAccess":true
         }]}))?;
-        assert!(preferences.agents[0].reverse_control);
-        assert!(!preferences.agents[0].shizuku_access);
+        assert_eq!(preferences.agents[0].terminal_id, "terminal");
+        assert_eq!(preferences.agents[0].kind, HerdrAgentKind::Codex);
         Ok(())
     }
 
     #[test]
-    fn restoring_preferences_preserves_a_launch_or_explicitly_disabled_control()
+    fn restoring_preferences_preserves_a_remembered_launch()
     -> Result<(), Box<dyn std::error::Error>> {
         let mut preferences = AgentPreferences::default();
         let snapshot = agent_chat_snapshot(Some(("codex", "original")), Some("codex"));
@@ -1059,15 +1038,12 @@ mod tests {
                 kind: HerdrAgentKind::Codex,
                 args: strings(&["--model", "current"]),
             },
-            false,
-            false,
         );
         preferences.restore(serde_json::from_value(serde_json::json!({"agents": [{
-            "terminalId": pane.terminal_id, "kind": "codex", "reverseControl": true,
+            "terminalId": pane.terminal_id, "kind": "codex",
             "args": ["--model", "old"]
         }]}))?);
         let current = preferences.for_pane(pane)?;
-        assert!(!current.reverse_control);
         assert_eq!(current.args, strings(&["--model", "current"]));
         Ok(())
     }
@@ -1082,38 +1058,35 @@ mod tests {
             &original.terminal_id,
             &HerdrTabLaunch::Agent {
                 kind: HerdrAgentKind::Codex,
-                args: Vec::new(),
+                args: strings(&["--model", "test"]),
             },
-            true,
-            true,
         );
         let preference = preferences.for_pane(&original)?;
         let launch = resume_launch(&preference)?;
         assert!(
-            matches!(launch, HerdrTabLaunch::Agent {args, ..} if args == strings(&["resume", "original"]))
+            matches!(launch, HerdrTabLaunch::Agent {args, ..} if args == strings(&["--model", "test", "resume", "original"]))
         );
         let mut restored: AgentPreferences =
             serde_json::from_str(&serde_json::to_string(&preferences)?)?;
-        assert!(restored.for_pane(&original)?.reverse_control);
+        assert_eq!(
+            restored.for_pane(&original)?.args,
+            strings(&["--model", "test"])
+        );
         restored.remember(
             "copy-terminal",
             &HerdrTabLaunch::Agent {
                 kind: HerdrAgentKind::Codex,
                 args: preference.args,
             },
-            preference.reverse_control,
-            false,
         );
-        restored.agents[0].reverse_control = false;
-        assert!(restored.agents[1].reverse_control);
-        assert!(!restored.agents[1].shizuku_access);
+        restored.agents[0].args.clear();
+        assert_eq!(restored.agents[1].args, strings(&["--model", "test"]));
         snapshot.panes[0]
             .agent_session
             .as_mut()
             .ok_or("missing session")?
             .value = "replacement".to_owned();
-        assert!(!preferences.for_pane(&snapshot.panes[0])?.reverse_control);
-        assert!(!preferences.for_pane(&snapshot.panes[0])?.shizuku_access);
+        assert!(preferences.for_pane(&snapshot.panes[0])?.args.is_empty());
         Ok(())
     }
 

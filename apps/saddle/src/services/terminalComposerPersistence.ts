@@ -1,10 +1,13 @@
 import { appStorage } from './appStorage';
 import { TerminalComposerStore, type PersistedComposerState } from '../lib/terminalComposerStore';
+import { parseTerminalInputState } from '../lib/terminalInputMode';
 import { terminalRendererKey } from '../lib/terminalRenderer';
 import { reportBackgroundFailure } from './backgroundOperations';
 import { recordStorageDiagnostic, storageErrorDetails, storageParseErrorDetails } from './storageDiagnostics';
 
 const STORAGE_PREFIX = 'whip.terminal.composers.v1.';
+/** One record for the app; the host records above hold only what belongs to a terminal. */
+export const TERMINAL_INPUT_STORAGE_KEY = 'whip.terminal.input.v1';
 export const COMPOSER_SAVE_DEBOUNCE_MS = 300;
 const EMPTY_STATE: PersistedComposerState = { text: '', composeOpen: false, composeExpanded: false };
 
@@ -28,7 +31,7 @@ function parse(value: string | null, storageKey: string): Map<string, PersistedC
       if (!entry || typeof entry !== 'object') return [];
       const state = entry as Partial<PersistedComposerState>;
       if (typeof state.text !== 'string' || typeof state.composeOpen !== 'boolean' || typeof state.composeExpanded !== 'boolean') return [];
-      return [[key, { text: state.text, composeOpen: state.composeOpen, composeExpanded: state.composeOpen && state.composeExpanded }]];
+      return [[key, { text: state.text, composeOpen: state.composeOpen, composeExpanded: state.composeExpanded }]];
     }));
   } catch (error) {
     recordStorageDiagnostic('error', 'storage-parse-failed', {
@@ -45,13 +48,24 @@ export class TerminalComposerPersistence {
   private readonly observed = new Map<string, PersistedComposerState>();
   private hydrating = false;
   private unsubscribe: (() => void) | null = null;
+  /** Whether a saved input mode was found; undefined until the first bind reads it. */
+  private inputSaved: Promise<boolean> | undefined;
+  private inputMigrated = false;
+  private inputPending: Promise<void> = Promise.resolve();
 
   constructor(private readonly store: TerminalComposerStore) {
     this.start();
   }
 
   start(): void {
-    this.unsubscribe ??= this.store.subscribe(targetKey => this.changed(targetKey));
+    if (this.unsubscribe) return;
+    const stops = [
+      this.store.subscribe(targetKey => this.changed(targetKey)),
+      this.store.inputMode.subscribe(() => {
+        if (!this.hydrating) reportBackgroundFailure(this.writeInput(), 'terminal-input-persist');
+      }),
+    ];
+    this.unsubscribe = () => { for (const stop of stops) stop(); };
   }
 
   bind(sessionId: string, hostId: string): Promise<void> {
@@ -107,6 +121,7 @@ export class TerminalComposerPersistence {
       if (host.timer) await this.write(hostId, host);
       await host.pending;
     }));
+    await this.inputPending;
   }
 
   dispose(): void {
@@ -119,15 +134,17 @@ export class TerminalComposerPersistence {
     const storageKey = STORAGE_PREFIX + hostId;
     let value: string | null;
     try {
-      value = await appStorage.getItem(storageKey);
+      const reading = appStorage.getItem(storageKey);
+      this.inputSaved ??= this.loadInput();
+      value = await reading;
     } catch (error) {
       recordStorageDiagnostic('error', 'storage-read-failed', { store: 'terminal-composers', storageKey, ...storageErrorDetails(error) });
       throw error;
     }
     const values = parse(value, storageKey);
+    const composerWasOpen = [...values.values()].some(state => state.composeOpen);
     for (const [id, edit] of host.edits) {
-      const state = { ...(values.get(id) ?? EMPTY_STATE), ...edit };
-      values.set(id, { ...state, composeExpanded: state.composeOpen && state.composeExpanded });
+      values.set(id, { ...(values.get(id) ?? EMPTY_STATE), ...edit });
     }
     host.values = values;
     if (host.retained) {
@@ -141,6 +158,51 @@ export class TerminalComposerPersistence {
     }
     if (host.edits.size || host.retained) this.schedule(hostId, host);
     host.edits.clear();
+    if (!await this.inputSaved && !this.inputMigrated) this.migrateInput(composerWasOpen);
+  }
+
+  private async loadInput(): Promise<boolean> {
+    const store = 'terminal-input';
+    try {
+      const value = await appStorage.getItem(TERMINAL_INPUT_STORAGE_KEY);
+      if (value === null) return false;
+      const state = parseTerminalInputState(JSON.parse(value));
+      if (!state) throw new TypeError('Expected an input mode');
+      this.hydrating = true;
+      try { this.store.inputMode.restore(state); }
+      finally { this.hydrating = false; }
+    } catch (error) {
+      // Unreadable is not absent: keep the default instead of migrating over it.
+      recordStorageDiagnostic('error', 'storage-read-failed', { store, storageKey: TERMINAL_INPUT_STORAGE_KEY, ...storageErrorDetails(error) });
+    }
+    return true;
+  }
+
+  /**
+   * Older versions had no app-wide mode, only an open composer per terminal.
+   * The first host to load decides, and writing the outcome makes this happen once,
+   * whichever way it went: the same flag now means Chat's composer and must not
+   * reopen the terminal's later.
+   */
+  private migrateInput(composerWasOpen: boolean): void {
+    this.inputMigrated = true;
+    this.hydrating = true;
+    try { if (composerWasOpen) this.store.inputMode.restore({ mode: 'compose', lastOpenMode: 'compose' }); }
+    finally { this.hydrating = false; }
+    reportBackgroundFailure(this.writeInput(), 'terminal-input-migrate');
+  }
+
+  private writeInput(): Promise<void> {
+    const write = async () => {
+      try {
+        await appStorage.setItem(TERMINAL_INPUT_STORAGE_KEY, JSON.stringify(this.store.inputMode.snapshot()));
+      } catch (error) {
+        recordStorageDiagnostic('error', 'storage-write-failed', { store: 'terminal-input', storageKey: TERMINAL_INPUT_STORAGE_KEY, ...storageErrorDetails(error) });
+        throw error;
+      }
+    };
+    this.inputPending = this.inputPending.then(write, write);
+    return this.inputPending;
   }
 
   private hydrate(sessionId: string, host: HostComposers): void {

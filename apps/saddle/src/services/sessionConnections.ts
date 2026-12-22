@@ -17,7 +17,7 @@ import type { useApplicationSecurity } from '../hooks/useApplicationSecurity';
 import type { useTerminalSessions } from '../hooks/useTerminalSessions';
 import type { ConnectOptions, LiveRuntime, SessionRuntimeStore } from '../hooks/sessionRuntimeTypes';
 import type { ConnectionProfile, HostProfile } from '../types';
-import { classifyConnectionError, connectionErrorContext, connectionErrorTranslationKeys } from '../lib/connectionErrors';
+import { classifyConnectionError, connectionErrorTranslationKeys } from '../lib/connectionErrors';
 import { waitForRuntimeDestruction } from '../lib/sessionRuntimePolicy';
 import { credentialTransactions, hostProfile, material, nativeHost } from './credentialTransactions';
 import { CredentialTransactionError } from 'react-native-saddle-ssh/src/credentialTransactions';
@@ -32,7 +32,6 @@ const failureKinds = {
   connectionRefused: FailureKind.ConnectionRefused,
   herdrUnavailable: FailureKind.HerdrUnavailable,
   hostKey: FailureKind.HostKey,
-  incompatibleProtocol: FailureKind.IncompatibleProtocol,
   invalidKey: FailureKind.InvalidKey,
   timeout: FailureKind.Timeout,
   unsupportedHostCertificate: FailureKind.UnsupportedHostCertificate,
@@ -45,12 +44,7 @@ function failure(error: unknown): never {
   if (challenge) throw new PlatformError.UnknownHostKey({ challenge });
   const changed = parseChangedHostKey(error);
   if (changed) throw new PlatformError.ChangedHostKey({ challenge: changed });
-  const context = connectionErrorContext(error);
-  throw new PlatformError.Failed({
-    kind: failureKinds[classifyConnectionError(error)],
-    expectedProtocol: context.expectedProtocol,
-    receivedProtocol: context.receivedProtocol,
-  });
+  throw new PlatformError.Failed({ kind: failureKinds[classifyConnectionError(error)] });
 }
 
 function check(permit: SessionConnectionPermitLike): void {
@@ -65,11 +59,7 @@ export function connectionFailureMessage(value: SessionConnectionFailure, t: TFu
   if (value.kind === FailureKind.Credential) return t('app.enterCredential');
   if (value.kind === FailureKind.Platform && [Phase.Credentials, Phase.JumpCredentials, Phase.Persistence].includes(value.phase)) return t('app.credentialStorageError');
   const kind = Object.entries(failureKinds).find(([, native]) => native === value.kind)?.[0] as keyof typeof failureKinds | undefined;
-  return t(connectionErrorTranslationKeys[kind ?? 'unknown'], {
-    host: value.host,
-    expectedProtocol: value.expectedProtocol,
-    receivedProtocol: value.receivedProtocol,
-  });
+  return t(connectionErrorTranslationKeys[kind ?? 'unknown'], { host: value.host });
 }
 
 export function sessionConnectionPlatform({
@@ -141,7 +131,7 @@ export function sessionConnectionPlatform({
       } catch (error) {
         if (CredentialTransactionError.Cancelled.instanceOf(error)) throw new PlatformError.Cancelled();
         const kind = CredentialTransactionError.StaleProfile.instanceOf(error) ? FailureKind.StaleProfile : FailureKind.Platform;
-        throw new PlatformError.Failed({ kind, expectedProtocol: undefined, receivedProtocol: undefined });
+        throw new PlatformError.Failed({ kind });
       }
     },
     async verifyKeys(permit) {
@@ -186,7 +176,7 @@ export function sessionConnectionPlatform({
       else {
         const native = owned.client.activeNative;
         await owned.client.disconnect();
-        if (native && native.status().state !== 'disconnected') throw new PlatformError.Failed({ kind: FailureKind.Platform, expectedProtocol: undefined, receivedProtocol: undefined });
+        if (native && native.status().state !== 'disconnected') throw new PlatformError.Failed({ kind: FailureKind.Platform });
       }
     },
     present,

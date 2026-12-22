@@ -17,9 +17,10 @@ import {
   restoreAgentNotificationTarget,
 } from '../lib/notificationNavigation';
 import {
+  dismissAgentAlertsForPane,
+  isCoreAgentSeen,
+  reconcilePresentedAgentAlerts,
   transitionAgentAlert,
-  retainAgentAlertSpeech,
-  setAgentAlertSpeechEnabled,
 } from '../services/alerts';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
 import {
@@ -42,11 +43,13 @@ export function useAgentNotificationSideEffects({
   afkMode,
   agentAlertLevel,
   persistentAlertDurationSeconds,
+  herdVisible = false,
 }: {
   alertsEnabled: boolean;
   afkMode: boolean;
   agentAlertLevel: AgentAlertLevel;
   persistentAlertDurationSeconds: number;
+  herdVisible?: boolean;
 }) {
   const alertsEnabledRef = useRef(alertsEnabled);
   const afkModeRef = useRef(afkMode);
@@ -54,27 +57,73 @@ export function useAgentNotificationSideEffects({
   const persistentAlertDurationSecondsRef = useRef(
     defaultDevicePreferences.persistentAlertDurationSeconds,
   );
+  const herdVisibleRef = useRef(herdVisible);
+  const lastReconciledSignatureRef = useRef(new Map<string, string>());
   alertsEnabledRef.current = alertsEnabled;
   afkModeRef.current = afkMode;
   agentAlertLevelRef.current = agentAlertLevel;
   persistentAlertDurationSecondsRef.current = persistentAlertDurationSeconds;
+  herdVisibleRef.current = herdVisible;
 
   return useCallback(
-    ({ sessionId, hostName, snapshot, transitions }: AgentStateChange): void => {
+    ({ sessionId, hostName, snapshot, fresh, transitions }: AgentStateChange): void => {
+      const foreground = AppState.currentState === 'active';
+      const herdForeground = foreground && herdVisibleRef.current;
+
+      if (fresh) {
+        const signature = snapshot.agents
+          .map(
+            item =>
+              `${item.pane_id}:${item.agent_status}:${isCoreAgentSeen(item) ? '1' : '0'}`,
+          )
+          .sort()
+          .join('|');
+        if (lastReconciledSignatureRef.current.get(sessionId) !== signature) {
+          lastReconciledSignatureRef.current.set(sessionId, signature);
+          reportBackgroundFailure(
+            reconcilePresentedAgentAlerts(sessionId, snapshot.agents),
+            'agent-alert-reconcile',
+          );
+        }
+      }
+
       for (const transition of transitions) {
         const { paneId, current: status } = transition;
         const agent = snapshot.agents.find(item => item.pane_id === paneId);
+        const finishedWorking =
+          transition.previous === 'working' && status === 'idle';
+        const wouldAlert =
+          (finishedWorking || status === 'blocked' || status === 'done') &&
+          !isCoreAgentSeen(agent);
+
+        if (!wouldAlert) {
+          reportBackgroundFailure(
+            dismissAgentAlertsForPane(sessionId, paneId),
+            'agent-alert-dismiss-stale',
+          );
+        } else if (herdForeground) {
+          // Suppress new alerts while the user is actively viewing the Herd feed.
+          recordNetworkDiagnostic('info', 'agent-status-state-change', {
+            sessionId,
+            paneId,
+            status,
+            previousStatus: transition.previous,
+            revision: transition.revision,
+          });
+          continue;
+        }
+
         reportBackgroundFailure(
           transitionAgentAlert(
             agent,
-            status,
+            isCoreAgentSeen(agent) ? 'idle' : status,
             { hostId: sessionId, paneId },
             {
-              enabled: alertsEnabledRef.current,
+              enabled: alertsEnabledRef.current && !isCoreAgentSeen(agent),
               afkMode: afkModeRef.current,
-              previousStatus: transition.previous,
+              previousStatus: isCoreAgentSeen(agent) ? undefined : transition.previous,
               speak: false,
-              foreground: AppState.currentState === 'active',
+              foreground,
               delivery: agentAlertLevelRef.current,
               timeoutMs: persistentAlertDurationSecondsRef.current * 1_000,
               tabName: agent

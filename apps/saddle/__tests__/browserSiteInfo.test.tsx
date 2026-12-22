@@ -6,9 +6,7 @@ import {
 } from '../src/browser/siteInfo';
 import { BrowserController } from '../src/browser/controller';
 import { Linking } from 'react-native';
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   View: 'View',
   ActivityIndicator: 'ActivityIndicator',

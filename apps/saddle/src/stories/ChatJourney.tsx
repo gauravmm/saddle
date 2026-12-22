@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { View } from 'react-native';
 import {
   AgentChatPartKind,
@@ -99,6 +99,19 @@ function rowsForTurns(turns: readonly TranscriptTurn[]): AgentChatRow[] {
 
 export function AgentConversation() {
   const [turns, setTurns] = useState(initialTurns);
+  const [height, setHeight] = useState(0);
+  const [nudged, setNudged] = useState(false);
+  // The chat can keep a scroll extent from before its last layout until the next
+  // scroll, which leaves the scroll thumb slightly off. A short change of its
+  // height makes it scroll to the end again and report the final extent.
+  useEffect(() => {
+    const nudge = setTimeout(() => setNudged(true), 400);
+    const release = setTimeout(() => setNudged(false), 600);
+    return () => {
+      clearTimeout(nudge);
+      clearTimeout(release);
+    };
+  }, [turns, height]);
   const revision = turns.length;
   const rows = useRef(rowsForTurns(turns));
   rows.current = rowsForTurns(turns);
@@ -146,17 +159,23 @@ export function AgentConversation() {
         subtitle="Orchard · Demo conversation"
         right={<StatusBadge status="done" label="Ready" />}
       />
-      <AgentChatView
-        agent="codex"
-        agentStatus="idle"
-        state={state}
-        searchKey={sessionId}
-        searchRuntime={fixtureRuntime}
-        contentInsets={{ top: 0, bottom: 0 }}
-        latestButtonBottom={12}
-        onOpenFile={() => undefined}
-        onOpenWebLink={() => undefined}
-      />
+      <View
+        className="flex-1"
+        style={{ paddingBottom: nudged ? 8 : 0 }}
+        onLayout={event => setHeight(event.nativeEvent.layout.height)}
+      >
+        <AgentChatView
+          agent="codex"
+          agentStatus="idle"
+          state={state}
+          searchKey={sessionId}
+          searchRuntime={fixtureRuntime}
+          contentInsets={{ top: 0, bottom: 0 }}
+          latestButtonBottom={12}
+          onOpenFile={() => undefined}
+          onOpenWebLink={() => undefined}
+        />
+      </View>
       <FixtureComposer
         onSend={text =>
           setTurns(current => {

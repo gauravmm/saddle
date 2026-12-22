@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import {
@@ -24,7 +25,6 @@ const settings: SettingsSectionProps = {
   onPersistentAlertDurationChange: ignore,
   onTestAgentNotification: ignore,
   onBiometricForKeysChange: ignore,
-  onBiometricOnResumeChange: ignore,
   onManageGlobalKeychain: ignore,
   onManageKnownHosts: ignore,
   onAppearanceChange: ignore,
@@ -43,6 +43,14 @@ const settings: SettingsSectionProps = {
 };
 
 export default function SettingsJourney() {
+  // Two rows appear when their native state arrives, in either order, and the
+  // order decides how later heights round to pixels. One new width once both
+  // are in lays the page out again from the same state in every recording.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), 1000);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <SettingsDetailsProvider>
       <ScrollView
@@ -51,7 +59,7 @@ export default function SettingsJourney() {
         showsVerticalScrollIndicator={false}
       >
         {/* Allow scrolling without activating controls during long captures. */}
-        <View pointerEvents="none">
+        <View pointerEvents="none" style={{ marginRight: settled ? 0 : 8 }}>
           <SettingsSection {...settings} />
         </View>
       </ScrollView>

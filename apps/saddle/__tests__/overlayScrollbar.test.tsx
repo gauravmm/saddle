@@ -9,9 +9,7 @@ import { OverlayScrollbar } from '../src/components/OverlayScrollbar';
 
 let mockPanResponderConfig: Record<string, (...args: unknown[]) => unknown>;
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   PanResponder: {
     create: (config: typeof mockPanResponderConfig) => {

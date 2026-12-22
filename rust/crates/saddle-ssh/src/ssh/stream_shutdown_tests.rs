@@ -327,7 +327,7 @@ async fn established_stream_shutdown(
         Some(std::collections::BTreeMap::new()),
     )
     .await?;
-    let connection = HerdrConnection::new("shutdown-test".into(), String::new(), None, None, true);
+    let connection = HerdrConnection::new("shutdown-test".into(), String::new(), None, true);
     connection.install(1, fixture.ssh.clone());
     let key = &fixture.ssh.resource_key;
     let (echo, mut echoes) = mpsc::unbounded_channel();
@@ -692,8 +692,7 @@ async fn blocked_callback_shutdown(exec: bool) -> TestResult {
         Some(std::collections::BTreeMap::new()),
     )
     .await?;
-    let connection =
-        HerdrConnection::new("callback-shutdown".into(), String::new(), None, None, true);
+    let connection = HerdrConnection::new("callback-shutdown".into(), String::new(), None, true);
     connection.install(1, fixture.ssh.clone());
     let (started, mut start) = mpsc::unbounded_channel();
     let (release, gate) = std::sync::mpsc::channel();
@@ -783,13 +782,8 @@ fn stale_generation_drop_leaves_replacement_connection_usable() -> TestResult {
         let previous = ReverseForwardFixture::new(true, Duration::ZERO).await?;
         let replacement = ReverseForwardFixture::new(true, Duration::ZERO).await?;
         for exec in [false, true] {
-            let connection = HerdrConnection::new(
-                "generation-shutdown".into(),
-                String::new(),
-                None,
-                None,
-                true,
-            );
+            let connection =
+                HerdrConnection::new("generation-shutdown".into(), String::new(), None, true);
             connection.install(1, previous.ssh.clone());
             let (stale_closed, mut stale_events) = mpsc::unbounded_channel();
             let closed = Arc::new(move |_| {

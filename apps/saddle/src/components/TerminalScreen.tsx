@@ -1,14 +1,10 @@
 import { usePresentationSize } from '../hooks/usePresentationSize';
 import { ChatSearchBar } from './ChatSearchBar';
-import { prepareTerminalPaste } from '../lib/terminalPaste';
-import { recordDiagnostic } from '../services/diagnosticFormatting';
 import { FLOATING_WARNING_BANNER_HEIGHT, FloatingWarningBanner, FloatingWarningOffsetContext } from './FloatingWarningBanner';
 import { GitHubMark } from './GitHubMark';
 import { EMPTY_TERMINAL_SEARCH } from '../lib/terminalSearch';
 import {
   forwardRef,
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -37,6 +33,7 @@ import FolderOpen from 'lucide-react-native/icons/folder-open';
 import Globe2 from 'lucide-react-native/icons/earth';
 import History from 'lucide-react-native/icons/rotate-ccw-clock';
 import KeyboardIcon from 'lucide-react-native/icons/keyboard';
+import KeyboardOff from 'lucide-react-native/icons/keyboard-off';
 import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Minimize2 from 'lucide-react-native/icons/minimize-2';
 import Option from 'lucide-react-native/icons/option';
@@ -51,6 +48,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
   codegenNativeCommands,
   Image,
   Keyboard,
@@ -61,6 +59,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type GestureResponderEvent,
   type TextInputInstance,
   type ViewInstance,
 } from 'react-native';
@@ -99,9 +98,9 @@ import {
   type TerminalControlId,
   type TerminalControlUsage,
 } from '../lib/terminalControls';
+import { presentedTerminalInputMode, type TerminalInputEvent } from '../lib/terminalInputMode';
 import { OfflineTerminalBackend } from '../lib/offlineTerminalBackend';
 import {
-  directTerminalKeyboardEnabled,
   terminalLatestButtonVisible,
   terminalScrollbackMode,
   type TerminalRenderTarget,
@@ -121,7 +120,6 @@ import {
 } from '../services/attachmentPaste';
 import { hapticPress, hapticSend } from '../services/interactionFeedback';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { KeyboardController } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedRef, useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { recordTerminalKeyboardDiagnostic } from '../services/terminalKeyboardDiagnostics';
 import {
@@ -151,7 +149,7 @@ import {
   TerminalRendererHost,
   type TerminalRendererHandle,
 } from './TerminalRendererHost';
-import { ComposerInput, MessageComposer } from './MessageComposer';
+import { type ComposerInput, MessageComposer } from './MessageComposer';
 import { ComposerUploadRows } from './ComposerUploadRows';
 import { GlassOverlayHost, GlassPortal, GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import {
@@ -183,6 +181,7 @@ interface Props {
   controlUsage: TerminalControlUsage;
   historyEntries: readonly string[];
   compact?: boolean;
+  sessionControls?: ReactNode;
   sessionChromeInset?: number;
   onControlBarHeightChange?: (height: number) => void;
   latencyMs?: number | null;
@@ -261,10 +260,18 @@ type TerminalKeyDefinition = readonly [
 
 const ENTER_INPUT = '\r';
 const TERMINAL_FIT_DEFER_MS = 40;
-const TERMINAL_FOCUS_DEFER_MS = 40;
-const COMPOSER_FOCUS_DEFER_MS = 40;
-const IOS_COMPOSER_FOCUS_DEFER_MS = 100;
-const COMPOSER_COLLAPSE_FOCUS_DEFER_MS = 80;
+/** How long an XR shell may be without its keyboard before it is asked for again. */
+const XR_KEYBOARD_RESTORE_MS = 120;
+/** How long after switching to keys an unseen bubble that has lost focus may stay, ready for a switch back. */
+const COMPOSER_HAND_OVER_MS = 500;
+/** Two taps are one double-tap when their fingers lift within this time, about this close together (dp). */
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_SLOP = 24;
+const nativeComposerCommands = () => codegenNativeCommands<{
+  focus: (input: TextInputInstance) => void;
+  setTextAndSelection: (input: TextInputInstance, eventCount: number, value: string, start: number, end: number) => void;
+}>({ supportedCommands: ['focus', 'setTextAndSelection'] });
+type ModeButton = Extract<TerminalInputEvent, 'show' | 'switch' | 'hide'>;
 const TERMINAL_CONTROL_LONG_PRESS_MS = 450;
 
 const TERMINAL_KEYS: Partial<Record<TerminalControlId, TerminalKeyDefinition>> =
@@ -420,6 +427,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       controlUsage,
       historyEntries,
       compact = false,
+      sessionControls,
       sessionChromeInset = 0,
       onControlBarHeightChange,
       latencyMs = null,
@@ -461,7 +469,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       () => browserRegistry.visibleId !== null,
     );
     // Suspend presentation and invalidate pending focus callbacks without changing
-    // the per-pane draft, queue, keyboard preference, or expanded state.
+    // the per-pane draft, queue, or expanded state.
     const visible = screenVisible && !browserVisible;
     const terminalViewVisible = visible && !chatViewEnabled;
     const appGlassEnabled = useAppGlassEnabled();
@@ -487,9 +495,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const onHistoryEntryRef = useRef(onHistoryEntry);
     onHistoryEntryRef.current = onHistoryEntry;
     const composeInputRef = useRef<TextInputInstance | null>(null);
+    const composeInput = useCallback(() => composeInputRef.current, []);
     const lastComposeEdit = useRef<{ input: TextInputInstance | null; eventCount: number } | null>(null);
-    const keyboardEnabledBeforeComposeRef = useRef<boolean | null>(null);
-    const wasVisible = useRef(visible);
     const [ready, setReady] = useState(false);
     const { scrolling, beginScroll, endScroll, resetScroll } = useScrollActivity();
     useEffect(() => {
@@ -518,54 +525,65 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       composerStore.subscribe,
       () => composerStore.snapshot(activeTarget?.key || ''),
     );
-    const { composeOpen, composeExpanded } = composer;
+    const terminalInput = useSyncExternalStore(
+      composerStore.inputMode.subscribe,
+      composerStore.inputMode.snapshot,
+    );
+    const presentation = usePresentationSize();
+    const xr = terminalViewVisible && session ? presentation : null;
+    const [preview, setPreview] = useState({ width: 0, height: 0 });
+    const keyboardPinned = !!xr && status === 'connected';
+    // Chat has no keys mode; its composer is simply open or closed, per pane.
+    // Without a terminal there is nothing to type into, whatever the saved mode.
+    const inputMode = !activeTarget ? 'hidden' : chatViewEnabled
+      ? composer.composeOpen ? 'compose' : 'hidden'
+      : presentedTerminalInputMode(terminalInput, keyboardPinned);
+    const composeOpen = inputMode === 'compose';
+    const composeExpanded = composeOpen && composer.composeExpanded;
     const normalComposerVisible = composeOpen;
     const anyComposerVisible = normalComposerVisible;
     const composeOpenRef = useRef(composeOpen);
     // Each visit gets its own identity, including A -> B -> A and hide/show.
+    // Whether the bubble takes focus when it mounts: true after the user opens or
+    // focuses it, false once they leave, so coming back never raises the keyboard.
+    const composeFocusRef = useRef(false);
     const composerContextRef = useRef({ targetKey: activeTarget?.key, visible, restoration: composer.restoration, chatViewEnabled });
-    if (composerContextRef.current.targetKey !== activeTarget?.key ||
-        composerContextRef.current.visible !== visible ||
-        composerContextRef.current.restoration !== composer.restoration ||
-        composerContextRef.current.chatViewEnabled !== chatViewEnabled) {
+    const composerLeft = composerContextRef.current.targetKey !== activeTarget?.key ||
+      composerContextRef.current.visible !== visible ||
+      composerContextRef.current.chatViewEnabled !== chatViewEnabled;
+    // A draft arriving from disk remounts the editor under a user who never left.
+    if (composerLeft || composerContextRef.current.restoration !== composer.restoration) {
+      if (composerLeft) composeFocusRef.current = false;
       composerContextRef.current = { targetKey: activeTarget?.key, visible, restoration: composer.restoration, chatViewEnabled };
     }
     const composerContext = composerContextRef.current;
+    // React Native hides the keyboard when it blurs or unmounts a focused editor.
+    // On the way to keys the bubble therefore stays mounted, unseen, until the
+    // native input has taken focus from it and the user has stopped switching.
+    const [handOverFrom, setHandOverFrom] = useState<typeof composerContext | null>(null);
+    const bubbleHandingOver = handOverFrom === composerContext && inputMode === 'keys';
+    useEffect(() => {
+      if (!bubbleHandingOver) return;
+      const timer = setInterval(() => {
+        if (!composeInput()?.isFocused()) setHandOverFrom(null);
+      }, COMPOSER_HAND_OVER_MS);
+      return () => clearInterval(timer);
+    }, [bubbleHandingOver, composeInput]);
+    // A bubble kept from an unfinished hand-over has already spent its autoFocus.
+    const refocusBubbleRef = useRef(false);
+    const [composeVisit, setComposeVisit] = useState(0);
+    const lastModeTapRef = useRef<{ event: ModeButton; x: number; y: number; time: number } | null>(null);
     const composeSelectionRef = useRef<{
       context: typeof composerContext;
       start: number;
       end: number;
     } | null>(null);
-    const composerInputKey = JSON.stringify([activeTarget?.key, composer.restoration]);
-    const composeTransitionRef = useRef(0);
+    const composerInputKey = JSON.stringify([activeTarget?.key, composer.restoration, composeVisit]);
     const imagePastePending = composer.imagePastes.size > 0;
     const [historyOpen, setHistoryOpen] = useState(false);
-    const presentation = usePresentationSize();
-    const xr = terminalViewVisible && session ? presentation : null;
-    const [preview, setPreview] = useState({ width: 0, height: 0 });
-    const keyboardPinned = !!xr && status === 'connected';
-    const keyboardEnabled = keyboardPinned || composer.keyboardEnabled;
-    const [keyboardRequest, setKeyboardRequest] = useState({ context: composerContext, enabled: false });
-    const keyboardFocusRequested = keyboardRequest.enabled && visible && keyboardRequest.context === composerContext;
-    const composerKeyboardEnabled = chatViewEnabled || keyboardEnabled;
-    const keyboardFocusRequestedRef = useRef(keyboardFocusRequested);
-    keyboardFocusRequestedRef.current = keyboardFocusRequested;
-    const requestKeyboardFocus = useCallback((enabled: boolean) => {
-      keyboardFocusRequestedRef.current = enabled;
-      setKeyboardRequest({ context: composerContextRef.current, enabled });
-    }, []);
-    const setKeyboardEnabled = useCallback((enabled: boolean) => {
-      const context = composerContextRef.current;
-      requestKeyboardFocus(enabled);
-      if (!keyboardPinned && context.targetKey && !context.chatViewEnabled)
-        composerStore.setKeyboardEnabled(context.targetKey, enabled);
-    }, [composerStore, keyboardPinned, requestKeyboardFocus]);
-    const dismissKeyboard = useCallback(() => {
-      requestKeyboardFocus(false);
-      renderer.current?.blur();
-      composeInputRef.current?.blur();
-      if (composerContextRef.current.visible) Keyboard.dismiss();
-    }, [requestKeyboardFocus]);
+    const dispatchInput = useCallback((event: TerminalInputEvent) => {
+      composerStore.inputMode.dispatch(event, keyboardPinned);
+    }, [composerStore, keyboardPinned]);
     const [cursorGeometry, setCursorGeometry] = useState<{
       targetKey: string;
       bottom: number | null;
@@ -597,12 +615,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       ? visualBottomByTarget[activeTarget.key] ?? false
       : false;
     const title = reportedTitle || sessionTitle;
-    const directKeyboardEnabled = directTerminalKeyboardEnabled(
-      keyboardEnabled && terminalViewVisible,
-      composeOpen,
-    );
-    const keyboardControlDisabled = keyboardPinned || status !== 'connected' && !composeOpen && !keyboardEnabled;
-    const keyboardControlSelected = keyboardEnabled;
+    const keysActive = terminalViewVisible && inputMode === 'keys';
     // Discrete visibility is only for content spacing; visual chrome uses native frames.
     const sessionChromeVisible = !keyboardVisible;
     const keyboardOffset = terminalKeyboardOffset(keyboardInset, bottomSafeAreaInset);
@@ -648,15 +661,15 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       const offset = terminalKeyboardOffset(animatedKeyboardInset.value, bottomSafeAreaInset);
       return controlBarHeight + offset + (offset > 0 ? 0 : Math.max(0, sessionChromeInset));
     });
-    const composerStyle = useAnimatedStyle(() => ({ bottom: animatedComposerBottom.value }));
+    const composerStyle = useAnimatedStyle(() => composeExpanded ? {
+      bottom: 0,
+      paddingTop: topSafeAreaInset,
+      paddingBottom: Math.max(bottomSafeAreaInset, animatedHeight.value),
+    } : { bottom: animatedComposerBottom.value, paddingTop: 8, paddingBottom: 8 });
     const animatedOverlayBottom = useDerivedValue(() => animatedComposerBottom.value
       + (anyComposerVisible && !composeExpanded ? Math.max(0, composerHeight) : 0));
     const terminalLatestButtonStyle = useAnimatedStyle(() => ({
       bottom: animatedOverlayBottom.value + TERMINAL_FLOATING_ACTION_GAP,
-    }));
-    const expandedComposerStyle = useAnimatedStyle(() => ({
-      paddingTop: topSafeAreaInset,
-      paddingBottom: Math.max(bottomSafeAreaInset, animatedHeight.value),
     }));
     const previewHeight = preview.height - controlBarHeight - keyboardOffset
       - (anyComposerVisible ? composerHeight : 0);
@@ -737,18 +750,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       onControlBarHeightChange?.(controlBarHeight);
     }, [onControlBarHeightChange, controlBarHeight]);
 
-    const restoreKeyboardAfterCompose = useCallback(() => {
-      const previouslyEnabled = keyboardEnabledBeforeComposeRef.current;
-      if (previouslyEnabled === null) return;
-      keyboardEnabledBeforeComposeRef.current = null;
-      setKeyboardEnabled(previouslyEnabled);
-      if (!previouslyEnabled) {
-        renderer.current?.setKeyboardEnabled(false);
-        renderer.current?.blur();
-        Keyboard.dismiss();
-      }
-    }, [setKeyboardEnabled]);
-
     useImperativeHandle(
       ref,
       () => ({
@@ -776,15 +777,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       setShift,
       terminalId,
     ]);
-
-    useEffect(() => {
-      keyboardEnabledBeforeComposeRef.current = null;
-      composeInputRef.current?.blur();
-      renderer.current?.blur();
-      // Only blur our inputs while browsing: a global dismiss can steal the
-      // keyboard from the browser's address field or a page input.
-      if (!browserVisible) Keyboard.dismiss();
-    }, [browserVisible, composerContext]);
 
     const cacheTargetKey = activeTarget?.key || '';
     const offlineSnapshot = useSyncExternalStore(
@@ -866,7 +858,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         terminalScrollbarDragRef.current = null;
         return;
       }
-      if (keyboardVisible) dismissKeyboard();
       beginScroll();
       terminalScrollbarDragRef.current = {
         target,
@@ -932,7 +923,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const writeInput = async (
       data: string,
       target: TerminalRenderTarget | null = activeTargetRef.current,
-      refocusTerminal = true,
       permit?: TerminalInputPermitLike,
     ): Promise<boolean> => {
       if (!target) return false;
@@ -961,15 +951,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             : target.client.terminal.writeToTerminal(target.session.terminalId, data, null, permit),
         );
         if (target.key === activeTargetRef.current?.key) setError(null);
-        if (
-          refocusTerminal &&
-          !composerContextRef.current.chatViewEnabled &&
-          target.key === activeTargetRef.current?.key &&
-          keyboardFocusRequestedRef.current &&
-          keyboardVisible
-        ) {
-          renderer.current?.focus();
-        }
         return true;
       } catch (reason) {
         endTerminalWriteTrace(inputTrace, false);
@@ -993,7 +974,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       )
         return true;
       if (target.key !== activeTargetRef.current?.key)
-        return writeInput(data, target, false, permit);
+        return writeInput(data, target, permit);
       const value = applyTerminalModifiers(
         data,
         ctrlRef.current,
@@ -1004,7 +985,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       if (ctrlRef.current === 'armed') setCtrl('off');
       if (shiftRef.current === 'armed') setShift('off');
       if (altRef.current === 'armed') setAlt('off');
-      return writeInput(value, target, true, permit);
+      return writeInput(value, target, permit);
     };
 
     const handleVolumeKey = (key: TerminalVolumeKey) => {
@@ -1032,30 +1013,59 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     }, []);
 
     useEffect(() => {
-      if (!ready) {
-        wasVisible.current = visible;
-        return;
-      }
-      if (!visible) {
-        if (wasVisible.current) renderer.current?.blur();
-        wasVisible.current = false;
-        return;
-      }
-      const enteredVisibility = !wasVisible.current;
-      wasVisible.current = true;
-      if (enteredVisibility && !composeOpenRef.current) {
-        renderer.current?.blur();
-        Keyboard.dismiss();
-      }
+      if (!ready || !visible) return;
       const timer = setTimeout(() => {
         renderer.current?.fit();
       }, TERMINAL_FIT_DEFER_MS);
       return () => clearTimeout(timer);
     }, [ready, terminalId, visible]);
 
+    // The reconciler. Native input follows the mode; nothing native changes it.
     useEffect(() => {
-      if (ready) renderer.current?.setKeyboardEnabled(directKeyboardEnabled);
-    }, [activeTarget?.key, directKeyboardEnabled, ready]);
+      if (!ready) return;
+      // A bubble that opens focused takes the keyboard over; hiding it first would make it blink.
+      if (!keysActive && composeOpenRef.current && composeFocusRef.current) {
+        renderer.current?.handOverKeyboard();
+        const input = composeInput();
+        // React Native's own focus() trusts a focus state that lags behind and may do nothing.
+        if (input && refocusBubbleRef.current) nativeComposerCommands().focus(input);
+      } else renderer.current?.setKeyboardEnabled(keysActive);
+      refocusBubbleRef.current = false;
+    }, [activeTarget?.key, composeInput, keysActive, ready]);
+
+    // Ask for the keyboard once on entering keys and once on each return to the
+    // window. In between, a keyboard the system hid stays hidden until a tap.
+    const keysOwnInput = keysActive && !searchOpen && !historyOpen;
+    useEffect(() => {
+      if (!ready || !keysOwnInput) return;
+      renderer.current?.focus();
+      const subscription = Platform.OS === 'android'
+        ? AppState.addEventListener('focus', () => renderer.current?.focus())
+        : AppState.addEventListener('change', state => {
+          if (state === 'active') renderer.current?.focus();
+        });
+      return () => subscription.remove();
+    }, [activeTarget?.key, keysOwnInput, ready]);
+
+    const activeKey = activeTarget?.key;
+    const setComposeExpanded = useCallback((expanded: boolean) => {
+      if (activeKey) composerStore.setToggles(activeKey, composerStore.snapshot(activeKey).composeOpen, expanded);
+    }, [activeKey, composerStore]);
+    // Back closes Find or history, then the input area, before it navigates. Android hides the keyboard
+    // itself first in compose; in keys the native input takes Back before that.
+    const backClosesInput = visible && composeExpanded
+      || terminalViewVisible && inputMode !== 'hidden' && !keyboardPinned;
+    useEffect(() => {
+      if (!backClosesInput) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (historyOpen) setHistoryOpen(false);
+        else if (searchOpen) setSearchOpen(false);
+        else if (composeExpanded) setComposeExpanded(false);
+        else dispatchInput('back');
+        return true;
+      });
+      return () => subscription.remove();
+    }, [backClosesInput, composeExpanded, dispatchInput, historyOpen, searchOpen, setComposeExpanded]);
 
     // Hold the IME only while a shell owns input. Let search and
     // modal editors take focus, and never write the temporary phone override.
@@ -1064,34 +1074,11 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       if (!pinInput || keyboardVisible) return;
       const timer = setTimeout(() => {
         if (AppState.currentState !== 'active') return;
-        if (composeOpen) composeInputRef.current?.focus();
+        if (composeOpen) composeInput()?.focus();
         else renderer.current?.focus();
-      }, 120);
+      }, XR_KEYBOARD_RESTORE_MS);
       return () => clearTimeout(timer);
-    }, [activeTarget?.key, composeOpen, keyboardVisible, pinInput]);
-
-    const keyboardWasVisible = useRef(keyboardVisible);
-    useEffect(() => {
-      const dismissed = keyboardWasVisible.current && !keyboardVisible;
-      keyboardWasVisible.current = keyboardVisible;
-      if (!dismissed) return;
-      if (composeOpenRef.current && !composeInputRef.current?.isFocused()) return;
-      setKeyboardEnabled(false);
-      if (composeOpenRef.current) composeInputRef.current?.blur();
-      else renderer.current?.blur();
-    }, [keyboardVisible, setKeyboardEnabled]);
-
-    useEffect(() => {
-      const dismissFocusedInput = (state: string) => {
-        if (state !== 'background') return;
-        dismissKeyboard();
-      };
-      const subscription = AppState.addEventListener(
-        'change',
-        dismissFocusedInput,
-      );
-      return () => subscription.remove();
-    }, [dismissKeyboard]);
+    }, [activeTarget?.key, composeInput, composeOpen, keyboardVisible, pinInput]);
 
     useEffect(() => {
       if (!linkScanRequest || !ready || !visible) return;
@@ -1103,34 +1090,29 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       composerStore.setText(targetKey, text);
       if (activeTargetRef.current?.key !== targetKey) return;
       composeSelectionRef.current = { context: composerContextRef.current, start: cursor, end: cursor };
-      const input = composeInputRef.current;
+      const input = composeInput();
       if (!input) return;
       if (Platform.OS === 'ios') {
         // Fabric's iOS text input accepts programmatic text through its versioned edit command.
-        const { setTextAndSelection } = codegenNativeCommands<{
-          setTextAndSelection: (input: TextInputInstance, eventCount: number, value: string, start: number, end: number) => void;
-        }>({ supportedCommands: ['setTextAndSelection'] });
+        const { setTextAndSelection } = nativeComposerCommands();
         const edit = lastComposeEdit.current;
         setTextAndSelection(input, edit?.input === input ? edit.eventCount : 0, text, cursor, cursor);
       } else {
         input.setNativeProps({ text });
         input.setSelection(cursor, cursor);
       }
-    }, [composerStore]);
+    }, [composeInput, composerStore]);
 
     const addToComposer = useCallback((text: string, targetKey = activeTargetRef.current?.key) => {
       if (!text || !targetKey || targetKey !== activeTargetRef.current?.key || !visible) return;
       const current = composerStore.snapshot(targetKey).text;
       replaceComposeText(targetKey, current ? `${current}\n\n${text}` : text);
-      renderer.current?.blur();
       setSearchOpen(false);
-      if (!composeOpenRef.current) {
-        keyboardEnabledBeforeComposeRef.current = keyboardEnabled;
-      }
-      setKeyboardEnabled(true);
-      composerStore.setToggles(targetKey, true, composerStore.snapshot(targetKey).composeExpanded);
-      composeInputRef.current?.focus();
-    }, [composerStore, keyboardEnabled, replaceComposeText, setKeyboardEnabled, visible]);
+      if (composeOpenRef.current) return;
+      composeFocusRef.current = true;
+      if (chatViewEnabled) composerStore.setToggles(targetKey, true, composerStore.snapshot(targetKey).composeExpanded);
+      else dispatchInput('compose');
+    }, [chatViewEnabled, composerStore, dispatchInput, replaceComposeText, visible]);
 
     // Bind native selection callbacks to the pane that rendered their text.
     const chatSelectionTargetKey = activeTarget?.key;
@@ -1208,7 +1190,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       imagePasteMountedRef.current = true;
       return () => {
         imagePasteMountedRef.current = false;
-        composeTransitionRef.current += 1;
         composerStore.releaseResources();
       };
     }, [composerStore]);
@@ -1227,24 +1208,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     useEffect(() => {
       if (!visible) return;
       recordTerminalKeyboardDiagnostic('viewport', {
-        terminalId, keyboardEnabled, keyboardVisible, keyboardInset,
+        terminalId, mode: inputMode, keyboardVisible, keyboardInset,
         composerVisible: composeOpen, translateY: terminalTranslateY,
       });
-    }, [composeOpen, keyboardEnabled, keyboardInset, keyboardVisible, terminalId, terminalTranslateY, visible]);
-
-    useEffect(() => {
-      if (!visible || !composeOpen || composeExpanded || !keyboardFocusRequested || historyOpen) return;
-      const timer = setTimeout(
-        () => {
-          if (composerContextRef.current !== composerContext || !keyboardFocusRequestedRef.current) return;
-          composeInputRef.current?.focus();
-        },
-        Platform.OS === 'ios'
-          ? IOS_COMPOSER_FOCUS_DEFER_MS
-          : COMPOSER_FOCUS_DEFER_MS,
-      );
-      return () => clearTimeout(timer);
-    }, [composeExpanded, composeOpen, composerContext, historyOpen, keyboardFocusRequested, visible]);
+    }, [composeOpen, inputMode, keyboardInset, keyboardVisible, terminalId, terminalTranslateY, visible]);
 
     useEffect(() => {
       setSearchOpen(false);
@@ -1269,10 +1236,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         const start = Math.min(selection?.context === composerContext ? selection.start : draft.text.length, draft.text.length);
         const end = Math.min(selection?.context === composerContext ? selection.end : draft.text.length, draft.text.length);
         replaceComposeText(targetKey, draft.text.slice(0, start) + text + draft.text.slice(end), start + text.length);
-        if (draft.composeOpen) {
-          setKeyboardEnabled(true);
-          composeInputRef.current?.focus();
-        }
       } else {
         renderer.current?.paste(text);
         onHistoryEntry(text);
@@ -1289,21 +1252,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       renderer.current?.search(searchQuery, searchCase, searchRegex, direction);
     };
 
-    const closeSearch = () => {
-      setSearchOpen(false);
-      if (keyboardFocusRequested) {
-        setTimeout(() => {
-          if (composerContextRef.current === composerContext) renderer.current?.focus();
-        }, TERMINAL_FOCUS_DEFER_MS);
-      }
-    };
-
-    const closeComposerKeyboard = async () => {
-      composeInputRef.current?.blur();
-      renderer.current?.blur();
-      if (keyboardVisible) await KeyboardController.dismiss();
-      else Keyboard.dismiss();
-    };
+    const closeSearch = () => setSearchOpen(false);
 
     const retryNow = () => {
       renderer.current?.retry();
@@ -1312,48 +1261,48 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const isComposerCurrent = () => imagePasteMountedRef.current &&
       composerContextRef.current === composerContext;
 
-    const closeCompose = async (afterClose?: () => void) => {
-      const targetKey = composerContext.targetKey;
-      if (!targetKey || !isComposerCurrent()) return;
-      const transition = ++composeTransitionRef.current;
-      await closeComposerKeyboard();
-      if (!isComposerCurrent() || transition !== composeTransitionRef.current) return;
-      composerStore.setToggles(targetKey, false);
-      restoreKeyboardAfterCompose();
-      afterClose?.();
+    const closeChatComposer = () => {
+      composeInput()?.blur();
+      if (composerContext.targetKey) composerStore.setToggles(composerContext.targetKey, false);
     };
 
-    const openCompose = () => {
+    const changeInputMode = (event: ModeButton) => {
       const targetKey = composerContext.targetKey;
       if (!targetKey || !isComposerCurrent()) return;
-      composeTransitionRef.current += 1;
-      setSearchOpen(false);
       setHistoryOpen(false);
-      // No native mode switch is needed. Commit the request before scheduling
-      // focus, retaining the context guard for asynchronous focus callbacks.
-      keyboardEnabledBeforeComposeRef.current = keyboardEnabled;
-      setKeyboardEnabled(true);
-      composerStore.setToggles(targetKey, true);
-    };
-
-    const expandCompose = () => {
-      if (!isComposerCurrent()) return;
-      renderer.current?.blur();
-      setKeyboardEnabled(true);
-      if (activeTarget) composerStore.setToggles(activeTarget.key, true, true);
-    };
-
-    const collapseCompose = () => {
-      if (!isComposerCurrent()) return;
-      if (activeTarget) composerStore.setToggles(activeTarget.key, true);
-      if (keyboardFocusRequested) {
-        setTimeout(
-          () => {
-            if (isComposerCurrent() && keyboardFocusRequestedRef.current) composeInputRef.current?.focus();
-          },
-          COMPOSER_COLLAPSE_FOCUS_DEFER_MS,
-        );
+      if (event === 'switch' && composeOpen && ready && !searchOpen) {
+        setHandOverFrom(composerContext);
+      } else if (composeOpen) {
+        // Unmounting a focused editor does not reliably take its keyboard along.
+        composeInput()?.blur();
+      } else {
+        composeFocusRef.current = true;
+        setHandOverFrom(null);
+        refocusBubbleRef.current = bubbleHandingOver;
+        if (!bubbleHandingOver) setComposeVisit(visit => visit + 1);
       }
+      if (chatViewEnabled) {
+        setSearchOpen(false);
+        composerStore.setToggles(targetKey, !composeOpen);
+        return;
+      }
+      composerStore.setToggles(targetKey, composer.composeOpen);
+      dispatchInput(event);
+    };
+
+    // A mode button can be replaced by another at the same place between the taps of
+    // a double-tap, and the second tap was not meant for that one. The times are those
+    // of the touches themselves, so how late the app handles them does not matter.
+    const pressModeButton = (event: ModeButton, { nativeEvent }: GestureResponderEvent) => {
+      const { pageX: x, pageY: y, timestamp: time } = nativeEvent;
+      const last = lastModeTapRef.current;
+      if (last && last.event !== event && time - last.time < DOUBLE_TAP_MS
+        && Math.hypot(x - last.x, y - last.y) < DOUBLE_TAP_SLOP) {
+        last.time = time; // a third tap still belongs to the first
+        return;
+      }
+      lastModeTapRef.current = { event, x, y, time };
+      changeInputMode(event);
     };
 
     const enqueueComposeMessage = (
@@ -1393,7 +1342,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       // Clear the text prop retained by Fabric after paste as well as
       // the native value; clear() alone lets a later layout restore that prop.
       replaceComposeText(target.key, '');
-      composeInputRef.current?.clear();
+      composeInput()?.clear();
       publishQueuedMessages(target.key);
       composerStore.startSubmissions();
       return true;
@@ -1494,65 +1443,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           />
         );
       }
-      if (control === 'keyboard') {
-        return (
-          <TerminalControlButton
-            key={control}
-            accessibilityLabel={
-              keyboardControlSelected
-                ? t('terminal.disableKeyboard')
-                : t('terminal.enableKeyboard')
-            }
-            accessibilityState={{
-              disabled: keyboardControlDisabled,
-              selected: keyboardControlSelected,
-            }}
-            className={cn(
-              TERMINAL_ICON_CONTROL_CLASS,
-              keyboardControlSelected && 'border-primary bg-primary/15',
-            )}
-            disabled={keyboardControlDisabled}
-            variant="secondary"
-            onPress={() => {
-              onControlUse(control);
-              const enabled = !keyboardEnabled;
-              if (enabled && status === 'connected' && !composeOpen) {
-                renderer.current?.setKeyboardEnabled(true);
-              }
-              setKeyboardEnabled(enabled);
-              if (enabled) {
-                if (composeOpen) {
-                  setTimeout(
-                    () => {
-                      if (isComposerCurrent() && keyboardFocusRequestedRef.current) composeInputRef.current?.focus();
-                    },
-                    COMPOSER_FOCUS_DEFER_MS,
-                  );
-                } else if (status === 'connected') {
-                  setTimeout(
-                    () => {
-                      if (isComposerCurrent() && keyboardFocusRequestedRef.current) renderer.current?.focus();
-                    },
-                    TERMINAL_FOCUS_DEFER_MS,
-                  );
-                }
-              } else {
-                Keyboard.dismiss();
-                renderer.current?.blur();
-              }
-            }}
-          >
-            <View className={TERMINAL_ICON_BOX_CLASS}>
-              <KeyboardIcon
-                size={TERMINAL_ICON_SIZE}
-                color={
-                  keyboardControlSelected ? appColors.primary : appColors.text
-                }
-              />
-            </View>
-          </TerminalControlButton>
-        );
-      }
       if (control === 'paste') {
         return (
           <TerminalControlButton
@@ -1591,10 +1481,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                 setHistoryOpen(false);
               } else {
                 setSearchOpen(false);
-                if (composeOpen) {
-                  composeInputRef.current?.blur();
-                  Keyboard.dismiss();
-                }
                 setHistoryOpen(true);
               }
             }}
@@ -1604,33 +1490,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                 size={TERMINAL_ICON_SIZE}
                 color={historyOpen ? appColors.primary : appColors.text}
               />
-            </View>
-          </TerminalControlButton>
-        );
-      }
-      if (control === 'compose') {
-        return (
-          <TerminalControlButton
-            key={control}
-            accessibilityLabel={t('terminal.compose')}
-            accessibilityState={{ selected: composeOpen }}
-            className={cn(
-              TERMINAL_ICON_CONTROL_CLASS,
-              composeOpen && 'border-primary',
-            )}
-            variant="secondary"
-            onPress={() => {
-              onControlUse(control);
-              if (composeOpen) {
-                reportBackgroundFailure(
-                  closeCompose(),
-                  'terminal-compose-close',
-                );
-              } else openCompose();
-            }}
-          >
-            <View className={TERMINAL_ICON_BOX_CLASS}>
-              <MessageCircle size={TERMINAL_ICON_SIZE} color={appColors.text} />
             </View>
           </TerminalControlButton>
         );
@@ -1767,13 +1626,9 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             onPress={() => {
               onControlUse(control);
               setHistoryOpen(false);
-              if (composeOpen) {
-                reportBackgroundFailure(
-                  closeCompose(() => {
-                    setSearchOpen(true);
-                  }),
-                  'terminal-compose-close',
-                );
+              if (chatViewEnabled && composeOpen) {
+                closeChatComposer();
+                setSearchOpen(true);
               } else {
                 if (searchOpen && chatViewEnabled) Keyboard.dismiss();
                 setSearchOpen(value => !value);
@@ -1856,36 +1711,73 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       );
     };
 
+    const renderModeButton = (
+      event: ModeButton,
+      ModeIcon: LucideIcon,
+      accessibilityLabel: string,
+      disabled = false,
+    ) => (
+      <TerminalControlButton
+        testID={`terminal-input-${event}`}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ disabled }}
+        className={TERMINAL_ICON_CONTROL_CLASS}
+        disabled={disabled}
+        variant="secondary"
+        onPress={press => pressModeButton(event, press)}
+      >
+        {/* A new mode replaces the icon, and touches aimed at a removed view are lost. */}
+        <View pointerEvents="none" className={TERMINAL_ICON_BOX_CLASS}>
+          <ModeIcon size={TERMINAL_ICON_SIZE} color={appColors.text} />
+        </View>
+      </TerminalControlButton>
+    );
+    const renderModeButtons = () => {
+      if (!activeTarget) return null;
+      if (inputMode === 'hidden') {
+        return chatViewEnabled || terminalInput.lastOpenMode === 'compose'
+          ? renderModeButton('show', MessageCircle, t('terminal.compose'))
+          : renderModeButton('show', KeyboardIcon, t('terminal.enableKeyboard'));
+      }
+      return (
+        <>
+          {!chatViewEnabled && (composeOpen
+            ? renderModeButton('switch', KeyboardIcon, t('terminal.enableKeyboard'))
+            : renderModeButton('switch', MessageCircle, t('terminal.compose')))}
+          {renderModeButton('hide', KeyboardOff,
+            t(composeOpen ? 'terminal.closeCompose' : 'terminal.disableKeyboard'), keyboardPinned)}
+        </>
+      );
+    };
+
     const composerInputProps = {
+      testID: 'terminal-compose-input',
       initialValue: composer.text,
       pasteTargetKey: activeTarget?.key,
       onImagePaste: pasteComposerImage,
       onImagePasteError: (pasteError: Error) => setError(pasteError.message),
-      autoFocus: !chatViewEnabled && keyboardFocusRequested,
-      showSoftInputOnFocus: composerKeyboardEnabled,
-      // iPadOS otherwise keeps an empty shortcut bar above the hidden keyboard.
-      disableKeyboardShortcuts: !composerKeyboardEnabled,
+      autoFocus: composeOpen && composeFocusRef.current,
       multiline: true,
       textAlignVertical: 'top',
       onChange: Platform.OS === 'ios' ? ({ nativeEvent: { eventCount } }) => {
-        lastComposeEdit.current = { input: composeInputRef.current, eventCount };
+        lastComposeEdit.current = { input: composeInput(), eventCount };
       } : undefined,
       onChangeText: updateComposeText,
       onFocus: () => {
-        if (composerContextRef.current === composerContext) requestKeyboardFocus(true);
+        if (composerContextRef.current !== composerContext) return;
+        composeFocusRef.current = true;
+        // Focus asked for before a quick switch back to keys can land after it.
+        if (bubbleHandingOver) renderer.current?.focus();
       },
       onBlur: () => {
-        if (composerContextRef.current === composerContext &&
-            composerStore.snapshot(activeTarget?.key || '').composeExpanded === composeExpanded) {
-          requestKeyboardFocus(false);
-        }
+        if (!bubbleHandingOver && composerContextRef.current === composerContext) composeFocusRef.current = false;
       },
       onSelectionChange: ({ nativeEvent: { selection } }) => {
         if (composerContextRef.current === composerContext)
           composeSelectionRef.current = { context: composerContext, ...selection };
       },
       placeholder: t('terminal.composePlaceholder'),
-      placeholderTextColor: appGlassEnabled ? appColors.textSecondary : colors.muted,
+      placeholderTextColor: appGlassEnabled && !composeExpanded ? appColors.textSecondary : colors.muted,
     } satisfies ComponentProps<typeof ComposerInput>;
     const uploadRows = imagePastePending && activeTarget ? (
       <ComposerUploadRows uploads={composer.imagePastes} glass={appGlassEnabled && normalComposerVisible && !composeExpanded}
@@ -1907,21 +1799,82 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               const key = composerContext.targetKey;
               if (!key || !isComposerCurrent() || composerStore.snapshot(key).text !== composer.text) return;
               replaceComposeText(key, command + ' ');
-              composeInputRef.current?.focus();
             }}
           />
         )}
       </>
     );
+    const expandedComposer = {
+      // The attachment sheet blurs what it covers.
+      backdrop: (
+        <GlassOverlayHost blurTarget={expandedComposerBlurTarget}>
+          <View className="flex-1 bg-terminal-canvas" />
+        </GlassOverlayHost>
+      ),
+      header: (
+        <View className="h-14 flex-row items-center gap-2 border-b border-terminal-divider bg-terminal-panel px-2">
+          <Button
+            testID="terminal-compose-expand"
+            accessibilityLabel={t('terminal.collapseComposer')}
+            className="size-10 rounded-full px-0"
+            variant="ghost"
+            onPress={() => setComposeExpanded(false)}
+          >
+            <Minimize2 size={19} color={colors.text} />
+          </Button>
+          <View className="min-w-0 flex-1">
+            <Text className="font-mono text-[13px] font-bold text-terminal-text">
+              {t('terminal.expandedComposerTitle')}
+            </Text>
+            <Text
+              numberOfLines={1}
+              className="font-mono text-[9px] text-terminal-muted"
+            >
+              {title}
+            </Text>
+          </View>
+          <Button
+            testID="terminal-compose-send"
+            accessibilityLabel={t('terminal.sendBufferedInput')}
+            className="h-10 flex-row gap-2 rounded-full bg-white px-4"
+            disabled={imagePastePending}
+            onPress={hapticSend(submitCompose)}
+          >
+            <Send size={16} color={colors.ink} />
+            <Text className="font-mono text-[11px] font-bold text-terminal-ink">
+              SEND
+            </Text>
+          </Button>
+        </View>
+      ),
+      footer: (
+        <View className="h-14 flex-row items-center border-t border-terminal-divider bg-terminal-panel px-2">
+          {renderTerminalControl('esc')}
+          <Button
+            accessibilityLabel={t('terminal.attach')}
+            className="size-10 rounded-full px-0"
+            variant="ghost"
+            onPress={() => onRequestAttachment?.(expandedComposerBlurTarget)}
+          >
+            <Paperclip size={19} color={colors.text} />
+          </Button>
+          <Text className="ml-auto px-2 font-mono text-[9px] text-terminal-muted">
+            {t('terminal.composeCharacterCount', {
+              count: composer.text.length.toLocaleString(),
+            })}
+          </Text>
+        </View>
+      ),
+    };
 
     return (
       <View
         ref={keyboardViewportRef}
         onLayout={onKeyboardViewportLayout}
         collapsable={false}
-        accessibilityElementsHidden={!visible || !session}
+        accessibilityElementsHidden={!visible || !session || composeExpanded}
         importantForAccessibility={
-          visible && session ? 'auto' : 'no-hide-descendants'
+          visible && session && !composeExpanded ? 'auto' : 'no-hide-descendants'
         }
         pointerEvents={visible && session ? 'auto' : 'none'}
         shouldRasterizeIOS={Platform.OS === 'ios'}
@@ -1988,9 +1941,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               position: 'absolute', width: xr.width, height: xr.height,
               transformOrigin: 'top left', left: (preview.width - xr.width * previewScale) / 2,
             }] : terminalCanvasStyle}
-            onTouchStart={() => {
-              if (composeOpenRef.current) dismissKeyboard();
-            }}
+            testID="terminal-surface"
           >
             <TerminalRendererHost
               onAddToComposer={(target, text) => addToComposer(text, target.key)}
@@ -2005,10 +1956,14 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               deferPrewarm={deferPrewarm}
               preferences={preferences}
               xrActive={!!xr}
-              onXrBack={pinInput && keyboardVisible && onXrExit ? () => {
-                dismissKeyboard();
-                onXrExit();
-              } : undefined}
+              onInputBack={keyboardPinned
+                ? pinInput && keyboardVisible && onXrExit ? () => {
+                  renderer.current?.blur();
+                  composeInput()?.blur();
+                  Keyboard.dismiss();
+                  onXrExit();
+                } : undefined
+                : keysOwnInput ? () => dispatchInput('back') : undefined}
               onXrFontSizeChange={onXrFontSizeChange}
               visualViewport={terminalVisualViewport}
               offlineTranscript={offlineSnapshot.transcript}
@@ -2028,10 +1983,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               }}
               onScrollActivity={(target, nextScrolling) => {
                 if (target.key !== activeTargetRef.current?.key) return;
-                if (nextScrolling) {
-                  if (keyboardVisible && !chatViewEnabled) dismissKeyboard();
-                  beginScroll();
-                }
+                if (nextScrolling) beginScroll();
                 else endScroll();
               }}
               onOfflineScroll={(target, scroll) => {
@@ -2224,13 +2176,23 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             </View>
           </View>
         )}
-        {visible && normalComposerVisible && !composeExpanded && (
+        {visible && (normalComposerVisible || bubbleHandingOver) && (
           <GlassPortal name={`terminal-composer-${terminalId}`}>
-            <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+            <View
+              // Flattening this view would move the text field to another parent, and its focus to another field.
+              collapsable={false}
+              accessibilityElementsHidden={bubbleHandingOver}
+              accessibilityViewIsModal={composeExpanded}
+              importantForAccessibility={bubbleHandingOver ? 'no-hide-descendants' : 'auto'}
+              pointerEvents={bubbleHandingOver ? 'none' : 'box-none'}
+              style={[StyleSheet.absoluteFill, bubbleHandingOver && { opacity: 0 }]}
+            >
               <Animated.View
-                className="absolute inset-x-0 bg-transparent px-3 py-2"
+                collapsable={false}
+                className={cn('absolute inset-x-0', composeExpanded ? 'top-0 bg-terminal-canvas' : 'bg-transparent px-3')}
                 style={composerStyle}
                 onLayout={event => {
+                  if (composeExpanded) return;
                   const height = Math.round(event.nativeEvent.layout.height);
                   if (height <= 0) return;
                   setComposerHeight(current =>
@@ -2243,18 +2205,23 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                   {...composerInputProps}
                   glass={appGlassEnabled}
                   inputRef={composeInputRef}
-                  inputClassName={appGlassEnabled ? 'text-foreground' : 'text-terminal-text'}
+                  inputClassName={composeExpanded
+                    ? 'h-auto min-h-0 flex-1 py-4 font-mono text-[15px] leading-[22px] text-terminal-text'
+                    : appGlassEnabled ? 'text-foreground' : 'text-terminal-text'}
+                  fullScreen={composeExpanded ? expandedComposer : undefined}
                   surfaceClassName={appGlassEnabled ? undefined : 'border-terminal-divider bg-terminal-surface'}
                   actions={{
                     actionColor: colors.text,
                     attachLabel: t('terminal.attach'),
                     expandLabel: t('terminal.expandComposer'),
+                    expandTestID: 'terminal-compose-expand',
                     onAttach: () => onRequestAttachment?.(),
-                    onExpand: expandCompose,
+                    onExpand: () => setComposeExpanded(true),
                     onSend: submitCompose,
                     sendDisabled: imagePastePending,
                     sendColor: appColors.onPrimary,
                     sendLabel: t('terminal.sendBufferedInput'),
+                    sendTestID: 'terminal-compose-send',
                   }}
                   beforeInput={composerAccessories}
                 />
@@ -2264,7 +2231,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         )}
         <Animated.View
           collapsable={false}
-          testID="terminal-control-bar"
+          testID={`terminal-input-${inputMode}`}
+          pointerEvents="box-none"
           className="absolute inset-x-0 bottom-0 z-30"
           style={controlBarStyle}
           onLayout={event => {
@@ -2276,117 +2244,34 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           }}
         >
           {!normalComposerVisible && uploadRows}
-          <ScrollView
-            {...controlScroll}
-            testID="terminal-controls"
-            horizontal
-            keyboardShouldPersistTaps="always"
-            showsHorizontalScrollIndicator={false}
-            className="flex-grow-0"
-            contentContainerClassName="items-center gap-[5px] px-1.5 pt-[7px]"
-            contentContainerStyle={{ paddingBottom: 7 + bottomSafeAreaInset }}
-          >
-            {xr?.tracking && (
-              <TerminalKey
-                label="Set bottom"
-                accessibilityLabel="Set bottom here"
-                onPress={() => (NativeModules.WhipDevice as { setMotionBottom(angle: number | null): void }).setMotionBottom(null)}
-              />
-            )}
-            {controlOrder
-              .filter(control =>
-                terminalControlIsVisible(
-                  control,
-                  keyboardVisible,
-                  chatViewEnabled,
-                  composeOpen,
-                ),
-              )
-              .map(renderTerminalControl)}
-          </ScrollView>
-        </Animated.View>
-        {visible && composeOpen && composeExpanded && (
-          <Modal
-            animationType="slide"
-            onRequestClose={collapseCompose}
-            onShow={() => {
-              if (!keyboardFocusRequested) return;
-              setTimeout(
-                () => {
-                  if (isComposerCurrent() && keyboardFocusRequestedRef.current) composeInputRef.current?.focus();
-                },
-                COMPOSER_FOCUS_DEFER_MS,
-              );
-            }}
-            statusBarTranslucent
-            transparent={false}
-            visible
-          >
-            <GlassOverlayHost blurTarget={expandedComposerBlurTarget}>
-              <Animated.View
-                className="flex-1 bg-terminal-canvas"
-                style={expandedComposerStyle}
+          <View pointerEvents="box-none" className="flex-row items-center"
+            style={{ paddingTop: 7, paddingBottom: 7 + bottomSafeAreaInset }}>
+            <View className="flex-row items-center gap-[5px] pl-1.5">{renderModeButtons()}</View>
+            {inputMode === 'hidden' && sessionControls}
+            {(inputMode !== 'hidden' || chatViewEnabled || xr?.tracking) && (
+              <ScrollView
+                {...controlScroll}
+                testID={inputMode === 'keys' ? 'terminal-key-row' : undefined}
+                horizontal
+                keyboardShouldPersistTaps="always"
+                showsHorizontalScrollIndicator={false}
+                className="flex-1"
+                contentContainerClassName="items-center gap-[5px] px-[5px]"
               >
-                <View className="h-14 flex-row items-center gap-2 border-b border-terminal-divider bg-terminal-panel px-2">
-                  <Button
-                    accessibilityLabel={t('terminal.collapseComposer')}
-                    className="size-10 rounded-full px-0"
-                    variant="ghost"
-                    onPress={collapseCompose}
-                  >
-                    <Minimize2 size={19} color={colors.text} />
-                  </Button>
-                  <View className="min-w-0 flex-1">
-                    <Text className="font-mono text-[13px] font-bold text-terminal-text">
-                      {t('terminal.expandedComposerTitle')}
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      className="font-mono text-[9px] text-terminal-muted"
-                    >
-                      {title}
-                    </Text>
-                  </View>
-                  <Button
-                    accessibilityLabel={t('terminal.sendBufferedInput')}
-                    className="h-10 flex-row gap-2 rounded-full bg-white px-4"
-                    disabled={imagePastePending}
-                    onPress={hapticSend(submitCompose)}
-                  >
-                    <Send size={16} color={colors.ink} />
-                    <Text className="font-mono text-[11px] font-bold text-terminal-ink">
-                      SEND
-                    </Text>
-                  </Button>
-                </View>
-                {composerAccessories}
-                <ComposerInput
-                  key={composerInputKey}
-                  {...composerInputProps}
-                  ref={composeInputRef}
-                  placeholderTextColor={colors.muted}
-                  className="h-auto min-h-0 flex-1 rounded-none border-0 bg-transparent dark:bg-transparent px-4 py-4 font-mono text-[15px] leading-[22px] text-terminal-text shadow-none"
-                />
-                <View className="h-14 flex-row items-center border-t border-terminal-divider bg-terminal-panel px-2">
-                  {renderTerminalControl('esc')}
-                  <Button
-                    accessibilityLabel={t('terminal.attach')}
-                    className="size-10 rounded-full px-0"
-                    variant="ghost"
-                    onPress={() => onRequestAttachment?.(expandedComposerBlurTarget)}
-                  >
-                    <Paperclip size={19} color={colors.text} />
-                  </Button>
-                  <Text className="ml-auto px-2 font-mono text-[9px] text-terminal-muted">
-                    {t('terminal.composeCharacterCount', {
-                      count: composer.text.length.toLocaleString(),
-                    })}
-                  </Text>
-                </View>
-              </Animated.View>
-            </GlassOverlayHost>
-          </Modal>
-        )}
+                {xr?.tracking && (
+                  <TerminalKey
+                    label="Set bottom"
+                    accessibilityLabel="Set bottom here"
+                    onPress={() => (NativeModules.WhipDevice as { setMotionBottom(angle: number | null): void }).setMotionBottom(null)}
+                  />
+                )}
+                {controlOrder
+                  .filter(control => terminalControlIsVisible(control, inputMode, chatViewEnabled))
+                  .map(renderTerminalControl)}
+              </ScrollView>
+            )}
+          </View>
+        </Animated.View>
         <Modal
           animationType="fade"
           onRequestClose={() => setHistoryOpen(false)}

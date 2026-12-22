@@ -64,6 +64,13 @@ def reactNativeArchitectures() {
   return value ? value.split(",") : ["arm64-v8a"]
 }
 
+// x86_64 is an emulator-test ABI. Release artifacts stay arm64-only.
+def rustAbis = reactNativeArchitectures().collect { it.trim() }
+def rustTaskNames = ['arm64-v8a': 'buildRustArm64', 'x86_64': 'buildRustX86_64']
+if (rustAbis.contains('x86_64') && !(findProperty('saddle.e2e') ?: 'false').toBoolean()) {
+  throw new GradleException('The x86_64 Rust library is built only for end-to-end tests (-Psaddle.e2e=true)')
+}
+
 def isNewArchitectureEnabled() {
   return rootProject.hasProperty("newArchEnabled") && rootProject.getProperty("newArchEnabled") == "true"
 }
@@ -78,9 +85,9 @@ if (isNewArchitectureEnabled()) {
 def repoRoot = file("../../..")
 def rustDirectory = new File(repoRoot, "rust")
 def rustBuildScript = new File(rustDirectory, "build-android.sh")
-def rustArchive = file("src/main/jniLibs/arm64-v8a/libwhip_ssh.a")
 def generatedRustBindings = files(
   file("../src/generated/whip_ssh.ts"),
+  file("../src/generated/whip_ssh-ffi.ts"),
   file("../cpp/generated/whip_ssh.cpp"),
   file("../cpp/generated/whip_ssh.hpp"),
 )
@@ -95,14 +102,15 @@ def captureAppSources = tasks.register('captureAppSources') {
   doLast { appSourceGuard.get().capture() }
 }
 
-def buildRustArm64 = tasks.register("buildRustArm64", Exec) {
-  description = "Builds the arm64 Rust static library"
+def buildRustTasks = rustAbis.findAll { rustTaskNames.containsKey(it) }.collect { abi -> tasks.register(rustTaskNames[abi], Exec) {
+  description = "Builds the ${abi} Rust static library"
   group = "build"
   dependsOn captureAppSources
   usesService appSourceGuard
 
   workingDir rustDirectory
   commandLine "bash", rustBuildScript.absolutePath
+  environment "SADDLE_ANDROID_ABI", abi
 
   inputs.files(
     new File(rustDirectory, "Cargo.toml"),
@@ -110,10 +118,14 @@ def buildRustArm64 = tasks.register("buildRustArm64", Exec) {
     new File(repoRoot, "rust-toolchain.toml"),
     new File(repoRoot, "package-lock.json"),
     rustBuildScript,
+    new File(repoRoot, "tools/write-uniffi-bindings.cjs"),
+    new File(repoRoot, "tools/check-uniffi-bindings.cjs"),
     new File(repoRoot, "tools/instrument-terminal-bindings.ts"),
+    new File(repoRoot, ".prettierrc.js"),
+    new File(repoRoot, "packages/react-native-saddle-ssh/ubrn-cli.Cargo.lock"),
     new File(repoRoot, "patches/uniffi-bindgen-react-native+0.31.0-8.patch"),
   )
-  ["whip-ssh", "agent-transcript-core", "agent-transcript-view", "herdr-protocol"].each { crate ->
+  ["saddle-ssh", "agent-transcript-core", "agent-transcript-view", "herdr-protocol"].each { crate ->
     def crateDirectory = new File(rustDirectory, "crates/${crate}")
     inputs.files(
       fileTree("${crateDirectory}/src") { include "**/*.rs", "**/*.js", "**/*.json" },
@@ -121,21 +133,41 @@ def buildRustArm64 = tasks.register("buildRustArm64", Exec) {
       new File(crateDirectory, "README.md"),
     )
   }
-  outputs.files(rustArchive, generatedRustBindings)
+  outputs.files(file("src/main/jniLibs/${abi}/libwhip_ssh.a"), generatedRustBindings)
   doLast { appSourceGuard.get().verify() }
+} }
+
+// Only the native link and the JavaScript bundle consume the Rust archive and
+// its generated bindings. Keep preBuild (and therefore JVM unit tests) free of
+// the Rust/NDK toolchain; the bindings are tracked, so codegen only needs to
+// run after a rebuild that may rewrite them.
+def requiresRustArchive = { String name ->
+  name.startsWith("configureCMake") || name.startsWith("buildCMake")
 }
 
+tasks.configureEach { task ->
+  if (requiresRustArchive(task.name)) {
+    task.dependsOn buildRustTasks
+  }
+}
+
+// When a native build schedules the Rust task, it rewrites jniLibs and the
+// generated bindings first; ordering alone keeps unit-test graphs Rust-free.
 tasks.named("preBuild").configure {
-  dependsOn buildRustArm64
+  mustRunAfter buildRustTasks
 }
 
 tasks.named("generateCodegenSchemaFromJavaScript").configure {
-  dependsOn buildRustArm64
+  mustRunAfter buildRustTasks
 }
 
 rootProject.project(":app").tasks.configureEach { task ->
+  // New-architecture autolinking also links this library from the app's CMake.
+  if (requiresRustArchive(task.name)) {
+    task.dependsOn buildRustTasks
+  }
   if (task.name.startsWith("createBundle") && task.name.endsWith("JsAndAssets")) {
-    task.dependsOn buildRustArm64
+    task.dependsOn buildRustTasks
     task.usesService appSourceGuard
     task.doFirst { appSourceGuard.get().verify() }
     task.doLast { appSourceGuard.get().verify() }
@@ -194,7 +226,7 @@ android {
       }
     }
     ndk {
-      abiFilters "arm64-v8a"
+      abiFilters (*rustAbis)
     }
   }
 

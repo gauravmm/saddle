@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { useCommittedCallbacks } from '../src/hooks/useCommittedCallbacks';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 
 test('retained presentation skips callback churn and invokes the latest committed action', async () => {
   const renders = jest.fn();

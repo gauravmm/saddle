@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { createRef } from 'react';
 import { CodeEditor, CodePreview, type CodeEditorHandle } from '../src/components/CodePreview';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({ View: 'View', Platform: { OS: 'android', select: (options: { android: unknown }) => options.android } }));
 jest.mock('lucide-react-native/icons/file-exclamation-point', () => ('FileWarning'));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));

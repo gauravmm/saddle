@@ -263,8 +263,6 @@ function runtimeTerminalState(state: HostTerminalState): RuntimeTerminalState {
       return 'closed';
     case HostTerminalState.Failed:
       return 'failed';
-    case HostTerminalState.Yielded:
-      return 'yielded';
   }
   throw new Error(`Unknown native terminal state: ${state}`);
 }
@@ -548,8 +546,7 @@ export type RuntimeTerminalState =
   | 'attached'
   | 'restoring'
   | 'closed'
-  | 'failed'
-  | 'yielded';
+  | 'failed';
 
 export type RuntimeAgentStatusTransition = {
   paneId: string;
@@ -1218,6 +1215,7 @@ export type NativeHostProfile = {
   herdrSocketPath: string;
   sessionName: string;
   agentInstructions?: string;
+  machineIcon?: string;
   createdAt: string;
   updatedAt: string;
   lastConnectedAt?: string;
@@ -1383,8 +1381,6 @@ class HostRuntimeBridgeError extends Error {
   runtimeId?: string;
   generation?: bigint;
   details?: unknown;
-  expected?: string;
-  received?: number;
 
   constructor(message: string) {
     super(message);
@@ -1419,8 +1415,6 @@ function hostRuntimeMessage(
   error: unknown,
   inner: unknown,
   hostKeyCode: string | undefined,
-  expected: string | undefined,
-  received: number | undefined,
   lastReadinessError: string | undefined,
   sshFailureMessage: string | undefined,
 ): string {
@@ -1428,9 +1422,6 @@ function hostRuntimeMessage(
   if (hostKeyCode === 'HOST_KEY_CHANGED') return 'SSH host key changed';
   if (hostKeyCode === 'UNSUPPORTED_HOST_CERTIFICATE') {
     return 'SSH host certificates are not supported';
-  }
-  if (expected !== undefined && received !== undefined) {
-    return `Herdr protocol mismatch: Whip supports ${expected}, server reports ${received}`;
   }
   if (lastReadinessError)
     return `Herdr did not become ready: ${lastReadinessError}`;
@@ -1445,16 +1436,6 @@ function hostRuntimeError(error: unknown): HostRuntimeBridgeError {
   const inner = nativeError.inner;
   const hostKeyCode = hostKeyErrorCode(tag);
   const structuredInner = isRecord(inner) ? inner : undefined;
-  const expected =
-    tag === 'HerdrProtocolMismatch' &&
-    typeof structuredInner?.expected === 'string'
-      ? structuredInner.expected
-      : undefined;
-  const received =
-    tag === 'HerdrProtocolMismatch' &&
-    typeof structuredInner?.received === 'number'
-      ? structuredInner.received
-      : undefined;
   const lastReadinessError =
     tag === 'HerdrReadinessTimeout' &&
     typeof structuredInner?.lastError === 'string'
@@ -1479,8 +1460,6 @@ function hostRuntimeError(error: unknown): HostRuntimeBridgeError {
     error,
     inner,
     hostKeyCode,
-    expected,
-    received,
     lastReadinessError,
     sshFailureMessage,
   );
@@ -1497,10 +1476,6 @@ function hostRuntimeError(error: unknown): HostRuntimeBridgeError {
     result.code = 'HERDR_UNAVAILABLE';
   } else if (tag === 'TransferCancelled') {
     result.code = 'TRANSFER_CANCELLED';
-  } else if (tag === 'HerdrProtocolMismatch') {
-    result.code = 'HERDR_PROTOCOL_MISMATCH';
-    result.expected = expected;
-    result.received = received;
   } else if (tag === 'HerdrReadinessTimeout') {
     result.code = 'HERDR_READINESS_TIMEOUT';
   }
@@ -2595,6 +2570,7 @@ function controlEvent(
   terminalId: string,
   event: HerdrTerminalControlEvent,
 ): BridgeEvent {
+  // eslint-disable-next-line sonarjs/no-small-switch -- exhaustive switch over a generated tagged union; switch-exhaustiveness-check flags new variants.
   switch (event.tag) {
     case HerdrTerminalControlEvent_Tags.Closed:
       return { type: 'closed', terminalId, text: event.inner.reason };
@@ -2888,13 +2864,9 @@ export class NativeHostRuntime {
     }
   }
 
-  setMonitoringState(
-    appActive: boolean,
-    hostsVisible: boolean,
-    accessLocked: boolean,
-  ): void {
+  setMonitoringState(appActive: boolean, hostsVisible: boolean): void {
     if (runtimeAttachments.get(this.runtimeId) !== this) return;
-    this.runtime.setMonitoringState(appActive, hostsVisible, accessLocked);
+    this.runtime.setMonitoringState(appActive, hostsVisible);
   }
 
   setViewedAgent(terminalId?: string): void {
@@ -3327,7 +3299,6 @@ export class NativeHostRuntime {
 
   async startHerdrBridge(
     terminalId: string,
-    takeover: boolean,
     columns: number,
     rows: number,
     cellWidthPx: number,
@@ -3338,7 +3309,6 @@ export class NativeHostRuntime {
     try {
       await this.runtime.openTerminal(
         terminalId,
-        takeover,
         columns,
         rows,
         cellWidthPx,
@@ -3366,17 +3336,8 @@ export class NativeHostRuntime {
     this.runtime.detachTerminalRenderer(terminalId, identity);
   }
 
-  reserveTerminalInput(terminalId: string, identity: string, userInput: boolean) {
-    return this.runtime.reserveTerminalInput(terminalId, identity, userInput);
-  }
-
-  terminalAdmission(terminalId: string) {
-    const view = this.runtime.terminalAdmission(terminalId);
-    return view ? { ...view, state: runtimeTerminalState(view.state) } : undefined;
-  }
-
-  resumeTerminal(terminalId: string, identity: string): void {
-    this.runtime.resumeTerminal(terminalId, identity);
+  reserveTerminalInput(terminalId: string, identity: string) {
+    return this.runtime.reserveTerminalInput(terminalId, identity);
   }
 
   suspendHerdrBridge(terminalId: string): void {
@@ -4002,8 +3963,6 @@ export class NativeAppCore {
         ? HostTerminalState.Attached
         : state === 'restoring'
         ? HostTerminalState.Restoring
-        : state === 'yielded'
-        ? HostTerminalState.Yielded
         : state === 'failed'
         ? HostTerminalState.Failed
         : HostTerminalState.Closed;

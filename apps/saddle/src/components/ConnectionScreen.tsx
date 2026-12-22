@@ -36,10 +36,10 @@ import { GlassButton } from './GlassControls';
 import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Input } from './ui/input';
-import { Separator } from './ui/separator';
 import { Switch } from './ui/switch';
 import { Text } from './ui/text';
 import { SshKeyCopySheet } from './SshKeyCopySheet';
+import { MachineIconPicker } from './MachineIcon';
 import { JumpHostSelect } from './JumpHostSelect';
 import { InstallPublicKeySheet } from './InstallPublicKeySheet';
 import { SettingsDetailsProvider } from './SettingsDetails';
@@ -281,6 +281,7 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
         <GlassSurface className={cn(HOST_DETAIL_CARD_CLASS_NAME, 'p-4')}>
         <Text className="mb-3 px-1 text-sm font-semibold text-muted-foreground">{t('connection.hostIdentity')}</Text>
         <Field label={t('connection.displayName')} value={profile.name} placeholder={hostNamePlaceholder} onChangeText={value => update('name', value)} />
+        <MachineIconPicker value={profile.machineIcon} onChange={value => update('machineIcon', value)} />
 
         <Text className="mb-3 mt-3.5 px-1 text-sm font-semibold text-muted-foreground">{t('connection.sshDestination')}</Text>
         <View className="flex-row gap-2.5">

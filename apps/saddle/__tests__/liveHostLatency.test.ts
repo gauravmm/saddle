@@ -1,6 +1,8 @@
 import {
   clearLiveHostLatency,
+  LATENCY_HISTORY_WINDOW_MS,
   recordLiveHostLatency,
+  recordLiveHostLatencyOutage,
   type LiveHostTelemetryState,
 } from '../src/hooks/useLiveHostTelemetry';
 import {
@@ -72,5 +74,41 @@ describe('live host SSH latency visibility', () => {
         recovered.get('session-1')?.latencyMs ?? null,
       ),
     ).toBe(31);
+  });
+
+  test('retains a 5-minute sliding window of SSH latency samples', () => {
+    let state: LiveHostTelemetryState = new Map();
+    state = recordLiveHostLatency(state, 'session-1', 20, 1_000);
+    state = recordLiveHostLatency(state, 'session-1', 25, 1_000 + 60_000);
+    state = recordLiveHostLatency(
+      state,
+      'session-1',
+      30,
+      1_000 + LATENCY_HISTORY_WINDOW_MS + 10_000,
+    );
+
+    expect(state.get('session-1')?.latencyHistory).toEqual([
+      { timestampMs: 61_000, latencyMs: 25 },
+      { timestampMs: 1_000 + LATENCY_HISTORY_WINDOW_MS + 10_000, latencyMs: 30 },
+    ]);
+  });
+
+  test('preserves history and records an explicit outage marker on connectivity loss', () => {
+    let state: LiveHostTelemetryState = new Map();
+    state = recordLiveHostLatency(state, 'session-1', 18, 10_000);
+    state = recordLiveHostLatencyOutage(state, 'session-1', 20_000);
+    expect(state.get('session-1')?.latencyMs).toBeNull();
+    expect(state.get('session-1')?.latencyHistory).toEqual([
+      { timestampMs: 10_000, latencyMs: 18 },
+      { timestampMs: 20_000, latencyMs: null },
+    ]);
+
+    state = recordLiveHostLatency(state, 'session-1', 22, 45_000);
+    expect(state.get('session-1')?.latencyMs).toBe(22);
+    expect(state.get('session-1')?.latencyHistory).toEqual([
+      { timestampMs: 10_000, latencyMs: 18 },
+      { timestampMs: 20_000, latencyMs: null },
+      { timestampMs: 45_000, latencyMs: 22 },
+    ]);
   });
 });

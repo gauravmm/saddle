@@ -1,7 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { ChatSearchQuery, SearchCodeToken, SearchText, searchTextRanges } from '../src/components/SearchText';
 import { chatCjkFontFamily } from '../src/lib/guiFonts';
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({ Text: 'Text' }));
 
 test('finds literal case-insensitive occurrences without splitting Unicode', () => {

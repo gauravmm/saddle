@@ -25,10 +25,11 @@ function Recorder() {
   if (!flow || !(loaded || error)) return null;
   return (
     <SafeAreaProvider>
-      <KeyboardProvider preload={false}>
+      <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge preload={false}>
         <QueryClientProvider client={appQueryClient}>
           <ReducedMotionProvider>
-            <SafeAreaView className="flex-1 bg-background">
+            {/* As in AppShell: screens own the space behind the navigation bar. */}
+            <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right']}>
               <JourneyApp flow={flow} />
             </SafeAreaView>
             <PortalHost />

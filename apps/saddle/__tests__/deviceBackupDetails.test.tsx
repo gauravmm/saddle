@@ -5,7 +5,7 @@ import { DeviceBackupDetails } from '../src/components/DeviceBackupDetails';
 import { Switch } from '../src/components/ui/switch';
 import { en } from '../src/locales/en';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' }, Pressable: 'Pressable', View: 'View' }));
 jest.mock('react-i18next', () => {
   const strings: typeof en = jest.requireActual('../src/locales/en').en;

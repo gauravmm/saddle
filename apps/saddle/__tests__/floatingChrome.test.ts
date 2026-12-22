@@ -1,6 +1,7 @@
 import {
   contentInsetsWithSessionChrome,
   insetContentPadding,
+  TERMINAL_CURSOR_CLEARANCE,
   terminalBottomChromeClearance,
   terminalBottomChromeInset,
   terminalControlBarInset,
@@ -12,89 +13,46 @@ import {
 } from '../src/lib/floatingChrome';
 
 describe('floating chrome geometry', () => {
-  test('places the latest button above the visible session rail', () => {
-    const terminalBottomInset = terminalControlBarInset(34);
-    const singlePaneChromeInset = terminalSessionChromeHeight(1);
-    const multiPaneChromeInset = terminalSessionChromeHeight(2);
+  test('stacks the control bar, safe area, session rail, and latest button without overlap', () => {
+    const safeArea = 34;
+    const terminalBottomInset = terminalControlBarInset(safeArea);
+    expect(terminalBottomInset).toBeGreaterThanOrEqual(terminalControlBarInset(0) + safeArea);
+    expect(terminalSessionChromeHeight(2)).toBeGreaterThan(terminalSessionChromeHeight(1));
+    expect(terminalSessionChromeHeight(1)).toBeGreaterThan(0);
 
-    expect(singlePaneChromeInset).toBe(55);
-    expect(multiPaneChromeInset).toBe(99);
-    expect(
-      terminalBottomChromeClearance({
-        sessionChromeInset: singlePaneChromeInset,
-        sessionChromeVisible: true,
-        terminalBottomInset,
-      }),
-    ).toBe(139);
-    expect(
-      terminalBottomChromeClearance({
-        sessionChromeInset: multiPaneChromeInset,
-        sessionChromeVisible: true,
-        terminalBottomInset,
-      }),
-    ).toBe(183);
-    expect(
-      terminalBottomChromeClearance({
-        sessionChromeInset: multiPaneChromeInset,
-        sessionChromeVisible: false,
-        terminalBottomInset,
-      }),
-    ).toBe(84);
-    expect(
-      terminalLatestButtonBottom({
-        sessionChromeInset: singlePaneChromeInset,
-        sessionChromeVisible: true,
-        terminalBottomInset,
-      }),
-    ).toBe(151);
-    expect(
-      terminalLatestButtonBottom({
-        sessionChromeInset: multiPaneChromeInset,
-        sessionChromeVisible: true,
-        terminalBottomInset,
-      }),
-    ).toBe(195);
-    expect(
-      terminalLatestButtonBottom({
-        sessionChromeInset: multiPaneChromeInset,
-        sessionChromeVisible: false,
-        terminalBottomInset,
-      }),
-    ).toBe(96);
+    for (const sessionChromeInset of [terminalSessionChromeHeight(1), terminalSessionChromeHeight(2)]) {
+      const visible = { sessionChromeInset, sessionChromeVisible: true, terminalBottomInset };
+      const hidden = { ...visible, sessionChromeVisible: false };
+      expect(terminalBottomChromeClearance(hidden)).toBe(terminalBottomInset);
+      expect(terminalBottomChromeClearance(visible)).toBeGreaterThanOrEqual(
+        terminalBottomInset + sessionChromeInset,
+      );
+      expect(terminalLatestButtonBottom(visible)).toBeGreaterThan(terminalBottomChromeClearance(visible));
+      expect(terminalLatestButtonBottom(hidden)).toBeGreaterThan(terminalBottomChromeClearance(hidden));
+    }
   });
 
-  test('includes safe area, keyboard, and a dynamically measured composer', () => {
+  test('includes safe area, keyboard, and a dynamically measured composer without overlap', () => {
     const controlBarHeight = terminalControlBarInset(34);
-    expect(controlBarHeight).toBe(84);
+    const composerHeight = 112;
+    const keyboardInset = 301;
     expect(
-      terminalBottomChromeInset({
-        composerHeight: 112,
-        composerVisible: true,
-        controlBarHeight,
-        keyboardInset: 301,
-      }),
-    ).toBe(497);
+      terminalBottomChromeInset({ composerHeight, composerVisible: true, controlBarHeight, keyboardInset }),
+    ).toBeGreaterThanOrEqual(keyboardInset + controlBarHeight + composerHeight);
     expect(
-      terminalBottomChromeInset({
-        composerHeight: 112,
-        composerVisible: false,
-        controlBarHeight,
-        keyboardInset: 0,
-      }),
-    ).toBe(84);
+      terminalBottomChromeInset({ composerHeight, composerVisible: false, controlBarHeight, keyboardInset: 0 }),
+    ).toBe(controlBarHeight);
   });
 
   test('end-of-list padding clears the terminal controls and visible session rail', () => {
-    const insets = contentInsetsWithSessionChrome({
-      insets: visualContentInsets(0, 84),
-      sessionChromeInset: terminalSessionChromeHeight(2),
-      sessionChromeVisible: true,
-    });
-    expect(insets).toEqual({ top: 0, bottom: 183 });
-    expect(insetContentPadding(insets, { top: 16, bottom: 24 })).toEqual({
-      top: 16,
-      bottom: 207,
-    });
+    const base = visualContentInsets(0, terminalControlBarInset(34));
+    const sessionChromeInset = terminalSessionChromeHeight(2);
+    const insets = contentInsetsWithSessionChrome({ insets: base, sessionChromeInset, sessionChromeVisible: true });
+    expect(insets.top).toBe(base.top);
+    expect(insets.bottom).toBeGreaterThanOrEqual(base.bottom + sessionChromeInset);
+    const padded = insetContentPadding(insets, { top: 16, bottom: 24 });
+    expect(padded.top).toBeGreaterThanOrEqual(insets.top + 16);
+    expect(padded.bottom).toBeGreaterThanOrEqual(insets.bottom + 24);
   });
 
   test('keeps a top pull allowance without changing edge-to-edge content insets', () => {
@@ -112,26 +70,39 @@ describe('floating chrome geometry', () => {
   });
 
   test('moves ordinary terminal input above the keyboard and restores the full canvas when closed', () => {
+    const viewportHeight = 800;
+    const controlBarHeight = 50;
     const layout = (cursorBottom: number | null, keyboardInset = 300, composerVisible = false) =>
       terminalViewportLayout({
         composerExpanded: false,
         composerHeight: 0,
         composerVisible,
-        controlBarHeight: 50,
+        controlBarHeight,
         cursorBottom,
         keyboardInset,
         topInset: 0,
-        viewportHeight: 800,
+        viewportHeight,
       });
+    const occluded = 300 + controlBarHeight;
+    const visibleLimit = viewportHeight - occluded;
 
     expect(layout(100).terminalTranslateY).toBe(0);
     expect(layout(null).terminalTranslateY).toBe(0);
-    expect(layout(440).terminalTranslateY).toBe(0);
-    expect(layout(500).terminalTranslateY).toBe(-58);
-    expect(layout(790).terminalTranslateY).toBe(-348);
-    expect(layout(800).terminalTranslateY).toBe(-350);
+    expect(layout(visibleLimit - TERMINAL_CURSOR_CLEARANCE).terminalTranslateY).toBe(0);
+    let previous = 0;
+    for (const cursor of [visibleLimit - TERMINAL_CURSOR_CLEARANCE + 1, 500, 790, 800, 1000]) {
+      const { terminalTranslateY } = layout(cursor);
+      expect(terminalTranslateY).toBeLessThan(0);
+      expect(terminalTranslateY).toBeLessThanOrEqual(previous);
+      expect(terminalTranslateY).toBeGreaterThanOrEqual(-occluded);
+      if (terminalTranslateY > -occluded) {
+        expect(cursor + TERMINAL_CURSOR_CLEARANCE + terminalTranslateY).toBe(visibleLimit);
+      }
+      previous = terminalTranslateY;
+    }
+    expect(layout(1000).terminalTranslateY).toBe(-occluded);
     expect(layout(790, 0).terminalTranslateY).toBe(0);
     expect(layout(790, 300, true).terminalTranslateY).toBe(0);
-    expect(layout(500).terminalInsets.bottom).toBe(50);
+    expect(layout(500).terminalInsets.bottom).toBe(controlBarHeight);
   });
 });

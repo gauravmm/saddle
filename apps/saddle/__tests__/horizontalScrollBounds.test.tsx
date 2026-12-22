@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { ScrollView } from 'react-native';
 import { useHorizontalScrollBounds } from '../src/hooks/useHorizontalScrollBounds';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({ ScrollView: 'ScrollView' }));
 
 const scrollTo = jest.fn();

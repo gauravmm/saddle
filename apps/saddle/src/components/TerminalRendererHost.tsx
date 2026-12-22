@@ -218,6 +218,8 @@ export interface TerminalRendererHandle {
   scrollToVisualBottom: () => void;
   search: (query: string, caseSensitive: boolean, regex: boolean, direction: number, selected?: number) => void;
   setKeyboardEnabled: (enabled: boolean) => void;
+  /** Disable native input without hiding its keyboard: another editor is about to take it. */
+  handOverKeyboard: () => void;
   setInputModifiers: (active: boolean) => void;
   submitPastes: (
     target: TerminalRenderTarget,
@@ -239,7 +241,8 @@ interface Props {
   deferPrewarm?: boolean;
   preferences: TerminalPreferences;
   xrActive?: boolean;
-  onXrBack?: () => void;
+  /** While set, Back goes here before the keyboard or navigation can take it. */
+  onInputBack?: () => void;
   visualViewport?: TerminalVisualViewport;
   offlineTranscript?: string;
   offlineScroll?: PaneScrollInfo;
@@ -289,7 +292,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   deferPrewarm = false,
   preferences,
   xrActive = false,
-  onXrBack,
+  onInputBack,
   visualViewport = DEFAULT_TERMINAL_VISUAL_VIEWPORT,
   offlineTranscript = '',
   offlineScroll,
@@ -330,8 +333,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   }>());
   const nativeCommandSequence = useRef(0);
   const keyboardEnabled = useRef(false);
-  const inputFocused = useRef(false);
-  const inputPresentation = useRef({ key: activeTarget?.key, visible, renderingEnabled });
   const hostReady = useRef(false);
   const entries = useRef(new Map<string, RendererEntry>());
   const resumeScrolls = useRef(new Map<string, TerminalResumeScrollState>());
@@ -919,7 +920,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     if (newUserInput) cancelResumeScroll(entry);
     updateInputFacts(entry);
     const identity = entry.identity;
-    const permit = entry.target.client.terminal.reserveInput(entry.target.session.terminalId, identity, newUserInput);
+    const permit = entry.target.client.terminal.reserveInput(entry.target.session.terminalId, identity);
     const coldWaitTrace = beginTerminalColdInputWait();
     try {
       connectEntry(entry);
@@ -970,7 +971,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     });
   }, [nativeBinding]);
 
-  const encodeSshPastes = useCallback((entry: RendererEntry, parts: readonly string[]): Promise<string[]> => {
+  const encodeInXterm = useCallback((entry: RendererEntry, parts: readonly string[]): Promise<string[]> => {
     const requestId = ++pasteSequence.current;
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => complete(null), PASTE_ENCODING_TIMEOUT_MS);
@@ -985,6 +986,19 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     });
   }, [inject]);
 
+  // Only xterm knows whether the program has asked for bracketed paste. SSH has no other
+  // encoder. A Herdr send must not depend on the page: if xterm is not ready, is interrupted or
+  // returns nothing (it drops input while showing offline scrollback), send the text unbracketed.
+  const encodePastes = useCallback(async (entry: RendererEntry, parts: readonly string[]): Promise<string[]> => {
+    if (entry.target.session.kind === 'ssh') return encodeInXterm(entry, parts);
+    const texts = parts.filter(Boolean);
+    if (hostReady.current && entry.rendererReady) {
+      const encoded = await encodeInXterm(entry, texts).catch(() => []);
+      if (encoded.length === texts.length && encoded.every(Boolean)) return encoded;
+    }
+    return texts.map(prepareTerminalPaste);
+  }, [encodeInXterm]);
+
   const pasteToSsh = useCallback((entry: RendererEntry, data: string) => afterNativeInput(() => {
     if (!usesNativeTerminalInput) {
       inject(`window.herdrPaste(${JSON.stringify(entry.target.key)}, ${JSON.stringify(data)});`);
@@ -993,15 +1007,13 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     // Reserve the queue position before xterm encodes bracketed paste, so
     // native typing cannot overtake the asynchronous WebView response.
     return enqueueInput(entry, async inputPermit => {
-      for (const value of await encodeSshPastes(entry, [data])) await reportQueuedInput(entry, value, inputPermit);
+      for (const value of await encodePastes(entry, [data])) await reportQueuedInput(entry, value, inputPermit);
     });
-  }), [afterNativeInput, encodeSshPastes, enqueueInput, inject, reportQueuedInput]);
+  }), [afterNativeInput, encodePastes, enqueueInput, inject, reportQueuedInput]);
 
   const focusInput = useCallback(() => {
     if (usesNativeTerminalInput) {
       if (keyboardEnabled.current && visible && renderingEnabled && appState.current === 'active') {
-        inputFocused.current = true;
-        nativeInput.current?.setEnabled(true);
         nativeInput.current?.focus();
         activeCall('herdrFocus');
       }
@@ -1011,10 +1023,10 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     }
   }, [activeCall, renderingEnabled, visible]);
 
-  const handleNativeInput = ({ binding, data, commandId, exitOnBack }: NativeTerminalInputEvent) => {
+  const handleNativeInput = ({ binding, data, commandId, back }: NativeTerminalInputEvent) => {
     if (binding !== nativeBinding) return;
-    if (exitOnBack) {
-      if (visible && renderingEnabled && xrActive && appState.current === 'active') onXrBack?.();
+    if (back) {
+      if (visible && renderingEnabled && appState.current === 'active') onInputBack?.();
       return;
     }
     if (typeof commandId === 'number') {
@@ -1035,7 +1047,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
 
   useImperativeHandle(forwardedRef, () => ({
     blur: () => {
-      inputFocused.current = false;
       nativeInput.current?.blur();
       activeCall('herdrBlur');
     },
@@ -1069,8 +1080,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       if (!entry) return false;
       if (
         entry.target.session.status !== 'connected'
-        && entry.target.client.terminal.admission(entry.target.session.terminalId)?.state !== 'yielded'
-        && !entry.target.client.terminal.admission(entry.target.session.terminalId)?.consecutiveDisplacements
         && isOfflineTerminalNavigationInput(data)
       ) {
         activeCall('herdrOfflineInput', [data]);
@@ -1094,7 +1103,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
           .catch(reason => reportError(entry.target, String(reason)));
         return;
       }
-      afterNativeInput(() => enqueueInput(entry, inputPermit => inputPermit.paste([prepareTerminalPaste(data)], false))).catch(
+      afterNativeInput(() => enqueueInput(entry, async inputPermit => inputPermit.paste(await encodePastes(entry, [data]), false))).catch(
         reason => reportError(entry.target, String(reason)),
       );
     },
@@ -1105,7 +1114,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       entry.controllerAttached = false;
       entry.controllerAttachment = null;
       entry.connecting = false;
-      entry.target.client.terminal.resumeTerminal(entry.target.session.terminalId, entry.identity);
       recordNetworkDiagnostic('info', 'terminal-manual-retry', {
         sessionId: entry.target.hostSessionId,
         terminalId: entry.target.session.terminalId,
@@ -1149,9 +1157,13 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     ),
     setKeyboardEnabled: enabled => {
       keyboardEnabled.current = enabled;
-      if (!enabled) inputFocused.current = false;
-      nativeInput.current?.setEnabled(enabled && visible && renderingEnabled && inputFocused.current);
+      nativeInput.current?.setEnabled(enabled && visible && renderingEnabled);
       activeCall('herdrSetKeyboardEnabled', [enabled]);
+    },
+    handOverKeyboard: () => {
+      keyboardEnabled.current = false;
+      nativeInput.current?.handOver();
+      activeCall('herdrSetKeyboardEnabled', [false]);
     },
     setInputModifiers: active => nativeInput.current?.modifiedInput(active),
     submitPastes: (target, parts, newUserInput = true, permit) => {
@@ -1167,8 +1179,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         return afterNativeInput(() => enqueueInput(entry, async inputPermit => {
           inputPermit.bindSubmission(permit);
           permit.checkActive();
-          const prepared = entry.target.session.kind === 'ssh'
-            ? await encodeSshPastes(entry, parts) : parts.map(prepareTerminalPaste);
+          const prepared = await encodePastes(entry, parts);
           await inputPermit.prepare();
           inputPermit.checkActive();
           permit.checkActive();
@@ -1177,33 +1188,28 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       }
       if (entry.target.session.kind === 'ssh') {
         if (usesNativeTerminalInput) return afterNativeInput(() => enqueueInput(entry, async inputPermit => {
-          const encoded = await encodeSshPastes(entry, parts);
+          const encoded = await encodePastes(entry, parts);
           for (const value of terminalSubmissionWrites(encoded)) {
             await inputPermit.write(value);
           }
         }, newUserInput));
         return afterNativeInput(() => inject(`window.herdrSubmitPastes(${JSON.stringify(target.key)}, ${JSON.stringify(parts)});`));
       }
-      const prepared = parts.map(prepareTerminalPaste);
       const inputTrace = beginTerminalInputTrace(entry.target.key, 'submit');
       if (inputTrace && TERMINAL_NATIVE_DELIVERY_ENABLED) inject(`window.herdrTraceNextNative(${JSON.stringify(entry.target.key)});`);
       return afterNativeInput(() => enqueueInput(entry, inputPermit => withTerminalWriteTrace(
         inputTrace,
-        () => inputPermit.paste([...prepared], true),
+        async () => inputPermit.paste(await encodePastes(entry, parts), true),
       ), newUserInput)).catch(reason => {
         endTerminalWriteTrace(inputTrace, false);
         reportError(entry.target, String(reason));
         throw reason;
       });
     },
-  }), [activeCall, afterNativeInput, cancelResumeScroll, connectEntry, encodeSshPastes, enqueueInput, ensureEntry, focusInput, inject, pasteToSsh, renderingEnabled, reportQueuedInput, visible]);
+  }), [activeCall, afterNativeInput, cancelResumeScroll, connectEntry, encodePastes, enqueueInput, ensureEntry, focusInput, inject, pasteToSsh, renderingEnabled, reportQueuedInput, visible]);
 
   useEffect(() => {
-    const previous = inputPresentation.current;
-    if (previous.key !== activeTarget?.key || previous.visible !== visible || previous.renderingEnabled !== renderingEnabled)
-      inputFocused.current = false;
-    inputPresentation.current = { key: activeTarget?.key, visible, renderingEnabled };
-    nativeInput.current?.setEnabled(keyboardEnabled.current && visible && renderingEnabled && inputFocused.current);
+    nativeInput.current?.setEnabled(keyboardEnabled.current && visible && renderingEnabled);
     nativeInput.current?.cursorKeys(activeKey.current
       ? entries.current.get(activeKey.current)?.applicationCursorKeys === true : false);
     nativeInput.current?.kittyKeyboard(activeKey.current
@@ -1692,10 +1698,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       return;
     }
     if (message.type === 'fit-complete') {
-      if (
-        (appState.current !== 'active' && !preferences.afkMode)
-        || (entry.target.client.terminal.admission(entry.target.session.terminalId)?.state === 'yielded')
-      ) return;
+      if (appState.current !== 'active' && !preferences.afkMode) return;
       const resume = resumeScrolls.current.get(entry.target.key);
       const pending = entry.pendingResize;
       if (pending) {
@@ -1833,11 +1836,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         entry.pendingResize = dimensions;
         entry.sizeReady = true;
         terminalRendererSizeBecameReady(entry.readinessTrace);
-        if ((entry.target.client.terminal.admission(entry.target.session.terminalId)?.state === 'yielded')) {
-          terminalResizeRequestReady(resizeTrace);
-          abandonTerminalResizeTrace(resizeTrace);
-          return;
-        }
         if (
           appState.current !== 'active'
           && !preferences.afkMode
@@ -1867,10 +1865,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         (message.direction !== 'up' && message.direction !== 'down')
         || !isFiniteNumber(message.lines)
       ) return;
-      if (
-        entry.target.session.status !== 'connected'
-        || (entry.target.client.terminal.admission(entry.target.session.terminalId)?.state === 'yielded')
-      ) return;
+      if (entry.target.session.status !== 'connected') return;
       cancelResumeScroll(entry);
       reportScroll(entry.target, message.direction, message.lines);
       try {
@@ -1884,6 +1879,9 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       } catch (reason) {
         reportError(entry.target, String(reason));
       }
+    } else if (message.type === 'tap') {
+      // Restores a keyboard the system hid. A scroll or long press is not a tap.
+      if (entry.target.key === activeKey.current) focusInput();
     } else if (message.type === 'scroll-activity') {
       if (typeof message.scrolling !== 'boolean') return;
       reportScrollActivity(entry.target, message.scrolling);
@@ -1991,9 +1989,9 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         await inputPermit.prepare();
         if (!value) return;
         if (entry.target.session.kind === 'ssh') {
-          for (const encoded of await encodeSshPastes(entry, [value])) await reportQueuedInput(entry, encoded, inputPermit);
+          for (const encoded of await encodePastes(entry, [value])) await reportQueuedInput(entry, encoded, inputPermit);
         } else {
-          await inputPermit.paste([prepareTerminalPaste(value)], false);
+          await inputPermit.paste(await encodePastes(entry, [value]), false);
         }
         reportPaste(entry.target, value);
       }));
@@ -2040,10 +2038,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         if (!visible || !activeKey.current) return;
         const entry = entries.current.get(activeKey.current);
         if (entry) cancelResumeScroll(entry);
-        // Scroll gestures must not take native focus from the composer.
-        if (keyboardEnabled.current) {
-          focusInput();
-        }
       }}
       style={usesNativeTerminalInput ? TERMINAL_WEBVIEW_STYLE : style}
       containerStyle={WEBVIEW_CONTAINER_STYLE}
@@ -2053,7 +2047,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     <View style={style}>
       {terminalWebView}
       <NativeTerminalInput ref={nativeInput} binding={nativeBinding}
-        exitOnBack={Platform.OS === 'android' ? !!onXrBack : undefined}
+        interceptBack={Platform.OS === 'android' ? !!onInputBack : undefined}
         onCommandError={error => {
           if (nativeBindingRef.current !== nativeBinding) return;
           const commands = [...nativeCommands.current.values()];

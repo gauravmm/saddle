@@ -13,7 +13,7 @@ function fixture() {
       return route;
     }),
     hasHerdrBridge: () => true,
-    startHerdrBridge: jest.fn(async (...args: unknown[]) => { legacyHandler = args[6] as typeof legacyHandler; }),
+    startHerdrBridge: jest.fn(async (...args: unknown[]) => { legacyHandler = args[5] as typeof legacyHandler; }),
     herdrBridgeProtocolState: () => ({ kittyKeyboardReportAll: false }),
     herdrBridgeGeometry: () => undefined,
     herdrBridgeFocus: jest.fn(),

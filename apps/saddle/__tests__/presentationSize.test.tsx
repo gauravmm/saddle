@@ -1,4 +1,4 @@
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { usePresentationSize } from '../src/hooks/usePresentationSize';

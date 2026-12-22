@@ -3,9 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { ScreenUpdates, WarmScreenReveal } from '../src/components/ScreenUpdates';
 import { useScreenVisible } from '../src/lib/screenVisibility';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 
 test('hidden screens commit deactivation, skip parent updates, and reopen with current data and callbacks', () => {
   let renderer: ReactTestRenderer;

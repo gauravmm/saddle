@@ -21,7 +21,6 @@ import { terminalRendererKey, type ChatAttentionTarget, type TerminalRenderTarge
 import type { PaneInfo } from '../types';
 import { shouldEnableAppGlass } from '../lib/appGlass';
 import { hostDisplayName } from '../lib/hostProfiles';
-import { hostRuntimeSummary } from '../lib/hostRuntimeSummary';
 import {
   isLiveHostSshConnected,
   visibleLiveHostLatency,
@@ -95,7 +94,6 @@ export function AppShell({
     agentAlertLevel,
     persistentAlertDurationSeconds,
     biometricForKeys,
-    biometricOnResume,
     appearance,
     fullscreenApp,
     appBackgroundImageUri,
@@ -246,10 +244,10 @@ export function AppShell({
           terminalCount: terminalStates.get(session.id)?.sessions.length ?? 0,
         };
       });
-      const herdQueues: HerdHostQueue[] = herdProjection.hosts.map(host => ({
-        ...host,
-        herdrEnabled: presentationSessions.find(session => session.id === host.id)?.host.herdrEnabled !== false,
-      }));
+      const herdQueues: HerdHostQueue[] = herdProjection.hosts.map(host => {
+        const profile = presentationSessions.find(session => session.id === host.id)?.host;
+        return { ...host, profileId: profile?.id, herdrEnabled: profile?.herdrEnabled !== false };
+      });
       const agents = herdProjection.agents.map(item => ({
         ...item,
         terminalStatus: terminalStatuses.get(item.hostId)?.get(item.agent.terminal_id),
@@ -284,6 +282,12 @@ export function AppShell({
         ),
       ]),
     );
+    const latencyHistoryByHostId = Object.fromEntries(
+      sessions.presentationSessions.map(session => [
+        session.hostId,
+        telemetry.get(session.id).latencyHistory ?? [],
+      ]),
+    );
 
     return (
       <HerdScreen
@@ -295,6 +299,7 @@ export function AppShell({
         connectedHostIds={connectedHostIds}
         connectingHostIds={connectingHostIds}
         latencyMsByHostId={latencyMsByHostId}
+        latencyHistoryByHostId={latencyHistoryByHostId}
         selectedHostId={herdProjection.selectedHostId ?? null}
         workspaceFilterId={herdProjection.selectedWorkspaceId ?? null}
         offline={offline}
@@ -444,7 +449,7 @@ export function AppShell({
                     }
                   >
                     <WarmScreenReveal active={navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'}
-                      contentKey={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd' || immersiveTerminal) && !security.locked && !overlaysVisible
+                      contentKey={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd' || immersiveTerminal) && !overlaysVisible
                         ? JSON.stringify([herdHostFilterId, herdWorkspaceFilterIds]) : null}>
                       {deferRefresh => (
                         <AgentStatusAnimationProvider enabled={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd') && !overlaysVisible && !deferRefresh}>
@@ -496,7 +501,6 @@ export function AppShell({
                             persistentAlertDurationSeconds
                           }
                           biometricForKeys={biometricForKeys}
-                          biometricOnResume={biometricOnResume}
                           globalKeyCount={hosts.globalSshKeys.length}
                           knownHostCount={
                             hosts.knownHostsState.status === 'loaded'
@@ -572,11 +576,6 @@ export function AppShell({
                               security.updateBiometricForKeys(value),
                             );
                           }}
-                          onBiometricOnResumeChange={value => {
-                            ignoreExpectedCancellation(
-                              security.updateBiometricOnResume(value),
-                            );
-                          }}
                           onManageGlobalKeychain={openGlobalKeychain}
                           onManageKnownHosts={hosts.openKnownHosts}
                           onOpenLicenses={navigation.openLicenses}
@@ -649,9 +648,9 @@ export function AppShell({
                     <LiveSessionView
                       session={viewportSession}
                       client={activeSession ? liveClient : sessions.getClient(viewportSession.id) ?? null}
-                      visible={terminalVisible && Boolean(activeSession) && !security.locked}
-                      retainCanvas={navigation.state.tab === 'herd' && !!activeSession && !security.locked && !overlaysVisible}
-                      attentionVisible={terminalVisible && !overlaysVisible && !security.locked}
+                      visible={terminalVisible && Boolean(activeSession)}
+                      retainCanvas={navigation.state.tab === 'herd' && !!activeSession && !overlaysVisible}
+                      attentionVisible={terminalVisible && !overlaysVisible}
                       latencyMs={visibleLiveHostLatency(
                         viewportSession.connectionStatus,
                         activeTelemetry?.latencyMs ?? null,

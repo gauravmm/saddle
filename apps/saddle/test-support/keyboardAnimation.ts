@@ -6,6 +6,7 @@ let state = closed;
 const listeners = new Set<() => void>();
 const handlers = new Set<KeyboardHandler>();
 const hideListeners = new Set<() => void>();
+const showListeners = new Set<() => void>();
 const dismissals = new Set<() => void>();
 export const keyboardWindow = { width: 400, height: 800, scale: 1, fontScale: 1 };
 export const keyboardViewport = { pageX: 0, pageY: 0, x: 0, y: 0, width: 400, height: 800 };
@@ -13,7 +14,7 @@ export const keyboardViewport = { pageX: 0, pageY: 0, x: 0, y: 0, width: 400, he
 // Extend the library's documented Jest mock with deterministic native events.
 export function resetKeyboardController() {
   state = closed;
-  listeners.clear(); handlers.clear(); hideListeners.clear(); dismissals.clear();
+  listeners.clear(); handlers.clear(); hideListeners.clear(); showListeners.clear(); dismissals.clear();
   Object.assign(keyboardWindow, { width: 400, height: 800 });
   Object.assign(keyboardViewport, { pageY: 0, height: 800 });
   jest.mocked(KeyboardController.state).mockImplementation(() => state);
@@ -21,7 +22,8 @@ export function resetKeyboardController() {
   jest.mocked(KeyboardEvents.addListener).mockImplementation((event, callback) => {
     const listener = () => callback(state);
     if (event === 'keyboardDidHide') hideListeners.add(listener);
-    return { remove: () => { hideListeners.delete(listener); } };
+    if (event === 'keyboardWillShow' || event === 'keyboardDidShow') showListeners.add(listener);
+    return { remove: () => { hideListeners.delete(listener); showListeners.delete(listener); } };
   });
   jest.mocked(KeyboardController.dismiss).mockImplementation(() => state.isVisible
     ? new Promise<void>(resolve => dismissals.add(resolve)) : Promise.resolve());
@@ -48,6 +50,7 @@ export function startKeyboard(visible: boolean, height = visible ? 300 : 0) {
 export function commitKeyboardState(visible: boolean, height = visible ? 300 : 0) {
   state = { ...state, isVisible: visible, height };
   for (const listener of listeners) listener();
+  if (visible) for (const listener of showListeners) listener();
   if (!visible) {
     for (const listener of hideListeners) listener();
     for (const resolve of dismissals) { resolve(); }
@@ -59,7 +62,7 @@ export function publishKeyboard(visible: boolean, height = visible ? 300 : 0) {
   moveKeyboard(height);
   commitKeyboardState(visible, height);
 }
-export function keyboardSubscriberCount() { return listeners.size + handlers.size + hideListeners.size; }
+export function keyboardSubscriberCount() { return listeners.size + handlers.size + hideListeners.size + showListeners.size; }
 
 function animatedProperties(callback: () => Record<string, unknown>) {
   return new Proxy({}, {

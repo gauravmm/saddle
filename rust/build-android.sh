@@ -4,13 +4,22 @@ set -euo pipefail
 rust_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_dir="$(cd "$rust_dir/.." && pwd)"
 module_dir="$repo_dir/packages/react-native-saddle-ssh"
-target="aarch64-linux-android"
+# Release artifacts are arm64 only. x86_64 exists for emulator tests, and Gradle
+# accepts it only together with -Psaddle.e2e=true.
+abi="${SADDLE_ANDROID_ABI:-arm64-v8a}"
+case "$abi" in
+  arm64-v8a) target="aarch64-linux-android" ;;
+  x86_64) target="x86_64-linux-android" ;;
+  *)
+    echo "error: unsupported SADDLE_ANDROID_ABI: $abi" >&2
+    exit 1
+    ;;
+esac
 source_library="$rust_dir/target/$target/release/libwhip_ssh.a"
-destination_library="$module_dir/android/src/main/jniLibs/arm64-v8a/libwhip_ssh.a"
-ubrn="$repo_dir/node_modules/.bin/ubrn"
+destination_library="$module_dir/android/src/main/jniLibs/$abi/libwhip_ssh.a"
 
-if [[ ! -x "$ubrn" ]]; then
-  echo "error: $ubrn is unavailable; install dependencies before building Android" >&2
+if [[ ! -f "$repo_dir/node_modules/uniffi-bindgen-react-native/package.json" ]]; then
+  echo "error: uniffi-bindgen-react-native is unavailable; install dependencies before building Android" >&2
   exit 1
 fi
 
@@ -39,12 +48,6 @@ install -d "$(dirname "$destination_library")"
   "$source_library" "$destination_library"
 chmod 0644 "$destination_library"
 
-(
-  cd "$rust_dir"
-  "$ubrn" generate jsi bindings \
-    --library \
-    --ts-dir "$module_dir/src/generated" \
-    --cpp-dir "$module_dir/cpp/generated" \
-    "$source_library"
-)
-node "$repo_dir/tools/instrument-terminal-bindings.ts"
+# The same pinned generator, --no-format, Prettier pass and instrumentation as
+# tools/check-uniffi-bindings.cjs, so the output is byte-identical to the check.
+node "$repo_dir/tools/write-uniffi-bindings.cjs" "$source_library"

@@ -1,9 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { BrowserFavicon } from '../src/browser/BrowserFavicon';
 import { browserFavicon } from '../src/browser/native';
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({ Image: 'Image' }));
 jest.mock('lucide-react-native/icons/globe', () => ('Globe'));
 jest.mock('../src/theme', () => ({

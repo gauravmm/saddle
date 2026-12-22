@@ -52,8 +52,8 @@ test('ignores superseded diagrams after font loading finishes', async () => {
   expect(dom.window.ReactNativeWebView.postMessage).toHaveBeenLastCalledWith(JSON.stringify({ type: 'rendered', requestId: 2 }));
 });
 
-test.each(['react-native-frontend', 'whip-rust-core'])('renders the real %s architecture with Pele', async name => {
-  await dom.window.herdrRenderMermaid(read(`docs/${name}-architecture.mmd`), 'light', 1);
+test('renders an architecture flowchart with subgraphs and HTML labels with Pele', async () => {
+  await dom.window.herdrRenderMermaid(read('apps/saddle/__tests__/__fixtures__/architecture.mmd'), 'light', 1);
   expect(dom.window.document.querySelector('svg')).not.toBeNull();
   expect(dom.window.document.querySelector('svg')!.textContent).toContain('Rust');
   expect(dom.window.document.querySelector('foreignObject, script, image, a')).toBeNull();

@@ -35,12 +35,14 @@ const textTemplatePath = resolve(root, 'licenses/cargo/about.txt.hbs');
 const outputDirectory = resolve(root, 'build');
 const noticesPath = resolve(outputDirectory, 'cargo-direct-license-notices.json');
 
+// Keyed on the Cargo package name (not the `whip_ssh` library target name),
+// because cargo-about reports packages by name in its "Used by" sections.
 const packages = [
   {
-    name: 'whip-ssh',
+    name: 'saddle-ssh',
     manifest: 'rust/crates/saddle-ssh/Cargo.toml',
-    output: 'cargo-whip-ssh-licenses.html',
-    textOutput: 'cargo-whip-ssh-licenses.txt',
+    output: 'cargo-saddle-ssh-licenses.html',
+    textOutput: 'cargo-saddle-ssh-licenses.txt',
   },
 ];
 
@@ -101,16 +103,14 @@ for (const rustPackage of packages) {
     if (notice.name === 'turso') {
       notice.licenseText += `\n\n${await productionTransitiveNotices(rustPackage, 'turso')}`;
     }
-    if (['agent-transcript-view', 'speech-timeline', 'voice-call-controls'].includes(notice.name)) {
+    if (notice.name === 'agent-transcript-view') {
       notice.licenseText += `\n\n${await readFile(resolve(root, `rust/crates/${notice.name}/NOTICE`), 'utf8')}`;
     }
-    if (['herdr-protocol', 'voice-call-media', 'voice-call-openai'].includes(notice.name)) {
+    if (notice.name === 'herdr-protocol') {
       notice.licenseText += `\n\n${await readFile(resolve(root, `rust/crates/${notice.name}/NOTICE`),'utf8')}\n${await readFile(resolve(root, `rust/crates/${notice.name}/LICENSE-APACHE`),'utf8')}`;
     }
-    if (notice.name === 'phonon-local') {
-      notice.licenseText += `\n\n${await readFile(resolve(root, 'rust/crates/phonon-local/NOTICE'), 'utf8')}\n${await readFile(resolve(root, 'rust/crates/phonon-local/THIRD_PARTY_NOTICES.md'), 'utf8')}\n${await readFile(resolve(root, 'rust/crates/phonon-local/LICENSE-PHONON-APACHE'), 'utf8')}`;
-    }
-    if (['phonon-local', 'voice-call-media', 'voice-call-openai', 'voice-call-controls', 'voice-call-local', 'audio-ingress', 'agent-browser-control', 'agent-transcript-core', 'agent-transcript-view', 'herdr-protocol', 'native-credentials', 'whip-notify', 'whipair-protocol', 'tailcat-client', 'ptts', 'ptts-ffi', 'zip', 'rayon', 'reqwest', 'tract-onnx', 'rustfft', 'sonora', 'rubato', 'str0m'].includes(notice.name)) {
+    // Workspace crates carry their own production subtrees into the notice.
+    if (['agent-transcript-core', 'agent-transcript-view', 'herdr-protocol'].includes(notice.name)) {
       notice.licenseText += `\n\n${await productionTransitiveNotices(rustPackage, notice.name)}`;
     }
     const key = `${notice.name}@${notice.version}`;

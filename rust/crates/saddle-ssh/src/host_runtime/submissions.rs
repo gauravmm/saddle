@@ -96,9 +96,12 @@ impl SubmissionTransport for Transport {
             };
         }
         let mut accepted = 0;
-        for (request, completes_part) in
+        for (index, (request, completes_part)) in
             super::agents::pane_submission_requests(self.target.pane_id.clone(), parts)
+                .into_iter()
+                .enumerate()
         {
+            super::agents::settle_paste(index, &request).await;
             if !permit.active() || !self.valid() {
                 return if accepted == 0 {
                     WriteOutcome::Unsent

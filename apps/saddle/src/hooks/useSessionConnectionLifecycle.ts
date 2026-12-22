@@ -29,7 +29,6 @@ import {
   canRefreshLiveHostSession,
   findLiveHostSession,
 } from '../liveHostSessions';
-import { isHerdrProtocolMismatch } from '../lib/herdrProtocol';
 import { recordChatAttention, type ChatAttentionEvent } from '../lib/chatViewportState';
 import {
   isLiveHostSshConnected,
@@ -67,6 +66,7 @@ export function useSessionConnectionLifecycle({
   security,
   terminals,
   clearLatency,
+  recordLatencyOutage,
   handleAgentStateChange,
   handleRuntimeDiagnostic,
   handleLatencyMeasurement,
@@ -78,6 +78,7 @@ export function useSessionConnectionLifecycle({
   security: ReturnType<typeof useApplicationSecurity>;
   terminals: ReturnType<typeof useTerminalSessions>;
   clearLatency: (sessionId: string) => void;
+  recordLatencyOutage: (sessionId: string) => void;
   handleAgentStateChange: (change: {
     sessionId: string;
     hostName: string;
@@ -160,15 +161,6 @@ export function useSessionConnectionLifecycle({
       if (session && isLiveHostSshConnected(session.connectionStatus)) {
         hosts.markDisconnected(session.hostId);
       }
-      if (isHerdrProtocolMismatch(cause)) {
-        recordNetworkDiagnostic(
-          'error',
-          'control-reconnect-protocol-mismatch',
-          { sessionId, error: networkErrorMessage(cause) },
-        );
-        commitAppCore(appCore.view());
-        return;
-      }
       recordNetworkDiagnostic('warn', 'control-recovery-requested', {
         sessionId,
         cause: networkErrorMessage(cause),
@@ -181,7 +173,7 @@ export function useSessionConnectionLifecycle({
         });
       });
     },
-    [appCore, commitAppCore, hosts, runtimesRef, getState],
+    [hosts, runtimesRef, getState],
   );
 
   const createRuntime = useCallback(
@@ -252,7 +244,7 @@ export function useSessionConnectionLifecycle({
             },
           );
           if (runtimeStateInvalidatesLiveHostLatency(event.state)) {
-            clearLatency(sessionId);
+            recordLatencyOutage(sessionId);
           }
           if (
             event.state === 'reconnecting' ||
@@ -352,7 +344,7 @@ export function useSessionConnectionLifecycle({
       appCore,
       commitAppCore,
       getState,
-      clearLatency,
+      recordLatencyOutage,
       handleAgentStateChange,
       handleLatencyMeasurement,
       handleReconnectRecovered,

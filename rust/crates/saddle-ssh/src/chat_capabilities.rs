@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn shared_frontend_contract_covers_recognition_identity_and_stale_state() {
         let cases: Vec<Value> = serde_json::from_str(include_str!(
-            "../../../../__tests__/fixtures/chatCapabilities.json"
+            "../../../../apps/saddle/__tests__/fixtures/chatCapabilities.json"
         ))
         .unwrap();
         for case in cases {

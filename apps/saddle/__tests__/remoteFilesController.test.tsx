@@ -16,9 +16,7 @@ jest.mock('../src/browser/registry', () => ({
   },
 }));
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 
 function htmlLinkFixture() {
   const pane = { terminal_id: 'terminal', pane_id: 'pane', workspace_id: 'workspace', cwd: '/repo' };
@@ -48,7 +46,7 @@ it.each(['report.html', 'report.htm', 'REPORT.HTML'])('opens %s links without mo
     expect(fixture.controller.request).toBeNull();
     expect(browserRegistry.ensure).toHaveBeenLastCalledWith({
       runtimeId: 'host', sessionId: 'manual-host-terminal', paneId: 'pane', terminalId: 'terminal',
-    }, fixture.client.native, false);
+    }, fixture.client.native);
     expect(browserRegistry.openHtmlPreview).toHaveBeenLastCalledWith('html-browser', `/repo/${filename}`, expect.any(Function));
     await act(async () => { finish(); });
     expect(fixture.controller.request).toBeNull();

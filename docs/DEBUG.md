@@ -32,10 +32,7 @@ Install the locked dependencies when `node_modules` is absent or the lockfile ch
 npm ci
 ```
 
-The complete SSH stack is maintained in `packages/react-native-saddle-ssh` and is
-installed through a local `file:` dependency. Its JavaScript facade, UniFFI
-bindings, native installers, and Rust/Russh crate live together there. Make SSH
-changes in that source directory, never in `node_modules`.
+The complete SSH stack is maintained in `packages/react-native-saddle-ssh` and is installed through a local `file:` dependency. Its JavaScript facade, UniFFI bindings, native installers, and Rust/Russh crate live together there. Make SSH changes in that source directory, never in `node_modules`.
 
 On NixOS, the Android SDK in the Nix store is immutable. Do not let Gradle or `sdkmanager` attempt to modify it. If a build requires another Android platform, Build Tools release, or NDK release, add that version to `flake.nix`, update the lock if necessary, and re-enter `nix develop`.
 
@@ -73,7 +70,7 @@ Start Metro in a dedicated terminal and leave it running:
 
 ```bash
 nix develop
-EXPO_UNSTABLE_MCP_SERVER=1 npm start -- --scheme whip --host lan --offline
+EXPO_UNSTABLE_MCP_SERVER=1 npm start -- --scheme saddle --host lan --offline
 ```
 
 Confirm that Metro is listening before launching the app:
@@ -115,13 +112,13 @@ This synchronizes the terminal assets and runs `expo run:android`. The first nat
 The debug APK is written to:
 
 ```text
-android/app/build/outputs/apk/debug/app-debug.apk
+apps/saddle/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 For a verbose native build without Expo's launcher wrapper:
 
 ```bash
-cd android
+cd apps/saddle/android
 ./gradlew app:installDebug --info --console=plain \
   -PreactNativeDevServerPort=8081 \
   -PreactNativeArchitectures=arm64-v8a
@@ -135,13 +132,10 @@ This machine already has a writable SDK cache at:
 /home/kosumi/repos/.android-sdk-herdr
 ```
 
-It contains Build Tools 36, CMake 3.22.1, and the 2 GB NDK
-`27.1.12297006` used by previous successful builds. If entering `nix develop`
-would download the Android closure again, compile directly with the cached SDK
-and an installed Nix JDK 17:
+It contains Build Tools 36, CMake 3.22.1, and the 2 GB NDK `27.1.12297006` used by previous successful builds. If entering `nix develop` would download the Android closure again, compile directly with the cached SDK and an installed Nix JDK 17:
 
 ```bash
-cd android
+cd apps/saddle/android
 env \
   JAVA_HOME=/nix/store/<jdk17-path> \
   ANDROID_HOME=/home/kosumi/repos/.android-sdk-herdr \
@@ -158,23 +152,22 @@ Find the current JDK 17 store path instead of copying a stale hash:
 fd -t d 'openjdk-17' /nix/store --max-depth 1
 ```
 
-The full JDK path must be used. A partially realized `openjdk-headless` path may
-fail to start with a missing `libjli.so` until its complete Nix closure exists.
+The full JDK path must be used. A partially realized `openjdk-headless` path may fail to start with a missing `libjli.so` until its complete Nix closure exists.
 
-Whip's maintained native build target is `arm64-v8a`. Use a physical ARM64 device or an ARM64 emulator image; do not silently fall back to a multi-architecture release build.
+Whip's maintained native build target is `arm64-v8a`. x86_64 is built only for the [keyboard end-to-end tests](README.build.md#terminal-keyboard-end-to-end-tests). Use a physical ARM64 device or an ARM64 emulator image; do not silently fall back to a multi-architecture release build.
 
 ## Relaunch deterministically
 
-This app's Android package is `io.github.kaminarios.whip`, its main activity is `io.github.kaminarios.whip.MainActivity`, and its development-client scheme is `whip`.
+This app's Android package is `io.github.gauravmm.saddle`, its main activity is `io.github.gauravmm.saddle.MainActivity`, and its development-client scheme is `saddle`.
 
 If Expo does not open the project automatically, force-stop it and launch the development client against the reverse-tunneled Metro server:
 
 ```bash
 adb reverse tcp:8081 tcp:8081
-adb shell am force-stop io.github.kaminarios.whip
+adb shell am force-stop io.github.gauravmm.saddle
 adb shell am start -W \
   -a android.intent.action.VIEW \
-  -d 'whip://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
+  -d 'saddle://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
 ```
 
 Then wait for the UI to settle and inspect the screen.
@@ -198,7 +191,7 @@ A valid launch for this repository visibly shows the **Hosts** screen, either wi
 Do not treat these as sufficient proof of a working Expo launch:
 
 ```bash
-adb shell pidof io.github.kaminarios.whip
+adb shell pidof io.github.gauravmm.saddle
 adb shell dumpsys activity activities | rg 'mResumedActivity|topResumedActivity'
 ```
 
@@ -220,10 +213,10 @@ Repair and relaunch:
 
 ```bash
 adb reverse tcp:8081 tcp:8081
-adb shell am force-stop io.github.kaminarios.whip
+adb shell am force-stop io.github.gauravmm.saddle
 adb shell am start -W \
   -a android.intent.action.VIEW \
-  -d 'whip://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
+  -d 'saddle://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
 ```
 
 Successful Android logs contain lines similar to:
@@ -257,9 +250,9 @@ adb logcat | rg -i 'ReactNativeJS|ReactNative|AndroidRuntime|FATAL EXCEPTION|Dev
 Useful state checks:
 
 ```bash
-adb shell pidof io.github.kaminarios.whip
-adb shell dumpsys activity activities | rg 'mResumedActivity|topResumedActivity|io.github.kaminarios.whip'
-adb shell pm list packages | rg 'io.github.kaminarios.whip'
+adb shell pidof io.github.gauravmm.saddle
+adb shell dumpsys activity activities | rg 'mResumedActivity|topResumedActivity|io.github.gauravmm.saddle'
+adb shell pm list packages | rg 'io.github.gauravmm.saddle'
 ```
 
 For a failed Gradle build, preserve the first meaningful exception and rerun the failing task with `--stacktrace --info`. The final cascade of Gradle errors is often less useful than the first missing package, compiler error, or native-linker error.
@@ -276,8 +269,8 @@ Use Fast Refresh or reload the app through Argent/Expo.
 
 Rebuild and reinstall after changes to:
 
-- `app.json` native configuration, including scheme or permissions
-- `android/`, Kotlin, Java, manifests, or Gradle files
+- `apps/saddle/app.json` native configuration, including scheme or permissions
+- `apps/saddle/android/`, Kotlin, Java, manifests, or Gradle files
 - native dependencies in `package.json`
 - Expo config plugins
 - bundled Android assets such as the patched terminal files
@@ -313,39 +306,20 @@ Never put SSH passwords, private keys, Tailnet credentials, hostnames, or captur
 
 ## Credential recovery
 
-Remembered SSH passwords, private keys, and key passphrases remain in
-`react-native-keychain` for normal use. `CredentialVaultModule` also encrypts a
-backup with a random 256-bit AES-GCM recovery key. Only the ciphertext is stored
-in the Rust Turso app-data database and included in Android Auto Backup. The recovery key is wrapped
-locally by Android Keystore and separately stored as a small Android Block Store
-token.
+Remembered SSH passwords, private keys, and key passphrases remain in `react-native-keychain` for normal use. `CredentialVaultModule` also encrypts a backup with a random 256-bit AES-GCM recovery key. Only the ciphertext is stored in the Rust Turso app-data database and included in Android Auto Backup. The recovery key is wrapped locally by Android Keystore and separately stored as a small Android Block Store token.
 
-The local wrapped key and Keychain files are excluded from Android Auto Backup.
-After reinstall, the restored ciphertext therefore stays locked until the user
-approves Android's biometric/device-credential prompt. The app then retrieves
-the Block Store token, decrypts each credential, and imports it back into
-Keychain. This is device authentication, not a FIDO passkey or relying-party
-login.
+The local wrapped key and Keychain files are excluded from Android Auto Backup. After reinstall, the restored ciphertext therefore stays locked until the user approves Android's biometric/device-credential prompt. The app then retrieves the Block Store token, decrypts each credential, and imports it back into Keychain. This is device authentication, not a FIDO passkey or relying-party login.
 
-Block Store cloud backup is enabled only when Google Play services reports that
-end-to-end encryption is available. Otherwise the token is stored for supported
-same-device/device-transfer restore only. Backup services must be enabled, and
-both Auto Backup and Block Store sync are asynchronous, so recovery is not an
-immediate guaranteed snapshot.
+Block Store cloud backup is enabled only when Google Play services reports that end-to-end encryption is available. Otherwise the token is stored for supported same-device/device-transfer restore only. Backup services must be enabled, and both Auto Backup and Block Store sync are asynchronous, so recovery is not an immediate guaranteed snapshot.
 
 Native vault changes require a rebuild. Validate without exposing secrets:
 
 ```bash
-npm test -- --runInBand __tests__/credentialVault.test.ts __tests__/credentialVaultNative.test.ts
-nix develop --command android/gradlew -p android :app:compileDebugKotlin --console=plain
+npm test -- --runInBand apps/saddle/__tests__/credentialVault.test.ts
+nix develop --command apps/saddle/android/gradlew -p apps/saddle/android :app:compileDebugKotlin --console=plain
 ```
 
-Do not uninstall the user's active app to exercise recovery. Use a disposable
-emulator signed with the same debug certificate, save a test-only credential,
-confirm `herdr.credential.backups.v1` contains ciphertext rather than plaintext,
-then follow the same-device uninstall/reinstall flow. A differently signed APK
-cannot update an existing installation and must never be worked around by
-uninstalling the user's app.
+Do not uninstall the user's active app to exercise recovery. Use a disposable emulator signed with the same debug certificate, save a test-only credential, confirm `herdr.credential.backups.v1` contains ciphertext rather than plaintext, then follow the same-device uninstall/reinstall flow. A differently signed APK cannot update an existing installation and must never be worked around by uninstalling the user's app.
 
 ## Herdr terminal architecture
 
@@ -355,21 +329,13 @@ Do not implement the live view by running `herdr terminal attach` inside the SSH
 
 Use a direct SSH stream-local channel to Herdr's client-protocol socket instead. The shared Rust codec performs the binary `Hello` / `Welcome` handshake, sends `AttachTerminal`, and carries terminal frame, input, resize, scroll, bell, and detach messages. Terminal frame bytes stay binary through UniFFI/JSI and are batched only at the WebView boundary.
 
-A direct terminal attach owns a server-side resize lock for that pane. When a
-terminal screen unmounts, the app enters the background, or a live host is
-closed, the bridge must send Herdr's detach message and close the stream-local
-channel. Removing only the JavaScript frame callback leaves the controller
-alive, keeps the pane at the mobile viewport's dimensions, and prevents a
-desktop client from restoring its PTY size.
+A direct terminal attach owns a server-side resize lock for that pane. When a terminal screen unmounts, the app enters the background, or a live host is closed, the bridge must send Herdr's detach message and close the stream-local channel. Removing only the JavaScript frame callback leaves the controller alive, keeps the pane at the mobile viewport's dimensions, and prevents a desktop client from restoring its PTY size.
 
-The codec implementation and protocol fixtures live in
-`packages/react-native-saddle-ssh/rust/src/herdr_codec.rs` and its Rust tests.
-
-The terminal HTML is generated by `scripts/sync-terminal-assets.ts` and copied into the APK at `android/app/src/main/assets/herdr-terminal.html`. Regenerate it and rebuild the APK whenever the script changes:
+The terminal HTML is generated by `tools/sync-terminal-assets.ts` and copied into the APK at `apps/saddle/android/app/src/main/assets/herdr-terminal.html`. Regenerate it and rebuild the APK whenever the script changes:
 
 ```bash
-node scripts/sync-terminal-assets.ts
-cd android
+node tools/sync-terminal-assets.ts
+cd apps/saddle/android
 ./gradlew app:installDebug --console=plain \
   -PreactNativeDevServerPort=8081 \
   -PreactNativeArchitectures=arm64-v8a
@@ -379,7 +345,7 @@ For a real smoke test, connect to a disposable or known-safe Herdr pane, open **
 
 1. The complete remote TUI appears, not an SSH banner or attach command.
 2. The Herd host/space scopes and the Terminal tab/pane rails match the selected terminal.
-3. A tap focuses xterm and the Android keyboard causes the terminal to refit.
+3. Show opens the key row and the Android keyboard, the canvas moves without refitting, and one Back closes both. With the keyboard dismissed by gesture, a terminal tap brings it back.
 4. Extra keys and typed input update the remote TUI.
 5. A vertical swipe scrolls the Herdr viewport and a double-tap sends Tab.
 6. Switching away and back preserves the terminal surface.

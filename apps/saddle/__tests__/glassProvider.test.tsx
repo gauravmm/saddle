@@ -7,9 +7,7 @@ import { GlassBlurTarget, GlassOverlayHost, GlassPortal, GlassProvider, GlassSur
 import { ScreenUpdates } from '../src/components/ScreenUpdates';
 import { APP_FROSTED_GLASS_SURFACE_PROPS, COMPOSER_GLASS_SURFACE_PROPS } from '../src/lib/appGlass';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   StyleSheet: { absoluteFill: {} },

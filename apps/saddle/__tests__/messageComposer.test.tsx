@@ -17,9 +17,7 @@ jest.mock('lucide-react-native/icons/plus', () => ('Plus'));
 jest.mock('lucide-react-native/icons/arrow-up', () => ('ArrowUp'));
 jest.mock('lucide-react-native/icons/audio-lines', () => ('AudioLines'));
 jest.mock('lucide-react-native/icons/square', () => ('Square'));
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   findNodeHandle: () => 42,
@@ -44,11 +42,8 @@ jest.mock('../src/theme', () => ({
 const actions = {
   actionColor: '#aaaaaa',
   attachLabel: 'Attach',
-  voiceLabel: 'Voice input',
-  voicePhase: 'idle' as const,
   expandLabel: 'Expand',
   onAttach: jest.fn(),
-  onVoiceInput: jest.fn(),
   onExpand: jest.fn(),
   onSend: jest.fn(() => true),
   sendClassName: 'bg-white',
@@ -102,7 +97,6 @@ describe('MessageComposer actions', () => {
     for (const [label, handler] of [
       ['Attach', actions.onAttach],
       ['Expand', actions.onExpand],
-      ['Voice input', actions.onVoiceInput],
     ] as const) {
       act(() => {
         renderer.root.findAllByProps({ accessibilityLabel: label })
@@ -142,39 +136,6 @@ describe('MessageComposer actions', () => {
     act(() => { input.props.onChangeText(''); });
     expect(renderer.root.find(node => String(node.type) === 'Input')).toBe(input);
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'Expand' })).toHaveLength(0);
-  });
-
-  test('opens voice chat only from an empty, unfocused chat composer', () => {
-    const onFocus = jest.fn();
-    const onBlur = jest.fn();
-    const onVoiceChat = jest.fn();
-    const props = { actions, onFocus, onBlur, voiceChatLabel: 'Voice chat', onVoiceChat };
-    act(() => { renderer = create(<MessageComposer {...props} initialValue="" />); });
-    const input = renderer.root.find(node => String(node.type) === 'Input');
-    const voiceChat = renderer.root.findByProps({ accessibilityLabel: 'Voice chat' });
-    act(() => { voiceChat.props.onPress(); });
-    expect(onVoiceChat).toHaveBeenCalledTimes(1);
-    expect(actions.onSend).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Send' })).toHaveLength(0);
-
-    act(() => { input.props.onFocus({ nativeEvent: {} }); });
-    expect(onFocus).toHaveBeenCalledTimes(1);
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Voice chat' })).toHaveLength(0);
-    expect(renderer.root.findByProps({ accessibilityLabel: 'Send' })).toBeDefined();
-
-    act(() => { input.props.onBlur({ nativeEvent: {} }); });
-    expect(onBlur).toHaveBeenCalledTimes(1);
-    expect(renderer.root.findByProps({ accessibilityLabel: 'Voice chat' })).toBeDefined();
-
-    act(() => renderer.update(<MessageComposer {...props} initialValue="Draft" />));
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Voice chat' })).toHaveLength(0);
-    expect(renderer.root.findByProps({ accessibilityLabel: 'Send' })).toBeDefined();
-
-    act(() => renderer.update(<MessageComposer actions={actions} initialValue="" />));
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Voice chat' })).toHaveLength(0);
-    expect(renderer.root.findByProps({ accessibilityLabel: 'Send' })).toBeDefined();
-    expect(actions.onSend).not.toHaveBeenCalled();
-    expect(actions.onVoiceInput).not.toHaveBeenCalled();
   });
 
   test('grows with draft content, scrolls long drafts, and shrinks after clearing', () => {

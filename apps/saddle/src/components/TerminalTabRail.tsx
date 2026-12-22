@@ -55,7 +55,7 @@ export function TerminalTabRail({ tabs, selectedTabId, readOnly, busy, onSelect,
     },
   });
   return (
-    <ScrollView className="min-w-0 flex-1" horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center px-1.5 gap-[5px]">
+    <ScrollView className="shrink" contentContainerClassName="gap-1.5">
       {tabs.length === 0 && !readOnly && (
         <Button accessibilityLabel={t('session.newTab')} disabled={busy} variant="ghost" onPress={hapticPress(onNew)}>
           <Text>{t('session.newTab')}</Text>
@@ -87,13 +87,13 @@ const TerminalTabPill = memo(function TabPill({ id, label, agentStatus, status, 
   const { t } = useTranslation();
   const isIpad = Platform.OS === 'ios' && Platform.isPad;
   return (
-    <View className={cn('h-11 flex-row items-center overflow-hidden rounded-full border', !active && (isIpad ? 'max-w-[230px]' : 'max-w-[170px]'))} style={sessionTabGlassStyle(active, colors)}>
+    <View className="h-12 flex-row items-center overflow-hidden rounded-xl border" style={sessionTabGlassStyle(active, colors)}>
       <RailItemButton
         label={label}
         accessibilityLabel={t('session.openTab', { tab: label })}
         accessibilityRole="radio"
         accessibilityState={{ selected: active }}
-        className={cn('h-11 justify-start gap-2 rounded-none px-[11px] py-0 active:bg-transparent active:opacity-70 dark:active:bg-transparent', isIpad && 'px-3')}
+        className={cn('h-12 flex-1 justify-start gap-2 rounded-none px-[11px] py-0 active:bg-transparent active:opacity-70 dark:active:bg-transparent', isIpad && 'px-3')}
         variant="ghost"
         onPress={() => onSelect(id)}
         actionsDisabled={readOnly || busy}
@@ -105,7 +105,7 @@ const TerminalTabPill = memo(function TabPill({ id, label, agentStatus, status, 
       >
         {herdr ? <AnimatedAgentStatusGlyph status={agentStatus} color={sessionTabStatusColor(agentStatus, status, colors)} size={isIpad ? 16 : 12} />
           : <SquareTerminal size={isIpad ? 16 : 12} color={sessionTabStatusColor(agentStatus, status, colors)} />}
-        <Text numberOfLines={1} ellipsizeMode="tail" className={cn('min-w-0 shrink pb-0.5 text-[11px] font-semibold leading-[18px] text-muted-foreground', isIpad && 'text-[14px] leading-5', active && 'text-primary-foreground')}>{label}</Text>
+        <Text numberOfLines={1} ellipsizeMode="tail" className={cn('min-w-0 shrink pb-0.5 text-[14px] font-semibold leading-[18px] text-muted-foreground', isIpad && 'text-[14px] leading-5', active && 'text-primary-foreground')}>{label}</Text>
         {paneCount > 1 && <Text numberOfLines={1} className={cn('shrink-0 font-mono text-[8px] text-muted-foreground', isIpad && 'text-[11px]', active && 'text-primary-foreground')}>{paneCount}</Text>}
       </RailItemButton>
     </View>

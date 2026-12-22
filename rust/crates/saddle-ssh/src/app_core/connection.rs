@@ -34,11 +34,7 @@ fn lane(id: &str) -> Arc<Semaphore> {
 }
 
 fn platform_failure(kind: SessionConnectionFailureKind) -> SessionConnectionPlatformError {
-    SessionConnectionPlatformError::Failed {
-        kind,
-        expected_protocol: None,
-        received_protocol: None,
-    }
+    SessionConnectionPlatformError::Failed { kind }
 }
 
 fn credential_failure(error: crate::CredentialTransactionError) -> SessionConnectionPlatformError {
@@ -549,8 +545,7 @@ impl Workflow {
             .runtime
             .as_ref()
             .ok_or_else(|| platform_failure(SessionConnectionFailureKind::Platform))?;
-        if runtime.runtime_id() != host_id
-            || runtime.herdr_enabled() != profile.host.herdr_enabled
+        if runtime.runtime_id() != host_id || runtime.herdr_enabled() != profile.host.herdr_enabled
         {
             return Err(platform_failure(SessionConnectionFailureKind::StaleProfile));
         }
@@ -734,29 +729,18 @@ impl Workflow {
         outcome
     }
     fn failure(&self, error: &SessionConnectionPlatformError) -> SessionConnectionFailure {
-        let (kind, host, expected_protocol, received_protocol) = match error {
-            SessionConnectionPlatformError::Failed {
-                kind,
-                expected_protocol,
-                received_protocol,
-            } => (
-                *kind,
-                self.request.host.host.clone(),
-                expected_protocol.clone(),
-                received_protocol.clone(),
-            ),
+        let (kind, host) = match error {
+            SessionConnectionPlatformError::Failed { kind } => {
+                (*kind, self.request.host.host.clone())
+            }
             SessionConnectionPlatformError::UnknownHostKey { challenge }
             | SessionConnectionPlatformError::ChangedHostKey { challenge } => (
                 SessionConnectionFailureKind::HostKey,
                 challenge.host.clone(),
-                None,
-                None,
             ),
             SessionConnectionPlatformError::Cancelled => (
                 SessionConnectionFailureKind::Unknown,
                 self.request.host.host.clone(),
-                None,
-                None,
             ),
         };
         SessionConnectionFailure {
@@ -764,8 +748,6 @@ impl Workflow {
             kind,
             host_id: self.request.host.id.clone(),
             host,
-            expected_protocol,
-            received_protocol,
         }
     }
 }

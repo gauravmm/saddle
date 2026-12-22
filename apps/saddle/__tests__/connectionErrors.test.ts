@@ -1,6 +1,5 @@
 import {
   classifyConnectionError,
-  connectionErrorContext,
   connectionErrorTranslationKeys,
   errorCode,
   privateKeyErrorTranslationKey,
@@ -15,7 +14,6 @@ describe('connection error presentation', () => {
     [{ code: 'HOST_KEY_UNKNOWN' }, 'hostKey'],
     [{ code: 'HOST_KEY_CHANGED' }, 'hostKey'],
     [{ code: 'UNSUPPORTED_HOST_CERTIFICATE' }, 'unsupportedHostCertificate'],
-    [{ code: 'HERDR_PROTOCOL_MISMATCH' }, 'incompatibleProtocol'],
     [{ code: 'HERDR_READINESS_TIMEOUT' }, 'herdrUnavailable'],
     [{ code: 'HERDR_UNAVAILABLE' }, 'herdrUnavailable'],
     [{ code: 'INVALID_PRIVATE_KEY' }, 'invalidKey'],
@@ -33,24 +31,6 @@ describe('connection error presentation', () => {
     expect(Object.values(connectionErrorTranslationKeys)).not.toContain(
       'java.net.UnknownHostException',
     );
-  });
-
-  it('preserves expected and reported protocol versions for the user-facing error', () => {
-    expect(connectionErrorContext(
-      { expected: '17–22', received: 16 },
-    )).toEqual({
-      expectedProtocol: '17–22',
-      receivedProtocol: '16',
-    });
-    expect(connectionErrorContext(
-      { expected: '17 through 22', received: 23 },
-    )).toEqual({
-      expectedProtocol: '17 through 22',
-      receivedProtocol: '23',
-    });
-    expect(connectionErrorContext(
-      'Herdr protocol mismatch: Whip supports 17–22, server reports 16',
-    )).toEqual({});
   });
 
   it('reads native error codes without using any', () => {

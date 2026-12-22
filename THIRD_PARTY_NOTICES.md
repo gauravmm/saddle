@@ -3,43 +3,6 @@
 Whip includes or adapts work from the projects listed below. Those portions
 remain subject to their original licenses.
 
-## Mika
-
-Whip's checked browser step execution is ported/adapted from
-[Mika](https://github.com/wangzan101/Mika), copyright 2026 wangzan101,
-under the Apache License 2.0. The port uses Mika's `BatchRunner`, `UntilWait`
-and action verification policies, adapted for Rust and Whip-owned Android/iOS
-browser tabs. The pinned source and modifications are recorded in the crate's
-[NOTICE](crates/agent-browser-control/NOTICE); the [Apache license and notice](assets/licenses/mika-Apache-2.0.txt)
-are bundled in Whip's Licenses screen.
-
-## Phonon
-
-Whip optionally synthesizes English speech with Gradium's
-[Phonon 31M English](https://huggingface.co/gradium/phonon-31m-en), including
-the checkpoint's default voice and optional English voices from the
-[Phonon voice catalog](https://huggingface.co/gradium/phonon-voices), under
-the Apache License 2.0. Model weights
-are downloaded only at the user's request. The model license is bundled in
-[phonon-Apache-2.0.txt](assets/licenses/phonon-Apache-2.0.txt).
-
-The [official Phonon runtime](https://github.com/gradium-ai/xn-ptts) is licensed
-under MIT OR Apache-2.0. Android uses `ptts` 0.6.0 with Q8 CPU inference; iOS
-uses the official Core ML engine from the 0.6.0 release, pinned in Cargo.lock.
-Runtime and dependency licenses are included in the generated Cargo notices.
-
-## Tailcat
-
-Whip's [tailcat-client client crate](crates/tailcat-client/README.md) implements the
-[Tailcat](https://github.com/tailscale/tailcat) transport in Rust, adapting
-BSD-3-Clause code from spullara/tailcat-rs. Tailcat is copyright Tailscale Inc &
-contributors. Original license and provenance are retained in the crate's
-[notices](crates/tailcat-client/THIRD_PARTY_NOTICES.md) and the bundled
-[Tailcat attribution](assets/licenses/tailcat-dependencies.txt).
-Rust transport dependency licenses are bundled with the Cargo notices.
-Regenerate attribution with
-`nix develop -c node scripts/check-tailcat-license-notices.ts --write`.
-
 ## OpenCode Web
 
 Whip's Chat View is inspired by and adapted from the conversation design of
@@ -73,22 +36,22 @@ SOFTWARE.
 
 - [Inter](https://github.com/rsms/inter), copyright (c) 2016 The Inter
   Project Authors, is distributed under the [SIL Open Font License
-  1.1](assets/licenses/inter-OFL-1.1.txt).
+  1.1](apps/saddle/assets/licenses/inter-OFL-1.1.txt).
 - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), copyright 2020
   The JetBrains Mono Project Authors, is distributed under the [SIL Open Font
-  License 1.1](assets/licenses/jetbrains-mono-OFL-1.1.txt).
+  License 1.1](apps/saddle/assets/licenses/jetbrains-mono-OFL-1.1.txt).
 - [AR PL UKai HK](https://www.freedesktop.org/wiki/Software/CJKUnifonts/),
   copyright (C) 1999 Arphic Technology Co., Ltd., is distributed under the
-  [Arphic Public License](assets/licenses/arphic-public-license.txt).
+  [Arphic Public License](apps/saddle/assets/licenses/arphic-public-license.txt).
 - [Symbols Nerd Font Mono](https://github.com/ryanoasis/nerd-fonts),
   copyright (c) 2014 Ryan L McIntyre, is distributed under the [MIT
-  License](assets/licenses/nerd-fonts-MIT.txt).
+  License](apps/saddle/assets/licenses/nerd-fonts-MIT.txt).
 
 ## Pele and CodeMirror
 
 Whip uses [Pele](https://github.com/obsidianmd/pele) to render Mermaid diagrams
 in chat and remote file previews. Pele is copyright (c) 2026 kepano. Its
-[MIT and ISC notices](assets/licenses/pele-MIT-and-ISC.txt) are included with Whip.
+[MIT and ISC notices](apps/saddle/assets/licenses/pele-MIT-and-ISC.txt) are included with Whip.
 
 Remote code previews and editing use [CodeMirror](https://codemirror.net),
 distributed under the MIT License. CodeMirror and its bundled language packages
@@ -98,7 +61,7 @@ are included in the generated npm license notices available in the app.
 
 Whip's terminal renderer uses [xterm.js](https://github.com/xtermjs/xterm.js)
 and its addons. The complete copyright notice and [MIT
-License](assets/licenses/xterm-MIT.txt) are included with Whip.
+License](apps/saddle/assets/licenses/xterm-MIT.txt) are included with Whip.
 
 ## Turso
 
@@ -117,4 +80,4 @@ includes the Unicode and Zlib licenses required by the resolved graph.
 Whip uses [Lucide Icons](https://github.com/lucide-icons/lucide), including
 icons derived from the Feather project. The complete Lucide ISC and Feather
 MIT notices are included in the [Lucide license
-file](assets/licenses/lucide-ISC-and-Feather-MIT.txt).
+file](apps/saddle/assets/licenses/lucide-ISC-and-Feather-MIT.txt).

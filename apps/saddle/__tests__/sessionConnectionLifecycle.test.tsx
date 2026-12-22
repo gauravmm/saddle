@@ -15,9 +15,7 @@ import { runSessionConnection, sessionConnectionPlatform } from '../src/services
 import { herdrSnapshotCache } from '../src/services/herdrSnapshotCache';
 import { chatCapability } from '../test-support/chatCapabilities';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native-saddle-ssh', () =>
   require('./mockSaddleSsh').createMockWhipSshModule(),
 );
@@ -211,6 +209,7 @@ function setup() {
     security: { isKeyProtectionEnabled: () => false },
     terminals: { restore, openSshShell, remove: jest.fn() },
     clearLatency: jest.fn(),
+    recordLatencyOutage: jest.fn(),
     handleAgentStateChange: jest.fn(),
     t: (key: string) => key,
   } as unknown as Parameters<typeof useSessionConnectionLifecycle>[0];

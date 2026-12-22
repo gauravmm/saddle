@@ -300,14 +300,6 @@ impl Workflow {
         }
         self.read_host(host, strict).await
     }
-
-    pub(super) async fn ensure_identity(
-        &mut self,
-        _host: HostProfileRecord,
-        credential: CredentialMaterial,
-    ) -> Result<CredentialResult> {
-        Ok(CredentialResult::Material { credential })
-    }
 }
 
 pub(super) fn parse_host(value: &str) -> Result<HostEnvelope> {

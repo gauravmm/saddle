@@ -2264,18 +2264,6 @@ export function setSshAgentForwarding(
   );
 }
 
-export function setSshWorkflowLocked(locked: boolean): void {
-  uniffiCaller.rustCall(
-    /*caller:*/ callStatus => {
-      nativeModule().ubrn_uniffi_whip_ssh_fn_func_set_ssh_workflow_locked(
-        FfiConverterBool.lower(locked, nativeModule().rustbuffer_alloc),
-        callStatus,
-      );
-    },
-    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-  );
-}
-
 export function setTerminalDeliveryEventSink(
   value: TerminalDeliveryEventSink,
 ): void {
@@ -9696,6 +9684,7 @@ export type HostProfileRecord = {
   herdrSocketPath: string;
   sessionName: string;
   agentInstructions: string;
+  machineIcon?: string;
   createdAt: string;
   updatedAt: string;
   lastConnectedAt?: string;
@@ -9736,6 +9725,7 @@ const FfiConverterTypeHostProfileRecord = (() => {
         herdrSocketPath: FfiConverterString.readFromCursor(c),
         sessionName: FfiConverterString.readFromCursor(c),
         agentInstructions: FfiConverterString.readFromCursor(c),
+        machineIcon: FfiConverterOptionalString.readFromCursor(c),
         createdAt: FfiConverterString.readFromCursor(c),
         updatedAt: FfiConverterString.readFromCursor(c),
         lastConnectedAt: FfiConverterOptionalString.readFromCursor(c),
@@ -9755,6 +9745,7 @@ const FfiConverterTypeHostProfileRecord = (() => {
       FfiConverterString.writeIntoCursor(value.herdrSocketPath, c);
       FfiConverterString.writeIntoCursor(value.sessionName, c);
       FfiConverterString.writeIntoCursor(value.agentInstructions, c);
+      FfiConverterOptionalString.writeIntoCursor(value.machineIcon, c);
       FfiConverterString.writeIntoCursor(value.createdAt, c);
       FfiConverterString.writeIntoCursor(value.updatedAt, c);
       FfiConverterOptionalString.writeIntoCursor(value.lastConnectedAt, c);
@@ -9774,6 +9765,7 @@ const FfiConverterTypeHostProfileRecord = (() => {
         FfiConverterString.allocationSize(value.herdrSocketPath) +
         FfiConverterString.allocationSize(value.sessionName) +
         FfiConverterString.allocationSize(value.agentInstructions) +
+        FfiConverterOptionalString.allocationSize(value.machineIcon) +
         FfiConverterString.allocationSize(value.createdAt) +
         FfiConverterString.allocationSize(value.updatedAt) +
         FfiConverterOptionalString.allocationSize(value.lastConnectedAt)
@@ -15004,7 +14996,6 @@ export enum SessionConnectionFailureKind {
   ConnectionRefused,
   HerdrUnavailable,
   HostKey,
-  IncompatibleProtocol,
   InvalidKey,
   Timeout,
   UnsupportedHostCertificate,
@@ -15030,20 +15021,18 @@ const FfiConverterTypeSessionConnectionFailureKind = (() => {
         case 5:
           return SessionConnectionFailureKind.HostKey;
         case 6:
-          return SessionConnectionFailureKind.IncompatibleProtocol;
-        case 7:
           return SessionConnectionFailureKind.InvalidKey;
-        case 8:
+        case 7:
           return SessionConnectionFailureKind.Timeout;
-        case 9:
+        case 8:
           return SessionConnectionFailureKind.UnsupportedHostCertificate;
-        case 10:
+        case 9:
           return SessionConnectionFailureKind.Unreachable;
-        case 11:
+        case 10:
           return SessionConnectionFailureKind.StaleProfile;
-        case 12:
+        case 11:
           return SessionConnectionFailureKind.Platform;
-        case 13:
+        case 12:
           return SessionConnectionFailureKind.Unknown;
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -15061,22 +15050,20 @@ const FfiConverterTypeSessionConnectionFailureKind = (() => {
           return c.writeI32(4);
         case SessionConnectionFailureKind.HostKey:
           return c.writeI32(5);
-        case SessionConnectionFailureKind.IncompatibleProtocol:
-          return c.writeI32(6);
         case SessionConnectionFailureKind.InvalidKey:
-          return c.writeI32(7);
+          return c.writeI32(6);
         case SessionConnectionFailureKind.Timeout:
-          return c.writeI32(8);
+          return c.writeI32(7);
         case SessionConnectionFailureKind.UnsupportedHostCertificate:
-          return c.writeI32(9);
+          return c.writeI32(8);
         case SessionConnectionFailureKind.Unreachable:
-          return c.writeI32(10);
+          return c.writeI32(9);
         case SessionConnectionFailureKind.StaleProfile:
-          return c.writeI32(11);
+          return c.writeI32(10);
         case SessionConnectionFailureKind.Platform:
-          return c.writeI32(12);
+          return c.writeI32(11);
         case SessionConnectionFailureKind.Unknown:
-          return c.writeI32(13);
+          return c.writeI32(12);
       }
     }
     allocationSize(value: TypeName): number {
@@ -15091,8 +15078,6 @@ export type SessionConnectionFailure = {
   kind: SessionConnectionFailureKind;
   hostId: string;
   host: string;
-  expectedProtocol?: string;
-  receivedProtocol?: string;
 };
 
 /**
@@ -15123,8 +15108,6 @@ const FfiConverterTypeSessionConnectionFailure = (() => {
         kind: FfiConverterTypeSessionConnectionFailureKind.readFromCursor(c),
         hostId: FfiConverterString.readFromCursor(c),
         host: FfiConverterString.readFromCursor(c),
-        expectedProtocol: FfiConverterOptionalString.readFromCursor(c),
-        receivedProtocol: FfiConverterOptionalString.readFromCursor(c),
       };
     }
     writeIntoCursor(value: TypeName, c: UniffiCursor): void {
@@ -15135,8 +15118,6 @@ const FfiConverterTypeSessionConnectionFailure = (() => {
       );
       FfiConverterString.writeIntoCursor(value.hostId, c);
       FfiConverterString.writeIntoCursor(value.host, c);
-      FfiConverterOptionalString.writeIntoCursor(value.expectedProtocol, c);
-      FfiConverterOptionalString.writeIntoCursor(value.receivedProtocol, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -15145,9 +15126,7 @@ const FfiConverterTypeSessionConnectionFailure = (() => {
           value.kind,
         ) +
         FfiConverterString.allocationSize(value.hostId) +
-        FfiConverterString.allocationSize(value.host) +
-        FfiConverterOptionalString.allocationSize(value.expectedProtocol) +
-        FfiConverterOptionalString.allocationSize(value.receivedProtocol)
+        FfiConverterString.allocationSize(value.host)
       );
     }
   }
@@ -15631,117 +15610,6 @@ const FfiConverterTypeStartupSessionResult = (() => {
     }
     allocationSize(value: TypeName): number {
       return FfiConverterTypeAppCoreView.allocationSize(value.view);
-    }
-  }
-  return new FFIConverter();
-})();
-
-export enum HostTerminalState {
-  Opening,
-  Attached,
-  Restoring,
-  Closed,
-  Failed,
-  Yielded,
-}
-
-const FfiConverterTypeHostTerminalState = (() => {
-  type TypeName = HostTerminalState;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      switch (c.readI32()) {
-        case 1:
-          return HostTerminalState.Opening;
-        case 2:
-          return HostTerminalState.Attached;
-        case 3:
-          return HostTerminalState.Restoring;
-        case 4:
-          return HostTerminalState.Closed;
-        case 5:
-          return HostTerminalState.Failed;
-        case 6:
-          return HostTerminalState.Yielded;
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      switch (value) {
-        case HostTerminalState.Opening:
-          return c.writeI32(1);
-        case HostTerminalState.Attached:
-          return c.writeI32(2);
-        case HostTerminalState.Restoring:
-          return c.writeI32(3);
-        case HostTerminalState.Closed:
-          return c.writeI32(4);
-        case HostTerminalState.Failed:
-          return c.writeI32(5);
-        case HostTerminalState.Yielded:
-          return c.writeI32(6);
-      }
-    }
-    allocationSize(value: TypeName): number {
-      return 4;
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type TerminalAdmissionView = {
-  state: HostTerminalState;
-  inputGeneration: bigint;
-  reconnectGeneration: bigint;
-  consecutiveDisplacements: number;
-  pendingInputs: number;
-};
-
-/**
- * Generated factory for {@link TerminalAdmissionView} record objects.
- */
-export const TerminalAdmissionView = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      TerminalAdmissionView,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<TerminalAdmissionView>,
-  });
-})();
-
-const FfiConverterTypeTerminalAdmissionView = (() => {
-  type TypeName = TerminalAdmissionView;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        state: FfiConverterTypeHostTerminalState.readFromCursor(c),
-        inputGeneration: FfiConverterUInt64.readFromCursor(c),
-        reconnectGeneration: FfiConverterUInt64.readFromCursor(c),
-        consecutiveDisplacements: FfiConverterUInt32.readFromCursor(c),
-        pendingInputs: FfiConverterUInt32.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterTypeHostTerminalState.writeIntoCursor(value.state, c);
-      FfiConverterUInt64.writeIntoCursor(value.inputGeneration, c);
-      FfiConverterUInt64.writeIntoCursor(value.reconnectGeneration, c);
-      FfiConverterUInt32.writeIntoCursor(value.consecutiveDisplacements, c);
-      FfiConverterUInt32.writeIntoCursor(value.pendingInputs, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterTypeHostTerminalState.allocationSize(value.state) +
-        FfiConverterUInt64.allocationSize(value.inputGeneration) +
-        FfiConverterUInt64.allocationSize(value.reconnectGeneration) +
-        FfiConverterUInt32.allocationSize(value.consecutiveDisplacements) +
-        FfiConverterUInt32.allocationSize(value.pendingInputs)
-      );
     }
   }
   return new FFIConverter();
@@ -24397,7 +24265,6 @@ export enum HostRuntimeError_Tags {
   SshTransportFailure = 'SshTransportFailure',
   SshConnectionFailure = 'SshConnectionFailure',
   HerdrUnavailable = 'HerdrUnavailable',
-  HerdrProtocolMismatch = 'HerdrProtocolMismatch',
   HerdrReadinessTimeout = 'HerdrReadinessTimeout',
   ControlConnectionFailure = 'ControlConnectionFailure',
   ReconnectExhausted = 'ReconnectExhausted',
@@ -24659,47 +24526,6 @@ export const HostRuntimeError = (() => {
     }
 
     static getInner(obj: HerdrUnavailable_): Readonly<[string]> {
-      return obj.inner;
-    }
-  }
-
-  type HerdrProtocolMismatch__interface = {
-    tag: HostRuntimeError_Tags.HerdrProtocolMismatch;
-    inner: Readonly<{ expected: string; received: number }>;
-  };
-  class HerdrProtocolMismatch_
-    extends UniffiError
-    implements HerdrProtocolMismatch__interface
-  {
-    /**
-     * @private
-     * This field is private and should not be used, use `tag` instead.
-     */
-    readonly [uniffiTypeNameSymbol] = 'HostRuntimeError';
-    readonly tag = HostRuntimeError_Tags.HerdrProtocolMismatch;
-    readonly inner: Readonly<{ expected: string; received: number }>;
-    constructor(inner: { expected: string; received: number }) {
-      super('HostRuntimeError', 'HerdrProtocolMismatch');
-
-      this.inner = Object.freeze(inner);
-    }
-    static new(inner: {
-      expected: string;
-      received: number;
-    }): HerdrProtocolMismatch_ {
-      return new HerdrProtocolMismatch_(inner);
-    }
-
-    static instanceOf(obj: any): obj is HerdrProtocolMismatch_ {
-      return obj.tag === HostRuntimeError_Tags.HerdrProtocolMismatch;
-    }
-    static hasInner(obj: any): obj is HerdrProtocolMismatch_ {
-      return HerdrProtocolMismatch_.instanceOf(obj);
-    }
-
-    static getInner(
-      obj: HerdrProtocolMismatch_,
-    ): Readonly<{ expected: string; received: number }> {
       return obj.inner;
     }
   }
@@ -25192,7 +25018,6 @@ export const HostRuntimeError = (() => {
     SshTransportFailure: SshTransportFailure_,
     SshConnectionFailure: SshConnectionFailure_,
     HerdrUnavailable: HerdrUnavailable_,
-    HerdrProtocolMismatch: HerdrProtocolMismatch_,
     HerdrReadinessTimeout: HerdrReadinessTimeout_,
     ControlConnectionFailure: ControlConnectionFailure_,
     ReconnectExhausted: ReconnectExhausted_,
@@ -25217,7 +25042,6 @@ export type HostRuntimeError = InstanceType<
     | 'SshTransportFailure'
     | 'SshConnectionFailure'
     | 'HerdrUnavailable'
-    | 'HerdrProtocolMismatch'
     | 'HerdrReadinessTimeout'
     | 'ControlConnectionFailure'
     | 'ReconnectExhausted'
@@ -25267,60 +25091,55 @@ const FfiConverterTypeHostRuntimeError = (() => {
             FfiConverterString.readFromCursor(c),
           );
         case 8:
-          return new HostRuntimeError.HerdrProtocolMismatch({
-            expected: FfiConverterString.readFromCursor(c),
-            received: FfiConverterUInt32.readFromCursor(c),
-          });
-        case 9:
           return new HostRuntimeError.HerdrReadinessTimeout({
             timeoutMs: FfiConverterUInt64.readFromCursor(c),
             lastError: FfiConverterString.readFromCursor(c),
           });
-        case 10:
+        case 9:
           return new HostRuntimeError.ControlConnectionFailure(
             FfiConverterString.readFromCursor(c),
           );
-        case 11:
+        case 10:
           return new HostRuntimeError.ReconnectExhausted(
             FfiConverterString.readFromCursor(c),
           );
-        case 12:
+        case 11:
           return new HostRuntimeError.RuntimeDisconnected(
             FfiConverterString.readFromCursor(c),
           );
-        case 13:
+        case 12:
           return new HostRuntimeError.TerminalUnavailable(
             FfiConverterString.readFromCursor(c),
           );
-        case 14:
+        case 13:
           return new HostRuntimeError.StaleOperation(
             FfiConverterString.readFromCursor(c),
           );
-        case 15:
+        case 14:
           return new HostRuntimeError.InvalidConfiguration(
             FfiConverterString.readFromCursor(c),
           );
-        case 16:
+        case 15:
           return new HostRuntimeError.RemoteFileFailure(
             FfiConverterString.readFromCursor(c),
           );
-        case 17:
+        case 16:
           return new HostRuntimeError.TransferFailure(
             FfiConverterString.readFromCursor(c),
           );
-        case 18:
+        case 17:
           return new HostRuntimeError.TransferCancelled(
             FfiConverterString.readFromCursor(c),
           );
-        case 19:
+        case 18:
           return new HostRuntimeError.GitFailure(
             FfiConverterString.readFromCursor(c),
           );
-        case 20:
+        case 19:
           return new HostRuntimeError.PreviewFailure(
             FfiConverterString.readFromCursor(c),
           );
-        case 21:
+        case 20:
           return new HostRuntimeError.PaneSubmissionFailure({
             submittedParts: FfiConverterUInt32.readFromCursor(c),
             message: FfiConverterString.readFromCursor(c),
@@ -25372,88 +25191,81 @@ const FfiConverterTypeHostRuntimeError = (() => {
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
-        case HostRuntimeError_Tags.HerdrProtocolMismatch: {
-          c.writeI32(8);
-          const inner = value.inner;
-          FfiConverterString.writeIntoCursor(inner.expected, c);
-          FfiConverterUInt32.writeIntoCursor(inner.received, c);
-          return;
-        }
         case HostRuntimeError_Tags.HerdrReadinessTimeout: {
-          c.writeI32(9);
+          c.writeI32(8);
           const inner = value.inner;
           FfiConverterUInt64.writeIntoCursor(inner.timeoutMs, c);
           FfiConverterString.writeIntoCursor(inner.lastError, c);
           return;
         }
         case HostRuntimeError_Tags.ControlConnectionFailure: {
-          c.writeI32(10);
+          c.writeI32(9);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.ReconnectExhausted: {
-          c.writeI32(11);
+          c.writeI32(10);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.RuntimeDisconnected: {
-          c.writeI32(12);
+          c.writeI32(11);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.TerminalUnavailable: {
-          c.writeI32(13);
+          c.writeI32(12);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.StaleOperation: {
-          c.writeI32(14);
+          c.writeI32(13);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.InvalidConfiguration: {
-          c.writeI32(15);
+          c.writeI32(14);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.RemoteFileFailure: {
-          c.writeI32(16);
+          c.writeI32(15);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.TransferFailure: {
-          c.writeI32(17);
+          c.writeI32(16);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.TransferCancelled: {
-          c.writeI32(18);
+          c.writeI32(17);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.GitFailure: {
-          c.writeI32(19);
+          c.writeI32(18);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.PreviewFailure: {
-          c.writeI32(20);
+          c.writeI32(19);
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner[0], c);
           return;
         }
         case HostRuntimeError_Tags.PaneSubmissionFailure: {
-          c.writeI32(21);
+          c.writeI32(20);
           const inner = value.inner;
           FfiConverterUInt32.writeIntoCursor(inner.submittedParts, c);
           FfiConverterString.writeIntoCursor(inner.message, c);
@@ -25504,13 +25316,6 @@ const FfiConverterTypeHostRuntimeError = (() => {
           const inner = value.inner;
           let size = 4;
           size += FfiConverterString.allocationSize(inner[0]);
-          return size;
-        }
-        case HostRuntimeError_Tags.HerdrProtocolMismatch: {
-          const inner = value.inner;
-          let size = 4;
-          size += FfiConverterString.allocationSize(inner.expected);
-          size += FfiConverterUInt32.allocationSize(inner.received);
           return size;
         }
         case HostRuntimeError_Tags.HerdrReadinessTimeout: {
@@ -25596,6 +25401,54 @@ const FfiConverterTypeHostRuntimeError = (() => {
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
       }
+    }
+  }
+  return new FFIConverter();
+})();
+
+export enum HostTerminalState {
+  Opening,
+  Attached,
+  Restoring,
+  Closed,
+  Failed,
+}
+
+const FfiConverterTypeHostTerminalState = (() => {
+  type TypeName = HostTerminalState;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      switch (c.readI32()) {
+        case 1:
+          return HostTerminalState.Opening;
+        case 2:
+          return HostTerminalState.Attached;
+        case 3:
+          return HostTerminalState.Restoring;
+        case 4:
+          return HostTerminalState.Closed;
+        case 5:
+          return HostTerminalState.Failed;
+        default:
+          throw new UniffiInternalError.UnexpectedEnumCase();
+      }
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      switch (value) {
+        case HostTerminalState.Opening:
+          return c.writeI32(1);
+        case HostTerminalState.Attached:
+          return c.writeI32(2);
+        case HostTerminalState.Restoring:
+          return c.writeI32(3);
+        case HostTerminalState.Closed:
+          return c.writeI32(4);
+        case HostTerminalState.Failed:
+          return c.writeI32(5);
+      }
+    }
+    allocationSize(value: TypeName): number {
+      return 4;
     }
   }
   return new FFIConverter();
@@ -28868,11 +28721,7 @@ export const SessionConnectionPlatformError = (() => {
 
   type Failed__interface = {
     tag: SessionConnectionPlatformError_Tags.Failed;
-    inner: Readonly<{
-      kind: SessionConnectionFailureKind;
-      expectedProtocol?: string;
-      receivedProtocol?: string;
-    }>;
+    inner: Readonly<{ kind: SessionConnectionFailureKind }>;
   };
   class Failed_ extends UniffiError implements Failed__interface {
     /**
@@ -28881,25 +28730,13 @@ export const SessionConnectionPlatformError = (() => {
      */
     readonly [uniffiTypeNameSymbol] = 'SessionConnectionPlatformError';
     readonly tag = SessionConnectionPlatformError_Tags.Failed;
-    readonly inner: Readonly<{
-      kind: SessionConnectionFailureKind;
-      expectedProtocol?: string;
-      receivedProtocol?: string;
-    }>;
-    constructor(inner: {
-      kind: SessionConnectionFailureKind;
-      expectedProtocol?: string;
-      receivedProtocol?: string;
-    }) {
+    readonly inner: Readonly<{ kind: SessionConnectionFailureKind }>;
+    constructor(inner: { kind: SessionConnectionFailureKind }) {
       super('SessionConnectionPlatformError', 'Failed');
 
       this.inner = Object.freeze(inner);
     }
-    static new(inner: {
-      kind: SessionConnectionFailureKind;
-      expectedProtocol?: string;
-      receivedProtocol?: string;
-    }): Failed_ {
+    static new(inner: { kind: SessionConnectionFailureKind }): Failed_ {
       return new Failed_(inner);
     }
 
@@ -28912,11 +28749,7 @@ export const SessionConnectionPlatformError = (() => {
 
     static getInner(
       obj: Failed_,
-    ): Readonly<{
-      kind: SessionConnectionFailureKind;
-      expectedProtocol?: string;
-      receivedProtocol?: string;
-    }> {
+    ): Readonly<{ kind: SessionConnectionFailureKind }> {
       return obj.inner;
     }
   }
@@ -28959,8 +28792,6 @@ const FfiConverterTypeSessionConnectionPlatformError = (() => {
             kind: FfiConverterTypeSessionConnectionFailureKind.readFromCursor(
               c,
             ),
-            expectedProtocol: FfiConverterOptionalString.readFromCursor(c),
-            receivedProtocol: FfiConverterOptionalString.readFromCursor(c),
           });
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -28991,8 +28822,6 @@ const FfiConverterTypeSessionConnectionPlatformError = (() => {
             inner.kind,
             c,
           );
-          FfiConverterOptionalString.writeIntoCursor(inner.expectedProtocol, c);
-          FfiConverterOptionalString.writeIntoCursor(inner.receivedProtocol, c);
           return;
         }
         default:
@@ -29026,12 +28855,6 @@ const FfiConverterTypeSessionConnectionPlatformError = (() => {
           let size = 4;
           size += FfiConverterTypeSessionConnectionFailureKind.allocationSize(
             inner.kind,
-          );
-          size += FfiConverterOptionalString.allocationSize(
-            inner.expectedProtocol,
-          );
-          size += FfiConverterOptionalString.allocationSize(
-            inner.receivedProtocol,
           );
           return size;
         }
@@ -32657,7 +32480,6 @@ export interface HostRuntimeLike {
   ) /*throws*/ : Promise<void>;
   openTerminal(
     terminalId: string,
-    takeover: boolean,
     columns: number,
     rows: number,
     cellWidthPx: number,
@@ -32717,7 +32539,6 @@ export interface HostRuntimeLike {
   reserveTerminalInput(
     terminalId: string,
     renderer: string,
-    userInput: boolean,
   ) /*throws*/ : TerminalInputPermitLike;
   resizeSshShell(
     terminalId: string,
@@ -32749,7 +32570,6 @@ export interface HostRuntimeLike {
     asyncOpts_?: { signal: AbortSignal },
   ) /*throws*/ : Promise<void>;
   restoreAgentPreferences(value: string) /*throws*/ : void;
-  resumeTerminal(terminalId: string, renderer: string) /*throws*/ : void;
   runtimeId(): string;
   runtimeIncarnation(): bigint;
   scrollTerminal(
@@ -32765,14 +32585,10 @@ export interface HostRuntimeLike {
     pinned: boolean,
     asyncOpts_?: { signal: AbortSignal },
   ) /*throws*/ : Promise<void>;
-  setMonitoringState(
-    appActive: boolean,
-    hostsVisible: boolean,
-    accessLocked: boolean,
-  ): void;
+  setMonitoringState(appActive: boolean, hostsVisible: boolean): void;
   /**
    * The caller supplies only the terminal actually displayed in the foreground.
-   * Monitoring state independently gates background/locked-app writes.
+   * Monitoring state independently gates background-app writes.
    */
   setViewedAgent(terminalId: string | undefined): void;
   sshShellDirectory(terminalId: string): string | undefined;
@@ -32822,11 +32638,10 @@ export interface HostRuntimeLike {
     asyncOpts_?: { signal: AbortSignal },
   ) /*throws*/ : Promise<void>;
   /**
-   * Release transport ownership in the background without forgetting local
-   * displacement churn. Explicit logical close uses close_terminal instead.
+   * Release transport ownership in the background but keep the renderer
+   * binding. Explicit logical close uses close_terminal instead.
    */
   suspendTerminal(terminalId: string): void;
-  terminalAdmission(terminalId: string): TerminalAdmissionView | undefined;
   terminalGeometry(terminalId: string): HostTerminalGeometry | undefined;
   terminalInput(terminalId: string, text: string) /*throws*/ : void;
   terminalKittyKeyboardReportAll(terminalId: string): boolean;
@@ -35166,7 +34981,6 @@ export class HostRuntime
 
   async openTerminal(
     terminalId: string,
-    takeover: boolean,
     columns: number,
     rows: number,
     cellWidthPx: number,
@@ -35184,7 +34998,6 @@ export class HostRuntime
               terminalId,
               nativeModule().rustbuffer_alloc,
             ),
-            FfiConverterBool.lower(takeover, nativeModule().rustbuffer_alloc),
             FfiConverterUInt32.lower(columns, nativeModule().rustbuffer_alloc),
             FfiConverterUInt32.lower(rows, nativeModule().rustbuffer_alloc),
             FfiConverterUInt32.lower(
@@ -35677,7 +35490,6 @@ export class HostRuntime
   reserveTerminalInput(
     terminalId: string,
     renderer: string,
-    userInput: boolean,
   ): TerminalInputPermitLike /*throws*/ {
     return FfiConverterTypeTerminalInputPermit.lift(
       uniffiCaller.rustCallWithError(
@@ -35692,7 +35504,6 @@ export class HostRuntime
               nativeModule().rustbuffer_alloc,
             ),
             FfiConverterString.lower(renderer, nativeModule().rustbuffer_alloc),
-            FfiConverterBool.lower(userInput, nativeModule().rustbuffer_alloc),
             callStatus,
           );
         },
@@ -35908,23 +35719,6 @@ export class HostRuntime
     );
   }
 
-  resumeTerminal(terminalId: string, renderer: string): void /*throws*/ {
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeHostRuntimeError.lift.bind(
-        FfiConverterTypeHostRuntimeError,
-      ),
-      /*caller:*/ callStatus => {
-        nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_resume_terminal(
-          uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-          FfiConverterString.lower(terminalId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(renderer, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    );
-  }
-
   runtimeId(): string {
     const __rb: Uint8Array = uniffiCaller.rustCall(
       /*caller:*/ callStatus => {
@@ -36030,18 +35824,13 @@ export class HostRuntime
     }
   }
 
-  setMonitoringState(
-    appActive: boolean,
-    hostsVisible: boolean,
-    accessLocked: boolean,
-  ): void {
+  setMonitoringState(appActive: boolean, hostsVisible: boolean): void {
     uniffiCaller.rustCall(
       /*caller:*/ callStatus => {
         nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_set_monitoring_state(
           uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
           FfiConverterBool.lower(appActive, nativeModule().rustbuffer_alloc),
           FfiConverterBool.lower(hostsVisible, nativeModule().rustbuffer_alloc),
-          FfiConverterBool.lower(accessLocked, nativeModule().rustbuffer_alloc),
           callStatus,
         );
       },
@@ -36051,7 +35840,7 @@ export class HostRuntime
 
   /**
    * The caller supplies only the terminal actually displayed in the foreground.
-   * Monitoring state independently gates background/locked-app writes.
+   * Monitoring state independently gates background-app writes.
    */
   setViewedAgent(terminalId: string | undefined): void {
     uniffiCaller.rustCall(
@@ -36633,8 +36422,8 @@ export class HostRuntime
   }
 
   /**
-   * Release transport ownership in the background without forgetting local
-   * displacement churn. Explicit logical close uses close_terminal instead.
+   * Release transport ownership in the background but keep the renderer
+   * binding. Explicit logical close uses close_terminal instead.
    */
   suspendTerminal(terminalId: string): void {
     uniffiCaller.rustCall(
@@ -36647,24 +36436,6 @@ export class HostRuntime
       },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
     );
-  }
-
-  terminalAdmission(terminalId: string): TerminalAdmissionView | undefined {
-    const __rb: Uint8Array = uniffiCaller.rustCall(
-      /*caller:*/ callStatus => {
-        return nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_terminal_admission(
-          uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-          FfiConverterString.lower(terminalId, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    );
-    try {
-      return FfiConverterOptionalTypeTerminalAdmissionView.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
   }
 
   terminalGeometry(terminalId: string): HostTerminalGeometry | undefined {
@@ -46630,11 +46401,6 @@ const FfiConverterOptionalTypeHostTerminalGeometry = new FfiConverterOptional(
   FfiConverterTypeHostTerminalGeometry,
 );
 
-// FfiConverter for TerminalAdmissionView | undefined
-const FfiConverterOptionalTypeTerminalAdmissionView = new FfiConverterOptional(
-  FfiConverterTypeTerminalAdmissionView,
-);
-
 // FfiConverter for TransferProgress | undefined
 const FfiConverterOptionalTypeTransferProgress = new FfiConverterOptional(
   FfiConverterTypeTransferProgress,
@@ -47094,7 +46860,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_func_herdr_terminal_scroll() !==
-    17430
+    52695
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_func_herdr_terminal_scroll',
@@ -47342,14 +47108,6 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_func_set_ssh_agent_forwarding',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_func_set_ssh_workflow_locked() !==
-    13518
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_func_set_ssh_workflow_locked',
     );
   }
   if (
@@ -48669,7 +48427,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_open_terminal() !==
-    6003
+    53685
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_open_terminal',
@@ -48765,7 +48523,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_reserve_terminal_input() !==
-    28624
+    62223
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_reserve_terminal_input',
@@ -48820,14 +48578,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_resume_terminal() !==
-    45461
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_resume_terminal',
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_runtime_id() !==
     23810
   ) {
@@ -48861,7 +48611,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_set_monitoring_state() !==
-    42801
+    17638
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_set_monitoring_state',
@@ -48869,7 +48619,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_set_viewed_agent() !==
-    47957
+    17367
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_set_viewed_agent',
@@ -49013,18 +48763,10 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_suspend_terminal() !==
-    9295
+    11524
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_suspend_terminal',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_terminal_admission() !==
-    49356
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_terminal_admission',
     );
   }
   if (
@@ -49221,7 +48963,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare() !==
-    62968
+    50622
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare',
@@ -50145,7 +49887,6 @@ export default Object.freeze({
     FfiConverterTypeStartupSessionRestore,
     FfiConverterTypeStartupSessionResult,
     FfiConverterTypeSyntaxSpan,
-    FfiConverterTypeTerminalAdmissionView,
     FfiConverterTypeTerminalDeliveryBatch,
     FfiConverterTypeTerminalDeliveryEventSink,
     FfiConverterTypeTerminalEntryView,

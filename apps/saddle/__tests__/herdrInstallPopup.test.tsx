@@ -6,7 +6,7 @@ import { HerdrInstallPopup } from '../src/components/HerdrInstallPopup';
 import { en } from '../src/locales/en';
 import type { HerdHostQueue } from '../src/herdQueue';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   View: 'View', Pressable: 'Pressable', Modal: 'Modal', ScrollView: 'ScrollView',
   Linking: { openURL: jest.fn(async () => undefined) },

@@ -1,7 +1,6 @@
 import {
   startTransition,
   useCallback,
-  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -10,12 +9,12 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
   type RefObject,
 } from 'react';
 import { useChatViewportRetention } from '../hooks/useChatViewportRetention';
 import { PRIORITY_CHAT_VIEWPORT_CAPACITY } from '../lib/chatViewportState';
 import { useViewedAgent } from '../hooks/useViewedAgent';
+import { suppressAgentAlertsForPane } from '../services/alerts';
 import { useGithubRepository } from '../hooks/useGithubRepository';
 import { useSshShellDirectory } from '../hooks/useSshShellDirectory';
 import { useTranscriptTabTitles } from '../hooks/useTranscriptTabTitles';
@@ -31,6 +30,7 @@ import {
   AppState,
   Linking,
   Modal,
+  Pressable,
   Platform,
   ScrollView,
   View,
@@ -40,8 +40,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { readSavedAgentTranscript, type HostRuntimeConnection, type HostRuntimeState, type RuntimeTransferProgress } from 'react-native-saddle-ssh';
 import WebView from 'react-native-webview';
-import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
-import { useAnimatedKeyboardHeight } from '../hooks/useKeyboardInset';
+import PanelsTopLeft from 'lucide-react-native/icons/panels-top-left';
 import { browserRegistry } from '../browser/registry';
 import { supportsBrowserControl } from '../browser/native';
 import { OpenBrowserButton } from '../browser/OpenBrowserButton';
@@ -51,11 +50,6 @@ import {
   orderByAgentStatusPriority,
   tabAgentStateChangeSequence,
 } from '@/src/herdQueue';
-import {
-  terminalControlBarInset,
-  terminalKeyboardOffset,
-  terminalSessionChromeHeight,
-} from '@/src/lib/floatingChrome';
 import { runWithInFlightGuard } from '@/src/lib/inFlightSubmission';
 import { cn } from '@/src/lib/utils';
 import {
@@ -362,9 +356,11 @@ function SessionContent({
   const clientRuntime = client?.activeNative;
   const browserRuntimeIdRef = useRef(clientRuntime?.runtimeId);
   if (clientRuntime) browserRuntimeIdRef.current = clientRuntime.runtimeId;
-  const [terminalControlBarHeight, setTerminalControlBarHeight] =
-    useState(() => terminalControlBarInset(safeAreaInsets.bottom));
-  const keyboardHeight = useAnimatedKeyboardHeight();
+  const [shellMenuOpen, setShellMenuOpen] = useState(false);
+  const closeShellMenu = () => setShellMenuOpen(false);
+  useEffect(() => {
+    if (!visible) setShellMenuOpen(false);
+  }, [visible]);
   const [appAlert, setAppAlert] = useState<AppAlertContent | null>(null);
   const [linkScanRequest, setLinkScanRequest] = useState(0);
   const [linksOpen, setLinksOpen] = useState(false);
@@ -525,9 +521,6 @@ function SessionContent({
     session => session.terminalId === terminalState.activeTerminalId,
   );
   const sshTabsVisible = activeTerminalSession?.kind === 'ssh' || !workspace;
-  const sessionChromeInset = terminalSessionChromeHeight(
-    sshTabsVisible ? 0 : panes.length,
-  );
   const transcriptTabTitles = useTranscriptTabTitles(
     hostSessionId,
     selectableResources.panes,
@@ -667,7 +660,12 @@ function SessionContent({
     activeTarget?.session.kind === 'herdr' && activeTarget.session.status === 'connected' &&
     (!activeTarget.session.chatSelected || chatPresentationVisible(activeChatView?.presentation))
     ? activeTarget.session.terminalId : undefined;
+  const viewedPaneId = viewedTerminal ? activeTarget?.session.paneId : undefined;
   useViewedAgent(viewedNative, viewedTerminal);
+  useEffect(() => {
+    if (!viewedPaneId) return;
+    return suppressAgentAlertsForPane('viewed-pane', hostSessionId, viewedPaneId);
+  }, [hostSessionId, viewedPaneId]);
   const restoringChat = Boolean(activeTarget && chatRestoreIntents.has(activeTarget.key));
   const chatControlLoading =
     (restoringChat &&
@@ -1678,7 +1676,8 @@ function SessionContent({
   };
 
   const beginAttachmentUpload = (target: TerminalRenderTarget, filename: string | undefined, cancel: () => void) => {
-    const toComposer = composerStore.snapshot(target.key).composeOpen;
+    const toComposer = chatVisible ? composerStore.snapshot(target.key).composeOpen
+      : composerStore.inputMode.snapshot().mode === 'compose';
     const id = composerStore.beginImagePaste(target.key, cancel, filename);
     return {
       onProgress: (progress: RuntimeTransferProgress) => composerStore.updateUploadProgress(target.key, id, progress),
@@ -1763,7 +1762,7 @@ function SessionContent({
   return (
     <SessionExitGesture
       enabled={visible && attentionVisible && appActive && !browserUrl &&
-        !attachmentsOpen && !linksOpen && editorMode === null && !chatOpen.notice && !visibleAppAlert}
+        !shellMenuOpen && !attachmentsOpen && !linksOpen && editorMode === null && !chatOpen.notice && !visibleAppAlert}
       onExit={onExit}
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
@@ -1779,163 +1778,144 @@ function SessionContent({
       )}
     >
       <TerminalBackground preferences={terminalPreferences} />
-      <View
-        pointerEvents="box-none"
-        className="absolute inset-x-0 z-30"
-        style={{ bottom: terminalControlBarHeight }}
+      <Modal
+        visible={visible && shellMenuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={closeShellMenu}
       >
-        <SessionChromeRow
-          keyboardHeight={keyboardHeight}
-          bottomSafeAreaInset={safeAreaInsets.bottom}
-          className="h-[55px] flex-row border-b border-border bg-transparent"
-        >
-          <Button
-            accessibilityLabel={t('session.backToHerd')}
-            className={cn(
-              'h-[55px] items-center justify-center rounded-none px-0 py-0',
-              Platform.OS === 'ios' ? 'w-14' : 'w-[42px]',
-            )}
-            size="content"
-            variant="ghost"
-            onPress={hapticPress(onExit)}
-          >
-            <ChevronLeft
-              size={Platform.OS === 'ios' ? 23 : 21}
-              color={colors.text}
-            />
-          </Button>
-          <ScreenUpdates active={visible} holdContent={deferRefresh}>{() => <TerminalTabRail
-            tabs={visibleTabs}
-            selectedTabId={selectedVisibleTabId}
-            readOnly={!client}
-            busy={busy}
-            onSelect={chooseVisibleTab}
-            onNew={() => dispatchEditor({ type: 'opened', target: { mode: sshTabsVisible ? 'ssh-tab' : 'tab' } })}
-            onRenameTab={openRenameTab}
-            onRenameSshTab={openRenameSshTab}
-            onCloseTab={closeTab}
-            onCloseTerminal={onCloseTerminal}
-          />}</ScreenUpdates>
-          {browserRuntimeIdRef.current && (
-            <OpenBrowserButton
-              disabled={!client}
-              runtimeId={browserRuntimeIdRef.current}
-              paneId={activePane?.pane_id}
-            />
-          )}
-        </SessionChromeRow>
-
-        <ResourceEditorSheet
-          busy={busy}
-          context={editorContext}
-          icon={SquareTerminal}
-          onClose={closeEditor}
-          onSave={create}
-          title={editorTitle}
-          visible={editorMode !== null}
-        >
-          <ResourceEditorField
-            label={
-              editorMode === 'rename-pane' ? t('pane.label') : t('herd.tabName')
-            }
-          >
-            <Input
-              accessibilityLabel={
-                editorMode === 'rename-pane'
-                  ? t('pane.label')
-                  : t('herd.tabName')
-              }
-              autoFocus
-              autoCorrect={false}
-              editable={!busy}
-              returnKeyType="done"
-              selectTextOnFocus={editorMode?.startsWith('rename')}
-              value={name}
-              onChangeText={value => dispatchEditor({ type: 'name-changed', name: value })}
-              onSubmitEditing={() => {
-                reportBackgroundFailure(create(), 'session-resource-create');
+        <View className="flex-1 justify-center bg-black/50 px-5">
+          <Pressable className="absolute inset-0" accessibilityLabel={t('common.close')} onPress={closeShellMenu} />
+          <View className="max-h-[75%] rounded-3xl bg-background p-4">
+            <View className="mb-2 flex-row items-center justify-between">
+              <Text className="text-lg font-semibold">{t('session.shells')}</Text>
+              <Button variant="ghost" accessibilityLabel={t('common.close')} onPress={closeShellMenu}>
+                <X size={18} color={colors.text} />
+              </Button>
+            </View>
+            <TerminalTabRail
+              tabs={visibleTabs}
+              selectedTabId={selectedVisibleTabId}
+              readOnly={!client}
+              busy={busy}
+              onSelect={item => { closeShellMenu(); chooseVisibleTab(item); }}
+              onNew={() => {
+                closeShellMenu();
+                dispatchEditor({ type: 'opened', target: { mode: sshTabsVisible ? 'ssh-tab' : 'tab' } });
               }}
-              placeholder={
-                editorMode === 'ssh-tab'
-                  ? t('terminal.sshShell')
-                  : editorMode === 'tab'
-                  ? t('herd.tabNamePlaceholder')
-                  : t('herd.labelOptional')
-              }
-              placeholderTextColor={colors.textTertiary}
+              onRenameTab={item => { closeShellMenu(); openRenameTab(item); }}
+              onRenameSshTab={item => { closeShellMenu(); openRenameSshTab(item); }}
+              onCloseTab={item => { closeShellMenu(); return closeTab(item); }}
+              onCloseTerminal={id => { closeShellMenu(); onCloseTerminal(id); }}
             />
-          </ResourceEditorField>
-        </ResourceEditorSheet>
-
-        {!sshTabsVisible && selectedTab && panes.length > 1 && (
-          <SessionChromeRow
-            keyboardHeight={keyboardHeight}
-            bottomSafeAreaInset={safeAreaInsets.bottom}
-            className="h-11 flex-row border-b border-border bg-transparent">
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerClassName="items-center px-1.5 gap-[5px]"
-            >
-              {panes.map(pane => {
-                const active = pane.terminal_id === selectedPane?.terminal_id;
-                const label =
-                  pane.label || pane.display_agent || pane.agent || 'shell';
-                return (
-                  <View
-                    key={pane.pane_id}
-                    className="h-11 max-w-[174px] flex-row items-center overflow-hidden rounded-full border"
-                    style={sessionTabGlassStyle(active, colors)}
-                  >
-                    <Button
-                      accessibilityLabel={t('session.openPane', {
-                        pane: label,
-                      })}
-                      className="h-11 min-w-0 flex-shrink justify-start gap-1.5 rounded-none px-2 py-0"
-                      variant="ghost"
-                      onPress={hapticPress(() => choosePane(pane))}
-                      onLongPress={client ? hapticPress(() => openRenamePane(pane)) : undefined}
+            {!sshTabsVisible && selectedTab && panes.length > 1 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerClassName="items-center px-1.5 gap-[5px]"
+              >
+                {panes.map(pane => {
+                  const active = pane.terminal_id === selectedPane?.terminal_id;
+                  const label =
+                    pane.label || pane.display_agent || pane.agent || 'shell';
+                  return (
+                    <View
+                      key={pane.pane_id}
+                      className="h-11 max-w-[174px] flex-row items-center overflow-hidden rounded-full border"
+                      style={sessionTabGlassStyle(active, colors)}
                     >
-                      <View
-                        className="size-[5px] rounded-full"
-                        style={{
-                          backgroundColor: statusColor(
-                            pane.agent_status,
-                            colors,
-                          ),
-                        }}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        className={cn(
-                          'max-w-[112px] pb-0.5 text-[11px] font-semibold leading-[18px] text-muted-foreground',
-                          active && 'text-primary-foreground',
-                        )}
+                      <Button
+                        accessibilityLabel={t('session.openPane', {
+                          pane: label,
+                        })}
+                        className="h-11 min-w-0 flex-shrink justify-start gap-1.5 rounded-none px-2 py-0"
+                        variant="ghost"
+                        onPress={hapticPress(() => { closeShellMenu(); choosePane(pane); })}
+                        onLongPress={client ? hapticPress(() => { closeShellMenu(); openRenamePane(pane); }) : undefined}
                       >
-                        {label}
-                      </Text>
-                    </Button>
-                    <Button
-                      accessibilityLabel={t('session.closePane', {
-                        pane: label,
-                      })}
-                      className="size-11 rounded-none px-0"
-                      disabled={!client || busy}
-                      variant="ghost"
-                      onPress={hapticPress(() => closePane(pane))}
-                    >
-                      <X
-                        size={13}
-                        color={active ? colors.onPrimary : colors.textSecondary}
-                      />
-                    </Button>
-                  </View>
-                );
-              })}
-            </ScrollView>
-          </SessionChromeRow>
-        )}
-      </View>
+                        <View
+                          className="size-[5px] rounded-full"
+                          style={{
+                            backgroundColor: statusColor(
+                              pane.agent_status,
+                              colors,
+                            ),
+                          }}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          className={cn(
+                            'max-w-[112px] pb-0.5 text-[11px] font-semibold leading-[18px] text-muted-foreground',
+                            active && 'text-primary-foreground',
+                          )}
+                        >
+                          {label}
+                        </Text>
+                      </Button>
+                      <Button
+                        accessibilityLabel={t('session.closePane', {
+                          pane: label,
+                        })}
+                        className="size-11 rounded-none px-0"
+                        disabled={!client || busy}
+                        variant="ghost"
+                        onPress={hapticPress(() => closePane(pane))}
+                      >
+                        <X
+                          size={13}
+                          color={active ? colors.onPrimary : colors.textSecondary}
+                        />
+                      </Button>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      <ResourceEditorSheet
+        busy={busy}
+        context={editorContext}
+        icon={SquareTerminal}
+        onClose={closeEditor}
+        onSave={create}
+        title={editorTitle}
+        visible={editorMode !== null}
+      >
+        <ResourceEditorField
+          label={
+            editorMode === 'rename-pane' ? t('pane.label') : t('herd.tabName')
+          }
+        >
+          <Input
+            accessibilityLabel={
+              editorMode === 'rename-pane'
+                ? t('pane.label')
+                : t('herd.tabName')
+            }
+            autoFocus
+            autoCorrect={false}
+            editable={!busy}
+            returnKeyType="done"
+            selectTextOnFocus={editorMode?.startsWith('rename')}
+            value={name}
+            onChangeText={value => dispatchEditor({ type: 'name-changed', name: value })}
+            onSubmitEditing={() => {
+              reportBackgroundFailure(create(), 'session-resource-create');
+            }}
+            placeholder={
+              editorMode === 'ssh-tab'
+                ? t('terminal.sshShell')
+                : editorMode === 'tab'
+                ? t('herd.tabNamePlaceholder')
+                : t('herd.labelOptional')
+            }
+            placeholderTextColor={colors.textTertiary}
+          />
+        </ResourceEditorField>
+      </ResourceEditorSheet>
 
       <View
         className="relative flex-1 overflow-hidden bg-transparent"
@@ -1947,8 +1927,33 @@ function SessionContent({
             activeTarget={activeTarget}
             targets={terminalTargets}
             compact
-            sessionChromeInset={sessionChromeInset}
-            onControlBarHeightChange={setTerminalControlBarHeight}
+            sessionControls={
+              <>
+                <Button
+                  accessibilityLabel={t('session.backToHerd')}
+                  variant="ghost"
+                  className="size-11 rounded-full p-0"
+                  onPress={hapticPress(onExit)}
+                >
+                  <ChevronLeft size={21} color={colors.text} />
+                </Button>
+                <Button
+                  accessibilityLabel={t('session.shells')}
+                  variant="ghost"
+                  className="size-11 rounded-full p-0"
+                  onPress={hapticPress(() => setShellMenuOpen(true))}
+                >
+                  <PanelsTopLeft size={18} color={colors.text} />
+                </Button>
+                {browserRuntimeIdRef.current && (
+                  <OpenBrowserButton
+                    disabled={!client}
+                    runtimeId={browserRuntimeIdRef.current}
+                    paneId={activePane?.pane_id}
+                  />
+                )}
+              </>
+            }
             latencyMs={latencyMs}
             latencyWarningActive={latencyWarningActive}
             visible={visible && (Boolean(activeTarget) || !client)}
@@ -2453,22 +2458,4 @@ function SessionContent({
       />
     </SessionExitGesture>
   );
-}
-
-function SessionChromeRow({ keyboardHeight, bottomSafeAreaInset, className, children }: {
-  keyboardHeight: SharedValue<number>;
-  bottomSafeAreaInset: number;
-  className: string;
-  children: ReactNode;
-}) {
-  const hidden = useDerivedValue(() => terminalKeyboardOffset(keyboardHeight.value, bottomSafeAreaInset) > 0);
-  const style = useAnimatedStyle(() => ({ opacity: hidden.value ? 0 : 1 }));
-  const animatedProps = useAnimatedProps(() => {
-    return {
-      pointerEvents: hidden.value ? 'none' as const : 'auto' as const,
-      accessibilityElementsHidden: hidden.value,
-      importantForAccessibility: hidden.value ? 'no-hide-descendants' as const : 'auto' as const,
-    };
-  });
-  return <Animated.View className={className} style={style} animatedProps={animatedProps}>{children}</Animated.View>;
 }

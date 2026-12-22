@@ -9,22 +9,18 @@ use crate::agent_sessions::{
 };
 use crate::herdr_api::{
     HerdrAgentKind, HerdrAgentSessionInfo, HerdrAgentSessionKind, HerdrAgentStatus,
-    HerdrControlError, HerdrControlRequest, HerdrControlResult, HerdrIntegrationInfo,
-    HerdrIntegrationInstallResult, HerdrIntegrationState, HerdrPaneInfo, HerdrSessionSnapshot,
-    HerdrTabInfo, HerdrTabLaunch, HerdrTabLaunchResult, HerdrTabLaunchStage, HerdrWorkspaceInfo,
+    HerdrControlError, HerdrControlRequest, HerdrControlResult, HerdrPaneInfo,
+    HerdrSessionSnapshot, HerdrTabInfo, HerdrTabLaunch, HerdrTabLaunchResult, HerdrTabLaunchStage,
+    HerdrWorkspaceInfo,
 };
-use crate::herdr_codec::{MAX_PROTOCOL, MIN_PROTOCOL};
-use crate::herdr_connection::HerdrRequestReplay;
-use crate::herdr_events::HerdrEvent;
 use crate::herdr_terminal::HerdrBridgeError;
 use crate::host_runtime::connection::{
     HerdrReadinessPollError, HerdrReadinessProbeError, ReadyHerdrSnapshot, ReconnectPhase,
     RecoveryScope, complete_herdr_startup_sync, herdr_readiness_timeout, idempotent_replay,
     initial_connect, poll_herdr_readiness, readiness_probe_error, reconnect_attempt,
     record_reconnect_failure, recovery_scope_for_transport_state, safe_control_replay,
-    validate_herdr_protocol, wait_for_reconnect, wait_for_reconnect_delay,
+    wait_for_reconnect, wait_for_reconnect_delay,
 };
-use crate::host_runtime::events::apply_herdr_event_batch;
 use crate::host_runtime::monitoring::set_monitoring_state;
 use crate::host_runtime::remote_files::{
     TransferDelivery, finish_transfer, transfer_setup_step, update_transfer_progress,
@@ -87,13 +83,10 @@ impl HostRuntimeEventSink for PanickingRuntimeSink {
     }
 }
 
-fn config() -> HostRuntimeConfig {
+pub(super) fn config() -> HostRuntimeConfig {
     HostRuntimeConfig {
         runtime_id: "test".to_owned(),
         ssh: HostSshConfig {
-            tailcat_address: None,
-            tailcat_private_key: None,
-            tailcat_ssh_server: false,
             host: "host.test".to_owned(),
             port: 22,
             username: "user".to_owned(),
@@ -104,11 +97,9 @@ fn config() -> HostRuntimeConfig {
         },
         jump_hosts: Vec::new(),
         herdr_enabled: true,
-        herdr_backend: crate::HostHerdrBackend::Legacy,
         session_name: "main".to_owned(),
         herdr_command: "herdr".to_owned(),
         socket_path: None,
-        cached_socket_path: None,
     }
 }
 
@@ -188,10 +179,6 @@ fn plain_ssh_connect_and_refresh_never_discover_or_open_herdr_sockets()
         assert_eq!(fixture.home_lookups(), 0);
 
         assert!(matches!(
-            runtime.resolve_control_socket().await,
-            Err(HostRuntimeError::ControlConnectionFailure(_))
-        ));
-        assert!(matches!(
             control_request_inner(inner.clone(), HerdrControlRequest::Ping).await,
             Err(HerdrControlError::InvalidField(_))
         ));
@@ -211,7 +198,7 @@ fn plain_ssh_connect_and_refresh_never_discover_or_open_herdr_sockets()
     })
 }
 
-fn runtime_inner_with_state(
+pub(super) fn runtime_inner_with_state(
     id: &str,
     runtime_config: HostRuntimeConfig,
     state: RuntimeState,
@@ -222,7 +209,6 @@ fn runtime_inner_with_state(
         id.to_owned(),
         runtime_config.session_name.clone(),
         runtime_config.socket_path.clone(),
-        runtime_config.cached_socket_path.clone(),
         runtime_config.herdr_enabled,
     );
     Arc::new(RuntimeInner {
@@ -236,13 +222,8 @@ fn runtime_inner_with_state(
         git_discovery: Mutex::new(git_discovery::GitDiscoveryCache::default()),
         git_discovery_operation: AsyncMutex::new(()),
         directory_cache: Mutex::new(directory_cache::DirectoryCache::default()),
-        reverse_control: Arc::new(crate::reverse_control::ReverseControl::default()),
         agent_preferences: Mutex::new(agent_controls::AgentPreferences::default()),
         agent_control_operation: AsyncMutex::new(()),
-        agent_view: Mutex::new(None),
-        agent_view_start: AsyncMutex::new(()),
-        agent_view_task: Mutex::new(None),
-        agent_view_refresh: Arc::new(Notify::new()),
         latency_transport: AsyncMutex::new(None),
         herdr,
         jump_sessions: Mutex::new(Vec::new()),
@@ -775,7 +756,7 @@ fn close_ssh_shell_reclaims_backpressured_worker() -> Result<(), Box<dyn std::er
 
 fn empty_ready_snapshot() -> ReadyHerdrSnapshot {
     let mut snapshot = batch_test_snapshot();
-    snapshot.protocol = MAX_PROTOCOL;
+    snapshot.protocol = herdr_protocol::hc::GENERATION;
     snapshot.focused_workspace_id = None;
     snapshot.focused_tab_id = None;
     snapshot.focused_pane_id = None;
@@ -807,163 +788,6 @@ fn managed_agent_names_are_native_owned_and_stable() {
     );
 }
 
-fn integration_info(target: HerdrAgentKind, state: HerdrIntegrationState) -> HerdrIntegrationInfo {
-    HerdrIntegrationInfo {
-        target: target.as_str().to_owned(),
-        label: target.as_str().to_owned(),
-        command: target.as_str().to_owned(),
-        available: true,
-        state,
-    }
-}
-
-#[test]
-fn integration_status_uses_socket_list_states_for_all_agents() {
-    crate::runtime().unwrap().block_on(async {
-        for (state, expected) in [
-            (
-                HerdrIntegrationState::Current,
-                AgentIntegrationStatus::Current,
-            ),
-            (
-                HerdrIntegrationState::NotInstalled,
-                AgentIntegrationStatus::NotInstalled,
-            ),
-            (
-                HerdrIntegrationState::Outdated,
-                AgentIntegrationStatus::Outdated,
-            ),
-            (
-                HerdrIntegrationState::NeedsRepair,
-                AgentIntegrationStatus::NeedsRepair,
-            ),
-        ] {
-            for kind in [
-                HerdrAgentKind::Claude,
-                HerdrAgentKind::Codex,
-                HerdrAgentKind::OpenCode,
-            ] {
-                let status = integration_status_with_request(kind, |request| async move {
-                    assert_eq!(request, HerdrControlRequest::IntegrationList);
-                    Ok(HerdrControlResult::IntegrationList {
-                        integrations: vec![integration_info(kind, state)],
-                    })
-                })
-                .await
-                .unwrap();
-                assert_eq!(status, expected);
-            }
-        }
-
-        let missing =
-            integration_status_with_request(HerdrAgentKind::Codex, |request| async move {
-                assert_eq!(request, HerdrControlRequest::IntegrationList);
-                Ok(HerdrControlResult::IntegrationList {
-                    integrations: vec![integration_info(
-                        HerdrAgentKind::OpenCode,
-                        HerdrIntegrationState::Current,
-                    )],
-                })
-            })
-            .await
-            .unwrap();
-        assert_eq!(missing, AgentIntegrationStatus::Unknown);
-
-        let error = integration_status_with_request(HerdrAgentKind::Codex, |_| async {
-            Ok(HerdrControlResult::Ok)
-        })
-        .await
-        .unwrap_err();
-        assert!(matches!(error, HerdrControlError::UnsupportedResponse(_)));
-    });
-}
-
-#[test]
-fn integration_status_and_install_share_the_control_request_path() {
-    crate::runtime().unwrap().block_on(async {
-        let server_state = Arc::new(Mutex::new(HerdrIntegrationState::Outdated));
-        let requests = Arc::new(Mutex::new(Vec::new()));
-        let control_request = |request: HerdrControlRequest| {
-            let server_state = server_state.clone();
-            let requests = requests.clone();
-            async move {
-                requests.lock().push(request.clone());
-                match request {
-                    HerdrControlRequest::IntegrationList => {
-                        Ok(HerdrControlResult::IntegrationList {
-                            integrations: vec![integration_info(
-                                HerdrAgentKind::Codex,
-                                *server_state.lock(),
-                            )],
-                        })
-                    }
-                    HerdrControlRequest::IntegrationInstall { kind } => {
-                        *server_state.lock() = HerdrIntegrationState::Current;
-                        Ok(HerdrControlResult::IntegrationInstalled {
-                            install: HerdrIntegrationInstallResult {
-                                kind,
-                                messages: vec!["installed".to_owned()],
-                            },
-                        })
-                    }
-                    _ => panic!("integration flow requested a non-control operation"),
-                }
-            }
-        };
-
-        assert_eq!(
-            integration_status_with_request(HerdrAgentKind::Codex, control_request)
-                .await
-                .unwrap(),
-            AgentIntegrationStatus::Outdated
-        );
-        install_integration_with_request(HerdrAgentKind::Codex, control_request)
-            .await
-            .unwrap();
-        assert_eq!(
-            integration_status_with_request(HerdrAgentKind::Codex, control_request)
-                .await
-                .unwrap(),
-            AgentIntegrationStatus::Current
-        );
-        assert_eq!(
-            *requests.lock(),
-            [
-                HerdrControlRequest::IntegrationList,
-                HerdrControlRequest::IntegrationInstall {
-                    kind: HerdrAgentKind::Codex,
-                },
-                HerdrControlRequest::IntegrationList,
-            ]
-        );
-    });
-}
-
-#[test]
-fn disconnected_integration_methods_return_control_transport_errors() {
-    crate::runtime().unwrap().block_on(async {
-        let runtime_config = config();
-        let inner = runtime_inner_with_state(
-            "integration-disconnected",
-            runtime_config.clone(),
-            RuntimeState::new(&runtime_config),
-        );
-        let runtime = HostRuntime { inner };
-        assert!(matches!(
-            runtime
-                .agent_integration_status(HerdrAgentKind::Codex)
-                .await,
-            Err(HerdrControlError::TransportDisconnected(_))
-        ));
-        assert!(matches!(
-            runtime
-                .install_agent_integration(HerdrAgentKind::Codex)
-                .await,
-            Err(HerdrControlError::TransportDisconnected(_))
-        ));
-    });
-}
-
 #[test]
 fn readiness_retries_transient_socket_failures_until_snapshot_is_ready() {
     crate::runtime().unwrap().block_on(async {
@@ -989,6 +813,116 @@ fn readiness_retries_transient_socket_failures_until_snapshot_is_ready() {
 
         assert!(result.is_ok());
         assert_eq!(attempts.load(Ordering::SeqCst), 3);
+    });
+}
+
+#[test]
+fn projected_status_changes_reach_herd_and_notification_transitions() {
+    use crate::app_core::AppCore;
+
+    let _guard = EVENT_SINK_TEST_LOCK.lock();
+    for final_status in [
+        HerdrAgentStatus::Working,
+        HerdrAgentStatus::Done,
+        HerdrAgentStatus::Idle,
+    ] {
+        let inner = connected_runtime_inner("projected-lifecycle");
+        {
+            let mut state = inner.state.lock();
+            let token = state.host_state.begin_sync(1);
+            assert_eq!(
+                state
+                    .host_state
+                    .complete_sync(token, lifecycle_snapshot(), 1),
+                ApplyResult::Applied
+            );
+        }
+        let core = AppCore::new();
+        core.open_session("session".into(), "host".into(), true);
+        core.attach_runtime(
+            "session".into(),
+            Arc::new(HostRuntime {
+                inner: inner.clone(),
+            }),
+        );
+        let sink = Arc::new(RecordingRuntimeSink::default());
+        set_host_runtime_event_sink(sink.clone());
+        for status in [
+            HerdrAgentStatus::Working,
+            HerdrAgentStatus::Blocked,
+            final_status,
+        ] {
+            let before = core.view().revision;
+            {
+                let mut state = inner.state.lock();
+                let mut next = state.host_state.projection().snapshot.unwrap();
+                next.panes[0].agent_status = status;
+                assert_eq!(
+                    state.host_state.apply_core_projection(1, next, 2),
+                    ApplyResult::Applied
+                );
+            }
+            emit_host_state(&inner);
+            let transitions = sink
+                .events
+                .lock()
+                .drain(..)
+                .find_map(|event| match event {
+                    HostRuntimeEvent::HostStateChanged {
+                        agent_status_transitions,
+                        ..
+                    } => Some(agent_status_transitions),
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(transitions.len(), 1);
+            assert_eq!(transitions[0].pane_id, "pane-1");
+            assert_eq!(transitions[0].current, Some(status));
+            let view = core.view();
+            let snapshot = view.sessions[0]
+                .host_state
+                .as_ref()
+                .unwrap()
+                .snapshot
+                .as_ref()
+                .unwrap();
+            assert_eq!(snapshot.panes[0].agent_status, status);
+            assert_eq!(snapshot.tabs[0].agent_status, status);
+            assert_eq!(snapshot.workspaces[0].agent_status, status);
+            let herd = core.herd_view(Vec::new(), None, None);
+            assert_eq!(herd.agents[0].agent.agent_status, status);
+            assert_eq!(herd.hosts[0].agent_status, status);
+            assert!(
+                view.revision > before,
+                "status-only updates must invalidate projections"
+            );
+        }
+        clear_host_runtime_event_sink();
+    }
+}
+
+#[test]
+fn permanent_readiness_errors_stop_polling_before_the_deadline() {
+    crate::runtime().unwrap().block_on(async {
+        let attempts = std::sync::atomic::AtomicUsize::new(0);
+        let result = poll_herdr_readiness(
+            Instant::now() + Duration::from_secs(60),
+            Duration::from_millis(2),
+            Duration::from_millis(4),
+            || {
+                attempts.fetch_add(1, Ordering::SeqCst);
+                std::future::ready(Err(HerdrReadinessProbeError::Permanent(
+                    HostRuntimeError::HerdrUnavailable("gone".to_owned()),
+                )))
+            },
+        )
+        .await;
+        assert!(matches!(
+            result,
+            Err(HerdrReadinessPollError::Permanent(HostRuntimeError::HerdrUnavailable(message)))
+                if message == "gone"
+        ));
+        assert_eq!(attempts.load(Ordering::SeqCst), 1);
     });
 }
 
@@ -1020,17 +954,6 @@ fn readiness_deadline_preserves_a_typed_timeout_reason() {
             } if last_error == "socket not ready yet"
         ));
     });
-}
-
-#[test]
-fn unsupported_herdr_protocol_is_permanent_instead_of_timing_out() {
-    assert!(matches!(
-        validate_herdr_protocol(MIN_PROTOCOL - 1),
-        Err(HostRuntimeError::HerdrProtocolMismatch { expected, received })
-            if expected == herdr_protocol_label() && received == MIN_PROTOCOL - 1
-    ));
-    assert!(validate_herdr_protocol(MIN_PROTOCOL).is_ok());
-    assert!(validate_herdr_protocol(MAX_PROTOCOL).is_ok());
 }
 
 #[test]
@@ -1129,7 +1052,10 @@ fn startup_success_installs_authoritative_host_state_and_emits_it() {
         clear_host_runtime_event_sink();
         let state = inner.state.lock().host_state.projection();
         assert!(state.snapshot.is_some());
-        assert_eq!(inner.state.lock().protocol, Some(MAX_PROTOCOL));
+        assert_eq!(
+            inner.state.lock().protocol,
+            Some(herdr_protocol::hc::GENERATION)
+        );
         assert!(sink.events.lock().iter().any(|event| matches!(
             event,
             HostRuntimeEvent::HostStateChanged { state, .. } if state.snapshot.is_some()
@@ -1278,136 +1204,6 @@ fn new_tab_agent_launch_retries_busy_shell_without_recreating_tab() {
         assert_eq!(requests[2], expected_start);
         assert_eq!(result, HerdrTabLaunchResult::Created { tab, root_pane });
     });
-}
-
-#[test]
-fn cancelled_reverse_control_launch_preserves_existing_session_across_reconnect()
--> Result<(), Box<dyn std::error::Error>> {
-    use crate::reverse_control::tests::{
-        bridge_port, config_token, port_closes, recovery_owner, recovery_pane, wire,
-    };
-    use crate::reverse_control::{agent_launch, new_session};
-    use serde_json::json;
-
-    crate::runtime()?.block_on(async {
-        let directory = tempfile::tempdir()?;
-        let path = directory.path().join("host.json");
-        let mut inner = connected_runtime_inner("reverse-control-launch-race");
-        Arc::get_mut(&mut inner)
-            .ok_or("runtime already shared")?
-            .reverse_control = recovery_owner(&path);
-        let owner = &inner.reverse_control;
-        let fixture = crate::ssh::ReverseForwardFixture::new(true, Duration::ZERO).await?;
-        let pane_a = recovery_pane();
-        let info_a = new_session(&inner.id, &pane_a)?;
-        let launch = HerdrTabLaunch::Agent {
-            kind: HerdrAgentKind::Codex,
-            args: Vec::new(),
-        };
-        let configured = owner
-            .prepare(
-                fixture.ssh.clone(),
-                info_a.clone(),
-                agent_launch(launch.clone())?,
-            )
-            .await?;
-        let token_a = config_token(&configured)?;
-        let port = bridge_port(owner)?;
-        let initialize = json!({
-            "jsonrpc": "2.0", "id": 1, "method": "initialize",
-            "params": {"protocolVersion": "2025-06-18"}
-        });
-        assert_eq!(
-            crate::reverse_control::tests::metadata(
-                owner,
-                port,
-                &info_a.session_id,
-                &token_a,
-                &initialize
-            )
-            .await?
-            .status,
-            200
-        );
-        owner.reconcile(std::slice::from_ref(&pane_a));
-        let saved_a = std::fs::read(&path)?;
-        assert!(owner.connected_terminal(&pane_a.terminal_id));
-
-        let generation = inner.state.lock().generation;
-        let tab = lifecycle_snapshot().tabs[0].clone();
-        let mut pane_b = pane_a.clone();
-        pane_b.pane_id = "pane-b".to_owned();
-        pane_b.terminal_id = "terminal-pane-b".to_owned();
-        let info_b = new_session(&inner.id, &pane_b)?;
-        let session_b = info_b.session_id.clone();
-        let prepare = async {
-            let configured = owner
-                .prepare(
-                    fixture.ssh.clone(),
-                    info_b,
-                    agent_launch(launch).map_err(HerdrControlError::InvalidField)?,
-                )
-                .await
-                .map_err(HerdrControlError::TransportDisconnected)?;
-            assert_eq!(owner.list().len(), 2);
-            // Force the reconnect after registration, before the launch's
-            // generation check. Installing the replacement increments it.
-            assert!(
-                inner
-                    .state
-                    .lock()
-                    .begin_reconnect(Some(generation), "launch race")
-                    .is_some()
-            );
-            owner.suspend();
-            fixture.ssh.disconnect().await;
-            let mut state = inner.state.lock();
-            let epoch = state.epoch;
-            assert!(state.install_connection(epoch));
-            drop(state);
-            Ok(configured)
-        };
-        let result = launch_reverse_control_in_created_tab(
-            &inner,
-            generation,
-            tab.clone(),
-            pane_b.clone(),
-            session_b,
-            prepare,
-        )
-        .await;
-        assert_eq!(
-            result,
-            HerdrTabLaunchResult::LaunchFailed {
-                tab,
-                root_pane: pane_b,
-                stage: HerdrTabLaunchStage::AgentStart,
-                failure: HerdrControlError::RequestCancelled(
-                    "SSH changed during browser launch".to_owned(),
-                )
-                .into(),
-            }
-        );
-        let sessions = owner.list();
-        assert_eq!(sessions.len(), 1);
-        assert_eq!(sessions[0].session_id, info_a.session_id);
-        assert!(owner.needs_resume());
-        assert_eq!(std::fs::read(&path)?, saved_a);
-
-        port_closes(port).await?;
-        let replacement = crate::ssh::ReverseForwardFixture::new(true, Duration::ZERO).await?;
-        owner.resume(replacement.ssh.clone()).await?;
-        assert!(owner.connected_terminal(&pane_a.terminal_id));
-        let ping = json!({"jsonrpc": "2.0", "id": 2, "method": "ping"});
-        assert_eq!(
-            wire(port, &info_a.session_id, &token_a, "POST", &ping, "")
-                .await?
-                .status,
-            200
-        );
-        owner.shutdown();
-        Ok(())
-    })
 }
 
 #[test]
@@ -1594,6 +1390,30 @@ fn pane_submission_sequence_is_one_semantic_native_operation() {
         pane_submission_requests("pane-1".to_owned(), Vec::new()).as_slice(),
         [(HerdrControlRequest::PaneSendKeys { keys, .. }, false)] if keys == &["enter"]
     ));
+}
+
+#[tokio::test(start_paused = true)]
+async fn enter_after_a_bracketed_paste_is_separate_and_waits() {
+    let paste = "\u{1b}[200~one\rtwo\u{1b}[201~";
+    let requests = pane_submission_requests("pane-1".to_owned(), vec![paste.to_owned()]);
+    let [(input, true), (enter, false)] = requests.as_slice() else {
+        panic!("expected the paste and then Enter, got {requests:?}");
+    };
+    assert!(matches!(
+        input,
+        HerdrControlRequest::PaneSendInput { text, keys, .. } if text == paste && keys.is_empty()
+    ));
+    assert!(matches!(
+        enter,
+        HerdrControlRequest::PaneSendKeys { keys, .. } if keys == &["enter"]
+    ));
+
+    let started = tokio::time::Instant::now();
+    super::agents::settle_paste(0, input).await;
+    super::agents::settle_paste(0, enter).await; // Enter alone has nothing to wait for
+    assert_eq!(started.elapsed(), Duration::ZERO);
+    super::agents::settle_paste(1, enter).await;
+    assert_eq!(started.elapsed(), Duration::from_millis(200));
 }
 
 pub(super) fn batch_test_snapshot() -> HerdrSessionSnapshot {
@@ -1889,8 +1709,6 @@ fn host_status_updates_do_not_open_transcripts_before_cache_admission() {
 #[test]
 fn typed_agent_controls_restore_through_app_core_and_herd_without_a_host_revision_change()
 -> Result<(), Box<dyn std::error::Error>> {
-    use crate::reverse_control::ReverseControlState;
-
     let _guard = EVENT_SINK_TEST_LOCK.lock();
     for kind in [HerdrAgentKind::Codex, HerdrAgentKind::Claude] {
         let name = kind.as_str();
@@ -1910,31 +1728,24 @@ fn typed_agent_controls_restore_through_app_core_and_herd_without_a_host_revisio
         let control = &before.sessions[0].agent_controls[0];
         assert_eq!(control.kind, kind);
         assert_eq!(control.session_id.as_deref(), Some("original"));
-        assert_eq!(control.reverse_control_state, ReverseControlState::Off);
         assert_eq!(core.view().revision, before.revision);
 
         // AppCore has already inferred a default before asynchronous storage restore.
         runtime.restore_agent_preferences(
             serde_json::json!({"agents": [{
                 "terminalId": control.terminal_id,
-                "kind": name, "sessionId": "original", "reverseControl": true,
+                "kind": name, "sessionId": "original",
                 "args": ["--model", "test"]
             }]})
             .to_string(),
         )?;
         let restored = core.view();
-        assert!(restored.revision > before.revision);
         assert_eq!(
             restored.sessions[0].host_state,
             before.sessions[0].host_state
         );
         let control = &restored.sessions[0].agent_controls[0];
-        assert!(control.reverse_control);
-        assert!(!control.connected);
-        assert_eq!(
-            control.reverse_control_state,
-            ReverseControlState::RestartRequired
-        );
+        assert_eq!(control.session_id.as_deref(), Some("original"));
         let herd = core.herd_view(Vec::new(), None, None);
         assert_eq!(herd.agents[0].control.as_ref(), Some(control));
         assert_eq!(core.view().revision, restored.revision);
@@ -1946,8 +1757,6 @@ fn typed_agent_controls_restore_through_app_core_and_herd_without_a_host_revisio
         let replacement = core.view();
         let control = &replacement.sessions[0].agent_controls[0];
         assert_eq!(control.session_id.as_deref(), Some("replacement"));
-        assert!(!control.reverse_control);
-        assert_eq!(control.reverse_control_state, ReverseControlState::Off);
 
         let detached = core.detach_runtime(inner.id.clone());
         assert!(detached.sessions[0].agent_controls.is_empty());
@@ -2180,7 +1989,6 @@ fn terminal_scroll_read_is_scoped_and_never_disables_host_readiness() {
             terminal_id.clone(),
             TerminalRuntime {
                 state: HostTerminalState::Attached,
-                takeover: true,
                 columns: 80,
                 rows: 24,
                 cell_width_px: 8,
@@ -2798,55 +2606,6 @@ fn failed_sync_preserves_transcripts_until_fresh_removal_is_confirmed() {
     );
 }
 
-#[test]
-fn authoritative_pane_close_event_removes_transcript_without_waiting_for_sync() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    let inner = connected_runtime_inner("agent-chat-pane-close");
-    let runtime = HostRuntime {
-        inner: inner.clone(),
-    };
-    install_agent_chat_snapshot(
-        &inner,
-        agent_chat_snapshot(
-            Some(("codex", "11111111-1111-4111-8111-111111111111")),
-            None,
-        ),
-    );
-    let binding = bound(runtime.open_agent_chat("terminal-pane-1".into()).unwrap());
-    inner.state.lock().host_state.apply_event(
-        1,
-        HerdrEvent::PaneClosed {
-            workspace_id: "workspace".into(),
-            pane_id: "pane-1".into(),
-        },
-        2,
-    );
-    emit_host_state(&inner);
-    assert!(
-        inner
-            .agents
-            .state(&binding.transcript_key.as_str().into())
-            .is_none()
-    );
-    assert!(
-        runtime
-            .current_agent_chat("terminal-pane-1".into())
-            .is_none()
-    );
-}
-
-fn agent_status_event(pane_id: &str, status: HerdrAgentStatus) -> HerdrEvent {
-    HerdrEvent::PaneAgentStatusChanged {
-        workspace_id: "workspace".to_owned(),
-        pane_id: pane_id.to_owned(),
-        agent_status: status,
-        agent: Some("codex".to_owned()),
-        title: None,
-        display_agent: None,
-        state_labels: None,
-    }
-}
-
 fn lifecycle_snapshot() -> HerdrSessionSnapshot {
     let mut snapshot = batch_test_snapshot();
     snapshot.panes.truncate(1);
@@ -2876,187 +2635,6 @@ fn lifecycle_snapshot() -> HerdrSessionSnapshot {
         agent_session: None,
     });
     snapshot
-}
-
-#[test]
-fn herd_follows_server_agent_filter_without_removing_host_state() {
-    let (inner, core) = agent_view_test_core();
-    inner.state.lock().agent_order = Some(vec!["pane-3".into(), "pane-2".into()]);
-    let herd = core.herd_view(Vec::new(), None, None);
-    assert_eq!(herd.agents.len(), 2);
-    assert_eq!(herd.hosts[0].agents.len(), 2);
-    assert_eq!(herd.hosts[0].agent_status, HerdrAgentStatus::Working);
-    assert_eq!(
-        core.view().sessions[0]
-            .host_state
-            .as_ref()
-            .unwrap()
-            .snapshot
-            .as_ref()
-            .unwrap()
-            .agents
-            .len(),
-        3
-    );
-    assert!(
-        !core
-            .open_pane_terminal("session".into(), "pane-1".into())
-            .sessions[0]
-            .terminal_rail
-            .terminals
-            .is_empty()
-    );
-}
-
-#[test]
-fn herd_follows_server_agent_order_instead_of_attention_priority() {
-    let (inner, core) = agent_view_test_core();
-    inner.state.lock().agent_order = Some(vec!["pane-3".into(), "pane-2".into(), "pane-1".into()]);
-    let herd = core.herd_view(Vec::new(), None, None);
-    assert_eq!(
-        herd.agents
-            .iter()
-            .map(|item| item.agent.pane_id.as_str())
-            .collect::<Vec<_>>(),
-        ["pane-3", "pane-2", "pane-1"]
-    );
-}
-
-#[test]
-fn herd_follows_empty_server_view_without_falling_back_to_all_agents() {
-    let (inner, core) = agent_view_test_core();
-    inner.state.lock().agent_order = Some(Vec::new());
-    let herd = core.herd_view(Vec::new(), None, None);
-    assert!(herd.agents.is_empty());
-    assert!(herd.hosts[0].agents.is_empty());
-    assert_eq!(herd.hosts[0].agent_status, HerdrAgentStatus::Idle);
-    inner.state.lock().agent_order = None;
-    assert_eq!(core.herd_view(Vec::new(), None, None).agents.len(), 3);
-}
-
-#[test]
-fn mixed_protocol_herd_groups_hosts_by_existing_rank_and_keeps_each_local_order() {
-    let core = mixed_herd_core(&[
-        ("modern-a", Some(&["pane-3", "pane-2"])),
-        ("legacy", None),
-        ("modern-b", Some(&["pane-3", "pane-1", "pane-2"])),
-    ]);
-    let herd = core.herd_view(Vec::new(), None, None);
-    assert_eq!(
-        herd.hosts
-            .iter()
-            .map(|host| host.id.as_str())
-            .collect::<Vec<_>>(),
-        ["legacy", "modern-b", "modern-a"]
-    );
-    assert_eq!(
-        herd_agent_keys(&herd),
-        [
-            ("legacy", "pane-1"),
-            ("legacy", "pane-2"),
-            ("legacy", "pane-3"),
-            ("modern-b", "pane-3"),
-            ("modern-b", "pane-1"),
-            ("modern-b", "pane-2"),
-            ("modern-a", "pane-3"),
-            ("modern-a", "pane-2"),
-        ]
-    );
-    for session in core.view().sessions {
-        let snapshot = session.host_state.unwrap().snapshot.unwrap();
-        assert_eq!(snapshot.agents.len(), 3);
-        assert_eq!(snapshot.panes.len(), 3);
-    }
-}
-
-#[test]
-fn mixed_protocol_herd_sorts_a_selected_legacy_host_by_attention() {
-    let core = mixed_herd_core(&[
-        ("legacy", None),
-        ("modern", Some(&["pane-3", "pane-1", "pane-2"])),
-    ]);
-    let herd = core.herd_view(Vec::new(), Some("legacy".into()), None);
-    assert_eq!(
-        herd_agent_keys(&herd),
-        [
-            ("legacy", "pane-1"),
-            ("legacy", "pane-2"),
-            ("legacy", "pane-3"),
-        ]
-    );
-}
-
-#[test]
-fn mixed_protocol_herd_keeps_host_groups_when_a_modern_view_is_empty() {
-    let core = mixed_herd_core(&[
-        ("legacy-a", None),
-        ("empty-modern", Some(&[])),
-        ("legacy-b", None),
-    ]);
-    let herd = core.herd_view(Vec::new(), None, None);
-    assert!(
-        herd.hosts
-            .iter()
-            .find(|host| host.id == "empty-modern")
-            .unwrap()
-            .agents
-            .is_empty()
-    );
-    assert_eq!(
-        herd_agent_keys(&herd),
-        [
-            ("legacy-a", "pane-1"),
-            ("legacy-a", "pane-2"),
-            ("legacy-a", "pane-3"),
-            ("legacy-b", "pane-1"),
-            ("legacy-b", "pane-2"),
-            ("legacy-b", "pane-3"),
-        ]
-    );
-}
-
-#[test]
-fn legacy_only_herd_retains_global_attention_sorting_across_hosts() {
-    let core = mixed_herd_core(&[("legacy-a", None), ("legacy-b", None)]);
-    let herd = core.herd_view(Vec::new(), None, None);
-    assert_eq!(
-        herd_agent_keys(&herd),
-        [
-            ("legacy-a", "pane-1"),
-            ("legacy-b", "pane-1"),
-            ("legacy-a", "pane-2"),
-            ("legacy-b", "pane-2"),
-            ("legacy-a", "pane-3"),
-            ("legacy-b", "pane-3"),
-        ]
-    );
-}
-
-fn mixed_herd_core(orders: &[(&str, Option<&[&str]>)]) -> Arc<crate::AppCore> {
-    let core = crate::AppCore::new();
-    for &(id, order) in orders {
-        let (inner, _) = agent_view_test_core();
-        let mut snapshot = inner.state.lock().host_state.projection().snapshot.unwrap();
-        // Deliberately disagree with attention sorting; all hosts reuse pane IDs.
-        snapshot.agents.reverse();
-        install_agent_chat_snapshot(&inner, snapshot);
-        {
-            let mut state = inner.state.lock();
-            state.protocol = Some(if order.is_some() { 22 } else { 21 });
-            state.agent_order =
-                order.map(|panes| panes.iter().map(|pane| (*pane).into()).collect());
-        }
-        core.open_session(id.into(), id.into(), true);
-        core.attach_runtime(id.into(), Arc::new(HostRuntime { inner }));
-    }
-    core
-}
-
-fn herd_agent_keys(herd: &crate::HerdView) -> Vec<(&str, &str)> {
-    herd.agents
-        .iter()
-        .map(|row| (row.host_id.as_str(), row.agent.pane_id.as_str()))
-        .collect()
 }
 
 pub(super) fn agent_view_test_core() -> (Arc<RuntimeInner>, Arc<crate::AppCore>) {
@@ -3098,147 +2676,6 @@ pub(super) fn agent_view_test_core() -> (Arc<RuntimeInner>, Arc<crate::AppCore>)
         }),
     );
     (inner, core)
-}
-
-#[test]
-fn latest_herdr_status_reaches_herd_and_notification_transitions() {
-    use crate::app_core::AppCore;
-
-    for pane_update in [false, true] {
-        for final_status in [
-            HerdrAgentStatus::Working,
-            HerdrAgentStatus::Done,
-            HerdrAgentStatus::Idle,
-        ] {
-            let inner = connected_runtime_inner("lifecycle");
-            {
-                let mut state = inner.state.lock();
-                let token = state.host_state.begin_sync(1);
-                assert_eq!(
-                    state
-                        .host_state
-                        .complete_sync(token, lifecycle_snapshot(), 1),
-                    ApplyResult::Applied
-                );
-            }
-            let core = AppCore::new();
-            core.open_session("session".into(), "host".into(), true);
-            core.attach_runtime(
-                "session".into(),
-                Arc::new(HostRuntime {
-                    inner: inner.clone(),
-                }),
-            );
-            core.open_pane_terminal("session".into(), "pane-1".into());
-            for (index, status) in [
-                HerdrAgentStatus::Working,
-                HerdrAgentStatus::Blocked,
-                final_status,
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let before = core.view().revision;
-                let transitions = {
-                    let mut state = inner.state.lock();
-                    let event = if pane_update && index == 2 {
-                        let mut pane = state
-                            .host_state
-                            .projection()
-                            .snapshot
-                            .unwrap()
-                            .panes
-                            .remove(0);
-                        // Status changes need not change the pane's output revision.
-                        pane.agent_status = status;
-                        HerdrEvent::PaneUpdated { pane }
-                    } else {
-                        agent_status_event("pane-1", status)
-                    };
-                    assert!(apply_herdr_event_batch(&mut state, [event]).changed);
-                    state.host_state.take_agent_status_transitions()
-                };
-                let view = core.view();
-                let snapshot = view.sessions[0]
-                    .host_state
-                    .as_ref()
-                    .unwrap()
-                    .snapshot
-                    .as_ref()
-                    .unwrap();
-                assert_eq!(snapshot.panes[0].agent_status, status);
-                assert_eq!(snapshot.agents[0].agent_status, status);
-                assert_eq!(snapshot.tabs[0].agent_status, status);
-                assert_eq!(snapshot.workspaces[0].agent_status, status);
-                assert_eq!(transitions.last().unwrap().current, Some(status));
-                let herd = core.herd_view(Vec::new(), None, None);
-                assert_eq!(herd.agents[0].agent.agent_status, status);
-                assert_eq!(herd.hosts[0].agent_status, status);
-                assert!(
-                    view.revision > before,
-                    "status-only updates must invalidate projections"
-                );
-                assert_eq!(herd.revision, view.revision);
-                assert_eq!(core.view().revision, view.revision);
-            }
-        }
-    }
-}
-
-#[test]
-fn pending_codex_async_question_does_not_override_later_herdr_working() {
-    use crate::agent_transcript::{AgentTranscriptPart, AgentTurnStatus, CodexSessionCore};
-    use crate::app_core::AppCore;
-
-    let mut transcript = CodexSessionCore::new("thread");
-    let binding = transcript.bind_source("/rollout".into(), "1:2".into(), 0);
-    transcript.ingest(binding.source_generation, br#"{"type":"session_meta","payload":{"id":"thread","history_mode":"paginated"}}
-{"type":"event_msg","payload":{"type":"turn_started","turn_id":"turn"}}
-{"type":"event_msg","payload":{"type":"request_user_input_async","call_id":"question","turn_id":"turn","questions":[{"id":"choice","question":"Which approach?"}]}}
-"#).unwrap();
-    let pending = transcript.state();
-    assert_eq!(pending.turns[0].status, AgentTurnStatus::Working);
-    assert!(pending.messages.iter().flat_map(|message| &message.parts).any(|part|
-        matches!(part, AgentTranscriptPart::Notice { text, .. } if text.contains("may continue working"))
-    ));
-
-    let inner = connected_runtime_inner("async-question");
-    {
-        let mut state = inner.state.lock();
-        let token = state.host_state.begin_sync(1);
-        state
-            .host_state
-            .complete_sync(token, lifecycle_snapshot(), 1);
-        state.host_state.apply_event(
-            1,
-            agent_status_event("pane-1", HerdrAgentStatus::Blocked),
-            2,
-        );
-    }
-    let core = AppCore::new();
-    core.open_session("session".into(), "host".into(), true);
-    core.attach_runtime(
-        "session".into(),
-        Arc::new(HostRuntime {
-            inner: inner.clone(),
-        }),
-    );
-    assert_eq!(
-        core.herd_view(Vec::new(), None, None).agents[0]
-            .agent
-            .agent_status,
-        HerdrAgentStatus::Blocked
-    );
-    inner.state.lock().host_state.apply_event(
-        1,
-        agent_status_event("pane-1", HerdrAgentStatus::Working),
-        3,
-    );
-    // No response or transcript completion has arrived; lifecycle still follows Herdr.
-    assert_eq!(transcript.state(), pending);
-    let herd = core.herd_view(Vec::new(), None, None);
-    assert_eq!(herd.agents[0].agent.agent_status, HerdrAgentStatus::Working);
-    assert_eq!(herd.hosts[0].agent_status, HerdrAgentStatus::Working);
 }
 
 #[test]
@@ -3353,109 +2790,6 @@ fn runtime_callbacks_are_reentrant_and_diagnostics_are_isolated() {
 }
 
 #[test]
-fn herdr_event_burst_is_fully_applied_before_one_projection() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    let runtime_config = config();
-    let mut state = RuntimeState::new(&runtime_config);
-    state.connection = HostConnectionState::Connected;
-    state.generation = 1;
-    state.event = Some(EventSubscriptionRuntime {
-        pane_ids: vec!["pane-1".to_owned(), "pane-2".to_owned()],
-        operation_epoch: 1,
-        retry_running: false,
-    });
-    state.host_state.connection_installed(1);
-    let token = state.host_state.begin_sync(1);
-    state
-        .host_state
-        .complete_sync(token, batch_test_snapshot(), 1);
-    let inner = runtime_inner_with_state("batch-delivery-test", runtime_config, state);
-    runtimes().write().insert(inner.id.clone(), inner.clone());
-    let sink = Arc::new(RecordingRuntimeSink::default());
-    set_host_runtime_event_sink(sink.clone());
-
-    let revision_before_output = inner.state.lock().host_state.projection().revision;
-    // The sink is process-wide: earlier runtimes can still finish background
-    // work. This contract counts projections of this host's event burst.
-    let is_projection = |event: &HostRuntimeEvent| matches!(event, HostRuntimeEvent::HostStateChanged { runtime_id, .. } if runtime_id == &inner.id);
-    let output_forwarded = deliver_herdr_events(
-        &inner.id,
-        vec![HerdrEvent::PaneOutputChanged {
-            workspace_id: "workspace-1".to_owned(),
-            pane_id: "pane-1".to_owned(),
-            revision: 2.0,
-        }],
-    );
-    assert!(output_forwarded.is_none());
-    assert!(!sink.events.lock().iter().any(is_projection));
-    assert_eq!(
-        inner.state.lock().host_state.projection().revision,
-        revision_before_output
-    );
-
-    let forwarded = deliver_herdr_events(
-        &inner.id,
-        vec![
-            agent_status_event("pane-1", HerdrAgentStatus::Blocked),
-            agent_status_event("pane-2", HerdrAgentStatus::Working),
-            agent_status_event("pane-1", HerdrAgentStatus::Idle),
-        ],
-    );
-    clear_host_runtime_event_sink();
-    runtimes().write().remove(&inner.id);
-
-    assert!(forwarded.is_none());
-    let events = sink.events.lock();
-    let projections: Vec<_> = events.iter().filter(|event| is_projection(event)).collect();
-    assert_eq!(projections.len(), 1);
-    let HostRuntimeEvent::HostStateChanged {
-        state,
-        agent_status_transitions,
-        ..
-    } = projections[0]
-    else {
-        panic!("event burst emitted an unexpected runtime event");
-    };
-    assert_eq!(agent_status_transitions.len(), 1);
-    assert_eq!(agent_status_transitions[0].pane_id, "pane-2");
-    assert_eq!(
-        agent_status_transitions[0].previous,
-        Some(HerdrAgentStatus::Idle)
-    );
-    assert_eq!(
-        agent_status_transitions[0].current,
-        Some(HerdrAgentStatus::Working)
-    );
-    let snapshot = state.snapshot.as_ref().unwrap();
-    assert_eq!(snapshot.panes[0].agent_status, HerdrAgentStatus::Idle);
-    assert_eq!(snapshot.panes[1].agent_status, HerdrAgentStatus::Working);
-    drop(events);
-}
-
-#[test]
-fn herdr_event_batch_preserves_resync_requests() {
-    let mut state = RuntimeState::new(&config());
-    state.connection = HostConnectionState::Connected;
-    state.generation = 1;
-    state.host_state.connection_installed(1);
-    let token = state.host_state.begin_sync(1);
-    state
-        .host_state
-        .complete_sync(token, batch_test_snapshot(), 1);
-
-    let result = apply_herdr_event_batch(
-        &mut state,
-        [agent_status_event(
-            "missing-pane",
-            HerdrAgentStatus::Working,
-        )],
-    );
-    assert!(result.changed);
-    assert!(result.resync_reason.is_some());
-    assert!(state.host_state.projection().needs_resync);
-}
-
-#[test]
 fn confirmed_pane_close_cancels_terminal_retry_without_restarting_events() {
     let _guard = EVENT_SINK_TEST_LOCK.lock();
     let inner = connected_runtime_inner("pane-close-local-test");
@@ -3478,7 +2812,6 @@ fn confirmed_pane_close_cancels_terminal_retry_without_restarting_events() {
                 terminal_id.to_owned(),
                 TerminalRuntime {
                     state: HostTerminalState::Attached,
-                    takeover: true,
                     columns: 80,
                     rows: 24,
                     cell_width_px: 0,
@@ -3554,274 +2887,6 @@ fn event_subscription_closure_schedules_snapshot_resync() {
         state.explicit_disconnect = true;
     }
     runtimes().write().remove(&inner.id);
-}
-
-#[test]
-fn legacy_recovery_refreshes_deleted_panes_before_restoring_composer_readiness() {
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    crate::runtime().unwrap().block_on(async {
-        let directory = tempfile::tempdir().unwrap();
-        let socket = directory.path().join("herdr.sock");
-        let listener = tokio::net::UnixListener::bind(&socket).unwrap();
-        let before = batch_test_snapshot();
-        let mut recovered = before.clone();
-        recovered.panes.retain(|pane| pane.pane_id == "pane-1");
-        let tasks = Arc::new(Mutex::new(Vec::new()));
-        let server_tasks = tasks.clone();
-        let server = tokio::spawn(async move {
-            loop {
-                let (stream, _) = listener.accept().await.unwrap();
-                let snapshot = recovered.clone();
-                server_tasks.lock().push(tokio::spawn(async move {
-                    let mut stream = BufReader::new(stream);
-                    let mut line = String::new();
-                    stream.read_line(&mut line).await.unwrap();
-                    let request: serde_json::Value = serde_json::from_str(&line).unwrap();
-                    let method = request["method"].as_str().unwrap();
-                    let stale_pane = method == "events.subscribe"
-                        && request["params"]["subscriptions"]
-                            .as_array()
-                            .unwrap()
-                            .iter()
-                            .any(|subscription| subscription["pane_id"] == "pane-2");
-                    let response = if stale_pane {
-                        serde_json::json!({"id":request["id"], "error":{
-                            "code":"not_found", "message":"pane pane-2 not found"
-                        }})
-                    } else {
-                        let result = match method {
-                            "events.subscribe" => {
-                                serde_json::json!({"type":"subscription_started"})
-                            }
-                            "session.snapshot" => {
-                                serde_json::json!({"type":"session_snapshot", "snapshot":snapshot})
-                            }
-                            _ => panic!("unexpected request {method}"),
-                        };
-                        serde_json::json!({"id":request["id"], "result":result})
-                    };
-                    stream
-                        .get_mut()
-                        .write_all(format!("{response}\n").as_bytes())
-                        .await
-                        .unwrap();
-                    if method == "events.subscribe" && !stale_pane {
-                        line.clear();
-                        let _ = stream.read_line(&mut line).await;
-                    }
-                }));
-            }
-        });
-        let ssh = crate::ssh::ReverseForwardFixture::new(true, Duration::ZERO)
-            .await
-            .unwrap();
-        let mut configuration = config();
-        configuration.socket_path = Some(socket.to_str().unwrap().into());
-        let mut state = RuntimeState::new(&configuration);
-        state.connection = HostConnectionState::Connected;
-        state.generation = 1;
-        state.protocol = Some(MAX_PROTOCOL);
-        state.host_state.connection_installed(1);
-        let token = state.host_state.begin_sync(1);
-        state.host_state.complete_sync(token, before, 1);
-        state
-            .host_state
-            .mark_needs_resync("event delivery gap".into());
-        let inner = runtime_inner_with_state("deleted-pane-recovery-test", configuration, state);
-        inner
-            .herdr
-            .configure_backend(crate::HostHerdrBackend::Legacy, String::new());
-        inner.herdr.install(1, ssh.ssh.clone());
-
-        let projected = tokio::time::timeout(
-            Duration::from_secs(5),
-            events::refresh_host_state_inner(inner.clone()),
-        )
-        .await
-        .unwrap();
-        assert_eq!(projected.freshness, crate::host_state::HostFreshness::Fresh);
-        assert!(!projected.needs_resync);
-        assert!(projected.error.is_none());
-        {
-            let state = inner.state.lock();
-            assert!(
-                state
-                    .host_state
-                    .begin_agent_session_read("terminal-pane-1")
-                    .is_some()
-            );
-            assert!(
-                state
-                    .host_state
-                    .begin_agent_session_read("terminal-pane-2")
-                    .is_none()
-            );
-            let event = state.event.as_ref().unwrap();
-            assert_eq!(event.pane_ids, ["pane-1"]);
-            assert!(!event.retry_running);
-            drop(state);
-        }
-        inner.state.lock().explicit_disconnect = true;
-        inner.state.lock().event = None;
-        crate::herdr_events::close_herdr_event_subscription(inner.id.clone());
-        agent_view::stop(&inner);
-        server.abort();
-        for task in tasks.lock().drain(..) {
-            task.abort();
-        }
-    });
-}
-
-#[test]
-fn legacy_tab_recovery_shares_overlapping_refreshes_and_recovers_gap_status() {
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    crate::runtime().unwrap().block_on(async {
-        let directory = tempfile::tempdir().unwrap();
-        let socket = directory.path().join("herdr.sock");
-        let listener = tokio::net::UnixListener::bind(&socket).unwrap();
-        let before = batch_test_snapshot();
-        let mut tab = before.tabs[0].clone();
-        tab.tab_id = "new-tab".into();
-        let mut root = before.panes[0].clone();
-        root.tab_id = tab.tab_id.clone();
-        root.pane_id = "new-pane".into();
-        root.terminal_id = "new-terminal".into();
-        let mut recovered = before.clone();
-        recovered.tabs.push(tab.clone());
-        let mut gap_root = root.clone();
-        gap_root.agent_status = HerdrAgentStatus::Working;
-        recovered.panes.push(gap_root);
-        let ledger = Arc::new(Mutex::new(Vec::<String>::new()));
-        let tasks = Arc::new(Mutex::new(Vec::new()));
-        let snapshot_started = Arc::new(Notify::new());
-        let snapshot_release = Arc::new(Notify::new());
-        let server_snapshot_started = snapshot_started.clone();
-        let server_snapshot_release = snapshot_release.clone();
-        let server_ledger = ledger.clone();
-        let server_tasks = tasks.clone();
-        let server = tokio::spawn(async move {
-            loop {
-                let (stream, _) = listener.accept().await.unwrap();
-                let ledger = server_ledger.clone();
-                let snapshot = recovered.clone();
-                let snapshot_started = server_snapshot_started.clone();
-                let snapshot_release = server_snapshot_release.clone();
-                server_tasks.lock().push(tokio::spawn(async move {
-                    let mut stream = BufReader::new(stream);
-                    let mut line = String::new();
-                    stream.read_line(&mut line).await.unwrap();
-                    let request: serde_json::Value = serde_json::from_str(&line).unwrap();
-                    let method = request["method"].as_str().unwrap();
-                    ledger.lock().push(method.to_owned());
-                    let result = match method {
-                        "events.subscribe" => {
-                            serde_json::json!({"type":"subscription_started"})
-                        }
-                        "session.snapshot" => {
-                            snapshot_started.notify_one();
-                            snapshot_release.notified().await;
-                            serde_json::json!({"type":"session_snapshot", "snapshot":snapshot})
-                        }
-                        _ => panic!("unexpected request {method}"),
-                    };
-                    let response = serde_json::json!({"id":request["id"], "result":result});
-                    stream
-                        .get_mut()
-                        .write_all(format!("{response}\n").as_bytes())
-                        .await
-                        .unwrap();
-                    if method == "events.subscribe" {
-                        // Retain the stream until the production replacement or
-                        // shutdown closes it, so no artificial EOF triggers resync.
-                        line.clear();
-                        let _ = stream.read_line(&mut line).await;
-                    }
-                }));
-            }
-        });
-        let ssh = crate::ssh::ReverseForwardFixture::new(true, Duration::ZERO)
-            .await
-            .unwrap();
-        let mut configuration = config();
-        configuration.socket_path = Some(socket.to_str().unwrap().into());
-        let mut state = RuntimeState::new(&configuration);
-        state.connection = HostConnectionState::Connected;
-        state.generation = 1;
-        state.protocol = Some(MAX_PROTOCOL);
-        state.host_state.connection_installed(1);
-        let token = state.host_state.begin_sync(1);
-        state.host_state.complete_sync(token, before, 1);
-        let inner = runtime_inner_with_state("tab-create-gap-test", configuration, state);
-        inner
-            .herdr
-            .configure_backend(crate::HostHerdrBackend::Legacy, String::new());
-        inner.herdr.install(1, ssh.ssh.clone());
-        runtimes().write().insert(inner.id.clone(), inner.clone());
-        events::start_or_update_state_events(inner.clone())
-            .await
-            .unwrap();
-        ledger.lock().clear();
-        // Apply the acknowledged identity without scheduling a timer: drive
-        // recovery directly, exercising the production SSH/subscription path.
-        let request = HerdrControlRequest::TabCreate {
-            workspace_id: tab.workspace_id.clone(),
-            label: None,
-        };
-        assert!(matches!(
-            inner.state.lock().host_state.apply_control_result(
-                1,
-                &request,
-                &HerdrControlResult::TabCreated {
-                    tab,
-                    root_pane: root
-                }
-            ),
-            ApplyResult::NeedsResync(_)
-        ));
-        let refresh = tokio::spawn(events::refresh_host_state_inner(inner.clone()));
-        snapshot_started.notified().await;
-        let overlapping = events::refresh_host_state_inner(inner.clone());
-        tokio::pin!(overlapping);
-        assert!(futures::poll!(&mut overlapping).is_pending());
-        snapshot_release.notify_one();
-        let projected = refresh.await.unwrap();
-        let shared = overlapping.await;
-        assert_eq!(projected.sync_generation, shared.sync_generation);
-        assert_eq!(*ledger.lock(), ["events.subscribe", "session.snapshot"]);
-        assert_eq!(projected.freshness, crate::host_state::HostFreshness::Fresh);
-        assert_eq!(
-            projected
-                .snapshot
-                .unwrap()
-                .panes
-                .iter()
-                .find(|pane| pane.pane_id == "new-pane")
-                .unwrap()
-                .agent_status,
-            HerdrAgentStatus::Working
-        );
-        assert!(
-            inner
-                .state
-                .lock()
-                .event
-                .as_ref()
-                .unwrap()
-                .pane_ids
-                .contains(&"new-pane".to_owned())
-        );
-        inner.state.lock().explicit_disconnect = true;
-        inner.state.lock().event = None;
-        crate::herdr_events::close_herdr_event_subscription(inner.id.clone());
-        agent_view::stop(&inner);
-        runtimes().write().remove(&inner.id);
-        server.abort();
-        for task in tasks.lock().drain(..) {
-            task.abort();
-        }
-    });
 }
 
 #[test]
@@ -4026,7 +3091,6 @@ fn terminal_notify_still_wakes_existing_open_waiter() {
             "terminal-1".to_owned(),
             TerminalRuntime {
                 state: HostTerminalState::Opening,
-                takeover: true,
                 columns: 80,
                 rows: 24,
                 cell_width_px: 8,
@@ -4110,7 +3174,6 @@ fn bridge_close_during_open_invalidates_owned_attempt_without_second_worker() {
         "terminal-1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Opening,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 8,
@@ -4148,7 +3211,6 @@ fn stale_bridge_close_cannot_invalidate_replacement() {
         "terminal-1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Attached,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 8,
@@ -4182,7 +3244,6 @@ fn bridge_claim_is_scoped_to_the_current_open_operation() {
         "terminal-1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Restoring,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 8,
@@ -4262,7 +3323,6 @@ fn herdr_timeout_with_healthy_ssh_selects_only_herdr_recovery() {
         "terminal-1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Attached,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 8,
@@ -4430,13 +3490,13 @@ fn foreground_activation_interrupts_a_persistent_reconnect_delay() {
         });
         tokio::task::yield_now().await;
 
-        set_monitoring_state(&inner, true, false, false);
+        set_monitoring_state(&inner, true, false);
 
         assert!(matches!(
             tokio::time::timeout(Duration::from_millis(100), waiter).await,
             Ok(Ok(true))
         ));
-        set_monitoring_state(&inner, false, false, false);
+        set_monitoring_state(&inner, false, false);
     });
 }
 
@@ -4618,7 +3678,6 @@ fn disconnect_closes_terminal_intent_and_event_subscription() {
         "t1".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Restoring,
-            takeover: true,
             columns: 91,
             rows: 33,
             cell_width_px: 8,
@@ -4694,7 +3753,6 @@ fn only_focus_operations_are_replayed() {
 fn terminal_geometry_survives_restoring_state() {
     let terminal = TerminalRuntime {
         state: HostTerminalState::Restoring,
-        takeover: true,
         columns: 132,
         rows: 47,
         cell_width_px: 9,
@@ -4713,7 +3771,6 @@ fn terminal_geometry_survives_restoring_state() {
         ),
         (132, 47, 9, 18)
     );
-    assert!(terminal.takeover);
     assert_eq!(terminal.reconnect_attempt, 2);
 }
 
@@ -4803,7 +3860,6 @@ fn old_subscription_cannot_survive_explicit_disconnect() {
 fn closing_terminal_during_restore_invalidates_operation() {
     let mut terminal = TerminalRuntime {
         state: HostTerminalState::Restoring,
-        takeover: true,
         columns: 80,
         rows: 24,
         cell_width_px: 0,
@@ -4829,7 +3885,6 @@ fn terminal_failure_does_not_change_host_connection_state() {
         "failed".to_owned(),
         TerminalRuntime {
             state: HostTerminalState::Failed,
-            takeover: true,
             columns: 80,
             rows: 24,
             cell_width_px: 0,
@@ -4848,7 +3903,6 @@ fn terminal_failure_does_not_change_host_connection_state() {
 fn one_failed_terminal_does_not_close_other_terminal_intent() {
     let mut failed = TerminalRuntime {
         state: HostTerminalState::Restoring,
-        takeover: true,
         columns: 80,
         rows: 24,
         cell_width_px: 0,
@@ -4889,9 +3943,6 @@ fn status_is_one_coherent_runtime_record() {
 fn valid_jump_chain_configuration_is_accepted() {
     let mut value = config();
     value.jump_hosts.push(HostSshConfig {
-        tailcat_address: None,
-        tailcat_private_key: None,
-        tailcat_ssh_server: false,
         host: "jump.test".to_owned(),
         port: 2222,
         username: "jump".to_owned(),
@@ -4905,44 +3956,9 @@ fn valid_jump_chain_configuration_is_accepted() {
 }
 
 #[test]
-fn tailcat_requires_an_address_and_must_be_the_first_hop() {
-    let mut value = config();
-    value.ssh.tailcat_address = Some(String::new());
-    assert!(validate_config(&value).is_err());
-    value.ssh.tailcat_address = Some("tc-address".into());
-    assert!(validate_config(&value).is_err());
-    value.ssh.tailcat_private_key = Some("privkey:test".into());
-    assert!(validate_config(&value).is_ok());
-    let mut jump = value.ssh.clone();
-    jump.tailcat_address = None;
-    value.jump_hosts.push(jump);
-    assert!(validate_config(&value).is_err());
-    value.jump_hosts[0].tailcat_address = value.ssh.tailcat_address.take();
-    assert!(validate_config(&value).is_ok());
-}
-
-#[test]
-fn builtin_tailcat_ssh_requires_the_tunnel_and_ssh_key_authentication() {
-    let mut value = config();
-    value.ssh.tailcat_ssh_server = true;
-    assert!(validate_config(&value).is_err());
-    value.ssh.tailcat_address = Some("tc-address".into());
-    value.ssh.tailcat_private_key = Some("privkey:test".into());
-    assert!(validate_config(&value).is_err());
-    value.ssh.credential = HostSshCredential::Key {
-        private_key: "ssh-key".into(),
-        passphrase: None,
-    };
-    assert!(validate_config(&value).is_ok());
-}
-
-#[test]
 fn malformed_jump_host_is_rejected_before_transport_creation() {
     let mut value = config();
     value.jump_hosts.push(HostSshConfig {
-        tailcat_address: None,
-        tailcat_private_key: None,
-        tailcat_ssh_server: false,
         host: String::new(),
         port: 22,
         username: "jump".to_owned(),
@@ -4970,12 +3986,6 @@ fn all_focus_requests_are_replayable_but_mutations_are_not() {
         text: "hello".to_owned()
     }));
     assert!(safe_control_replay(&HerdrControlRequest::SessionSnapshot));
-    assert!(safe_control_replay(&HerdrControlRequest::IntegrationList));
-    assert!(!safe_control_replay(
-        &HerdrControlRequest::IntegrationInstall {
-            kind: HerdrAgentKind::Codex,
-        }
-    ));
     assert!(safe_control_replay(&HerdrControlRequest::PaneRead {
         pane_id: "p".to_owned(),
         lines: 10
@@ -4987,17 +3997,6 @@ fn all_focus_requests_are_replayable_but_mutations_are_not() {
         pane_id: "p".to_owned(),
         text: "hello".to_owned()
     }));
-    assert_eq!(
-        request_replay(&HerdrControlRequest::SessionSnapshot),
-        HerdrRequestReplay::AfterSocketRediscovery
-    );
-    assert_eq!(
-        request_replay(&HerdrControlRequest::PaneSendText {
-            pane_id: "p".to_owned(),
-            text: "do not replay".to_owned(),
-        },),
-        HerdrRequestReplay::Never
-    );
 }
 
 #[test]
@@ -5123,7 +4122,7 @@ fn foreground_service_policy_changes_never_disconnect_registered_runtime() {
         drop(state);
     }
     publish_lifecycle_status(inner);
-    set_monitoring_state(inner, false, true, false);
+    set_monitoring_state(inner, false, true);
     monitoring::whip_set_background_monitoring_active(true);
     assert!(inner.monitoring.lock().health_enabled());
     whip_detach_runtime_ui();

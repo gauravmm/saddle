@@ -4,7 +4,7 @@ import { useAnimatedRef } from 'react-native-reanimated';
 import { useAnimatedKeyboardHeight, useKeyboardInset } from '../src/hooks/useKeyboardInset';
 import { commitKeyboardState, endKeyboard, keyboardSubscriberCount, keyboardViewport, keyboardWindow, moveKeyboard, publishKeyboard, resetKeyboardController, startKeyboard } from '../test-support/keyboardAnimation';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   Animated: { Value: jest.fn() },
   View: 'View',
@@ -78,6 +78,22 @@ test('rapid show → hide → show uses the latest keyboard geometry', () => {
   expect(result.animatedInset.value).toBe(320);
   keyboard(false);
   expect(result).toMatchObject({ visible: false, inset: 0 });
+  expect(result.animatedInset.value).toBe(0);
+});
+
+test.each(['during', 'after'])('a hide confirmed in JS %s the next show cannot pin the geometry at the bottom', when => {
+  render(); keyboard(true);
+  const confirm = () => act(() => { commitKeyboardState(false); commitKeyboardState(true); });
+  act(() => {
+    startKeyboard(false); moveKeyboard(0); endKeyboard(false);
+    startKeyboard(true); moveKeyboard(100);
+  });
+  if (when === 'during') confirm();
+  act(() => { moveKeyboard(300); endKeyboard(true); });
+  if (when === 'after') confirm();
+  expect(result.animatedInset.value).toBe(300);
+  expect(result).toMatchObject({ visible: true, inset: 300 });
+  keyboard(false);
   expect(result.animatedInset.value).toBe(0);
 });
 

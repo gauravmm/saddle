@@ -1,113 +1,7 @@
-use std::sync::{
-    Weak,
-    atomic::{AtomicBool, Ordering},
-};
-
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{UnixListener, UnixStream};
-
 use super::*;
-use crate::host_runtime::{HostRuntimeEventSink, publish_lifecycle_status};
 use crate::{clear_host_runtime_event_sink, create_host_runtime, set_host_runtime_event_sink};
 
-const PROTOCOL: u32 = 22;
 const TERMINAL_ID: &str = "test-terminal";
-
-#[test]
-fn app_rail_uses_live_terminal_after_missed_or_delayed_lifecycle_events() -> TestResult {
-    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
-    clear_host_runtime_event_sink();
-    crate::runtime()?.block_on(async {
-        use crate::app_core::{AppCore, TerminalUiState};
-        let fixture = TerminalFixture::new("terminal-rail-readiness").await?;
-        fixture
-            .runtime
-            .inner
-            .state
-            .lock()
-            .host_state
-            .connection_installed(1);
-        let mut snapshot = super::super::tests::batch_test_snapshot();
-        let pane_id = snapshot.panes[0].pane_id.clone();
-        snapshot.panes[0].terminal_id = TERMINAL_ID.into();
-        super::super::tests::install_agent_chat_snapshot(&fixture.runtime.inner, snapshot);
-        let core = AppCore::new();
-        core.open_session("live".into(), "host".into(), true);
-        core.attach_runtime("live".into(), fixture.runtime.clone());
-        core.open_pane_terminal("live".into(), pane_id);
-        let _stream = fixture.open().await?;
-        let terminal_state = |view: crate::app_core::AppCoreView| {
-            view.sessions[0]
-                .terminal_rail
-                .terminals
-                .iter()
-                .find(|terminal| terminal.terminal_id == TERMINAL_ID)
-                .unwrap()
-                .state
-        };
-
-        // No foreign listener received Attached; the bridge is still live.
-        assert_eq!(terminal_state(core.view()), TerminalUiState::Connected);
-        let delayed_close = core.update_terminal_lifecycle(
-            "live".into(),
-            TERMINAL_ID.into(),
-            HostTerminalState::Closed,
-            false,
-            None,
-            0,
-        );
-        assert_eq!(terminal_state(delayed_close), TerminalUiState::Connected);
-        assert!(fixture.ssh.ssh.latency_ms().await.is_ok());
-
-        fixture.runtime.close_terminal(TERMINAL_ID.into());
-        let closed = core.update_terminal_lifecycle(
-            "live".into(),
-            TERMINAL_ID.into(),
-            HostTerminalState::Closed,
-            false,
-            None,
-            0,
-        );
-        assert_eq!(terminal_state(closed), TerminalUiState::Disconnected);
-        fixture.runtime.disconnect().await?;
-        Ok(())
-    })
-}
-
-#[test]
-fn reopening_a_retained_bridge_republishes_readiness_without_reattaching() -> TestResult {
-    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
-    crate::runtime()?.block_on(async {
-        let fixture = TerminalFixture::new("retained-terminal-readiness").await?;
-        let _stream = fixture.open().await?;
-        let bridge = live_terminal_bridge_id(&fixture.runtime.inner, TERMINAL_ID);
-        let sink = Arc::new(super::super::tests::RecordingRuntimeSink {
-            events: parking_lot::Mutex::new(Vec::new()),
-        });
-        set_host_runtime_event_sink(sink.clone());
-
-        // A renderer can re-register after tab selection or resume, after the
-        // original Attached event has already been delivered to its predecessor.
-        fixture
-            .runtime
-            .open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16)
-            .await?;
-
-        clear_host_runtime_event_sink();
-        assert_eq!(
-            live_terminal_bridge_id(&fixture.runtime.inner, TERMINAL_ID),
-            bridge
-        );
-        assert!(sink.events.lock().iter().any(|event| matches!(event,
-            HostRuntimeEvent::TerminalStateChanged {
-                terminal_id, state: HostTerminalState::Attached, retrying: false, ..
-            } if terminal_id == TERMINAL_ID
-        )));
-        assert!(fixture.ssh.ssh.latency_ms().await.is_ok());
-        fixture.runtime.disconnect().await?;
-        Ok(())
-    })
-}
 
 #[test]
 fn exhausted_terminal_setup_can_be_retried_instead_of_waiting_forever() -> TestResult {
@@ -128,21 +22,19 @@ fn exhausted_terminal_setup_can_be_retried_instead_of_waiting_forever() -> TestR
             true,
             HostTerminalGeometry::normalized(80, 24, 8, 16),
         );
-        let first = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into(), true)?;
-        let second = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into(), true)?;
+        let first = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
+        let second = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
         assert!(
             runtime
-                .open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16)
+                .open_terminal(TERMINAL_ID.into(), 80, 24, 8, 16)
                 .await
                 .is_err()
         );
         let state = inner.state.lock().terminals[TERMINAL_ID].clone();
-        assert_eq!(
-            runtime
-                .terminal_admission(TERMINAL_ID.into())
-                .unwrap()
-                .pending_inputs,
-            0
+        assert!(
+            inner.state.lock().terminal_admission[TERMINAL_ID]
+                .pending
+                .is_empty()
         );
         assert!(first.prepare().await.is_err());
         assert!(second.prepare().await.is_err());
@@ -150,7 +42,7 @@ fn exhausted_terminal_setup_can_be_retried_instead_of_waiting_forever() -> TestR
         second.finish();
         let retried = tokio::time::timeout(
             Duration::from_secs(20),
-            runtime.open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16),
+            runtime.open_terminal(TERMINAL_ID.into(), 80, 24, 8, 16),
         )
         .await;
         runtime.close_terminal(TERMINAL_ID.into());
@@ -161,55 +53,6 @@ fn exhausted_terminal_setup_can_be_retried_instead_of_waiting_forever() -> TestR
             "retry must start a new attempt, not wait on a departed worker"
         );
         assert!(retried?.is_err());
-        Ok(())
-    })
-}
-
-#[test]
-fn retry_during_handshake_cannot_commit_the_released_attachment() -> TestResult {
-    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
-    clear_host_runtime_event_sink();
-    crate::runtime()?.block_on(async {
-        let fixture = TerminalFixture::new("terminal-retry-during-handshake").await?;
-        let runtime = fixture.runtime.clone();
-        let first = tokio::spawn(async move {
-            runtime
-                .open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16)
-                .await
-        });
-        let (mut old_stream, _) = fixture.listener.accept().await?;
-        read_frame(&mut old_stream).await?;
-        let first_epoch = fixture.runtime.inner.state.lock().terminals[TERMINAL_ID].operation_epoch;
-        fixture.runtime.close_terminal(TERMINAL_ID.into());
-
-        let runtime = fixture.runtime.clone();
-        let second = tokio::spawn(async move {
-            runtime
-                .open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16)
-                .await
-        });
-        let (mut new_stream, _) = fixture.listener.accept().await?;
-        read_frame(&mut new_stream).await?;
-        let second_epoch =
-            fixture.runtime.inner.state.lock().terminals[TERMINAL_ID].operation_epoch;
-        let welcome = [0, u8::try_from(PROTOCOL)?, 1, 0];
-        write_frame(&mut old_stream, &welcome).await?;
-        let old_result = tokio::time::timeout(Duration::from_secs(4), first).await??;
-        write_frame(&mut new_stream, &welcome).await?;
-        assert_eq!(
-            read_frame(&mut new_stream).await?,
-            crate::herdr_codec::attach(TERMINAL_ID, true)
-        );
-        tokio::time::timeout(Duration::from_secs(4), second).await???;
-
-        assert_ne!(first_epoch, second_epoch);
-        assert!(matches!(
-            old_result,
-            Err(HostRuntimeError::StaleOperation(_))
-        ));
-        assert!(fixture.runtime.has_terminal(TERMINAL_ID.into()));
-        assert_eq!(fixture.runtime.status().generation, 1);
-        fixture.runtime.disconnect().await?;
         Ok(())
     })
 }
@@ -373,39 +216,186 @@ fn renderer_mailboxes_preserve_chunks_and_isolate_replacement_and_hosts() {
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-struct TerminalFixture {
+/// The smallest offline core: one Unix socket behind the loopback SSH
+/// fixture's streamlocal forward, driven step by step by the test so every
+/// interleaving is chosen rather than timed.
+struct FakeCore {
+    stream: tokio::net::UnixStream,
+    decoder: herdr_protocol::hc::wire::Decoder,
+    frames: std::collections::VecDeque<herdr_protocol::hc::wire::Frame>,
+    channel_frames: Vec<herdr_protocol::hc::wire::Frame>,
+    next_channel: u32,
+}
+
+impl FakeCore {
+    async fn accept(listener: &tokio::net::UnixListener) -> TestResult<Self> {
+        Self::welcome(Self::hello(listener).await?).await
+    }
+
+    /// Accept a connection and read its hello, leaving the handshake open.
+    async fn hello(listener: &tokio::net::UnixListener) -> TestResult<tokio::net::UnixStream> {
+        use tokio::io::AsyncBufReadExt;
+        let (stream, _) = listener.accept().await?;
+        let mut reader = tokio::io::BufReader::new(stream);
+        let mut hello = String::new();
+        reader.read_line(&mut hello).await?;
+        assert!(hello.contains("\"method\":\"hello\""), "{hello}");
+        // The client sends nothing more until the hello is answered.
+        assert!(reader.buffer().is_empty());
+        Ok(reader.into_inner())
+    }
+
+    /// Complete a handshake started by [`FakeCore::hello`].
+    async fn welcome(mut stream: tokio::net::UnixStream) -> TestResult<Self> {
+        use tokio::io::AsyncWriteExt;
+        let reply = serde_json::json!({"jsonrpc":"2.0","id":0,"result":{
+            "generation":herdr_protocol::hc::GENERATION,"version":"0.1.16","framed":true,
+            "core":{"id":"fake-core","name":"fake"},
+            "methods":herdr_protocol::hc::generated::METHODS,"features":[]}});
+        stream.write_all(format!("{reply}\n").as_bytes()).await?;
+        let mut core = Self {
+            stream,
+            decoder: herdr_protocol::hc::wire::Decoder::default(),
+            frames: std::collections::VecDeque::new(),
+            channel_frames: Vec::new(),
+            next_channel: 2,
+        };
+        let (id, _) = core.request("events.subscribe").await?;
+        core.reply(id, serde_json::json!({"channel":1,"seq":1,"terminals":[]}))
+            .await?;
+        Ok(core)
+    }
+
+    async fn frame(&mut self) -> TestResult<herdr_protocol::hc::wire::Frame> {
+        use tokio::io::AsyncReadExt;
+        loop {
+            if let Some(frame) = self.frames.pop_front() {
+                return Ok(frame);
+            }
+            let mut bytes = [0; 8192];
+            let read = self.stream.read(&mut bytes).await?;
+            if read == 0 {
+                return Err("core client closed the socket".into());
+            }
+            self.frames.extend(self.decoder.push(&bytes[..read])?);
+        }
+    }
+
+    /// The next RPC, recording any terminal-channel frames sent before it.
+    async fn request(&mut self, method: &str) -> TestResult<(u64, serde_json::Value)> {
+        loop {
+            let frame = self.frame().await?;
+            if frame.channel != 0 {
+                self.channel_frames.push(frame);
+                continue;
+            }
+            let value: serde_json::Value = serde_json::from_slice(&frame.payload)?;
+            assert_eq!(value["method"], method, "unexpected RPC {value}");
+            let id = value["id"].as_u64().ok_or("request without id")?;
+            return Ok((id, value["params"].clone()));
+        }
+    }
+
+    async fn send(
+        &mut self,
+        channel: u32,
+        kind: herdr_protocol::hc::wire::Kind,
+        payload: Vec<u8>,
+    ) -> TestResult {
+        use tokio::io::AsyncWriteExt;
+        let bytes = herdr_protocol::hc::wire::Frame {
+            channel,
+            kind,
+            payload,
+        }
+        .encode()?;
+        self.stream.write_all(&bytes).await?;
+        Ok(())
+    }
+
+    async fn reply(&mut self, id: u64, result: serde_json::Value) -> TestResult {
+        let body = serde_json::json!({"jsonrpc":"2.0","id":id,"result":result});
+        self.send(
+            0,
+            herdr_protocol::hc::wire::Kind::Data,
+            body.to_string().into_bytes(),
+        )
+        .await
+    }
+
+    /// Accept a pending `terminal.attach` and return its new channel.
+    async fn attach(&mut self, id: u64) -> TestResult<u32> {
+        let channel = self.next_channel;
+        self.next_channel += 1;
+        self.reply(
+            id,
+            serde_json::json!({"channel":channel,"terminal":{
+                "address":TERMINAL_ID,"labels":{},"argv":["sh"],"cwd":"/tmp",
+                "state":"live","created_ms":1,"screen":"exact","cols":80,"rows":24}}),
+        )
+        .await?;
+        Ok(channel)
+    }
+
+    async fn expect_attach(&mut self) -> TestResult<u64> {
+        let (id, params) = self.request("terminal.attach").await?;
+        assert_eq!(params["terminal"], TERMINAL_ID);
+        Ok(id)
+    }
+
+    /// Wait until the client has sent `kind` on `channel`.
+    async fn expect_channel_frame(
+        &mut self,
+        channel: u32,
+        kind: herdr_protocol::hc::wire::Kind,
+    ) -> TestResult {
+        loop {
+            if self
+                .channel_frames
+                .iter()
+                .any(|frame| frame.channel == channel && frame.kind == kind)
+            {
+                return Ok(());
+            }
+            let frame = self.frame().await?;
+            assert_ne!(
+                frame.channel, 0,
+                "unexpected RPC while waiting for a stream frame"
+            );
+            self.channel_frames.push(frame);
+        }
+    }
+}
+
+struct CoreTerminalFixture {
     runtime: Arc<HostRuntime>,
     ssh: crate::ssh::ReverseForwardFixture,
-    listener: Arc<UnixListener>,
+    listener: tokio::net::UnixListener,
     _directory: tempfile::TempDir,
 }
 
-impl TerminalFixture {
+impl CoreTerminalFixture {
     async fn new(id: &str) -> TestResult<Self> {
         let directory = tempfile::tempdir()?;
-        let listener = Arc::new(UnixListener::bind(
-            directory.path().join("herdr-client.sock"),
-        )?);
-        let ssh = crate::ssh::ReverseForwardFixture::new(true, Duration::ZERO).await?;
-        let seed = super::super::tests::connected_runtime_inner("terminal-retry-config");
-        let mut config = (*seed.config).clone();
+        let socket = directory.path().join("core.sock");
+        let listener = tokio::net::UnixListener::bind(&socket)?;
+        let ssh = crate::ssh::ReverseForwardFixture::with_commands(
+            true,
+            Duration::ZERO,
+            Some(std::collections::BTreeMap::new()),
+        )
+        .await?;
+        let mut config = super::super::tests::config();
         config.runtime_id = id.to_owned();
-        config.socket_path = Some(
-            directory
-                .path()
-                .join("herdr.sock")
-                .to_string_lossy()
-                .into_owned(),
-        );
+        config.socket_path = Some(socket.to_string_lossy().into_owned());
         let runtime = create_host_runtime(config)?;
         {
             let mut state = runtime.inner.state.lock();
             state.connection = HostConnectionState::Connected;
             state.generation = 1;
-            state.protocol = Some(PROTOCOL);
+            state.protocol = Some(herdr_protocol::hc::GENERATION);
         }
         runtime.inner.herdr.install(1, ssh.ssh.clone());
-        publish_lifecycle_status(&runtime.inner);
         Ok(Self {
             runtime,
             ssh,
@@ -414,67 +404,164 @@ impl TerminalFixture {
         })
     }
 
-    async fn open(&self) -> TestResult<UnixStream> {
-        let listener = self.listener.clone();
-        let server = tokio::spawn(async move { accept_terminal(&listener).await });
-        self.runtime
-            .open_terminal(TERMINAL_ID.to_owned(), true, 80, 24, 8, 16)
-            .await?;
-        Ok(server.await??)
+    fn open(&self) -> tokio::task::JoinHandle<Result<(), HostRuntimeError>> {
+        let runtime = self.runtime.clone();
+        tokio::spawn(async move {
+            runtime
+                .open_terminal(TERMINAL_ID.into(), 80, 24, 8, 16)
+                .await
+        })
+    }
+
+    fn epoch(&self) -> u64 {
+        self.runtime.inner.state.lock().terminals[TERMINAL_ID].operation_epoch
     }
 }
 
-async fn read_frame(stream: &mut UnixStream) -> std::io::Result<Vec<u8>> {
-    let length = stream.read_u32_le().await?;
-    let mut bytes = vec![0; length as usize];
-    stream.read_exact(&mut bytes).await?;
-    Ok(bytes)
-}
-
-async fn write_frame(stream: &mut UnixStream, bytes: &[u8]) -> std::io::Result<()> {
-    stream
-        .write_u32_le(u32::try_from(bytes.len()).unwrap())
-        .await?;
-    stream.write_all(bytes).await
-}
-
-async fn close_terminal(stream: &mut UnixStream, reason: &str) -> std::io::Result<()> {
-    // Protocol-22 ServerShutdown with an optional UTF-8 reason.
-    let mut closed = vec![3, 1, u8::try_from(reason.len()).unwrap()];
-    closed.extend_from_slice(reason.as_bytes());
-    write_frame(stream, &closed).await
-}
-
-async fn accept_terminal(listener: &UnixListener) -> std::io::Result<UnixStream> {
-    let (mut stream, _) = listener.accept().await?;
-    let _hello = read_frame(&mut stream).await?;
-    // Protocol-22 Welcome: matching protocol, ANSI encoding, no error.
-    write_frame(&mut stream, &[0, u8::try_from(PROTOCOL).unwrap(), 1, 0]).await?;
-    let attach = read_frame(&mut stream).await?;
-    assert_eq!(attach, crate::herdr_codec::attach(TERMINAL_ID, true));
-    Ok(stream)
-}
+const CORE_TEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
-fn server_requested_terminal_retry_recovers_on_the_same_ssh_connection() -> TestResult {
+fn core_terminal_open_commits_the_attachment_and_focuses_it() -> TestResult {
     let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
     clear_host_runtime_event_sink();
     crate::runtime()?.block_on(async {
-        let fixture = TerminalFixture::new("server-terminal-retry").await?;
-        let mut rejected = fixture.open().await?;
-        // Close only after open_terminal has completed, to exercise recovery
-        // rather than the initial attachment's own retry loop.
-        let reason = "terminal attach failed: terminal test-terminal has a read in progress; retry";
-        close_terminal(&mut rejected, reason).await?;
+        let fixture = CoreTerminalFixture::new("core-terminal-open").await?;
+        let opening = fixture.open();
+        let mut core = FakeCore::accept(&fixture.listener).await?;
+        let id = core.expect_attach().await?;
+        let channel = core.attach(id).await?;
+        tokio::time::timeout(CORE_TEST_TIMEOUT, opening).await???;
+        core.expect_channel_frame(channel, herdr_protocol::hc::wire::Kind::Focus)
+            .await?;
+
+        assert!(fixture.runtime.has_terminal(TERMINAL_ID.into()));
+        let bridge = live_terminal_bridge_id(&fixture.runtime.inner, TERMINAL_ID);
+        assert!(bridge.is_some());
+        assert_eq!(
+            active_herdr_terminal_bridge_id(&fixture.runtime.inner.id, TERMINAL_ID),
+            bridge
+        );
+        // Recovery stayed on the same SSH connection and core.
         assert!(fixture.ssh.ssh.is_alive());
-        assert!(fixture.ssh.ssh.latency_ms().await.is_ok());
-        let restored =
-            tokio::time::timeout(Duration::from_secs(4), accept_terminal(&fixture.listener)).await;
-        let generation = fixture.runtime.status().generation;
+        assert_eq!(fixture.runtime.inner.state.lock().generation, 1);
         fixture.runtime.disconnect().await?;
-        assert_eq!(generation, 1);
-        let _restored_stream =
-            restored.expect("the server's explicit close must start terminal recovery")?;
+        Ok(())
+    })
+}
+
+#[test]
+fn retry_during_handshake_cannot_commit_the_released_attachment() -> TestResult {
+    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
+    crate::runtime()?.block_on(async {
+        let fixture = CoreTerminalFixture::new("core-terminal-retry-during-handshake").await?;
+        let first = fixture.open();
+        let mut core = FakeCore::accept(&fixture.listener).await?;
+        let first_request = core.expect_attach().await?;
+        let first_epoch = fixture.epoch();
+        fixture.runtime.close_terminal(TERMINAL_ID.into());
+
+        let second = fixture.open();
+        let second_request = core.expect_attach().await?;
+        let second_epoch = fixture.epoch();
+        // The released open's attachment arrives only after its successor
+        // has started; it must be discarded, not committed.
+        let stale_channel = core.attach(first_request).await?;
+        let old_result = tokio::time::timeout(CORE_TEST_TIMEOUT, first).await??;
+        core.expect_channel_frame(stale_channel, herdr_protocol::hc::wire::Kind::Close)
+            .await?;
+        let channel = core.attach(second_request).await?;
+        tokio::time::timeout(CORE_TEST_TIMEOUT, second).await???;
+
+        assert_ne!(first_epoch, second_epoch);
+        assert!(
+            matches!(old_result, Err(HostRuntimeError::StaleOperation(_))),
+            "{old_result:?}"
+        );
+        assert!(fixture.runtime.has_terminal(TERMINAL_ID.into()));
+        core.expect_channel_frame(channel, herdr_protocol::hc::wire::Kind::Focus)
+            .await?;
+        assert!(
+            !core
+                .channel_frames
+                .iter()
+                .any(|frame| frame.channel == channel
+                    && frame.kind == herdr_protocol::hc::wire::Kind::Close),
+            "the committed attachment must stay open"
+        );
+        // Recovery stayed on the same SSH connection and core.
+        assert!(fixture.ssh.ssh.is_alive());
+        assert_eq!(fixture.runtime.inner.state.lock().generation, 1);
+        fixture.runtime.disconnect().await?;
+        Ok(())
+    })
+}
+
+impl CoreTerminalFixture {
+    /// Open the terminal and let the core accept the attachment.
+    async fn attached(&self, core: Option<FakeCore>) -> TestResult<(FakeCore, u32)> {
+        let opening = self.open();
+        let mut core = match core {
+            Some(core) => core,
+            None => FakeCore::accept(&self.listener).await?,
+        };
+        let id = core.expect_attach().await?;
+        let channel = core.attach(id).await?;
+        tokio::time::timeout(CORE_TEST_TIMEOUT, opening).await???;
+        Ok((core, channel))
+    }
+
+    /// Recovery commits off the test task; wait for that state, not a delay.
+    async fn wait_until(&self, condition: impl Fn(&RuntimeInner) -> bool) -> TestResult {
+        tokio::time::timeout(CORE_TEST_TIMEOUT, async {
+            while !condition(&self.runtime.inner) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await?;
+        Ok(())
+    }
+}
+
+#[test]
+fn reopening_a_retained_bridge_republishes_readiness_without_reattaching() -> TestResult {
+    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
+    crate::runtime()?.block_on(async {
+        let fixture = CoreTerminalFixture::new("core-retained-terminal-readiness").await?;
+        let (mut core, channel) = fixture.attached(None).await?;
+        let bridge = live_terminal_bridge_id(&fixture.runtime.inner, TERMINAL_ID);
+        assert!(bridge.is_some());
+        let sink = Arc::new(super::super::tests::RecordingRuntimeSink {
+            events: parking_lot::Mutex::new(Vec::new()),
+        });
+        set_host_runtime_event_sink(sink.clone());
+
+        // A renderer can re-register after tab selection or resume, after the
+        // original Attached event has already been delivered to its
+        // predecessor. A reattach would block here on an unanswered RPC.
+        tokio::time::timeout(
+            CORE_TEST_TIMEOUT,
+            fixture
+                .runtime
+                .open_terminal(TERMINAL_ID.into(), 80, 24, 8, 16),
+        )
+        .await??;
+
+        clear_host_runtime_event_sink();
+        assert_eq!(
+            live_terminal_bridge_id(&fixture.runtime.inner, TERMINAL_ID),
+            bridge
+        );
+        assert!(sink.events.lock().iter().any(|event| matches!(event,
+            HostRuntimeEvent::TerminalStateChanged {
+                terminal_id, state: HostTerminalState::Attached, retrying: false, ..
+            } if terminal_id == TERMINAL_ID
+        )));
+        core.expect_channel_frame(channel, herdr_protocol::hc::wire::Kind::Focus)
+            .await?;
+        assert!(fixture.ssh.ssh.is_alive());
+        fixture.runtime.disconnect().await?;
         Ok(())
     })
 }
@@ -484,338 +571,78 @@ fn rejected_terminal_attachments_exhaust_recovery_without_reconnecting_forever()
     let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
     clear_host_runtime_event_sink();
     crate::runtime()?.block_on(async {
-        let fixture = TerminalFixture::new("rejected-terminal-retry-budget").await?;
-        let mut stream = fixture.open().await?;
-        let reason = "terminal attach failed: terminal test-terminal not found";
-        for _ in 0..MAX_RECONNECT_ATTEMPTS {
-            close_terminal(&mut stream, reason).await?;
-            stream =
-                tokio::time::timeout(Duration::from_secs(20), accept_terminal(&fixture.listener))
-                    .await??;
-            // Reject after the client has committed its local attach. Welcome
-            // negotiates the protocol; it does not mean Attach was accepted.
-            tokio::time::timeout(Duration::from_secs(2), async {
-                while live_terminal_bridge_id(&fixture.runtime.inner, TERMINAL_ID).is_none() {
-                    tokio::task::yield_now().await;
-                }
+        let fixture = CoreTerminalFixture::new("core-rejected-terminal-retry-budget").await?;
+        let (mut core, mut channel) = fixture.attached(None).await?;
+        let attempt =
+            |inner: &RuntimeInner| inner.state.lock().terminals[TERMINAL_ID].reconnect_attempt;
+        for expected in 1..=MAX_RECONNECT_ATTEMPTS {
+            // The core closes the attachment after the client committed it;
+            // recovery reattaches over the same core and SSH connection.
+            core.send(channel, herdr_protocol::hc::wire::Kind::Close, Vec::new())
+                .await?;
+            let id = tokio::time::timeout(Duration::from_secs(20), core.expect_attach()).await??;
+            channel = core.attach(id).await?;
+            fixture
+                .wait_until(|inner| live_terminal_bridge_id(inner, TERMINAL_ID).is_some())
+                .await?;
+            assert_eq!(attempt(&fixture.runtime.inner), expected);
+            assert!(fixture.ssh.ssh.is_alive());
+        }
+        core.send(channel, herdr_protocol::hc::wire::Kind::Close, Vec::new())
+            .await?;
+        fixture
+            .wait_until(|inner| {
+                inner.state.lock().terminals[TERMINAL_ID].state == HostTerminalState::Failed
+                    && !inner.state.lock().terminals[TERMINAL_ID].retry_running
             })
             .await?;
-        }
-        close_terminal(&mut stream, reason).await?;
-        let extra = tokio::time::timeout(Duration::from_secs(1), fixture.listener.accept()).await;
-        fixture.runtime.disconnect().await?;
+        assert!(!fixture.runtime.has_terminal(TERMINAL_ID.into()));
         assert!(
-            extra.is_err(),
+            core.frames.is_empty(),
             "rejected attachments must have a bounded retry budget"
         );
+        assert_eq!(fixture.runtime.inner.state.lock().generation, 1);
+        fixture.runtime.disconnect().await?;
         Ok(())
     })
 }
 
 #[test]
 fn terminal_output_resets_recovery_budget_only_for_the_current_bridge() -> TestResult {
+    use herdr_protocol::hc::wire::Kind;
     let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
     clear_host_runtime_event_sink();
     crate::runtime()?.block_on(async {
-        let fixture = TerminalFixture::new("terminal-output-retry-budget").await?;
-        let mut stream = fixture.open().await?;
-        let old_bridge = live_terminal_bridge_id(&fixture.runtime.inner, TERMINAL_ID).unwrap();
-        close_terminal(&mut stream, "terminal attach failed").await?;
-        let mut restored =
-            tokio::time::timeout(Duration::from_secs(4), accept_terminal(&fixture.listener))
-                .await??;
-        tokio::time::timeout(Duration::from_secs(2), async {
-            while live_terminal_bridge_id(&fixture.runtime.inner, TERMINAL_ID).is_none() {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await?;
-        let attempt =
-            || fixture.runtime.inner.state.lock().terminals[TERMINAL_ID].reconnect_attempt;
-        assert_eq!(attempt(), 1);
-        crate::host_runtime::terminal_bridge_received_output(
-            &fixture.runtime.inner.id,
-            TERMINAL_ID,
-            old_bridge,
-        );
-        assert_eq!(attempt(), 1);
-        // Protocol-22 full terminal frame, delivered without a foreign event sink.
-        write_frame(&mut restored, &[1, 42, 80, 24, 1, 4, 0, 0xff, 0x80, 0x1b]).await?;
-        tokio::time::timeout(Duration::from_secs(2), async {
-            while attempt() != 0 {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await?;
-        fixture.runtime.disconnect().await?;
-        Ok(())
-    })
-}
-
-#[test]
-fn takeover_churn_yields_and_input_forces_geometry_before_ordered_writes() -> TestResult {
-    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
-    clear_host_runtime_event_sink();
-    crate::runtime()?.block_on(async {
-        let fixture = TerminalFixture::new("terminal-native-takeover").await?;
+        let fixture = CoreTerminalFixture::new("core-terminal-output-budget").await?;
+        let (mut core, channel) = fixture.attached(None).await?;
+        let inner = &fixture.runtime.inner;
+        let old_bridge = live_terminal_bridge_id(inner, TERMINAL_ID).ok_or("no live bridge")?;
+        core.send(channel, Kind::Close, Vec::new()).await?;
+        let id = tokio::time::timeout(CORE_TEST_TIMEOUT, core.expect_attach()).await??;
+        let channel = core.attach(id).await?;
         fixture
-            .runtime
-            .bind_terminal_renderer(TERMINAL_ID.into(), "renderer".into(), false);
-        fixture.runtime.update_terminal_renderer(
-            TERMINAL_ID.into(),
-            "renderer".into(),
-            true,
-            true,
-            HostTerminalGeometry::normalized(80, 24, 8, 16),
-        );
-        let resize = crate::herdr_codec::resize(PROTOCOL, 80, 24, 8, 16)?;
-        let mut first = fixture.open().await?;
-        close_terminal(&mut first, "terminal attach taken over").await?;
-        let mut second =
-            tokio::time::timeout(Duration::from_secs(4), accept_terminal(&fixture.listener))
-                .await??;
-        // A successful reconnect alone does not reset the displacement episode.
-        assert_eq!(
-            fixture
-                .runtime
-                .terminal_admission(TERMINAL_ID.into())
-                .unwrap()
-                .consecutive_displacements,
-            1
-        );
-        close_terminal(&mut second, "terminal attach taken over").await?;
-        tokio::time::timeout(Duration::from_secs(1), async {
-            while fixture
-                .runtime
-                .terminal_admission(TERMINAL_ID.into())
-                .unwrap()
-                .state
-                != HostTerminalState::Yielded
-            {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await?;
-        assert_eq!(
-            fixture
-                .runtime
-                .resize_terminal(TERMINAL_ID.into(), 80, 24, 8, 16, true)?,
-            HostTerminalResizeOutcome::Deferred
-        );
-        fixture
-            .runtime
-            .open_terminal(TERMINAL_ID.into(), true, 80, 24, 8, 16)
+            .wait_until(|inner| live_terminal_bridge_id(inner, TERMINAL_ID).is_some())
             .await?;
-        assert!(
-            tokio::time::timeout(Duration::from_millis(100), fixture.listener.accept())
-                .await
-                .is_err()
-        );
-        let input =
-            fixture
-                .runtime
-                .reserve_terminal_input(TERMINAL_ID.into(), "renderer".into(), true)?;
-        let later =
-            fixture
-                .runtime
-                .reserve_terminal_input(TERMINAL_ID.into(), "renderer".into(), true)?;
-        let writer = tokio::spawn(async move {
-            let result = input.write("first".into()).await;
-            input.finish();
-            result
-        });
-        let later_writer = tokio::spawn(async move {
-            let result = later.write("later".into()).await;
-            later.finish();
-            result
-        });
-        let mut reclaimed =
-            tokio::time::timeout(Duration::from_secs(4), accept_terminal(&fixture.listener))
-                .await??;
-        // Reclaim explicitly resizes even when attach used the same tuple.
-        assert_eq!(
-            tokio::time::timeout(Duration::from_secs(2), read_frame(&mut reclaimed)).await??,
-            resize
-        );
-        assert_eq!(
-            tokio::time::timeout(Duration::from_secs(2), read_frame(&mut reclaimed)).await??,
-            crate::herdr_codec::input(b"first")
-        );
-        assert_eq!(
-            tokio::time::timeout(Duration::from_secs(2), read_frame(&mut reclaimed)).await??,
-            crate::herdr_codec::input(b"later")
-        );
-        writer.await??;
-        later_writer.await??;
-        assert_eq!(
-            fixture
-                .runtime
-                .terminal_admission(TERMINAL_ID.into())
-                .unwrap()
-                .pending_inputs,
-            0
-        );
-        assert!(
-            tokio::time::timeout(Duration::from_millis(100), read_frame(&mut reclaimed))
-                .await
-                .is_err()
-        );
-        // Surface detachment invalidates input without closing the owned bridge.
-        fixture
-            .runtime
-            .detach_terminal_renderer(TERMINAL_ID.into(), "renderer".into());
-        assert!(fixture.runtime.has_terminal(TERMINAL_ID.into()));
+        let attempt =
+            |inner: &RuntimeInner| inner.state.lock().terminals[TERMINAL_ID].reconnect_attempt;
+        assert_eq!(attempt(inner), 1);
+        crate::host_runtime::terminal_bridge_received_output(&inner.id, TERMINAL_ID, old_bridge);
+        assert_eq!(attempt(inner), 1);
+        core.send(channel, Kind::Data, b"prompt".to_vec()).await?;
+        fixture.wait_until(|inner| attempt(inner) == 0).await?;
         fixture.runtime.disconnect().await?;
         Ok(())
     })
 }
 
-#[test]
-fn renderer_detach_cancels_input_during_handshake_without_closing_terminal() -> TestResult {
-    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
-    clear_host_runtime_event_sink();
-    crate::runtime()?.block_on(async {
-        let fixture = TerminalFixture::new("terminal-detach-handshake").await?;
-        fixture
-            .runtime
-            .bind_terminal_renderer(TERMINAL_ID.into(), "r".into(), false);
-        fixture.runtime.update_terminal_renderer(
-            TERMINAL_ID.into(),
-            "r".into(),
-            true,
-            true,
-            HostTerminalGeometry::normalized(80, 24, 8, 16),
-        );
-        let permit =
-            fixture
-                .runtime
-                .reserve_terminal_input(TERMINAL_ID.into(), "r".into(), true)?;
-        let pending = {
-            let permit = permit.clone();
-            tokio::spawn(async move { permit.prepare().await })
-        };
-        let (mut stream, _) =
-            tokio::time::timeout(Duration::from_secs(2), fixture.listener.accept()).await??;
-        let _hello = read_frame(&mut stream).await?;
-        fixture
-            .runtime
-            .detach_terminal_renderer(TERMINAL_ID.into(), "r".into());
-        assert!(
-            tokio::time::timeout(Duration::from_secs(1), pending)
-                .await??
-                .is_err()
-        );
-        assert!(permit.write("obsolete".into()).await.is_err());
-        permit.finish();
-        write_frame(&mut stream, &[0, u8::try_from(PROTOCOL)?, 1, 0]).await?;
-        assert_eq!(
-            tokio::time::timeout(Duration::from_secs(2), read_frame(&mut stream)).await??,
-            crate::herdr_codec::attach(TERMINAL_ID, true)
-        );
-        tokio::time::timeout(Duration::from_secs(2), async {
-            while !fixture.runtime.has_terminal(TERMINAL_ID.into()) {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await?;
-        fixture.runtime.disconnect().await?;
-        Ok(())
-    })
-}
-
-#[test]
-fn input_waits_for_readiness_and_foreground_and_uses_geometry_measured_during_open() -> TestResult {
-    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
-    clear_host_runtime_event_sink();
-    crate::runtime()?.block_on(async {
-        let fixture = TerminalFixture::new("terminal-input-facts").await?;
-        fixture
-            .runtime
-            .bind_terminal_renderer(TERMINAL_ID.into(), "r".into(), false);
-        fixture.runtime.update_terminal_renderer(
-            TERMINAL_ID.into(),
-            "r".into(),
-            false,
-            true,
-            HostTerminalGeometry::normalized(80, 24, 8, 16),
-        );
-        let permit =
-            fixture
-                .runtime
-                .reserve_terminal_input(TERMINAL_ID.into(), "r".into(), true)?;
-        let pending = {
-            let permit = permit.clone();
-            tokio::spawn(async move { permit.prepare().await })
-        };
-        assert!(
-            tokio::time::timeout(Duration::from_millis(50), fixture.listener.accept())
-                .await
-                .is_err()
-        );
-        fixture.runtime.update_terminal_renderer(
-            TERMINAL_ID.into(),
-            "r".into(),
-            true,
-            false,
-            HostTerminalGeometry::normalized(100, 24, 8, 16),
-        );
-        assert!(
-            tokio::time::timeout(Duration::from_millis(50), fixture.listener.accept())
-                .await
-                .is_err()
-        );
-        fixture.runtime.inner.state.lock().connection = HostConnectionState::Reconnecting;
-        fixture.runtime.update_terminal_renderer(
-            TERMINAL_ID.into(),
-            "r".into(),
-            true,
-            true,
-            HostTerminalGeometry::normalized(100, 24, 8, 16),
-        );
-        assert!(
-            tokio::time::timeout(Duration::from_millis(50), fixture.listener.accept())
-                .await
-                .is_err()
-        );
-        fixture.runtime.inner.state.lock().connection = HostConnectionState::Connected;
-        publish_lifecycle_status(&fixture.runtime.inner);
-        let (mut stream, _) =
-            tokio::time::timeout(Duration::from_secs(2), fixture.listener.accept()).await??;
-        let _hello = read_frame(&mut stream).await?;
-        fixture.runtime.update_terminal_renderer(
-            TERMINAL_ID.into(),
-            "r".into(),
-            true,
-            true,
-            HostTerminalGeometry::normalized(120, 32, 9, 18),
-        );
-        write_frame(&mut stream, &[0, u8::try_from(PROTOCOL)?, 1, 0]).await?;
-        assert_eq!(
-            read_frame(&mut stream).await?,
-            crate::herdr_codec::attach(TERMINAL_ID, true)
-        );
-        tokio::time::timeout(Duration::from_secs(2), pending).await???;
-        assert_eq!(
-            read_frame(&mut stream).await?,
-            crate::herdr_codec::resize(PROTOCOL, 120, 32, 9, 18)?
-        );
-        permit.write("fresh".into()).await?;
-        assert_eq!(
-            read_frame(&mut stream).await?,
-            crate::herdr_codec::input(b"fresh")
-        );
-        permit.finish();
-        fixture.runtime.disconnect().await?;
-        Ok(())
-    })
-}
-
+/// Closes the committed attachment from inside the `Attached` callback, the
+/// earliest point at which a channel or input failure can be observed.
 struct CloseOnAttach {
-    runtime: Weak<RuntimeInner>,
-    closed: AtomicBool,
+    runtime: std::sync::Weak<RuntimeInner>,
+    closed: std::sync::atomic::AtomicBool,
 }
 
-impl HostRuntimeEventSink for CloseOnAttach {
+impl crate::host_runtime::HostRuntimeEventSink for CloseOnAttach {
     fn event(&self, event: HostRuntimeEvent) {
         if let HostRuntimeEvent::TerminalStateChanged {
             runtime_id,
@@ -825,10 +652,10 @@ impl HostRuntimeEventSink for CloseOnAttach {
         } = event
             && let Some(inner) = self.runtime.upgrade()
             && inner.id == runtime_id
-            && !self.closed.swap(true, Ordering::SeqCst)
+            && !self.closed.swap(true, std::sync::atomic::Ordering::SeqCst)
         {
-            // A channel/input failure can arrive after the bridge is committed
-            // but before the opening worker returns to its caller.
+            // The bridge is committed, but the opening worker has not yet
+            // returned to its caller.
             schedule_terminal_retry(
                 inner,
                 terminal_id,
@@ -842,20 +669,293 @@ impl HostRuntimeEventSink for CloseOnAttach {
 #[test]
 fn terminal_close_during_attached_callback_keeps_a_recovery_worker() -> TestResult {
     let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
     crate::runtime()?.block_on(async {
-        let fixture = TerminalFixture::new("terminal-attach-close-race").await?;
+        let fixture = CoreTerminalFixture::new("core-terminal-attach-close-race").await?;
         set_host_runtime_event_sink(Arc::new(CloseOnAttach {
             runtime: Arc::downgrade(&fixture.runtime.inner),
-            closed: AtomicBool::new(false),
+            closed: std::sync::atomic::AtomicBool::new(false),
         }));
-        let _first_stream = fixture.open().await?;
-        let restored =
-            tokio::time::timeout(Duration::from_secs(4), accept_terminal(&fixture.listener)).await;
+        let opening = fixture.open();
+        let mut core = FakeCore::accept(&fixture.listener).await?;
+        let id = core.expect_attach().await?;
+        let first = core.attach(id).await?;
+        let opened = tokio::time::timeout(CORE_TEST_TIMEOUT, opening).await?;
+        // The callback's retry released the first attachment and must have
+        // found no worker to defer to: a fresh attach arrives on the same core.
+        let restored = tokio::time::timeout(CORE_TEST_TIMEOUT, core.expect_attach()).await;
         clear_host_runtime_event_sink();
-        assert!(fixture.ssh.ssh.latency_ms().await.is_ok());
+        let restored =
+            restored.map_err(|_| "a close after attach must not lose its recovery worker")??;
+        let second = core.attach(restored).await?;
+        assert_ne!(first, second);
+        fixture
+            .wait_until(|inner| live_terminal_bridge_id(inner, TERMINAL_ID).is_some())
+            .await?;
+        assert!(opened.is_ok(), "{opened:?}");
+        assert!(fixture.ssh.ssh.is_alive());
+        assert_eq!(fixture.runtime.inner.state.lock().generation, 1);
         fixture.runtime.disconnect().await?;
-        let _restored_stream =
-            restored.expect("a close after attach must not lose its recovery worker")?;
+        Ok(())
+    })
+}
+
+#[test]
+fn renderer_detach_cancels_input_during_handshake_without_closing_terminal() -> TestResult {
+    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
+    crate::runtime()?.block_on(async {
+        let fixture = CoreTerminalFixture::new("core-terminal-detach-handshake").await?;
+        fixture
+            .runtime
+            .bind_terminal_renderer(TERMINAL_ID.into(), "r".into(), false);
+        fixture.runtime.update_terminal_renderer(
+            TERMINAL_ID.into(),
+            "r".into(),
+            true,
+            true,
+            HostTerminalGeometry::normalized(80, 24, 8, 16),
+        );
+        let permit = fixture
+            .runtime
+            .reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
+        // Preparing input with no bridge opens the terminal.
+        let pending = {
+            let permit = permit.clone();
+            tokio::spawn(async move { permit.prepare().await })
+        };
+        let stream =
+            tokio::time::timeout(CORE_TEST_TIMEOUT, FakeCore::hello(&fixture.listener)).await??;
+        // The renderer leaves while the core handshake is still unanswered.
+        fixture
+            .runtime
+            .detach_terminal_renderer(TERMINAL_ID.into(), "r".into());
+        let prepared = tokio::time::timeout(CORE_TEST_TIMEOUT, pending).await??;
+        assert!(
+            matches!(prepared, Err(HostRuntimeError::StaleOperation(_))),
+            "{prepared:?}"
+        );
+        assert!(permit.write("obsolete".into()).await.is_err());
+        permit.finish();
+
+        // The open itself is not the renderer's to cancel: it still attaches.
+        let mut core = FakeCore::welcome(stream).await?;
+        let id = tokio::time::timeout(CORE_TEST_TIMEOUT, core.expect_attach()).await??;
+        let channel = core.attach(id).await?;
+        fixture
+            .wait_until(|inner| live_terminal_bridge_id(inner, TERMINAL_ID).is_some())
+            .await?;
+        assert!(fixture.runtime.has_terminal(TERMINAL_ID.into()));
+        core.expect_channel_frame(channel, herdr_protocol::hc::wire::Kind::Focus)
+            .await?;
+        assert!(
+            !core
+                .channel_frames
+                .iter()
+                .any(|frame| frame.channel == channel
+                    && frame.kind == herdr_protocol::hc::wire::Kind::Data),
+            "cancelled input must never reach the terminal"
+        );
+        fixture.runtime.disconnect().await?;
+        Ok(())
+    })
+}
+
+impl FakeCore {
+    /// The next frame the client sends on `channel`, skipping other channels.
+    async fn next_channel_frame(
+        &mut self,
+        channel: u32,
+    ) -> TestResult<herdr_protocol::hc::wire::Frame> {
+        loop {
+            if let Some(index) = self
+                .channel_frames
+                .iter()
+                .position(|frame| frame.channel == channel)
+            {
+                return Ok(self.channel_frames.remove(index));
+            }
+            let frame = tokio::time::timeout(CORE_TEST_TIMEOUT, self.frame()).await??;
+            assert_ne!(
+                frame.channel, 0,
+                "unexpected RPC while waiting for a stream frame"
+            );
+            self.channel_frames.push(frame);
+        }
+    }
+
+    /// Assert the next frames on `channel` resize to `columns` x `rows`.
+    async fn expect_resize(&mut self, channel: u32, columns: u16, rows: u16) -> TestResult {
+        let resize = self.next_channel_frame(channel).await?;
+        assert_eq!(resize.kind, herdr_protocol::hc::wire::Kind::Resize);
+        let mut expected = columns.to_le_bytes().to_vec();
+        expected.extend(rows.to_le_bytes());
+        assert_eq!(resize.payload, expected);
+        // Cell metrics travel with every resize.
+        let facts = self.next_channel_frame(channel).await?;
+        assert_eq!(facts.kind, herdr_protocol::hc::wire::Kind::Facts);
+        Ok(())
+    }
+
+    async fn expect_input(&mut self, channel: u32, text: &[u8]) -> TestResult {
+        let input = self.next_channel_frame(channel).await?;
+        assert_eq!(input.kind, herdr_protocol::hc::wire::Kind::Data);
+        assert_eq!(input.payload, text);
+        Ok(())
+    }
+}
+
+/// No connection attempt may start while admission is withheld. This is a
+/// negative observation, so it can only be bounded, never awaited.
+async fn assert_no_core_connection(listener: &tokio::net::UnixListener) {
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), listener.accept())
+            .await
+            .is_err(),
+        "terminal opened before input admission allowed it"
+    );
+}
+
+#[test]
+fn input_waits_for_readiness_and_foreground_and_uses_geometry_measured_during_open() -> TestResult {
+    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
+    crate::runtime()?.block_on(async {
+        let fixture = CoreTerminalFixture::new("core-terminal-input-facts").await?;
+        let runtime = &fixture.runtime;
+        runtime.bind_terminal_renderer(TERMINAL_ID.into(), "r".into(), false);
+        // Foreground but not yet ready.
+        runtime.update_terminal_renderer(
+            TERMINAL_ID.into(),
+            "r".into(),
+            false,
+            true,
+            HostTerminalGeometry::normalized(80, 24, 8, 16),
+        );
+        let permit = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
+        let pending = {
+            let permit = permit.clone();
+            tokio::spawn(async move { permit.prepare().await })
+        };
+        assert_no_core_connection(&fixture.listener).await;
+        // Ready but in the background.
+        runtime.update_terminal_renderer(
+            TERMINAL_ID.into(),
+            "r".into(),
+            true,
+            false,
+            HostTerminalGeometry::normalized(100, 24, 8, 16),
+        );
+        assert_no_core_connection(&fixture.listener).await;
+        // Ready and foreground, but the host connection is not.
+        runtime.inner.state.lock().connection = HostConnectionState::Reconnecting;
+        runtime.update_terminal_renderer(
+            TERMINAL_ID.into(),
+            "r".into(),
+            true,
+            true,
+            HostTerminalGeometry::normalized(100, 24, 8, 16),
+        );
+        assert_no_core_connection(&fixture.listener).await;
+        assert!(!pending.is_finished());
+
+        runtime.inner.state.lock().connection = HostConnectionState::Connected;
+        crate::host_runtime::publish_lifecycle_status(&runtime.inner);
+        let stream =
+            tokio::time::timeout(CORE_TEST_TIMEOUT, FakeCore::hello(&fixture.listener)).await??;
+        // The renderer is measured again while the attach is in flight.
+        runtime.update_terminal_renderer(
+            TERMINAL_ID.into(),
+            "r".into(),
+            true,
+            true,
+            HostTerminalGeometry::normalized(120, 32, 9, 18),
+        );
+        let mut core = FakeCore::welcome(stream).await?;
+        let (id, params) =
+            tokio::time::timeout(CORE_TEST_TIMEOUT, core.request("terminal.attach")).await??;
+        assert_eq!(params["terminal"], TERMINAL_ID);
+        // The attach carries the geometry admission released it with.
+        assert_eq!(
+            (params["cols"].as_u64(), params["rows"].as_u64()),
+            (Some(100), Some(24))
+        );
+        let channel = core.attach(id).await?;
+        tokio::time::timeout(CORE_TEST_TIMEOUT, pending).await???;
+        let focus = core.next_channel_frame(channel).await?;
+        assert_eq!(focus.kind, herdr_protocol::hc::wire::Kind::Focus);
+        // Preparation dispatched the newer measurement before any input.
+        core.expect_resize(channel, 120, 32).await?;
+        permit.write("fresh".into()).await?;
+        core.expect_input(channel, b"fresh").await?;
+        permit.finish();
+        fixture.runtime.disconnect().await?;
+        Ok(())
+    })
+}
+
+#[test]
+fn input_queued_across_a_lost_bridge_is_written_in_order_after_reattach() -> TestResult {
+    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
+    crate::runtime()?.block_on(async {
+        let fixture = CoreTerminalFixture::new("core-terminal-queued-input").await?;
+        let runtime = &fixture.runtime;
+        runtime.bind_terminal_renderer(TERMINAL_ID.into(), "renderer".into(), false);
+        runtime.update_terminal_renderer(
+            TERMINAL_ID.into(),
+            "renderer".into(),
+            true,
+            true,
+            HostTerminalGeometry::normalized(80, 24, 8, 16),
+        );
+        let (mut core, first) = fixture.attached(None).await?;
+
+        let bridge =
+            live_terminal_bridge_id(&runtime.inner, TERMINAL_ID).ok_or("no live bridge")?;
+        assert!(crate::host_runtime::terminal_bridge_closed(
+            &runtime.inner.id,
+            TERMINAL_ID,
+            bridge,
+            "connection lost".to_owned(),
+        ));
+        let input = runtime.reserve_terminal_input(TERMINAL_ID.into(), "renderer".into())?;
+        let later = runtime.reserve_terminal_input(TERMINAL_ID.into(), "renderer".into())?;
+        let writer = tokio::spawn(async move {
+            let result = input.write("first".into()).await;
+            input.finish();
+            result
+        });
+        let later_writer = tokio::spawn(async move {
+            let result = later.write("later".into()).await;
+            later.finish();
+            result
+        });
+        let id = tokio::time::timeout(CORE_TEST_TIMEOUT, core.expect_attach()).await??;
+        let second = core.attach(id).await?;
+        assert_ne!(first, second);
+        let focus = core.next_channel_frame(second).await?;
+        assert_eq!(focus.kind, herdr_protocol::hc::wire::Kind::Focus);
+        core.expect_input(second, b"first").await?;
+        core.expect_input(second, b"later").await?;
+        tokio::time::timeout(CORE_TEST_TIMEOUT, writer).await???;
+        tokio::time::timeout(CORE_TEST_TIMEOUT, later_writer).await???;
+        assert!(
+            runtime.inner.state.lock().terminal_admission[TERMINAL_ID]
+                .pending
+                .is_empty()
+        );
+        assert!(
+            !core
+                .channel_frames
+                .iter()
+                .any(|frame| frame.channel == second),
+            "no frames beyond the two writes"
+        );
+        // Surface detachment invalidates input without closing the bridge.
+        runtime.detach_terminal_renderer(TERMINAL_ID.into(), "renderer".into());
+        assert!(runtime.has_terminal(TERMINAL_ID.into()));
+        fixture.runtime.disconnect().await?;
         Ok(())
     })
 }

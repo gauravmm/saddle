@@ -265,31 +265,31 @@ export function useAppNavigation({
     recordLastTab(state.tab);
   }, [recordLastTab, state.tab]);
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        if (notificationRef.current !== null) {
-          invalidateDestination();
-          dispatch({ type: 'tab-selected', tab: 'hosts' });
-          return true;
-        }
-        if (licensesOpen) {
-          dispatch({ type: 'back' });
-          return true;
-        }
-        if (dismissOverlay()) return true;
-        if (selectedPaneId) {
-          dispatch({ type: 'back' });
-          return true;
-        }
-        const result = handleMobileBack(state);
-        if (result.handled) dispatch({ type: 'back' });
-        return result.handled;
-      },
-    );
+  const handleBack = useEffectEvent(() => {
+    if (notificationRef.current !== null) {
+      invalidateDestination();
+      dispatch({ type: 'tab-selected', tab: 'hosts' });
+      return true;
+    }
+    if (licensesOpen) {
+      dispatch({ type: 'back' });
+      return true;
+    }
+    if (dismissOverlay()) return true;
+    if (selectedPaneId) {
+      dispatch({ type: 'back' });
+      return true;
+    }
+    const result = handleMobileBack(state);
+    if (result.handled) dispatch({ type: 'back' });
+    return result.handled;
+  });
+  // React Native asks the newest handler first. Registering once, before any
+  // screen mounts its own, keeps navigation as the fallback behind all of them.
+  useLayoutEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => handleBack());
     return () => subscription.remove();
-  }, [invalidateDestination, licensesOpen, selectedPaneId, state]);
+  }, []);
 
   const selectTab = useCallback((tab: AppTab) => {
     invalidateDestination();

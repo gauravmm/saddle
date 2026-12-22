@@ -65,7 +65,6 @@ interface SessionRuntimeManagerOptions {
   afkMode?: boolean;
   agentAlertLevel: AgentAlertLevel;
   persistentAlertDurationSeconds: number;
-  appAccessLocked: boolean;
   hostsVisible: boolean;
   transcriptCacheCapacity: number;
   t: TFunction;
@@ -158,7 +157,6 @@ export function useSessionRuntimeManager({
   afkMode = false,
   agentAlertLevel,
   persistentAlertDurationSeconds,
-  appAccessLocked,
   hostsVisible,
   transcriptCacheCapacity,
   t,
@@ -208,6 +206,7 @@ export function useSessionRuntimeManager({
     afkMode,
     agentAlertLevel,
     persistentAlertDurationSeconds,
+    herdVisible: navigation.state.tab === 'herd' && !hosts.editorProfile,
   });
   const runtimeTelemetry = useSessionRuntimeTelemetry({
     runtimesRef,
@@ -220,6 +219,7 @@ export function useSessionRuntimeManager({
     security,
     terminals,
     clearLatency: runtimeTelemetry.clearLatency,
+    recordLatencyOutage: runtimeTelemetry.recordLatencyOutage,
     handleAgentStateChange,
     handleLatencyMeasurement: runtimeTelemetry.handleLatencyMeasurement,
     handleRuntimeDiagnostic: runtimeTelemetry.handleRuntimeDiagnostic,
@@ -249,7 +249,6 @@ export function useSessionRuntimeManager({
     alertsEnabled,
     restoreComplete,
     hostsVisible,
-    appAccessLocked,
     setRuntimeMonitoringState: runtimeTelemetry.setMonitoringState,
     onBackgroundMonitoringError: monitoringError => {
       hosts.setError(
@@ -275,7 +274,7 @@ export function useSessionRuntimeManager({
   });
   useAgentNotificationNavigation({
     notifications,
-    navigationReady: preferencesLoaded && hosts.profilesLoaded && hosts.knownHostsLoaded && !appAccessLocked,
+    navigationReady: preferencesLoaded && hosts.profilesLoaded && hosts.knownHostsLoaded,
     appCore,
     navigation,
     getState,

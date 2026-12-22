@@ -26,6 +26,7 @@ import {
   useSessionRuntimeManager,
   type SessionRuntimeController,
 } from './src/hooks/useSessionRuntimeManager';
+import { useRestoredBackupPrompt } from './src/hooks/useRestoredBackupPrompt';
 import { useStartupStorage } from './src/hooks/useStartupStorage';
 import { useTerminalHistory } from './src/hooks/useTerminalHistory';
 import { useTerminalSessions } from './src/hooks/useTerminalSessions';
@@ -91,13 +92,9 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
   const sessionsRef = useRef<SessionRuntimeController | null>(null);
 
   const security = useApplicationSecurity({
-    preferencesLoaded,
     biometricForKeys: preferences.value.biometricForKeys,
-    biometricOnResume: preferences.value.biometricOnResume,
     onBiometricForKeysChange: enabled =>
       preferences.setPreference('biometricForKeys', enabled),
-    onBiometricOnResumeChange: enabled =>
-      preferences.setPreference('biometricOnResume', enabled),
     biometricUnavailableTitle: t('settings.biometricUnavailable'),
     biometricUnavailableMessage: error =>
       t('settings.biometricUnavailableCopy', { error: String(error) }),
@@ -138,7 +135,6 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
     agentAlertLevel: preferences.value.agentAlertLevel,
     persistentAlertDurationSeconds:
       preferences.value.persistentAlertDurationSeconds,
-    appAccessLocked: security.locked,
     hostsVisible: navigation.state.tab === 'hosts',
     transcriptCacheCapacity: preferences.value.terminal.xtermCacheCapacity,
     t,
@@ -150,6 +146,8 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
     telemetry,
   });
   sessionsRef.current = sessions;
+  // Startup reconnects can unlock credentials, so ask only after they settle.
+  useRestoredBackupPrompt(sessions.restoreComplete && !hosts.credentialRecoveryBusy, t);
 
   const remoteFiles = useRemoteFilesController({
     getSessions: sessions.getState,

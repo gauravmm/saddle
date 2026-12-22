@@ -12,8 +12,7 @@ pub(super) struct State {
     dirty: bool,
 }
 fn visible(inner: &RuntimeInner) -> bool {
-    let monitoring = inner.monitoring.lock();
-    monitoring.app_active && !monitoring.access_locked
+    inner.monitoring.lock().app_active
 }
 pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
     if !inner.config.herdr_enabled {
@@ -81,7 +80,7 @@ pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
 #[uniffi::export]
 impl HostRuntime {
     /// The caller supplies only the terminal actually displayed in the foreground.
-    /// Monitoring state independently gates background/locked-app writes.
+    /// Monitoring state independently gates background-app writes.
     pub fn set_viewed_agent(&self, terminal_id: Option<String>) {
         self.inner.core_attention.lock().requested = terminal_id;
         schedule(&self.inner);
@@ -128,10 +127,12 @@ async fn update(
 mod tests {
     use super::*;
     #[test]
-    fn legacy_attention_controls_are_rejected_before_any_core_transport_is_opened()
+    fn attention_controls_without_herdr_are_rejected_before_any_core_transport_is_opened()
     -> Result<(), Box<dyn std::error::Error>> {
-        let (inner, _) = super::super::tests::agent_view_test_core();
-        assert!(!inner.herdr.is_core());
+        let mut config = super::super::tests::config();
+        config.herdr_enabled = false;
+        let state = super::super::RuntimeState::new(&config);
+        let inner = super::super::tests::runtime_inner_with_state("attention", config, state);
         let runtime = HostRuntime { inner };
         let before = runtime.host_state();
         runtime.set_viewed_agent(Some("terminal-pane-1".into()));

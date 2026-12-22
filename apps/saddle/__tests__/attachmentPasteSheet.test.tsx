@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import { AttachmentPasteSheet } from '../src/components/AttachmentPasteSheet';
 import { hasClipboardAttachment, pickLocalAttachments } from '../src/services/attachmentPaste';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   Alert: { alert: jest.fn() },

@@ -6,9 +6,7 @@ import { RemoteGitDiffPreview } from '../src/components/RemoteGitDiffPreview';
 import type { RemoteGitDiff } from '../src/lib/remoteGit';
 import { chatCjkFontFamily } from '../src/lib/guiFonts';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('lucide-react-native/icons/arrow-down', () => ('ArrowDown'));
 jest.mock('lucide-react-native/icons/arrow-up', () => ('ArrowUp'));
 jest.mock('lucide-react-native/icons/file-code-corner', () => ('FileCode2'));

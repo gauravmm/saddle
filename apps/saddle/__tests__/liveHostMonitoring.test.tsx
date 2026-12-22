@@ -6,9 +6,7 @@ import {
   stopBackgroundMonitoring,
 } from '../src/services/backgroundMonitoring';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('../src/services/backgroundMonitoring', () => ({
   startBackgroundMonitoring: jest.fn(async () => {}),
   stopBackgroundMonitoring: jest.fn(async () => {}),
@@ -38,7 +36,6 @@ test('FGS toggle and background/unmount send policy signals without destroying a
       alertsEnabled: enabled,
       restoreComplete: true,
       hostsVisible: true,
-      appAccessLocked: false,
       setRuntimeMonitoringState: client.setMonitoringState,
       onBackgroundMonitoringError: error => {
         throw error;
@@ -54,11 +51,7 @@ test('FGS toggle and background/unmount send policy signals without destroying a
   await act(async () => {
     change('background');
   });
-  expect(setRuntimeMonitoringState).toHaveBeenLastCalledWith(
-    false,
-    true,
-    false,
-  );
+  expect(setRuntimeMonitoringState).toHaveBeenLastCalledWith(false, true);
   await act(async () => {
     renderer.update(<Harness enabled={false} />);
   });
@@ -66,7 +59,7 @@ test('FGS toggle and background/unmount send policy signals without destroying a
   await act(async () => {
     change('active');
   });
-  expect(setRuntimeMonitoringState).toHaveBeenLastCalledWith(true, true, false);
+  expect(setRuntimeMonitoringState).toHaveBeenLastCalledWith(true, true);
   await act(async () => {
     renderer.unmount();
   });

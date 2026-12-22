@@ -16,6 +16,13 @@ pub use known_hosts::*;
 
 const SCHEMA_VERSION: i64 = 1;
 const LEGACY_IMPORT: &str = "async-storage-v1";
+/// Transcripts written by the retired voice feature. They are removed on every
+/// open (owner decision, 2026-12-22) and are never imported or accepted again.
+const RETIRED_VOICE_TRANSCRIPT_KEYS: [&str; 2] =
+    ["whip.voice.live.transcripts", "whip.voice.transcripts"];
+/// Private fields of the retired Tailcat feature. Writes carrying them are
+/// refused, and a legacy import leaves them behind (owner decision, 2026-12-22).
+const RETIRED_TAILCAT_FIELDS: [&str; 2] = ["tailcatPrivateKey", "tailcatAddress"];
 static DATABASE: OnceLock<Mutex<Option<Result<AppDatabase, AppStorageError>>>> = OnceLock::new();
 
 #[derive(Clone, Debug, thiserror::Error, uniffi::Error)]
@@ -203,6 +210,19 @@ impl Store {
             tx.execute(format!("PRAGMA user_version = {SCHEMA_VERSION}"), ())
                 .await?;
             tx.commit().await?;
+            // Best effort and idempotent: a failure leaves the rows for the
+            // next open and never blocks application storage.
+            if let Err(error) = connection
+                .execute(
+                    "DELETE FROM app_values WHERE key IN (?1, ?2)",
+                    RETIRED_VOICE_TRANSCRIPT_KEYS,
+                )
+                .await
+            {
+                crate::host_runtime::diagnostics::log_lifecycle(format_args!(
+                    "retired voice transcript scrub failed: {error}"
+                ));
+            }
             Ok(Self {
                 downloads: None,
                 connection,
@@ -248,7 +268,7 @@ impl Store {
 
     fn write(
         &mut self,
-        entries: Vec<AppStorageEntry>,
+        mut entries: Vec<AppStorageEntry>,
         importing: bool,
     ) -> Result<(), AppStorageError> {
         // The receipt and every value commit together. A lost acknowledgement
@@ -259,6 +279,9 @@ impl Store {
         }
         if !importing && !self.migrated()? {
             return Err(AppStorageError::MigrationRequired);
+        }
+        if importing {
+            entries.iter_mut().for_each(drop_retired_tailcat_fields);
         }
         for entry in &entries {
             validate_entry(entry, importing)?;
@@ -329,12 +352,54 @@ fn legacy_app_key(key: &str) -> bool {
     KEYS.contains(&key) || PREFIXES.iter().any(|prefix| key.starts_with(prefix))
 }
 
+fn metadata_only(key: &str) -> bool {
+    matches!(
+        key,
+        "herdr.hosts.v2"
+            | "herdr.connection.v1"
+            | "herdr.global-ssh-keys.v1"
+            | "whip.credentials.transactions.v1"
+    )
+}
+
+/// Refusing the import would lock the user out of every other saved record on
+/// each launch, so only the imported copy loses these fields. The AsyncStorage
+/// source is not modified, and a value without them is imported byte for byte.
+fn drop_retired_tailcat_fields(entry: &mut AppStorageEntry) {
+    fn remove(value: &mut serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(fields) => {
+                let before = fields.len();
+                fields.retain(|name, _| !RETIRED_TAILCAT_FIELDS.contains(&name.as_str()));
+                let removed = fields.len() != before;
+                fields
+                    .values_mut()
+                    .fold(removed, |removed, value| remove(value) | removed)
+            }
+            serde_json::Value::Array(values) => values
+                .iter_mut()
+                .fold(false, |removed, value| remove(value) | removed),
+            _ => false,
+        }
+    }
+    if metadata_only(&entry.key)
+        && let Some(text) = &entry.value
+        && let Ok(mut value) = serde_json::from_str(text)
+        && remove(&mut value)
+    {
+        entry.value = Some(value.to_string());
+    }
+}
+
 fn validate_entry(entry: &AppStorageEntry, importing: bool) -> Result<(), AppStorageError> {
     let allowed = legacy_app_key(&entry.key)
         || (!importing
             && matches!(
                 entry.key.as_str(),
-                downloads::KEY | "whip.sftp-downloads.v1" | "whip.downloads.expanded.v1"
+                downloads::KEY
+                    | "whip.sftp-downloads.v1"
+                    | "whip.downloads.expanded.v1"
+                    | "whip.terminal.input.v1"
             ));
     if !allowed || importing && entry.value.is_none() {
         return Err(AppStorageError::InvalidEntry(entry.key.clone()));
@@ -342,13 +407,8 @@ fn validate_entry(entry: &AppStorageEntry, importing: bool) -> Result<(), AppSto
     // These records have always stored metadata only. Fail closed on unexpected
     // plaintext without modifying either store; credentials remain in Keychain
     // and Android's encrypted backup envelope remains an opaque ciphertext map.
-    if matches!(
-        entry.key.as_str(),
-        "herdr.hosts.v2"
-            | "herdr.connection.v1"
-            | "herdr.global-ssh-keys.v1"
-            | "whip.credentials.transactions.v1"
-    ) && let Some(value) = &entry.value
+    if metadata_only(&entry.key)
+        && let Some(value) = &entry.value
     {
         let value: serde_json::Value = serde_json::from_str(value)
             .map_err(|_| AppStorageError::InvalidEntry(entry.key.clone()))?;
@@ -362,10 +422,11 @@ fn validate_entry(entry: &AppStorageEntry, importing: bool) -> Result<(), AppSto
 fn contains_secret(value: &serde_json::Value) -> bool {
     match value {
         serde_json::Value::Object(fields) => fields.iter().any(|(name, value)| {
-            matches!(
+            (matches!(
                 name.as_str(),
                 "secret" | "passphrase" | "password" | "privateKey"
-            ) && value.as_str().is_some_and(|text| !text.is_empty())
+            ) || RETIRED_TAILCAT_FIELDS.contains(&name.as_str()))
+                && value.as_str().is_some_and(|text| !text.is_empty())
                 || contains_secret(value)
         }),
         serde_json::Value::Array(values) => values.iter().any(contains_secret),

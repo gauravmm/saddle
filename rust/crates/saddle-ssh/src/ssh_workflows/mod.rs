@@ -21,8 +21,6 @@ const EFFECT_TIMEOUT: Duration = Duration::from_mins(2);
 pub(crate) struct Security {
     epoch: u64,
     writers: usize,
-    locked: bool,
-    biometric: bool,
     admission: Arc<tokio::sync::Mutex<()>>,
 }
 static SECURITY: OnceLock<Arc<Mutex<Security>>> = OnceLock::new();
@@ -48,17 +46,6 @@ impl Drop for CredentialMutation {
         s.writers -= 1;
     }
 }
-#[uniffi::export]
-pub fn set_ssh_workflow_locked(locked: bool) {
-    set_locked_for(security(), locked);
-}
-fn set_locked_for(security: &Arc<Mutex<Security>>, locked: bool) {
-    let mut s = security.lock();
-    if s.locked != locked {
-        s.locked = locked;
-        s.epoch = s.epoch.wrapping_add(1);
-    }
-}
 pub(crate) struct Control {
     credentials: Weak<CredentialCoordinator>,
     security: Arc<Mutex<Security>>,
@@ -69,14 +56,14 @@ pub(crate) struct Control {
     mutation_started: AtomicBool,
 }
 impl Control {
-    fn check_locked(&self, s: &Security) -> Result<()> {
+    /// Validate against `s`, which the caller has already locked.
+    fn check_with(&self, s: &Security) -> Result<()> {
         if self
             .credentials
             .upgrade()
             .is_none_or(|credentials| !credentials.is_active())
             || self.cancelled.load(Ordering::Acquire)
             || self.finished.load(Ordering::Acquire)
-            || s.locked
             || s.writers != 0
             || s.epoch != self.epoch
         {
@@ -86,13 +73,13 @@ impl Control {
         }
     }
     pub(crate) fn check(&self) -> Result<()> {
-        self.check_locked(&self.security.lock())
+        self.check_with(&self.security.lock())
     }
     /// Dispatch and revocation share a lock. Lost acknowledgements after this
     /// boundary are indeterminate and never enter the trust retry loop.
     pub(crate) fn admit_mutation(&self) -> Result<()> {
         let s = self.security.lock();
-        self.check_locked(&s)?;
+        self.check_with(&s)?;
         self.mutation_started.store(true, Ordering::Release);
         Ok(())
     }

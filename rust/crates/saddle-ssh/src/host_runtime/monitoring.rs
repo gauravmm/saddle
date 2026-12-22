@@ -5,9 +5,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use super::{
-    HostConnectionState, HostRuntimeEvent, RuntimeInner, begin_reconnect, emit,
-    log_lifecycle, measure_application_latency_inner, measure_host_latency_inner,
-    refresh_host_state_inner, runtimes,
+    HostConnectionState, HostRuntimeEvent, RuntimeInner, begin_reconnect, emit, log_lifecycle,
+    measure_application_latency_inner, measure_host_latency_inner, refresh_host_state_inner,
+    runtimes,
 };
 
 static BACKGROUND_MONITORING_ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -23,7 +23,6 @@ pub(super) struct MonitoringState {
     pub(super) app_active: bool,
     pub(super) background_monitoring_active: bool,
     pub(super) hosts_visible: bool,
-    pub(super) access_locked: bool,
     worker_running: bool,
     latency_failures: u32,
 }
@@ -34,7 +33,7 @@ impl MonitoringState {
     }
 
     fn visible_latency_enabled(&self) -> bool {
-        self.app_active && self.hosts_visible && !self.access_locked
+        self.app_active && self.hosts_visible
     }
 }
 
@@ -62,7 +61,6 @@ pub(super) fn set_monitoring_state(
     inner: &Arc<RuntimeInner>,
     app_active: bool,
     hosts_visible: bool,
-    access_locked: bool,
 ) {
     let (start_worker, became_active) = {
         let mut monitoring = inner.monitoring.lock();
@@ -71,7 +69,6 @@ pub(super) fn set_monitoring_state(
         let became_active = app_active && !monitoring.app_active;
         monitoring.app_active = app_active;
         monitoring.hosts_visible = hosts_visible;
-        monitoring.access_locked = access_locked;
         let start_worker = if monitoring.worker_running {
             false
         } else {
@@ -225,23 +222,17 @@ mod tests {
         for app_active in [false, true] {
             for background_monitoring_active in [false, true] {
                 for hosts_visible in [false, true] {
-                    for access_locked in [false, true] {
-                        let state = MonitoringState {
-                            app_active,
-                            background_monitoring_active,
-                            hosts_visible,
-                            access_locked,
-                            ..MonitoringState::default()
-                        };
-                        assert_eq!(
-                            state.health_enabled(),
-                            app_active || background_monitoring_active
-                        );
-                        assert_eq!(
-                            state.visible_latency_enabled(),
-                            app_active && hosts_visible && !access_locked
-                        );
-                    }
+                    let state = MonitoringState {
+                        app_active,
+                        background_monitoring_active,
+                        hosts_visible,
+                        ..MonitoringState::default()
+                    };
+                    assert_eq!(
+                        state.health_enabled(),
+                        app_active || background_monitoring_active
+                    );
+                    assert_eq!(state.visible_latency_enabled(), app_active && hosts_visible);
                 }
             }
         }

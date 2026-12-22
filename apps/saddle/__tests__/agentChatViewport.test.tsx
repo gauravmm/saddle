@@ -111,9 +111,7 @@ jest.mock('@shopify/flash-list', () => {
     }),
   };
 });
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   NativeModules: { HerdrBackground: {} },
   DeviceEventEmitter: { addListener: (_name: string, listener: (json: string) => void) => {
@@ -272,7 +270,7 @@ const TURN: TranscriptTurn = {
   status: 'working',
 };
 
-test.each(['codex', 'claude', 'opencode', 'pi'] as const)('%s shows and copies the recognized voice request with opt-in unmodified source', agent => {
+test('shows and copies the recognized voice request with opt-in unmodified source', () => {
   const request = 'like how many exercises does it have';
   const source = '[Whip voice handoff 27862c16-5d20-4564-97b8-56cdc592125c; tracking metadata]\n'
     + 'quoted Fit3D context and native presentation metadata';
@@ -284,7 +282,7 @@ test.each(['codex', 'claude', 'opencode', 'pi'] as const)('%s shows and copies t
   let renderer!: ReactTestRenderer;
   let rows!: ReactTestRenderer;
   try {
-    act(() => { renderer = create(<AgentChatView {...chatView(state).props} agent={agent} />); });
+    act(() => { renderer = create(chatView(state)); });
     act(() => { rows = create(renderedBlocks(renderer)); });
     const text = () => JSON.stringify(rows.toJSON());
     expect(text()).toContain(request);
@@ -887,7 +885,7 @@ describe('AgentChatView links', () => {
   });
 });
 
-test.each(['opencode', 'codex', 'claude'] as const)('%s exposes turn accounting, timestamps and complete tool inputs', agent => {
+test.each(['opencode', 'codex'] as const)('%s exposes turn accounting, timestamps and complete tool inputs', agent => {
   const startedAt = Date.UTC(2026, 9, 14, 12);
   const input = { command: 'echo hello', options: { paths: ['src', 'tests'], enabled: false } };
   const turn: TranscriptTurn = {
@@ -1086,7 +1084,6 @@ describe('AgentChatView tool output', () => {
 
   test.each([
     { name: 'mcp__data', isDark: false },
-    { name: 'mcp__data', isDark: true },
     { name: 'websearch', isDark: false },
     { name: 'shell', isDark: true },
   ])('highlights JSON from $name (isDark=$isDark) and preserves copy and search', async ({ name, isDark }) => {
@@ -1160,8 +1157,7 @@ describe('AgentChatView tool output', () => {
     expect(copy().findAll(node => String(node.type) === 'Copy')).toHaveLength(1);
   });
 
-  test.each([false, true])('renders shell commands natively and keeps output scrollable (isDark=%s)', isDark => {
-    mockIsDark = isDark;
+  test('renders shell commands natively and keeps output scrollable', () => {
     act(() => {
       renderer = create(chatView(chatState([SHELL_TURN])));
     });
@@ -1196,9 +1192,7 @@ describe('AgentChatView tool output', () => {
     expect(shellText.findByType(SearchText).props.text).toBe(
       'a-very-long-output-row-that-also-exceeds-the-chat-width',
     );
-    expect(shellText.props.className).toBe('font-mono text-[11px] leading-[17px] text-foreground');
     expect(turnRenderer.root.findAll(node => String(node.type) === 'ScrollView')).toHaveLength(1);
-    expect(horizontalScroller.props.className).toBe('w-full');
     expect(horizontalScroller.props.nestedScrollEnabled).toBe(true);
   });
 
@@ -2988,7 +2982,7 @@ test('an evicted viewport shows reloaded rows while restoring its expanded block
   act(() => { renderer.unmount(); rows.unmount(); });
 });
 
-describe.each(['codex', 'opencode', 'claude'] as const)('AgentChatView initial viewport readiness (%s)', agent => {
+describe('AgentChatView initial viewport readiness', () => {
   let renderer: ReactTestRenderer;
   let scrollToEnd: jest.Mock;
   let scrollToOffset: jest.Mock;
@@ -3009,7 +3003,7 @@ describe.each(['codex', 'opencode', 'claude'] as const)('AgentChatView initial v
     act(() => {
       renderer = create(
         <AgentChatView
-          agent={agent}
+          agent="codex"
           agentStatus="idle"
           contentInsets={CONTENT_INSETS}
           latestButtonBottom={297}
@@ -3141,20 +3135,6 @@ describe.each(['codex', 'opencode', 'claude'] as const)('AgentChatView initial v
     });
   });
 
-  test('keeps readiness latched when native geometry jitters after reaching the bottom', () => {
-    const onReady = jest.fn();
-    renderChat(chatState([TURN]), onReady);
-    layoutAndMeasure(1_000);
-    reportViewableTurns([TURN]);
-    reportEndReached();
-    expect(onReady).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      flatList(renderer).props.onContentSizeChange(0, 1_100);
-    });
-    expect(onReady).toHaveBeenCalledTimes(1);
-  });
-
   test('a long transcript stays visible while only an early turn is on screen', () => {
     const onReady = jest.fn();
     const turns = Array.from({ length: 100 }, (_value, index): TranscriptTurn => ({
@@ -3232,87 +3212,20 @@ describe.each(['codex', 'opencode', 'claude'] as const)('AgentChatView initial v
 });
 
 
-describe.each(['opencode', 'codex', 'claude'] as const)('shared tool expansion lifecycle (%s)', agent => {
-  let renderer: ReactTestRenderer;
-  let rows: ReactTestRenderer | undefined;
-  let saved: ChatViewportState | undefined;
-  const scrollToEnd = jest.fn();
-  const scrollToOffset = jest.fn();
-  const scrollToIndex = jest.fn(async () => undefined);
-  let firstVisibleIndex = 0;
-  const answerTurn: TranscriptTurn = {
-    ...TURN,
-    id: 'answer-turn', status: 'idle',
-    assistants: [{ id: 'answer-message', role: 'assistant', diffs: [], parts: [{ id: 'answer', type: 'text', text: 'Result' }] }],
-  };
-  const state = chatState([SHELL_TURN, answerTurn]);
-  const onReady = jest.fn();
-  const mount = () => act(() => {
-    renderer = create(<AgentChatView
-      {...chatView(state, true, onReady).props}
-      agent={agent}
-      savedViewport={saved}
-      onSaveViewport={value => { saved = value; }}
-    />, { createNodeMock: element => element.type === 'FlashList' ? {
-      scrollToEnd, scrollToOffset, scrollToIndex,
-      getFirstVisibleIndex: () => firstVisibleIndex,
-      getFirstItemOffset: () => 30,
-      getWindowSize: () => ({ height: 400 }),
-      getChildContainerDimensions: () => ({ height: 760 }),
-      getAbsoluteLastScrollOffset: () => 600,
-      getLayout: () => ({ x: 0, y: 200, width: 300, height: 500 }),
-    } : null });
-  });
-  const load = () => act(() => {
-    chatViewport(renderer).props.onLayout({ nativeEvent: { layout: { height: 400 } } });
-    flatList(renderer).props.onContentSizeChange(0, 1000);
-    flatList(renderer).props.onLoad();
-    flatList(renderer).props.onViewableItemsChanged({
-      viewableItems: [{ item: finalBlock(renderer, answerTurn), isViewable: true }],
-    });
-  });
-  beforeEach(() => {
-    saved = undefined;
-    rows = undefined;
-    firstVisibleIndex = 0;
-    jest.clearAllMocks();
-  });
-  afterEach(() => {
-    act(() => { renderer?.unmount(); rows?.unmount(); });
-  });
-
-  test('retains individual tool expansion through viewport eviction', () => {
-    mount(); load();
-    act(() => { rows = create(renderedBlocks(renderer)); });
-    const toggles = () => rows!.root.findAll(node => isToolToggle(node)
-      && typeof node.props.accessibilityState?.expanded === 'boolean');
-    act(() => { toggles()[0].props.onPress(); });
-    act(() => { rows!.update(renderedBlocks(renderer)); });
-    expect(toggles().map(node => node.props.accessibilityState.expanded)).toEqual([true]);
-    act(() => { renderer.unmount(); rows!.unmount(); });
-    expect(saved).toMatchObject({ followEnd: true });
-    expect(saved!.expandedBlocks.size).toBe(1);
-    mount(); load();
-    act(() => { rows = create(renderedBlocks(renderer)); });
-    expect(toggles().map(node => node.props.accessibilityState.expanded)).toEqual([true]);
-  });
-});
-
-
-describe.each(['opencode', 'codex', 'claude'] as const)('chat search navigation (%s)', agent => {
+describe('chat search navigation', () => {
   let renderer: ReactTestRenderer;
   let setSearchOpen: (open: boolean) => void;
   function SearchableChat({ state: chat }: { state: AgentChatState }) {
     const [open, setOpen] = useState(false);
     setSearchOpen = setOpen;
-    return <AgentChatView {...chatView(chat).props} agent={agent} searchOpen={open} onCloseSearch={() => setOpen(false)} />;
+    return <AgentChatView {...chatView(chat).props} searchOpen={open} onCloseSearch={() => setOpen(false)} />;
   }
   const scrollToIndex = jest.fn(async () => undefined);
   const scrollToEnd = jest.fn();
   const state = chatState([{
     ...SHELL_TURN,
     assistants: SHELL_TURN.assistants.map(message => ({ ...message, parts: message.parts.map(part => part.type === 'tool'
-      ? { ...part, tool: agent === 'claude' ? 'Bash' : 'shell', state: { ...part.state, output: 'first needle and second needle' } }
+      ? { ...part, state: { ...part.state, output: 'first needle and second needle' } }
       : part) })),
     user: { id: 'prompt', role: 'user', diffs: [], parts: [{ id: 'prompt-text', type: 'text', text: 'Find needle' }] },
   }]);

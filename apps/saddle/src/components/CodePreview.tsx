@@ -72,6 +72,12 @@ function CodeSurface({ content, filename, initialLine, progressIdentity, editing
   const webView = useRef<WebView>(null);
   const ready = useRef(false);
   const pendingSave = useRef(false);
+  // A bridge event can arrive after unmount; it must not edit or save through stale callbacks.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   useImperativeHandle(saveRef, () => ({ save: () => {
     if (ready.current) webView.current?.injectJavaScript('window.whipSaveCodeEditor(); true;');
     else pendingSave.current = true;
@@ -131,6 +137,7 @@ function CodeSurface({ content, filename, initialLine, progressIdentity, editing
     if (ready.current) webView.current?.injectJavaScript(`window.whipConfigureCodeEditor(${JSON.stringify(options)}); true;`);
   }, [options]);
   const handleMessage = (event: WebViewMessageEvent) => {
+    if (!mounted.current) return;
     let message: EditorMessage;
     try { message = JSON.parse(event.nativeEvent.data) as EditorMessage; } catch { return; }
     if (message.type === 'ready') {

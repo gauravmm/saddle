@@ -31,11 +31,12 @@ import {
 import { commitKeyboardState, endKeyboard, moveKeyboard, publishKeyboard, resetKeyboardController } from '../test-support/keyboardAnimation';
 import { uploadPastedComposerImage } from '../src/services/composerImagePaste';
 import { TerminalComposerStore } from '../src/lib/terminalComposerStore';
+import type { TerminalInputMode } from '../src/lib/terminalInputMode';
 import { ChatComposerSelection, ChatComposerSelectionScope } from '../src/components/ChatComposerSelection';
 import { FLOATING_WARNING_BANNER_HEIGHT } from '../src/components/FloatingWarningBanner';
+import type { MessageComposer } from '../src/components/MessageComposer';
 import { useAppGlassEnabled } from '../src/components/GlassSurface';
 import type { TerminalSubmissionPermitLike } from 'react-native-saddle-ssh/src/terminalSubmissions';
-import { TerminalResidencyEndReason } from '../src/lib/terminalResidency';
 import { browserRegistry } from '../src/browser/registry';
 
 jest.mock('../src/services/composerImagePaste', () => ({ uploadPastedComposerImage: jest.fn() }));
@@ -49,6 +50,7 @@ jest.mock('react-native-css-interop/jsx-runtime', () =>
 jest.mock('react', () => ({ ...jest.requireActual('react'), lazy: () => 'VoiceChatScreen' }));
 jest.mock('react-native', () => ({
   codegenNativeCommands: () => ({
+    focus: (input: typeof mockComposerHandle) => input.focus(),
     setTextAndSelection: (input: typeof mockComposerHandle, _version: number, text: string, start: number, end: number) => {
       input.setNativeProps({ text });
       input.setSelection(start, end);
@@ -67,9 +69,15 @@ jest.mock('react-native', () => ({
   StyleSheet: { absoluteFill: {}, create: (styles: unknown) => styles },
   AppState: {
     currentState: 'active',
-    addEventListener: (_event: string, listener: (state: string) => void) => {
-      mockAppStateListeners.add(listener);
-      return { remove: () => mockAppStateListeners.delete(listener) };
+    addEventListener: (event: 'change' | 'focus', listener: (state: string) => void) => {
+      mockAppStateListeners[event].add(listener);
+      return { remove: () => mockAppStateListeners[event].delete(listener) };
+    },
+  },
+  BackHandler: {
+    addEventListener: (_event: string, listener: () => boolean) => {
+      mockBackListeners.push(listener);
+      return { remove: () => { mockBackListeners.splice(mockBackListeners.indexOf(listener), 1); } };
     },
   },
   Keyboard: {
@@ -116,6 +124,7 @@ jest.mock('lucide-react-native/icons/file-diff', () => ('FileDiff'));
 jest.mock('lucide-react-native/icons/file-plus', () => ('FilePlus'));
 jest.mock('lucide-react-native/icons/folder-open', () => ('FolderOpen'));
 jest.mock('lucide-react-native/icons/keyboard', () => ('Keyboard'));
+jest.mock('lucide-react-native/icons/keyboard-off', () => ('KeyboardOff'));
 jest.mock('lucide-react-native/icons/link', () => ('Link'));
 jest.mock('lucide-react-native/icons/message-circle', () => ('MessageCircle'));
 jest.mock('lucide-react-native/icons/minimize-2', () => ('Minimize2'));
@@ -144,12 +153,11 @@ jest.mock('../src/components/TerminalRendererHost', () => ({
 }));
 jest.mock('../src/components/MessageComposer', () => ({
   MessageComposer: MockMessageComposer,
-  ComposerInput: 'ComposerInput',
   ComposerVoiceButton: 'ComposerVoiceButton',
 }));
 jest.mock('../src/components/GlassSurface', () => ({
   GlassOverlayHost: 'GlassOverlayHost',
-  GlassPortal: 'Portal',
+  GlassPortal: MockGlassPortal,
   GlassSurface: 'GlassSurface',
   useAppGlassEnabled: jest.fn(() => false),
 }));
@@ -183,10 +191,18 @@ jest.mock('../src/services/operationalDiagnostics', () => ({
 
 const mockComposerHandle = { focus: jest.fn(), blur: jest.fn(), isFocused: jest.fn(() => true), clear: jest.fn(), setNativeProps: jest.fn(), setSelection: jest.fn() };
 const mockVolumeKeyListeners = new Set<(key: 'up' | 'down') => void>();
-const mockAppStateListeners = new Set<(state: string) => void>();
-function MockMessageComposer(composerProps: { inputRef: Ref<unknown>; beforeInput?: ReactNode }) {
-  useImperativeHandle(composerProps.inputRef, () => mockComposerHandle);
-  return require('react/jsx-runtime').jsx('MessageComposer', { ...composerProps, children: composerProps.beforeInput });
+const mockAppStateListeners = { change: new Set<(state: string) => void>(), focus: new Set<(state: string) => void>() };
+const mockBackListeners: (() => boolean)[] = [];
+/** The real portal draws and removes its children one passive effect late, in a host elsewhere in the tree. */
+let mockRealPortal = false;
+const { Portal: MockRealPortal, PortalHost } = jest.requireActual<typeof import('@rn-primitives/portal')>('@rn-primitives/portal');
+function MockGlassPortal(portalProps: ComponentProps<typeof MockRealPortal>) {
+  return require('react/jsx-runtime').jsx(mockRealPortal ? MockRealPortal : 'Portal', portalProps);
+}
+function MockMessageComposer(composerProps: ComponentProps<typeof MessageComposer>) {
+  useImperativeHandle(composerProps.inputRef as Ref<unknown>, () => mockComposerHandle);
+  const { backdrop, header, footer } = composerProps.fullScreen ?? {};
+  return require('react/jsx-runtime').jsxs('MessageComposer', { ...composerProps, children: [backdrop, header, composerProps.beforeInput, footer] });
 }
 const submitPastes = async (_target: unknown, parts: readonly string[], _first: boolean, permit: TerminalSubmissionPermitLike): Promise<void> => { await permit.dispatch([...parts]); };
 const terminalHandle = {
@@ -197,6 +213,7 @@ const terminalHandle = {
   focus: jest.fn(),
   blur: jest.fn(),
   setKeyboardEnabled: jest.fn(),
+  handOverKeyboard: jest.fn(),
   setInputModifiers: jest.fn(),
   clearSearch: jest.fn(),
   search: jest.fn(),
@@ -276,16 +293,56 @@ function emitKeyboard(visible: boolean) {
 function changeAppState(state: import('react-native').AppStateStatus) {
   act(() => {
     AppState.currentState = state;
-    for (const listener of mockAppStateListeners) listener(state);
+    for (const listener of [...mockAppStateListeners.change]) listener(state);
   });
 }
 
-function mount(overrides: Partial<Props> = {}) {
+function focusWindow() {
+  act(() => { for (const listener of [...mockAppStateListeners.focus]) listener('active'); });
+}
+
+/** Back as React Native delivers it: newest handler first. False means the app navigates. */
+function pressBack() {
+  let handled = false;
+  act(() => { handled = [...mockBackListeners].reverse().some(listener => listener()); });
+  return handled;
+}
+
+const byTestID = (testID: string) => renderer.root.findAll(node => typeof node.type === 'string' && node.props.testID === testID);
+
+function shownMode(): TerminalInputMode {
+  const shown = (['hidden', 'keys', 'compose'] as const).filter(mode => byTestID(`terminal-input-${mode}`).length);
+  expect(shown).toHaveLength(1);
+  return shown[0];
+}
+
+/** A tap at `ms`, at the left end of the control bar unless `x` says otherwise. */
+const tap = (ms: number, x = 28) => ({ nativeEvent: { pageX: x, pageY: 800, timestamp: ms } });
+let clock = 0;
+function nextTap(gapMs = 1000) {
+  clock += gapMs;
+  return tap(clock);
+}
+
+/** Taps a second apart, unless `touch` says when and where. */
+async function pressMode(action: 'show' | 'switch' | 'hide', touch = nextTap()) {
+  await act(async () => byTestID(`terminal-input-${action}`)[0].props.onPress(touch));
+}
+
+/** Reach a mode through the buttons a user has. */
+async function enter(mode: 'keys' | 'compose') {
+  if (shownMode() === 'hidden') await pressMode('show');
+  if (shownMode() !== mode) await pressMode('switch');
+  expect(shownMode()).toBe(mode);
+}
+
+/** `saved` is the input mode a previous run left behind. */
+function mount(overrides: Partial<Props> = {}, saved?: TerminalInputMode) {
+  if (saved) props.composerStore.inputMode.restore({ mode: saved, lastOpenMode: saved === 'compose' ? 'compose' : 'keys' });
   act(() => {
     renderer = create(<TerminalScreen {...props} {...overrides} />, {
       createNodeMock: element => {
         if (element.type === 'TerminalRendererHost') return terminalHandle;
-        if (element.type === 'ComposerInput') return mockComposerHandle;
         if (element.type === 'FlashList') return chatListHandle;
         return null;
       },
@@ -327,6 +384,13 @@ beforeEach(() => {
   mockHostStatus.mockReturnValue({ state: 'connected' });
   jest.mocked(useAppGlassEnabled).mockReturnValue(false);
   mockVolumeKeyListeners.clear();
+  mockAppStateListeners.change.clear();
+  mockAppStateListeners.focus.clear();
+  mockBackListeners.length = 0;
+  mockRealPortal = false;
+  mockComposerHandle.isFocused.mockReturnValue(true);
+  for (const command of [terminalHandle.setKeyboardEnabled, terminalHandle.handOverKeyboard, terminalHandle.focus, terminalHandle.blur,
+    mockComposerHandle.focus, mockComposerHandle.blur, jest.mocked(Keyboard.dismiss)]) command.mockReset();
   AppState.currentState = 'active';
   resetKeyboardController();
 });
@@ -339,12 +403,12 @@ test('chat speech controls are absent from the terminal control bar', () => {
 });
 
 test('switching to chat hides other terminal keys and retains Escape, Paste, History, and Scan links', () => {
-  mount();
+  mount({}, 'keys');
   expect(button('ctrlModifier')).toBeDefined();
   expect(button('upKey')).toBeDefined();
 
   act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled />));
-  for (const label of ['enableKeyboard', 'disableKeyboard', 'ctrlModifier', 'tabKey', 'upKey', 'enterKey']) {
+  for (const label of ['enableKeyboard', 'ctrlModifier', 'tabKey', 'upKey', 'enterKey']) {
     expect(renderer.root.findAllByProps({ accessibilityLabel: `terminal.${label}` })).toHaveLength(0);
   }
   for (const label of ['escapeKey', 'paste', 'history', 'scanLinks']) {
@@ -354,7 +418,7 @@ test('switching to chat hides other terminal keys and retains Escape, Paste, His
   act(() => renderer.update(<TerminalScreen {...props} />));
   expect(button('ctrlModifier')).toBeDefined();
   expect(button('upKey')).toBeDefined();
-  expect(button('enableKeyboard')).toBeDefined();
+  expect(shownMode()).toBe('keys');
 });
 
 describe.each([false, true])('Escape availability (chat=%s)', chatViewEnabled => {
@@ -362,13 +426,13 @@ describe.each([false, true])('Escape availability (chat=%s)', chatViewEnabled =>
     props.composerStore.restore(target.key, {
       text: 'Unsent draft', composeOpen: state !== 'closed', composeExpanded: state === 'expanded',
     });
-    mount({ chatViewEnabled });
+    mount({ chatViewEnabled }, state === 'closed' ? 'keys' : 'compose');
     const draft = props.composerStore.snapshot(target.key);
 
     for (const keyboardVisible of [false, true]) {
       emitKeyboard(keyboardVisible);
       const scope = state === 'expanded'
-        ? renderer.root.find(node => String(node.type) === 'Modal' && node.props.animationType === 'slide')
+        ? ui('MessageComposer')
         : renderer.root;
       const escape = scope.find(node => String(node.type) === 'Button' && node.props.accessibilityLabel === 'terminal.escapeKey');
       expectTouchEnabled(escape);
@@ -450,7 +514,7 @@ test('volume keys use the latest terminal action and ignore hidden terminals', (
 });
 
 test('terminal keys and modifier locking give selection feedback while composer typing stays quiet', async () => {
-  mount();
+  mount({}, 'keys');
 
   await press('upKey');
   expect(props.onControlUse).toHaveBeenLastCalledWith('up');
@@ -463,14 +527,14 @@ test('terminal keys and modifier locking give selection feedback while composer 
   act(() => { button('ctrlModifier').props.onLongPress(); });
   expect(Haptics.selectionAsync).toHaveBeenCalledTimes(3);
 
-  await press('compose');
+  await enter('compose');
   act(() => { ui('MessageComposer').props.onChangeText('hello'); });
   expect(Haptics.selectionAsync).toHaveBeenCalledTimes(3);
 });
 
 test('the terminal Paste control does nothing when the clipboard has no text', async () => {
   jest.mocked(Clipboard.getString).mockResolvedValueOnce('');
-  mount();
+  mount({}, 'keys');
   await press('paste');
   expect(terminalHandle.paste).not.toHaveBeenCalled();
   expect(props.onHistoryEntry).not.toHaveBeenCalled();
@@ -478,7 +542,7 @@ test('the terminal Paste control does nothing when the clipboard has no text', a
 
 test('the terminal Paste control preserves deliberately copied null text', async () => {
   jest.mocked(Clipboard.getString).mockResolvedValueOnce('null');
-  mount();
+  mount({}, 'keys');
   await press('paste');
   expect(terminalHandle.paste).toHaveBeenCalledWith('null');
   expect(props.onHistoryEntry).toHaveBeenCalledWith('null');
@@ -487,7 +551,7 @@ test('the terminal Paste control preserves deliberately copied null text', async
 test.each([false, true])('Paste inserts into the open composer without sending (chat=%s)', async chatViewEnabled => {
   jest.mocked(Clipboard.getString).mockResolvedValueOnce('copied text');
   mount({ chatViewEnabled });
-  await press('compose');
+  await enter('compose');
   act(() => { ui('MessageComposer').props.onChangeText('Draft: '); });
 
   await press('paste');
@@ -507,9 +571,9 @@ test.each([
   [true, true],
 ])('completes an agent slash command and leaves it editable (chat=%s, expanded=%s)', async (chatViewEnabled, expanded) => {
   mount({ chatViewEnabled, composerAgent: 'opencode' });
-  await press('compose');
+  await enter('compose');
   if (expanded) await act(async () => ui('MessageComposer').props.actions.onExpand());
-  const input = ui(expanded ? 'ComposerInput' : 'MessageComposer');
+  const input = ui('MessageComposer');
   function type(draft: string) {
     act(() => { input.props.onChangeText(draft); });
   }
@@ -535,7 +599,7 @@ test.each([
 
 test('a completion tap cannot overwrite a newer draft', async () => {
   mount({ chatViewEnabled: true, composerAgent: 'codex' });
-  await press('compose');
+  await enter('compose');
   act(() => { ui('MessageComposer').props.onChangeText('/mo'); });
   const select = renderer.root.findByProps({ accessibilityLabel: '/model' }).props.onPress;
   act(() => { ui('MessageComposer').props.onChangeText('/model custom'); });
@@ -545,7 +609,7 @@ test('a completion tap cannot overwrite a newer draft', async () => {
 
 test('the terminal composer hides agent commands when the pane returns to the shell', async () => {
   mount({ composerAgent: 'codex' });
-  await press('compose');
+  await enter('compose');
   act(() => { ui('MessageComposer').props.onChangeText('/mo'); });
   expect(renderer.root.findByProps({ accessibilityLabel: '/model' })).toBeDefined();
   act(() => renderer.update(<TerminalScreen {...props} />));
@@ -556,7 +620,7 @@ test('the terminal composer hides agent commands when the pane returns to the sh
 test('Paste replaces the selected composer text', async () => {
   jest.mocked(Clipboard.getString).mockResolvedValueOnce('new');
   mount();
-  await press('compose');
+  await enter('compose');
   act(() => {
     ui('MessageComposer').props.onChangeText('Review old code');
     ui('MessageComposer').props.onSelectionChange({ nativeEvent: { selection: { start: 7, end: 10 } } });
@@ -572,7 +636,7 @@ test('Paste replaces the selected composer text', async () => {
 test.each([false, true])('History targets the active input without closing the composer (compose=%s)', async composeOpen => {
   mount({ chatViewEnabled: true, historyEntries: ['previous input'] });
   if (composeOpen) {
-    await press('compose');
+    await enter('compose');
     act(() => { ui('MessageComposer').props.onChangeText('Draft: '); });
   }
 
@@ -599,7 +663,7 @@ test('a pending clipboard paste cannot follow a pane switch', async () => {
   const other = { ...target, key: 'target-2', session: { ...target.session, terminalId: 'terminal-2' } };
   const targets = [target, other];
   mount({ targets });
-  await press('compose');
+  await enter('compose');
   await press('paste');
   act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={other} />));
   await act(async () => resolve('old clipboard'));
@@ -612,20 +676,20 @@ test('a pending clipboard paste cannot follow a pane switch', async () => {
 test.each([false, true])('a pending paste targets the draft across composer toggles (initially open=%s)', async composeOpen => {
   let resolve!: (value: string) => void;
   jest.mocked(Clipboard.getString).mockReturnValueOnce(new Promise<string>(accept => { resolve = accept; }));
-  mount();
-  if (composeOpen) await press('compose');
+  mount({}, composeOpen ? 'compose' : 'keys');
   await press('paste');
-  await press('compose');
+  await pressMode('switch');
   await act(async () => resolve('draft only'));
 
-  expect(props.composerStore.snapshot(target.key)).toMatchObject({ text: 'draft only', composeOpen: !composeOpen });
+  expect(props.composerStore.snapshot(target.key).text).toBe('draft only');
+  expect(shownMode()).toBe(composeOpen ? 'keys' : 'compose');
   expect(terminalHandle.paste).not.toHaveBeenCalled();
   expect(props.onHistoryEntry).not.toHaveBeenCalled();
 });
 
 test.each([false, true])('composer reports message acceptance in terminal and chat (chat=%s)', async chatViewEnabled => {
   mount({ chatViewEnabled });
-  await press('compose');
+  await enter('compose');
 
   act(() => {
     expect(ui('MessageComposer').props.actions.onSend()).toBe(false);
@@ -641,7 +705,7 @@ test.each([false, true])('composer reports message acceptance in terminal and ch
 
 test('batched native edits submit the latest text and keep the next draft', async () => {
   mount();
-  await press('compose');
+  await enter('compose');
   const input = ui('MessageComposer').props;
   act(() => {
     input.onChangeText('first edit');
@@ -671,7 +735,7 @@ test('a remount preserves unsent messages and rejects the old renderer permit', 
       await permit.dispatch([...parts]);
     });
   mount();
-  await press('compose');
+  await enter('compose');
   act(() => {
     ui('MessageComposer').props.onChangeText('old screen');
     ui('MessageComposer').props.actions.onSend();
@@ -719,10 +783,9 @@ test('draft text stays with its tab across switches and screen remounts', async 
   const other = { ...target, key: 'target-2', session: { ...target.session, terminalId: 'terminal-2' } };
   const targets = [target, other];
   mount({ targets });
-  await press('compose');
+  await enter('compose');
   act(() => { ui('MessageComposer').props.onChangeText('first tab'); });
   act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={other} />));
-  await press('compose');
   expect(ui('MessageComposer').props.initialValue).toBe('');
   act(() => { ui('MessageComposer').props.onChangeText('second tab'); });
   act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={target} />));
@@ -752,7 +815,7 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
   ])('suspends and restores the draft without focus (expanded=$expanded, chat=$chatViewEnabled)', async ({ expanded, chatViewEnabled }) => {
     mockHostStatus.mockReturnValue({ state: 'disconnected' });
     mount({ chatViewEnabled });
-    await press('compose');
+    await enter('compose');
     act(() => {
       ui('MessageComposer').props.onChangeText('queued text');
       ui('MessageComposer').props.actions.onSend();
@@ -762,10 +825,8 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
       });
     });
     if (expanded) act(() => { ui('MessageComposer').props.actions.onExpand(); });
-    const input = ui(expanded ? 'ComposerInput' : 'MessageComposer');
+    const input = ui('MessageComposer');
     const staleFocus = input.props.onFocus;
-    const staleModalShow = expanded ? ui('GlassOverlayHost').parent!.props.onShow : undefined;
-    if (expanded) act(() => { staleModalShow(); });
     const draft = props.composerStore.snapshot(target.key);
     const cancelPaste = jest.fn();
     act(() => { props.composerStore.beginImagePaste(target.key, cancelPaste); });
@@ -777,39 +838,32 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
     // The toolbar uses this same registry, including the phone-local browser.
     await act(async () => { await browserRegistry.openLocal(); });
     expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
-    expect(renderer.root.findAll(node => String(node.type) === 'ComposerInput')).toHaveLength(0);
     expect(renderer.root.findAll(node => String(node.type) === 'Modal' && node.props.visible)).toHaveLength(0);
-    const controls = renderer.root.findByProps({ testID: 'terminal-control-bar' });
+    const controls = byTestID('terminal-input-compose')[0];
     expect(controls.parent!.props.pointerEvents).toBe('none');
     expect(controls.parent!.props.accessibilityElementsHidden).toBe(true);
     // A browser input can show the shared IME while late terminal scroll events
     // are still arriving. Those events must not dismiss the browser keyboard.
     emitKeyboard(true);
     act(() => { ui('TerminalRendererHost').props.onScrollActivity(target, true); });
-    act(() => { staleFocus(); staleModalShow?.(); jest.advanceTimersByTime(1100); });
+    act(() => { staleFocus(); jest.advanceTimersByTime(1100); });
     expect(Keyboard.dismiss).not.toHaveBeenCalled();
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
     expect(terminalHandle.focus).not.toHaveBeenCalled();
     expect(props.composerStore.snapshot(target.key)).toBe(pendingDraft);
 
     act(() => { browserRegistry.hide(); });
-    const restored = ui(expanded ? 'ComposerInput' : 'MessageComposer');
+    const restored = ui('MessageComposer');
     expect(restored.props.initialValue).toBe('unsent draft');
     expect(restored.props.autoFocus).toBe(false);
-    if (expanded) act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
     act(() => jest.advanceTimersByTime(1100));
     expect(props.composerStore.snapshot(target.key)).toBe(pendingDraft);
-    expect(pendingDraft).toMatchObject({ composeOpen: true, composeExpanded: expanded, queue: draft.queue, attachments: draft.attachments });
+    expect(pendingDraft).toMatchObject({ composeOpen: chatViewEnabled, composeExpanded: expanded, queue: draft.queue, attachments: draft.attachments });
     expect(cancelPaste).not.toHaveBeenCalled();
     expect(draft.attachments[0].dispose).not.toHaveBeenCalled();
     expect(terminalHandle.submitPastes).not.toHaveBeenCalled();
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
     expect(terminalHandle.focus).not.toHaveBeenCalled();
-
-    // The restored input still accepts an explicit tap/focus.
-    act(() => { restored.props.onFocus(); });
-    expect(ui(expanded ? 'ComposerInput' : 'MessageComposer').props.autoFocus).toBe(!chatViewEnabled);
-    expect(ui(expanded ? 'ComposerInput' : 'MessageComposer').props.showSoftInputOnFocus).toBe(true);
   });
 
   test('switching panes while browsing preserves independent presentations and the browser keyboard', async () => {
@@ -819,148 +873,67 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
       act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={activeTarget} />));
     };
     mount({ targets });
-    await press('compose');
+    await enter('compose');
     act(() => { ui('MessageComposer').props.onChangeText('first pane'); ui('MessageComposer').props.actions.onExpand(); });
     await act(async () => { await browserRegistry.openLocal(); });
     jest.mocked(Keyboard.dismiss).mockClear();
     mockComposerHandle.focus.mockClear();
     select(other);
     // A draft arriving from another app-wide flow must stay suspended too.
-    act(() => props.composerStore.restore(other.key, { text: 'second pane', composeOpen: true, composeExpanded: false }));
+    act(() => props.composerStore.restore(other.key, { text: 'second pane', composeOpen: false, composeExpanded: false }));
     select(target);
     act(() => jest.advanceTimersByTime(1100));
     expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
-    expect(renderer.root.findAll(node => String(node.type) === 'ComposerInput')).toHaveLength(0);
     expect(Keyboard.dismiss).not.toHaveBeenCalled();
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
 
     act(() => browserRegistry.hide());
-    expect(ui('ComposerInput').props.initialValue).toBe('first pane');
-    expect(ui('ComposerInput').props.autoFocus).toBe(false);
+    expect(ui('MessageComposer').props.initialValue).toBe('first pane');
+    expect(ui('MessageComposer').props.autoFocus).toBe(false);
     select(other);
     expect(ui('MessageComposer').props.initialValue).toBe('second pane');
     expect(ui('MessageComposer').props.autoFocus).toBe(false);
   });
 });
 
-describe('per-pane composer toggles', () => {
+describe('composer across tabs and visits', () => {
   const other = { ...target, key: 'target-2', session: { ...target.session, terminalId: 'terminal-2' } };
-  const hostTab = { ...target, key: 'host-2-target-1', hostSessionId: 'host-2' };
-  const targets = [target, other, hostTab];
+  const targets = [target, other];
   const select = (next: Props['activeTarget']) => {
     act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={next} />));
   };
 
-  test.each([other, hostTab])('restores independent open, closed, and expanded states for $key', async next => {
-    mount({ targets });
-    await press('compose');
-    await act(async () => ui('MessageComposer').props.actions.onExpand());
-
-    select(next);
-    expect(button('compose').props.accessibilityState.selected).toBe(false);
-    expect(props.composerStore.snapshot(next.key)).toMatchObject({ composeOpen: false, composeExpanded: false });
-    await press('compose');
-    expect(ui('MessageComposer').props.autoFocus).toBe(true);
-
-    mockComposerHandle.focus.mockClear();
-    terminalHandle.focus.mockClear();
-    select(target);
-    expect(ui('ComposerInput').props.autoFocus).toBe(false);
-    expect(ui('ComposerInput').props.showSoftInputOnFocus).toBe(true);
-    act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
-    act(() => jest.advanceTimersByTime(100));
-    expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-    expect(terminalHandle.focus).not.toHaveBeenCalled();
-
-    select(next);
-    expect(ui('MessageComposer').props.autoFocus).toBe(false);
-    expect(props.composerStore.snapshot(next.key)).toMatchObject({ composeOpen: true, composeExpanded: false });
-    await press('compose');
-    select(target);
-    expect(ui('ComposerInput').props.autoFocus).toBe(false);
-    await press('collapseComposer');
-    expect(ui('MessageComposer').props.autoFocus).toBe(false);
-    select(next);
-    expect(button('compose').props.accessibilityState.selected).toBe(false);
-    select(target);
-    expect(ui('MessageComposer').props.autoFocus).toBe(false);
-    expect(props.composerStore.snapshot(target.key)).toMatchObject({ composeOpen: true, composeExpanded: false });
-  });
-
   test.each([false, true])('hiding and remounting preserve the composer without keyboard focus (expanded=%s)', async expanded => {
     mount({ targets });
-    await press('compose');
+    await enter('compose');
     if (expanded) await act(async () => ui('MessageComposer').props.actions.onExpand());
     act(() => renderer.update(<TerminalScreen {...props} targets={targets} visible={false} />));
     mockComposerHandle.focus.mockClear();
     select(target);
-    const inputName = expanded ? 'ComposerInput' : 'MessageComposer';
-    expect(ui(inputName).props.autoFocus).toBe(false);
-    if (expanded) act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
+    expect(ui('MessageComposer').props.autoFocus).toBe(false);
     act(() => jest.advanceTimersByTime(100));
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
     act(() => renderer.unmount());
     mount({ targets });
-    expect(ui(inputName).props.autoFocus).toBe(false);
-    expect(props.composerStore.snapshot(target.key)).toMatchObject({ composeOpen: true, composeExpanded: expanded });
+    expect(ui('MessageComposer').props.autoFocus).toBe(false);
+    expect(props.composerStore.snapshot(target.key)).toMatchObject({ composeExpanded: expanded });
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
   });
 
-  test.each([false, true])('late disk restoration updates the native draft without opening the keyboard (expanded=%s)', async expanded => {
+  test.each([[false, false], [false, true], [true, false], [true, true]])('late disk restoration updates the native draft and leaves the keyboard as the user had it (expanded=%s, focused=%s)', async (expanded, focused) => {
     mount({ targets });
-    await press('compose');
+    await enter('compose');
+    if (!focused) act(() => { ui('MessageComposer').props.onBlur(); });
     mockComposerHandle.focus.mockClear();
-    act(() => props.composerStore.restore(target.key, { text: 'restored from disk', composeOpen: true, composeExpanded: expanded }));
-    const input = ui(expanded ? 'ComposerInput' : 'MessageComposer');
+    act(() => props.composerStore.restore(target.key, { text: 'restored from disk', composeOpen: false, composeExpanded: expanded }));
+    const input = ui('MessageComposer');
     expect(input.props.initialValue).toBe('restored from disk');
-    expect(input.props.autoFocus).toBe(false);
-    expect(input.props.showSoftInputOnFocus).toBe(true);
-    if (expanded) act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
+    expect(input.props.autoFocus).toBe(focused);
     act(() => jest.advanceTimersByTime(100));
-    expect(mockComposerHandle.focus).not.toHaveBeenCalled();
+    expect(mockComposerHandle.focus).toHaveBeenCalledTimes(0);
   });
 
 
-  test.each(['compose', 'find'])('a stale %s close cannot change another pane or a later visit', async action => {
-    mount({ targets });
-    await press('compose');
-    select(other);
-    await press('compose');
-    emitKeyboard(true);
-    await press(action);
-    // Return to the same key before the old keyboard-hide wait completes.
-    select(target);
-    select(other);
-    mockComposerHandle.focus.mockClear();
-    await act(async () => emitKeyboard(false));
-    act(() => jest.advanceTimersByTime(1100));
-    expect(button('compose').props.accessibilityState.selected).toBe(true);
-    expect(button('history').props.accessibilityState.expanded).toBe(false);
-    expect(button('find').props.accessibilityState.selected).toBe(false);
-    expect(ui('MessageComposer').props.autoFocus).toBe(false);
-    expect(props.composerStore.snapshot(target.key).composeOpen).toBe(true);
-    expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-  });
-
-
-  test('delayed collapse and keyboard focus callbacks cannot focus the next pane', async () => {
-    mount({ targets });
-    await press('compose');
-    select(other);
-    await press('compose');
-    await act(async () => ui('MessageComposer').props.actions.onExpand());
-    act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
-    await press('collapseComposer');
-    await press('disableKeyboard');
-    await press('enableKeyboard');
-    select(target);
-    mockComposerHandle.focus.mockClear();
-    terminalHandle.focus.mockClear();
-    act(() => jest.advanceTimersByTime(1100));
-    expect(ui('MessageComposer').props.autoFocus).toBe(false);
-    expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-    expect(terminalHandle.focus).not.toHaveBeenCalled();
-  });
 });
 
 test('unqueue restores text and attachments into the current draft', async () => {
@@ -970,7 +943,7 @@ test('unqueue restores text and attachments into the current draft', async () =>
   props.composerStore.setText(target.key, 'queued text');
   props.composerStore.addAttachment(target.key, { id: 1, remotePath: '/remote/file', previewUri: null, dispose });
   mount({ activeTarget: offline, targets: [offline] });
-  await press('compose');
+  await enter('compose');
   act(() => { expect(ui('MessageComposer').props.actions.onSend()).toBe(true); });
   expect(terminalHandle.submitPastes).not.toHaveBeenCalled();
   expect(props.composerStore.snapshot(target.key)).toMatchObject({ text: '', attachments: [], queue: [expect.anything()] });
@@ -1000,9 +973,9 @@ const pastedImage = { uri: 'file:///clipboard/photo.png', name: 'photo.png', mim
 test.each([false, true])('the composer shows byte progress and cancels just the selected upload (expanded=%s)', async expanded => {
   const upload = pendingImageUpload();
   mount();
-  await press('compose');
+  await enter('compose');
   if (expanded) act(() => { ui('MessageComposer').props.actions.onExpand(); });
-  const input = () => ui(expanded ? 'ComposerInput' : 'MessageComposer');
+  const input = () => ui('MessageComposer');
   act(() => { input().props.onImagePaste(pastedImage); });
   act(() => { input().props.onChangeText('Keep this draft'); });
   const progress = jest.mocked(uploadPastedComposerImage).mock.lastCall?.[2];
@@ -1020,7 +993,7 @@ test.each([false, true])('the composer shows byte progress and cancels just the 
 test.each([false, true])('image paste previews and sends an attachment in terminal and chat (chat=%s)', async chatViewEnabled => {
   const upload = pendingImageUpload();
   mount({ chatViewEnabled });
-  await press('compose');
+  await enter('compose');
   act(() => { ui('MessageComposer').props.onImagePaste(pastedImage); });
   expect(ui('MessageComposer').props.actions.sendDisabled).toBe(true);
   act(() => { expect(ui('MessageComposer').props.actions.onSend()).toBe(false); });
@@ -1038,11 +1011,10 @@ test('an image pasted before switching chats stays with the original draft', asy
   const other = { ...target, key: 'target-2', session: { ...target.session, terminalId: 'terminal-2' } };
   const targets = [target, other];
   mount({ targets });
-  await press('compose');
+  await enter('compose');
   act(() => { ui('MessageComposer').props.onImagePaste(pastedImage); });
   act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={other} />));
   await act(async () => upload.resolve());
-  await press('compose');
   expect(renderer.root.findAll(node => String(node.type) === 'Image')).toHaveLength(0);
   expect(upload.dispose).not.toHaveBeenCalled();
   act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={target} />));
@@ -1052,7 +1024,7 @@ test('an image pasted before switching chats stays with the original draft', asy
 test.each(['remove-target', 'unmount'])('image upload is cancelled on %s and its late preview is discarded', async cleanup => {
   const upload = pendingImageUpload();
   mount();
-  await press('compose');
+  await enter('compose');
   act(() => { ui('MessageComposer').props.onImagePaste(pastedImage); });
   act(() => {
     if (cleanup === 'unmount') renderer.unmount();
@@ -1066,9 +1038,9 @@ test.each(['remove-target', 'unmount'])('image upload is cancelled on %s and its
 test('the expanded composer handles image paste and waits for its upload', async () => {
   const upload = pendingImageUpload();
   mount();
-  await press('compose');
+  await enter('compose');
   await act(async () => ui('MessageComposer').props.actions.onExpand());
-  act(() => { ui('ComposerInput').props.onImagePaste(pastedImage); });
+  act(() => { ui('MessageComposer').props.onImagePaste(pastedImage); });
   expect(button('sendBufferedInput').props.disabled).toBe(true);
   await act(async () => upload.resolve());
   expect(button('sendBufferedInput').props.disabled).toBe(false);
@@ -1078,13 +1050,13 @@ test('the expanded composer handles image paste and waits for its upload', async
 test('attachments use the expanded composer as their blur source and reset to navigation when collapsed', async () => {
   const onRequestAttachment = jest.fn();
   mount({ onRequestAttachment });
-  await press('compose');
+  await enter('compose');
   act(() => { ui('MessageComposer').props.actions.onAttach(); });
   expect(onRequestAttachment).toHaveBeenLastCalledWith();
 
   await act(async () => ui('MessageComposer').props.actions.onExpand());
   const capture = ui('GlassOverlayHost');
-  const attachButton = capture.find(node => node.props.accessibilityLabel === 'terminal.attach');
+  const attachButton = ui('MessageComposer').find(node => node.props.accessibilityLabel === 'terminal.attach');
   act(() => { attachButton.props.onPress(); });
   expect(onRequestAttachment).toHaveBeenLastCalledWith(capture.props.blurTarget);
 
@@ -1097,22 +1069,13 @@ test.each(['android', 'ios'] as const)('the expanded composer stays opaque with 
   Platform.OS = platform;
   jest.mocked(useAppGlassEnabled).mockReturnValue(true);
   mount();
-  await press('compose');
+  await enter('compose');
   await act(async () => ui('MessageComposer').props.actions.onExpand());
-  const modal = ui('GlassOverlayHost').parent!;
-  expect(modal.type).toBe('Modal');
-  expect(modal.props.transparent).toBe(false);
-  expect(modal.props.presentationStyle).toBeUndefined();
-  expect(modal.findAll(node => String(node.type) === 'GlassSurface')).toHaveLength(0);
-  expect(ui('ComposerInput').parent!.props.className).toContain('bg-terminal-canvas');
-  expect(ui('ComposerInput').props.className).toContain('text-terminal-text');
-
-  jest.mocked(useAppGlassEnabled).mockReturnValue(false);
-  act(() => renderer.update(<TerminalScreen {...props} />));
-  expect(ui('GlassOverlayHost').parent!.props.transparent).toBe(false);
+  expect(ui('GlassOverlayHost').findByType('View' as never).props.className).toContain('bg-terminal-canvas');
+  expect(ui('MessageComposer').props.inputClassName).toContain('text-terminal-text');
 
   act(() => renderer.update(<TerminalScreen {...props} visible={false} />));
-  expect(renderer.root.findAll(node => String(node.type) === 'ComposerInput')).toHaveLength(0);
+  expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
 });
 
 afterEach(() => {
@@ -1147,7 +1110,7 @@ test('XR Back dismisses the IME and exits to Herd without closing the terminal',
   mockXrSize = { width: 640, height: 360 };
   try {
     mount({ onXrExit, onClose });
-    const back = () => ui('TerminalRendererHost').props.onXrBack as (() => void) | undefined;
+    const back = () => ui('TerminalRendererHost').props.onInputBack as (() => void) | undefined;
     expect(back()).toBeUndefined();
     emitKeyboard(true);
     terminalHandle.blur.mockClear();
@@ -1162,6 +1125,7 @@ test('XR Back dismisses the IME and exits to Herd without closing the terminal',
     mockXrSize = null;
     act(() => renderer.update(<TerminalScreen {...props} onXrExit={onXrExit} />));
     expect(back()).toBeUndefined();
+    expect(props.composerStore.inputMode.snapshot().mode).toBe('hidden');
   } finally {
     mockXrSize = null;
   }
@@ -1200,7 +1164,7 @@ test.each(['android', 'ios'] as const)('only the active Android viewport is pres
     const marked = () => renderer.root.findAllByProps({ nativeID: 'whip-external-viewport' });
     const canvas = ui('TerminalRendererHost').parent!;
     expect(marked()).toEqual(platform === 'android' ? [canvas] : []);
-    await press('compose');
+    await enter('compose');
     expect(marked()).toEqual(platform === 'android' ? [canvas] : []);
     act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled />));
     expect(marked()).toEqual(platform === 'android' ? [canvas.parent] : []);
@@ -1224,7 +1188,7 @@ test('Chat mode covers the terminal while the evicted transcript has no viewport
 });
 
 test('terminal search shares four-result pages, direct selection, and stale-result handling', async () => {
-  mount();
+  mount({}, 'keys');
   await press('find');
   act(() => { ui('Input').props.onChangeText('needle'); });
   const matches = Array.from({ length: 6 }, (_, index) => ({ before: `${index} `, matched: 'needle', after: '', leading: false, trailing: false }));
@@ -1252,7 +1216,7 @@ test.each(['opencode', 'codex', 'claude'] as const)('bottom rail Find searches %
       latestButtonBottom={latestButtonBottom} searchOpen={search.open} onCloseSearch={search.onClose}
       onOpenFile={jest.fn()} />
   );
-  mount({ chatViewEnabled: true, renderViewportOverlay: renderChat });
+  mount({ chatViewEnabled: true, renderViewportOverlay: renderChat }, 'keys');
   expect(renderer.root.findAll(node => node.props.accessibilityLabel === 'Search conversation')).toHaveLength(0);
   await press('find');
   expect(ui('Input').props.accessibilityLabel).toBe('Search chat');
@@ -1290,94 +1254,19 @@ describe.each(['android', 'ios'] as const)(
       Platform.OS = platform;
     });
 
-    test('chat input accepts the keyboard on focus without enabling it or stealing focus on restore', () => {
+    test('chat input accepts the keyboard on focus without stealing focus on restore', () => {
       props.composerStore.setToggles(target.key, true);
       mount({ chatViewEnabled: true });
 
       expect(ui('MessageComposer').props.autoFocus).toBe(false);
-      expect(ui('MessageComposer').props.showSoftInputOnFocus).toBe(true);
-      expect(ui('MessageComposer').props.disableKeyboardShortcuts).toBe(false);
       expect(mockComposerHandle.focus).not.toHaveBeenCalled();
       expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
 
       changeAppState('background');
       changeAppState('active');
+      focusWindow();
       act(() => jest.advanceTimersByTime(100));
-      expect(ui('MessageComposer').props.showSoftInputOnFocus).toBe(true);
       expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-    });
-
-    test('chat keyboard dismissal does not reopen or disable the composer keyboard', async () => {
-      mount({ chatViewEnabled: true });
-      await press('compose');
-      act(() => jest.advanceTimersByTime(100));
-      expect(mockComposerHandle.focus).toHaveBeenCalled();
-      emitKeyboard(true);
-      mockComposerHandle.focus.mockClear();
-      mockComposerHandle.blur.mockClear();
-
-      emitKeyboard(false);
-      act(() => jest.advanceTimersByTime(100));
-
-      expect(mockComposerHandle.blur).toHaveBeenCalled();
-      expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-      expect(ui('MessageComposer').props.autoFocus).toBe(false);
-      expect(ui('MessageComposer').props.showSoftInputOnFocus).toBe(true);
-      expect(props.composerStore.snapshot(target.key).composeOpen).toBe(true);
-
-      await act(async () => ui('MessageComposer').props.actions.onExpand());
-      expect(ui('ComposerInput').props.showSoftInputOnFocus).toBe(true);
-      expect(ui('ComposerInput').props.autoFocus).toBe(false);
-    });
-
-    test('blurring chat input cancels a pending focus request', async () => {
-      mount({ chatViewEnabled: true });
-      await press('compose');
-      act(() => { ui('MessageComposer').props.onBlur(); });
-      act(() => jest.advanceTimersByTime(100));
-
-      expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-      expect(ui('MessageComposer').props.showSoftInputOnFocus).toBe(true);
-    });
-
-    test.each([false, true])('blur cancels chat focus during composer size changes (expanded=%s)', async expanded => {
-      mount({ chatViewEnabled: true });
-      await press('compose');
-      await act(async () => ui('MessageComposer').props.actions.onExpand());
-      if (expanded) act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
-      else await press('collapseComposer');
-      act(() => { ui(expanded ? 'ComposerInput' : 'MessageComposer').props.onBlur(); });
-      mockComposerHandle.focus.mockClear();
-      act(() => jest.advanceTimersByTime(100));
-
-      expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-      expect(ui(expanded ? 'ComposerInput' : 'MessageComposer').props.showSoftInputOnFocus).toBe(true);
-    });
-
-    test('expanding chat input transfers focus while the old native input blurs', async () => {
-      mount({ chatViewEnabled: true });
-      await press('compose');
-      const blur = ui('MessageComposer').props.onBlur;
-      emitKeyboard(true);
-      await act(async () => ui('MessageComposer').props.actions.onExpand());
-      act(() => { blur(); });
-      mockComposerHandle.isFocused.mockReturnValueOnce(false);
-      emitKeyboard(false);
-      act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
-      mockComposerHandle.focus.mockClear();
-      act(() => jest.advanceTimersByTime(100));
-
-      expect(mockComposerHandle.focus).toHaveBeenCalledTimes(1);
-    });
-
-    test('switching to Chat disables direct terminal input and cancels its pending focus', async () => {
-      mount();
-      await press('enableKeyboard');
-      act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled />));
-      act(() => jest.advanceTimersByTime(100));
-
-      expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
-      expect(terminalHandle.focus).not.toHaveBeenCalled();
     });
 
     test('chat stays touch-enabled and scrolls before, during, and after composing', async () => {
@@ -1412,15 +1301,14 @@ describe.each(['android', 'ios'] as const)(
 
       for (const composing of [false, true, false]) {
         if (composing) {
-          await press('compose');
+          await enter('compose');
           emitKeyboard(true);
           const composer = ui('MessageComposer');
           expectTouchEnabled(composer);
           expect(composer.parent?.parent?.props.pointerEvents).toBe('box-none');
-          expect(composer.props.showSoftInputOnFocus).toBe(true);
           expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
         } else if (renderer.root.findAllByType(MockMessageComposer).length) {
-          await press('compose');
+          await pressMode('hide');
           await act(async () => emitKeyboard(false));
         }
 
@@ -1469,7 +1357,7 @@ describe.each(['android', 'ios'] as const)(
       const renderViewportOverlay = jest.fn(renderChat);
       const sessionChromeInset = terminalSessionChromeHeight(2);
       mount({ chatViewEnabled: true, sessionChromeInset, renderViewportOverlay });
-      await press('compose');
+      await enter('compose');
       const measuredComposerHeight = 102;
       act(() => {
         ui('MessageComposer').parent!.props.onLayout({ nativeEvent: { layout: { height: measuredComposerHeight } } });
@@ -1528,8 +1416,8 @@ describe.each(['android', 'ios'] as const)(
         scroll: { offset_from_bottom: 0, max_offset_from_bottom: 100, viewport_rows: 24 },
       } as unknown as Props['targets'][number];
       mount({ activeTarget: scrollTarget, targets: [scrollTarget] });
-      await press('enableKeyboard');
-      await press('compose');
+      await enter('keys');
+      await enter('compose');
       emitKeyboard(true);
       act(() => jest.advanceTimersByTime(100));
       terminalHandle.focus.mockClear();
@@ -1573,82 +1461,26 @@ describe.each(['android', 'ios'] as const)(
       act(() => { terminal.props.onVisualScrollState(scrollTarget, true); });
       expect(latestButtons()).toHaveLength(0);
       expect(scrollTerminal).toHaveBeenCalledWith('terminal-1', 'up', 10);
-      expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
+      expect(terminalHandle.handOverKeyboard).toHaveBeenCalledTimes(1);
+      // Native input was given up after it was last enabled, and never asked for again.
+      expect(terminalHandle.handOverKeyboard.mock.invocationCallOrder[0])
+        .toBeGreaterThan(terminalHandle.setKeyboardEnabled.mock.invocationCallOrder.at(-1)!);
       expect(terminalHandle.focus).not.toHaveBeenCalled();
-      expect(mockComposerHandle.blur).toHaveBeenCalled();
-      expect(Keyboard.dismiss).toHaveBeenCalled();
-      expect(props.composerStore.snapshot(scrollTarget.key).keyboardEnabled).toBe(true);
+      expect(mockComposerHandle.blur).not.toHaveBeenCalled();
+      expect(Keyboard.dismiss).not.toHaveBeenCalled();
 
-      await press('compose');
-      await act(async () => emitKeyboard(false));
+      await enter('keys');
       expectTouchEnabled(terminal);
       expectTouchEnabled(ui('OverlayScrollbar'));
       expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(true);
     });
-
-    test.each([false, true])(
-      'opening over an already visible IME restores previous keyboard preference %s',
-      async previouslyEnabled => {
-        mount();
-        if (previouslyEnabled) await press('enableKeyboard');
-        // The IME may belong to another input while direct terminal input is disabled.
-        emitKeyboard(true);
-        const subscriptionCount = jest.mocked(Keyboard.addListener).mock.calls
-          .length;
-        await press('compose');
-
-        const composer = ui('MessageComposer');
-        expect(composer.parent?.props.style.bottom).toBe(
-          controlBarHeight + keyboardHeight,
-        );
-        expect(composer.props.autoFocus).toBe(true);
-        expect(composer.props.showSoftInputOnFocus).toBe(true);
-        // Repeated native geometry must measure the viewport, not translated chrome.
-        emitKeyboard(true);
-        expect(ui('MessageComposer').parent?.props.style.bottom).toBe(
-          controlBarHeight + keyboardHeight,
-        );
-        expect(ui('TerminalRendererHost').parent?.props.style).toEqual({ transform: [{ translateY: 0 }] });
-        expect(Keyboard.addListener).toHaveBeenCalledTimes(subscriptionCount);
-        expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(
-          false,
-        );
-        act(() => jest.advanceTimersByTime(40));
-        expect(mockComposerHandle.focus).toHaveBeenCalledTimes(
-          platform === 'ios' ? 0 : 1,
-        );
-        act(() => jest.advanceTimersByTime(60));
-        expect(mockComposerHandle.focus).toHaveBeenCalledTimes(1);
-        expect(terminalHandle.fit).not.toHaveBeenCalled();
-
-        await press('compose');
-        // Closing waits for the actual hide before removing the floating composer.
-        expect(ui('MessageComposer').parent?.props.style.bottom).toBe(
-          controlBarHeight + keyboardHeight,
-        );
-        await act(async () => emitKeyboard(false));
-        expect(
-          renderer.root.findAll(
-            node => String(node.type) === 'MessageComposer',
-          ),
-        ).toHaveLength(0);
-        expect(
-          button(previouslyEnabled ? 'disableKeyboard' : 'enableKeyboard').props
-            .accessibilityState.selected,
-        ).toBe(previouslyEnabled);
-        expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(
-          previouslyEnabled,
-        );
-      },
-    );
 
     test.each([1, 2])('composer hides the %s-pane rail while typing and restores it immediately on dismissal', async paneCount => {
       const sessionChromeInset = terminalSessionChromeHeight(paneCount);
       const onControlBarHeightChange = jest.fn();
       const renderViewportOverlay = jest.fn(() => null);
       mount({ sessionChromeInset, onControlBarHeightChange, renderViewportOverlay });
-      await press('compose');
-      await press('disableKeyboard');
+      await enter('compose');
       expect(ui('MessageComposer').parent?.props.style.bottom).toBe(
         controlBarHeight + sessionChromeInset,
       );
@@ -1657,8 +1489,6 @@ describe.each(['android', 'ios'] as const)(
         controlBarHeight + keyboardHeight,
       );
       expect(onControlBarHeightChange).toHaveBeenLastCalledWith(controlBarHeight);
-      await press('enableKeyboard');
-      await press('disableKeyboard');
       expect(ui('MessageComposer').parent?.props.style.bottom).toBe(
         controlBarHeight + keyboardHeight,
       );
@@ -1697,27 +1527,26 @@ describe.each(['android', 'ios'] as const)(
     test('returning from another app restores composer and controls even when the keyboard hide was missed', async () => {
       const sessionChromeInset = terminalSessionChromeHeight(2);
       mount({ sessionChromeInset });
-      await press('compose');
+      await enter('compose');
       emitKeyboard(true);
       const controls = () => renderer.root.findByProps({ className: 'absolute inset-x-0 bottom-0 z-30' }).props.style.transform[0].translateY;
       expect(controls()).toBe(-keyboardHeight);
       changeAppState('background');
-      expect(mockComposerHandle.blur).toHaveBeenCalled();
-      expect(ui('MessageComposer').props.autoFocus).toBe(false);
-      expect(ui('MessageComposer').props.showSoftInputOnFocus).toBe(true);
+      expect(mockComposerHandle.blur).not.toHaveBeenCalled();
       // No keyboardDidHide arrives while another app owns the window.
       act(() => endKeyboard(true, keyboardOcclusion));
       changeAppState('active');
-      expect(ui('MessageComposer').props.autoFocus).toBe(false);
+      focusWindow();
+      expect(mockComposerHandle.focus).not.toHaveBeenCalled();
       expect(controls()).toBeCloseTo(0);
       expect(ui('MessageComposer').parent?.props.style.bottom).toBe(controlBarHeight + sessionChromeInset);
 
       // The stale controller cache must not leave closing the composer waiting
       // for a hide event from a keyboard that is no longer on screen.
-      await press('compose');
+      await pressMode('hide');
       expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
 
-      await press('compose');
+      await enter('compose');
       emitKeyboard(true);
       expect(controls()).toBe(-keyboardHeight);
       expect(ui('MessageComposer').parent?.props.style.bottom).toBe(controlBarHeight + keyboardHeight);
@@ -1767,10 +1596,10 @@ describe.each(['android', 'ios'] as const)(
         act(() => { ui('TerminalRendererHost').props.onCursorGeometry(target, inputBottom, screenHeight); });
         const restingOffset = canvas();
         expect(inputBottom + restingOffset).toBeLessThanOrEqual(screenHeight - restingClearance);
-        await press('enableKeyboard');
+        await enter('keys');
         emitKeyboard(true);
         expect(ui('TerminalRendererHost').props.visualViewport.insets).toEqual(restingInsets);
-        await press('disableKeyboard');
+        await pressMode('hide');
         renderViewportOverlay.mockClear();
         let previousBottom = inputBottom + canvas();
         for (const height of [300, 240, 180, 120, 70, 35, 34, 1, 0]) {
@@ -1797,11 +1626,11 @@ describe.each(['android', 'ios'] as const)(
       act(() => { ui('TerminalRendererHost').props.onCursorGeometry(target, 780, screenHeight); });
       const restingOffset = canvas();
       for (const animationEndReceived of [true, false]) {
-        await press('enableKeyboard');
+        await enter('keys');
         emitKeyboard(true);
         expect(controls()).toBe(-keyboardHeight);
         expect(780 + canvas() + TERMINAL_CURSOR_CLEARANCE).toBe(screenHeight - keyboardHeight - controlBarHeight);
-        await press('disableKeyboard');
+        await pressMode('hide');
         if (animationEndReceived) {
           act(() => endKeyboard(false, keyboardOcclusion));
           expect(controls()).toBeCloseTo(0);
@@ -1819,7 +1648,7 @@ describe.each(['android', 'ios'] as const)(
       mount({ onControlBarHeightChange });
       const terminal = ui('TerminalRendererHost');
       expect(terminal.parent?.props.collapsable).toBe(false);
-      await press('enableKeyboard');
+      await enter('keys');
       emitKeyboard(true);
       expect(onControlBarHeightChange).toHaveBeenLastCalledWith(controlBarHeight);
       expect(ui('TerminalRendererHost').parent?.props.style).toEqual({ transform: [{ translateY: 0 }] });
@@ -1837,7 +1666,7 @@ describe.each(['android', 'ios'] as const)(
       });
       act(() => jest.advanceTimersByTime(100));
       expect(terminalHandle.fit).not.toHaveBeenCalled();
-      await press('disableKeyboard');
+      await pressMode('hide');
       expect(ui('TerminalRendererHost').parent?.props.style).toEqual({
         transform: [{ translateY: -cursorShift }],
       });
@@ -1864,7 +1693,7 @@ describe.each(['android', 'ios'] as const)(
       const keyboardBottom = controlBarHeight + keyboardHeight + TERMINAL_FLOATING_ACTION_GAP;
       expect(latestBottom()).toBe(restingBottom);
 
-      await press('enableKeyboard');
+      await enter('keys');
       emitKeyboard(true);
       expect(latestBottom()).toBe(keyboardBottom);
       act(() => { terminal.props.onCursorGeometry(target, 780, screenHeight); });
@@ -1916,9 +1745,11 @@ test('terminal selections append to an existing draft and open the composer for 
   act(() => { add(target, 'selected\ntext'); });
   expect(ui('MessageComposer').props.initialValue).toBe('Existing draft\n\nselected\ntext');
   expect(props.composerStore.snapshot(target.key).text).toBe('Existing draft\n\nselected\ntext');
+  expect(ui('MessageComposer').props.autoFocus).toBe(true);
   act(() => { add(target, 'another selection'); });
   expect(mockComposerHandle.setNativeProps).toHaveBeenLastCalledWith({ text: 'Existing draft\n\nselected\ntext\n\nanother selection' });
-  expect(mockComposerHandle.focus).toHaveBeenCalled();
+  // The bubble is already open: whether it has the keyboard is the user's choice.
+  expect(mockComposerHandle.focus).not.toHaveBeenCalled();
   expect(props.onHistoryEntry).not.toHaveBeenCalled();
   act(() => { add({ ...target, key: 'another-pane' }, 'wrong pane'); });
   expect(props.composerStore.snapshot('another-pane').text).toBe('');
@@ -1997,7 +1828,7 @@ test('tab switches keep retained chat menus stable and late selections stay with
 
 test('reconnection preserves the visible keyboard without dismissing or refitting', async () => {
   mount();
-  await press('enableKeyboard');
+  await enter('keys');
   emitKeyboard(true);
   jest.mocked(Keyboard.dismiss).mockClear();
   for (const status of ['connecting', 'disconnected', 'connected'] as const) {
@@ -2010,91 +1841,519 @@ test('reconnection preserves the visible keyboard without dismissing or refittin
   expect(terminalHandle.fit).not.toHaveBeenCalled();
 });
 
-test('tab switching restores each terminal keyboard preference without focusing its input', async () => {
-  const other = { ...target, key: 'target-2', session: { ...target.session, terminalId: 'terminal-2' } };
-  const onControlBarHeightChange = jest.fn();
-  const targets = [target, other];
-  mount({ targets, onControlBarHeightChange });
-  await press('enableKeyboard');
-  emitKeyboard(true);
-  onControlBarHeightChange.mockClear();
-  jest.mocked(Keyboard.dismiss).mockClear();
-  const select = (selected: Props['targets'][number]) => {
-    act(() => renderer.update(<TerminalScreen {...props} targets={targets} activeTarget={selected} onControlBarHeightChange={onControlBarHeightChange} />));
-  };
-  terminalHandle.focus.mockClear();
-  select(other);
-  expect(button('enableKeyboard').props.accessibilityState.selected).toBe(false);
-  expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
-  expect(Keyboard.dismiss).toHaveBeenCalled();
-  emitKeyboard(false);
-  await press('enableKeyboard');
-  await press('disableKeyboard');
-  select(target);
-  act(() => jest.advanceTimersByTime(100));
-
-  expect(button('disableKeyboard').props.accessibilityState.selected).toBe(true);
-  expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(true);
-  expect(terminalHandle.focus).not.toHaveBeenCalled();
-  expect(props.composerStore.snapshot(other.key).keyboardEnabled).toBe(false);
-  expect(onControlBarHeightChange).not.toHaveBeenCalled();
-  expect(renderer.root.findByProps({ className: 'absolute inset-x-0 bottom-0 z-30' }).props.style.transform[0].translateY).toBeCloseTo(0);
-});
-
-test.each([false, true])('Herd navigation and remount retain keyboard eligibility without focus (enabled=%s)', async enabled => {
-  mount();
-  if (enabled) {
-    await press('enableKeyboard');
-    emitKeyboard(true);
-  }
-  act(() => renderer.update(<TerminalScreen {...props} visible={false} />));
-  expect(props.composerStore.snapshot(target.key).keyboardEnabled).toBe(enabled);
-  emitKeyboard(false);
-  terminalHandle.focus.mockClear();
-  mockComposerHandle.focus.mockClear();
-
-  act(() => renderer.update(<TerminalScreen {...props} visible />));
-  act(() => jest.advanceTimersByTime(100));
-  expect(button(enabled ? 'disableKeyboard' : 'enableKeyboard').props.accessibilityState.selected).toBe(enabled);
-  expect(terminalHandle.focus).not.toHaveBeenCalled();
-  expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-
-  act(() => renderer.unmount());
-  mount();
-  expect(button(enabled ? 'disableKeyboard' : 'enableKeyboard').props.accessibilityState.selected).toBe(enabled);
-  expect(terminalHandle.focus).not.toHaveBeenCalled();
-  expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-});
-
-test.each([false, true])('Chat focus changes preserve the terminal keyboard preference (enabled=%s)', async enabled => {
-  mount();
-  if (enabled) await press('enableKeyboard');
-  act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled />));
-  await press('compose');
-  act(() => { ui('MessageComposer').props.onBlur(); });
-  terminalHandle.focus.mockClear();
-  mockComposerHandle.focus.mockClear();
-
-  act(() => renderer.update(<TerminalScreen {...props} />));
-  act(() => jest.advanceTimersByTime(100));
-
-  expect(button(enabled ? 'disableKeyboard' : 'enableKeyboard').props.accessibilityState.selected).toBe(enabled);
-  expect(ui('MessageComposer').props.showSoftInputOnFocus).toBe(enabled);
-  expect(ui('MessageComposer').props.autoFocus).toBe(false);
-  expect(terminalHandle.focus).not.toHaveBeenCalled();
-  expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-});
-
-test.each([false, true])('GitHub discovery status stays actionable and hides with the keyboard (loading=%s)', loading => {
+test.each([false, true])('GitHub discovery status stays actionable and stays put while the keyboard moves (loading=%s)', loading => {
   const onRequestGithub = jest.fn();
   const label = 'GitHub discovery status';
-  mount({ onRequestGithub, githubStatusLabel: label, githubDiscovering: loading });
+  mount({ onRequestGithub, githubStatusLabel: label, githubDiscovering: loading }, 'keys');
   const statusButton = () => renderer.root.findAll(node => String(node.type) === 'Button' && node.props.accessibilityLabel === label);
   expect(statusButton()).toHaveLength(1);
   act(() => { statusButton()[0].props.onPress(); });
   expect(onRequestGithub).toHaveBeenCalledTimes(1);
   emitKeyboard(true);
-  expect(statusButton()).toHaveLength(0);
+  expect(statusButton()).toHaveLength(1);
   emitKeyboard(false);
   expect(statusButton()).toHaveLength(1);
+});
+
+describe('input modes', () => {
+  const other = { ...target, key: 'target-2', session: { ...target.session, terminalId: 'terminal-2' } };
+  const targets = [target, other];
+  const render = (overrides: Partial<Props> = {}) => {
+    act(() => renderer.update(<TerminalScreen {...props} targets={targets} {...overrides} />));
+  };
+  const intercept = () => ui('TerminalRendererHost').props.onInputBack as (() => void) | undefined;
+  const clearCommands = () => {
+    for (const command of [terminalHandle.focus, terminalHandle.blur, terminalHandle.setKeyboardEnabled,
+      mockComposerHandle.focus, mockComposerHandle.blur, jest.mocked(Keyboard.dismiss)]) command.mockClear();
+  };
+  const expectNoCommands = () => {
+    for (const command of [terminalHandle.focus, terminalHandle.blur, terminalHandle.setKeyboardEnabled,
+      mockComposerHandle.focus, mockComposerHandle.blur, Keyboard.dismiss]) expect(command).not.toHaveBeenCalled();
+  };
+
+  test('each mode shows exactly its own controls', async () => {
+    mount();
+    expect(shownMode()).toBe('hidden');
+    const bar = () => byTestID(`terminal-input-${shownMode()}`)[0];
+    const buttons = () => bar().findAll(node => String(node.type) === 'Button');
+    expect(buttons().map(node => node.props.testID)).toEqual(['terminal-input-show']);
+    expect(byTestID('terminal-key-row')).toHaveLength(0);
+    expect(byTestID('terminal-surface')).toHaveLength(1);
+
+    await pressMode('show');
+    expect(shownMode()).toBe('keys');
+    expect(byTestID('terminal-key-row')).toHaveLength(1);
+    expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
+    expect(byTestID('terminal-input-show')).toHaveLength(0);
+
+    await pressMode('switch');
+    expect(shownMode()).toBe('compose');
+    expect(byTestID('terminal-key-row')).toHaveLength(0);
+    expect(ui('MessageComposer').props).toMatchObject({
+      testID: 'terminal-compose-input',
+      actions: { sendTestID: 'terminal-compose-send', expandTestID: 'terminal-compose-expand' },
+    });
+
+    act(() => { ui('MessageComposer').props.actions.onExpand(); });
+    for (const testID of ['terminal-compose-input', 'terminal-compose-send', 'terminal-compose-expand']) {
+      expect(byTestID(testID)).toHaveLength(1);
+    }
+  });
+
+  test('mode buttons name their action and never look switched on', async () => {
+    mount();
+    const labels = () => ['show', 'switch', 'hide'].flatMap(action => byTestID(`terminal-input-${action}`))
+      .map(node => {
+        expect(node.props.accessibilityState).toEqual({ disabled: false });
+        expect(node.props.className).not.toContain('primary');
+        return node.props.accessibilityLabel;
+      });
+    expect(labels()).toEqual(['terminal.enableKeyboard']);
+    await pressMode('show');
+    expect(labels()).toEqual(['terminal.compose', 'terminal.disableKeyboard']);
+    await pressMode('switch');
+    expect(labels()).toEqual(['terminal.enableKeyboard', 'terminal.closeCompose']);
+    await pressMode('hide');
+    expect(labels()).toEqual(['terminal.compose']);
+  });
+
+  test('show reopens the last open mode and hiding keeps the draft', async () => {
+    mount();
+    await enter('compose');
+    act(() => { ui('MessageComposer').props.onChangeText('unsent'); });
+    await pressMode('hide');
+    expect(shownMode()).toBe('hidden');
+    expect(mockComposerHandle.blur).toHaveBeenCalled();
+    await pressMode('show');
+    expect(shownMode()).toBe('compose');
+    expect(ui('MessageComposer').props.initialValue).toBe('unsent');
+  });
+
+  test.each(['hidden', 'keys', 'compose'] as const)('observed keyboard changes neither change nor command %s', mode => {
+    mount({}, mode);
+    clearCommands();
+    for (const visible of [true, false, true, false]) {
+      emitKeyboard(visible);
+      act(() => jest.advanceTimersByTime(2000));
+      expect(shownMode()).toBe(mode);
+    }
+    expectNoCommands();
+  });
+
+  test('keys enables native input before asking for the keyboard once', async () => {
+    mount();
+    clearCommands();
+    await pressMode('show');
+    expect(terminalHandle.setKeyboardEnabled).toHaveBeenCalledTimes(1);
+    expect(terminalHandle.setKeyboardEnabled).toHaveBeenCalledWith(true);
+    expect(terminalHandle.focus).toHaveBeenCalledTimes(1);
+    expect(terminalHandle.setKeyboardEnabled.mock.invocationCallOrder[0])
+      .toBeLessThan(terminalHandle.focus.mock.invocationCallOrder[0]);
+    act(() => jest.advanceTimersByTime(2000));
+    expect(terminalHandle.focus).toHaveBeenCalledTimes(1);
+    await pressMode('hide');
+    expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
+  });
+
+  test('a double-tap does not press the button that took the place of the first', async () => {
+    mount();
+    await pressMode('show', tap(1000));
+    await pressMode('switch', tap(1150));
+    await pressMode('switch', tap(1500)); // a third tap is still the same burst
+    expect(shownMode()).toBe('keys');
+    await pressMode('switch', tap(1900));
+    expect(shownMode()).toBe('compose');
+    await pressMode('switch', tap(2000)); // the same button takes every tap
+    expect(shownMode()).toBe('keys');
+
+    await pressMode('hide', tap(2100, 77)); // another place is another intention
+    expect(shownMode()).toBe('hidden');
+    await pressMode('show', tap(2200));
+    await pressMode('hide', tap(2300, 77));
+    expect(shownMode()).toBe('hidden');
+  });
+
+  test('a double-tap in Chat neither opens and closes the composer nor closes and opens it', async () => {
+    mount({ chatViewEnabled: true });
+    await pressMode('show', tap(1000));
+    await pressMode('hide', tap(1200));
+    expect(shownMode()).toBe('compose');
+    await pressMode('hide', tap(3000));
+    await pressMode('show', tap(3200));
+    expect(shownMode()).toBe('hidden');
+  });
+
+  test('a press without a touch, as a screen reader makes it, always counts', async () => {
+    mount();
+    const click = { nativeEvent: {} } as ReturnType<typeof tap>;
+    await pressMode('show', click);
+    await pressMode('switch', click);
+    expect(shownMode()).toBe('compose');
+  });
+
+  test('typing in keys never refocuses', async () => {
+    const writeToTerminal = jest.fn(async () => {});
+    const connected = { ...target, client: { ...target.client, terminal: { writeToTerminal } } } as unknown as typeof target;
+    mount({ activeTarget: connected, targets: [connected] }, 'keys');
+    emitKeyboard(true);
+    clearCommands();
+    await act(async () => { await ui('TerminalRendererHost').props.onInput(connected, 'a'); });
+    expect(writeToTerminal).toHaveBeenCalledTimes(1);
+    expectNoCommands();
+  });
+
+  test('entering compose focuses the bubble once and leaves the keyboard alone afterwards', async () => {
+    mount({}, 'keys');
+    clearCommands();
+    await pressMode('switch');
+    expect(ui('MessageComposer').props.autoFocus).toBe(true);
+    expect(terminalHandle.handOverKeyboard).toHaveBeenCalledTimes(1);
+    expect(terminalHandle.setKeyboardEnabled).not.toHaveBeenCalled();
+    expect(terminalHandle.focus).not.toHaveBeenCalled();
+    clearCommands();
+    emitKeyboard(true);
+    emitKeyboard(false);
+    act(() => { ui('TerminalRendererHost').props.onScrollActivity(target, true); });
+    changeAppState('background');
+    changeAppState('active');
+    focusWindow();
+    act(() => jest.advanceTimersByTime(2000));
+    expect(shownMode()).toBe('compose');
+    expectNoCommands();
+  });
+
+  test.each(['hidden', 'keys', 'compose'] as const)('returning to %s from every kind of absence', mode => {
+    props.composerStore.setText(target.key, 'draft');
+    mount({ targets }, mode);
+    const expectReturn = () => {
+      act(() => jest.advanceTimersByTime(2000));
+      expect(shownMode()).toBe(mode);
+      expect(terminalHandle.focus).toHaveBeenCalledTimes(mode === 'keys' ? 1 : 0);
+      expect(mockComposerHandle.focus).not.toHaveBeenCalled();
+      if (mode === 'compose') {
+        expect(ui('MessageComposer').props).toMatchObject({ initialValue: 'draft', autoFocus: false });
+      }
+      clearCommands();
+    };
+    expectReturn(); // Cold start.
+    changeAppState('background');
+    changeAppState('active');
+    focusWindow();
+    expectReturn();
+    render({ visible: false }); // Herd.
+    expect(terminalHandle.setKeyboardEnabled.mock.calls).toEqual(mode === 'keys' ? [[false]] : []);
+    render();
+    expectReturn();
+    render({ activeTarget: other });
+    clearCommands();
+    render();
+    expectReturn();
+    render({ chatViewEnabled: true });
+    clearCommands();
+    render();
+    expectReturn();
+  });
+
+  test.each([
+    ['a restored draft to none', target, other],
+    ['none to a restored draft', other, target],
+  ])('switching tabs in compose never raises the keyboard, from %s', async (_name, from, to) => {
+    // Only a draft read from disk moves a terminal's restoration count.
+    props.composerStore.restore(target.key, { text: 'saved draft', composeOpen: false, composeExpanded: false });
+    mount({ targets, activeTarget: from });
+    await enter('compose');
+    act(() => { ui('MessageComposer').props.onFocus(); });
+    emitKeyboard(true);
+    emitKeyboard(false); // Back: the bubble keeps focus without its keyboard.
+    clearCommands();
+    render({ activeTarget: to });
+    expect(ui('MessageComposer').props.initialValue).toBe(to === target ? 'saved draft' : '');
+    expect(ui('MessageComposer').props.autoFocus).toBe(false);
+    expect(mockComposerHandle.focus).not.toHaveBeenCalled();
+  });
+
+  test.each(['keys', 'compose'] as const)('without a terminal %s presents nothing, holds no Back and is still there afterwards', mode => {
+    mount({ activeTarget: null, targets: [] }, mode);
+    expect(shownMode()).toBe('hidden');
+    expect(byTestID('terminal-input-hidden')[0].findAll(node => String(node.type) === 'Button')).toHaveLength(0);
+    expect(byTestID('terminal-key-row')).toHaveLength(0);
+    expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
+    expect(intercept()).toBeUndefined();
+    expect(pressBack()).toBe(false);
+    expect(terminalHandle.setKeyboardEnabled).not.toHaveBeenCalledWith(true);
+    expect(terminalHandle.focus).not.toHaveBeenCalled();
+    expect(props.composerStore.inputMode.snapshot().mode).toBe(mode);
+
+    render();
+    expect(shownMode()).toBe(mode);
+    expect(terminalHandle.focus).toHaveBeenCalledTimes(mode === 'keys' ? 1 : 0);
+    if (mode === 'compose') expect(ui('MessageComposer').props.autoFocus).toBe(false);
+  });
+
+  test('the mode is shared by every terminal while drafts are not', async () => {
+    mount({ targets });
+    await enter('compose');
+    act(() => { ui('MessageComposer').props.onChangeText('first'); });
+    render({ activeTarget: other });
+    expect(shownMode()).toBe('compose');
+    expect(ui('MessageComposer').props.initialValue).toBe('');
+    await pressMode('hide');
+    render();
+    expect(shownMode()).toBe('hidden');
+    expect(props.composerStore.snapshot(target.key).text).toBe('first');
+  });
+
+  test('window focus belongs to keys only while keys owns input', async () => {
+    mount({}, 'keys');
+    await press('find');
+    clearCommands();
+    focusWindow();
+    expect(terminalHandle.focus).not.toHaveBeenCalled();
+    await press('find');
+    expect(terminalHandle.focus).toHaveBeenCalledTimes(1);
+    await press('history');
+    clearCommands();
+    focusWindow();
+    expect(terminalHandle.focus).not.toHaveBeenCalled();
+    await pressMode('hide');
+    focusWindow();
+    expect(terminalHandle.focus).not.toHaveBeenCalled();
+  });
+
+  test('Back in keys reaches hidden in one press from the native input or from React Native', async () => {
+    mount({}, 'keys');
+    act(() => intercept()?.());
+    expect(shownMode()).toBe('hidden');
+    expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
+    expect(intercept()).toBeUndefined();
+    expect(pressBack()).toBe(false);
+
+    await pressMode('show');
+    expect(pressBack()).toBe(true);
+    expect(shownMode()).toBe('hidden');
+    expect(pressBack()).toBe(false);
+  });
+
+  test.each(['keys', 'compose'] as const)('Back closes Find before it closes %s', async mode => {
+    mount();
+    await enter(mode);
+    await press('find');
+    const find = () => renderer.root.findAllByProps({ label: 'Search terminal' });
+    expect(find().length).toBeGreaterThan(0);
+    expect(pressBack()).toBe(true);
+    expect(find()).toHaveLength(0);
+    expect(shownMode()).toBe(mode);
+    expect(pressBack()).toBe(true);
+    expect(shownMode()).toBe('hidden');
+    expect(pressBack()).toBe(false);
+  });
+
+  test('Back closes history before it closes keys', async () => {
+    mount({}, 'keys');
+    await press('history');
+    expect(pressBack()).toBe(true);
+    expect(button('history').props.accessibilityState.expanded).toBe(false);
+    expect(shownMode()).toBe('keys');
+    expect(pressBack()).toBe(true);
+    expect(shownMode()).toBe('hidden');
+  });
+
+  test('native Back is held only while keys owns a visible terminal', async () => {
+    mount({ targets }, 'keys');
+    expect(intercept()).toBeDefined();
+    for (const away of [{ visible: false }, { chatViewEnabled: true }]) {
+      render(away);
+      expect(intercept()).toBeUndefined();
+      expect(pressBack()).toBe(false);
+      render();
+      expect(intercept()).toBeDefined();
+    }
+    for (const overlay of ['find', 'history']) {
+      await press(overlay);
+      expect(intercept()).toBeUndefined();
+      await press(overlay);
+      expect(intercept()).toBeDefined();
+    }
+    await enter('compose');
+    expect(intercept()).toBeUndefined();
+  });
+
+  test('Back in compose closes the bubble, and an expanded composer collapses first', async () => {
+    mount();
+    await enter('compose');
+    act(() => { ui('MessageComposer').props.onChangeText('kept'); ui('MessageComposer').props.actions.onExpand(); });
+    expect(pressBack()).toBe(true);
+    expect(ui('MessageComposer').props.fullScreen).toBeUndefined();
+    expect(shownMode()).toBe('compose');
+    expect(ui('MessageComposer').props.initialValue).toBe('kept');
+    expect(pressBack()).toBe(true);
+    expect(shownMode()).toBe('hidden');
+    expect(props.composerStore.snapshot(target.key).text).toBe('kept');
+  });
+
+  test.each([false, true])('expanding and collapsing keep one text field and leave its keyboard alone (chat=%s)', async chatViewEnabled => {
+    mount({ chatViewEnabled });
+    if (chatViewEnabled) await pressMode('show');
+    else await enter('compose');
+    emitKeyboard(true);
+    act(() => { ui('MessageComposer').props.onChangeText('kept'); });
+    const instance = ui('MessageComposer');
+    clearCommands();
+    act(() => { instance.props.actions.onExpand(); });
+    expect(ui('MessageComposer')).toBe(instance);
+    expect(instance.props.fullScreen).toBeDefined();
+    if (chatViewEnabled) expect(pressBack()).toBe(true);
+    else await press('collapseComposer');
+    expect(ui('MessageComposer')).toBe(instance);
+    expect(instance.props.fullScreen).toBeUndefined();
+    expect(props.composerStore.snapshot(target.key)).toMatchObject({ text: 'kept', composeExpanded: false });
+    expect(mockComposerHandle.focus).not.toHaveBeenCalled();
+    expect(mockComposerHandle.blur).not.toHaveBeenCalled();
+    expect(Keyboard.dismiss).not.toHaveBeenCalled();
+  });
+
+  describe('switching with the keyboard up', () => {
+    /** Every call that can move the keyboard, in order. */
+    const recordCalls = () => {
+      const calls: string[] = [];
+      const record = (name: string, command: jest.Mock) => command.mockImplementation((...args: unknown[]) => { calls.push([name, ...args].join(' ')); });
+      record('native enabled', terminalHandle.setKeyboardEnabled);
+      record('native hand over', terminalHandle.handOverKeyboard);
+      record('native focus', terminalHandle.focus);
+      record('native blur', terminalHandle.blur);
+      record('bubble focus', mockComposerHandle.focus);
+      record('bubble blur', mockComposerHandle.blur);
+      record('dismiss', jest.mocked(Keyboard.dismiss) as jest.Mock);
+      return calls;
+    };
+
+    test.each([false, true])('compose to keys focuses native input before the bubble goes away (real portal=%s)', async portal => {
+      mockRealPortal = portal;
+      act(() => {
+        renderer = create(<><TerminalScreen {...props} /><PortalHost /></>, {
+          createNodeMock: element => element.type === 'TerminalRendererHost' ? terminalHandle : null,
+        });
+      });
+      act(() => { ui('TerminalRendererHost').props.onReady(); });
+      await enter('compose');
+      emitKeyboard(true);
+      const calls = recordCalls();
+      await pressMode('switch');
+      expect(calls).toEqual(['native enabled true', 'native focus']);
+      expect(shownMode()).toBe('keys');
+      // React Native would hide the keyboard if the bubble left while it still had focus.
+      const bubble = ui('MessageComposer');
+      const hidden = renderer.root.find(node => String(node.type) === 'View' && node.props.pointerEvents === 'none'
+        && node.findAllByType(MockMessageComposer).length > 0);
+      expect(hidden.props).toMatchObject({
+        accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants', collapsable: false,
+      });
+      act(() => jest.advanceTimersByTime(500));
+      expect(ui('MessageComposer')).toBe(bubble);
+      mockComposerHandle.isFocused.mockReturnValue(false);
+      act(() => { bubble.props.onBlur(); });
+      expect(ui('MessageComposer')).toBe(bubble);
+      act(() => jest.advanceTimersByTime(500));
+      expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
+      expect(calls).toEqual(['native enabled true', 'native focus']);
+    });
+
+    test('keys to compose leaves the keyboard for the bubble that opens focused', async () => {
+      mount({}, 'keys');
+      emitKeyboard(true);
+      const calls = recordCalls();
+      await pressMode('switch');
+      expect(calls).toEqual(['native hand over']);
+      expect(ui('MessageComposer').props.autoFocus).toBe(true);
+    });
+
+    test('switching back before the hand-over ends keeps the bubble and focuses it again', async () => {
+      mount();
+      await enter('compose');
+      emitKeyboard(true);
+      const first = ui('MessageComposer');
+      await pressMode('switch');
+      const calls = recordCalls();
+      // The blur of the hand-over is late: the user has already left keys.
+      const lateBlur = first.props.onBlur;
+      await act(async () => {
+        byTestID('terminal-input-switch')[0].props.onPress(nextTap());
+        lateBlur();
+      });
+      expect(ui('MessageComposer')).toBe(first);
+      expect(calls).toEqual(['native hand over', 'bubble focus']);
+      act(() => jest.advanceTimersByTime(1000));
+      expect(ui('MessageComposer')).toBe(first);
+    });
+
+    test('a bubble that takes focus late, in keys, gives it back', async () => {
+      mount();
+      await enter('compose');
+      await pressMode('switch');
+      const calls = recordCalls();
+      act(() => { ui('MessageComposer').props.onFocus(); });
+      expect(calls).toEqual(['native focus']);
+    });
+
+    test('taps that arrive before the screen redraws all count', async () => {
+      mount({}, 'keys');
+      for (const [taps, mode] of [[2, 'keys'], [3, 'compose'], [2, 'compose'], [5, 'keys']] as const) {
+        await act(async () => {
+          const { onPress } = byTestID('terminal-input-switch')[0].props;
+          for (let count = 0; count < taps; count++) onPress(nextTap(30));
+        });
+        expect(shownMode()).toBe(mode);
+      }
+    });
+
+    test('nothing inside a mode button can be the target of a touch, as the icon goes with the mode', async () => {
+      mount({}, 'keys');
+      for (const action of ['switch', 'hide']) {
+        const { children } = byTestID(`terminal-input-${action}`)[0];
+        expect(children).toHaveLength(1);
+        expect((children[0] as ReactTestInstance).props.pointerEvents).toBe('none');
+      }
+    });
+
+    test('Find holding the keyboard needs no hand-over', async () => {
+      mount();
+      await enter('compose');
+      await press('find');
+      await pressMode('switch');
+      expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
+    });
+  });
+
+  test('Chat opens and closes its own composer without touching the terminal mode', async () => {
+    mount({ chatViewEnabled: true }, 'keys');
+    expect(shownMode()).toBe('hidden');
+    await pressMode('show');
+    expect(shownMode()).toBe('compose');
+    expect(ui('MessageComposer').props.autoFocus).toBe(true);
+    expect(byTestID('terminal-input-switch')).toHaveLength(0);
+    emitKeyboard(true);
+    emitKeyboard(false);
+    expect(shownMode()).toBe('compose');
+    render();
+    expect(shownMode()).toBe('keys');
+    render({ chatViewEnabled: true });
+    await press('find');
+    expect(shownMode()).toBe('hidden');
+    expect(props.composerStore.inputMode.snapshot().mode).toBe('keys');
+  });
+
+  test('a pinned XR shell shows keys, refuses to hide, and leaves the phone mode as it was', async () => {
+    mockXrSize = { width: 640, height: 360 };
+    try {
+      mount();
+      expect(shownMode()).toBe('keys');
+      expect(byTestID('terminal-input-hide')[0].props.disabled).toBe(true);
+      expect(pressBack()).toBe(false);
+      mockXrSize = null;
+      render();
+      expect(shownMode()).toBe('hidden');
+    } finally {
+      mockXrSize = null;
+    }
+  });
 });

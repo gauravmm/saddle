@@ -197,7 +197,7 @@ export class HerdrClient {
     this.attachmentEpoch += 1;
     this.terminal.detach();
     if (this.runtime) unbindNotificationRuntime(this.runtime.runtimeId, this.runtime);
-    this.runtime?.setMonitoringState(false, false, false);
+    this.runtime?.setMonitoringState(false, false);
     this.runtime?.detach();
     this.runtime = null;
     this.profile = null;
@@ -262,12 +262,8 @@ export class HerdrClient {
     };
   }
 
-  setMonitoringState(
-    appActive: boolean,
-    hostsVisible: boolean,
-    accessLocked: boolean,
-  ): void {
-    this.native.setMonitoringState(appActive, hostsVisible, accessLocked);
+  setMonitoringState(appActive: boolean, hostsVisible: boolean): void {
+    this.native.setMonitoringState(appActive, hostsVisible);
   }
 }
 

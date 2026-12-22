@@ -57,6 +57,26 @@ fn initialization_failure_reaches_storage_operations_and_bootstrap_can_retry() {
 }
 
 #[test]
+fn the_terminal_input_mode_survives_a_reopen_but_is_never_imported() {
+    const INPUT: &str = "whip.terminal.input.v1";
+    let mode = entry(
+        INPUT,
+        Some(r#"{"mode":"compose","lastOpenMode":"compose"}"#),
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    let mut database = store(&path);
+    assert!(matches!(
+        database.write(vec![mode.clone()], true),
+        Err(AppStorageError::InvalidEntry(key)) if key == INPUT
+    ));
+    database.write(Vec::new(), true).unwrap();
+    database.write(vec![mode.clone()], false).unwrap();
+    drop(database);
+    assert_eq!(store(&path).read(vec![INPUT.into()]).unwrap(), vec![mode]);
+}
+
+#[test]
 fn creation_import_reopen_and_committed_observer() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("app.db");
@@ -108,6 +128,60 @@ fn lost_import_ack_never_overwrites_changes_or_resurrects_deletions() {
         reopened.read(vec![TRUST.into(), DRAFT.into()]).unwrap(),
         vec![entry(TRUST, Some("new")), entry(DRAFT, None)]
     );
+}
+
+#[test]
+fn opening_scrubs_only_retired_voice_transcripts_and_never_accepts_them_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    let mut db = store(&path);
+    db.write(
+        vec![entry(TRUST, Some("trust")), entry(DRAFT, Some("draft"))],
+        true,
+    )
+    .unwrap();
+    // Older builds wrote these rows directly; current validation refuses them.
+    for key in RETIRED_VOICE_TRANSCRIPT_KEYS {
+        db.runtime
+            .block_on(db.connection.execute(
+                "INSERT INTO app_values (key, value, updated_at) VALUES (?1, 'transcript', 0)",
+                [key],
+            ))
+            .unwrap();
+    }
+    drop(db);
+    let stored = |db: &Store| -> Vec<String> {
+        db.runtime.block_on(async {
+            let mut rows = db
+                .connection
+                .query("SELECT key FROM app_values ORDER BY key", ())
+                .await
+                .unwrap();
+            let mut keys = Vec::new();
+            while let Some(row) = rows.next().await.unwrap() {
+                keys.push(row.get::<String>(0).unwrap());
+            }
+            keys
+        })
+    };
+    // Reopening again is a harmless no-op.
+    for _ in 0..2 {
+        let db = store(&path);
+        assert_eq!(stored(&db), [TRUST, DRAFT]);
+        assert!(db.migrated().unwrap());
+        drop(db);
+    }
+    let mut db = store(&path);
+    let mut fresh = store(&dir.path().join("fresh.db"));
+    for key in RETIRED_VOICE_TRANSCRIPT_KEYS {
+        assert!(super::select_legacy_app_data_keys(vec![key.into()]).is_empty());
+        for (db, importing) in [(&mut db, false), (&mut fresh, true)] {
+            assert!(matches!(
+                db.write(vec![entry(key, Some("transcript"))], importing),
+                Err(AppStorageError::InvalidEntry(_))
+            ));
+        }
+    }
 }
 
 #[test]
@@ -258,8 +332,15 @@ fn direct_old_version_import_and_metadata_credential_guard() {
         ("herdr.hosts.v2", r#"[{"tailcatPrivateKey":"private"}]"#),
         ("herdr.hosts.v2", r#"[{"tailcatAddress":"private"}]"#),
     ] {
-        assert!(db.write(vec![entry(key, Some(value))], false).is_err());
+        assert!(matches!(
+            db.write(vec![entry(key, Some(value))], false),
+            Err(AppStorageError::InvalidEntry(rejected)) if rejected == key
+        ));
     }
+    assert_eq!(
+        db.read(vec!["herdr.hosts.v2".into()]).unwrap(),
+        vec![entry("herdr.hosts.v2", None)]
+    );
     assert_eq!(
         db.read(vec!["whip.credentials.transactions.v1".into()])
             .unwrap(),
@@ -270,6 +351,78 @@ fn direct_old_version_import_and_metadata_credential_guard() {
         vec![TRUST, DRAFT]
     );
     drop(db);
+}
+
+#[test]
+fn legacy_import_leaves_retired_tailcat_fields_behind_and_keeps_everything_else() {
+    const HOSTS: &str = "herdr.hosts.v2";
+    const LEGACY: &str = "herdr.connection.v1";
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    let mut db = store(&path);
+    // Spacing shows that a value without the fields is not re-encoded.
+    let untouched = r#"{ "host": "old.example", "tailcatEnabled": true }"#;
+    db.write(
+        vec![
+            entry(
+                HOSTS,
+                Some(
+                    r#"[{"id":"a","host":"a.example","tailcatEnabled":true,"tailcatPrivateKey":"privkey:x","tailcatAddress":"tc-x"},{"id":"b","host":"b.example","nested":{"tailcatAddress":"tc-y","kept":1}}]"#,
+                ),
+            ),
+            entry(LEGACY, Some(untouched)),
+            entry(TRUST, Some("trust")),
+            entry(DRAFT, Some("tailcatPrivateKey is only a word here")),
+        ],
+        true,
+    )
+    .unwrap();
+    drop(db);
+    let mut db = store(&path);
+    assert!(db.migrated().unwrap());
+    let stored = db
+        .read(vec![
+            HOSTS.into(),
+            LEGACY.into(),
+            TRUST.into(),
+            DRAFT.into(),
+        ])
+        .unwrap();
+    let hosts: serde_json::Value =
+        serde_json::from_str(stored[0].value.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        hosts,
+        serde_json::json!([
+            {"id": "a", "host": "a.example", "tailcatEnabled": true},
+            {"id": "b", "host": "b.example", "nested": {"kept": 1}},
+        ])
+    );
+    assert_eq!(
+        stored[1..],
+        [
+            entry(LEGACY, Some(untouched)),
+            entry(TRUST, Some("trust")),
+            entry(DRAFT, Some("tailcatPrivateKey is only a word here")),
+        ]
+    );
+    // The imported record stays editable under the restored write guard.
+    db.write(vec![stored[0].clone()], false).unwrap();
+    drop(db);
+
+    // Other plaintext credentials still fail the whole import, with no receipt.
+    let mut fresh = store(&dir.path().join("fresh.db"));
+    assert!(matches!(
+        fresh.write(
+            vec![entry(
+                HOSTS,
+                Some(r#"[{"tailcatAddress":"tc-x","secret":"plaintext"}]"#)
+            )],
+            true,
+        ),
+        Err(AppStorageError::InvalidEntry(_))
+    ));
+    assert!(!fresh.migrated().unwrap());
+    drop(fresh);
 }
 
 #[test]
@@ -332,40 +485,6 @@ fn concurrent_worker_transactions_are_atomic_and_survive_reopen() {
             vec![entry(&key, Some(&n.to_string()))]
         );
     }
-}
-
-#[test]
-fn unified_voice_chats_and_legacy_live_captions_survive_reopen() {
-    let directory = tempfile::tempdir().unwrap_or_else(|error| panic!("{error}"));
-    let path = directory.path().join("app.db");
-    let live_key = "whip.voice.live.transcripts";
-    let realtime_key = "whip.voice.transcripts";
-    let live = r#"[{"id":"live-call","endedAtMs":1000,"fragments":[{"id":"caption","role":"user","text":"hello","startMs":0,"endMs":50}]}]"#;
-    let realtime = r#"[{"id":"realtime-call","model":"gpt-realtime-1.5","endedAtMs":2000,"fragments":[{"id":"caption","role":"assistant","text":"hello back"}]},{"id":"local-call","model":"local","endedAtMs":3000,"fragments":[{"id":"caption","role":"user","text":"local text"}]}]"#;
-    let mut database = store(&path);
-    assert!(database.write(Vec::new(), true).is_ok());
-    assert!(
-        database
-            .write(
-                vec![
-                    entry(live_key, Some(live)),
-                    entry(realtime_key, Some(realtime))
-                ],
-                false
-            )
-            .is_ok()
-    );
-    drop(database);
-    let database = store(&path);
-    assert_eq!(
-        database
-            .read(vec![live_key.into(), realtime_key.into()])
-            .ok(),
-        Some(vec![
-            entry(live_key, Some(live)),
-            entry(realtime_key, Some(realtime))
-        ])
-    );
 }
 
 #[test]

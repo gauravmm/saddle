@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HostSessionRecoveryScreen } from '../components/HostSessionRecoveryScreen';
 import { AgentConversation } from './ChatJourney';
@@ -36,7 +37,12 @@ export default function JourneyApp({ flow }: { flow: string }) {
     case 'hosts':
       return <RecoverSession />;
     case 'chat':
-      return <AgentConversation />;
+      // The app's input bar pads itself; the fixture composer does not.
+      return (
+        <SafeAreaView className="flex-1" edges={['bottom']}>
+          <AgentConversation />
+        </SafeAreaView>
+      );
     case 'terminal':
       return <Terminal />;
     case 'xr':

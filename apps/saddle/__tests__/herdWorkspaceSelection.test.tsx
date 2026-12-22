@@ -8,12 +8,11 @@ import {
   type ReactTestRenderer,
 } from 'react-test-renderer';
 import type { ComponentProps } from 'react';
-import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomNavigation } from '../src/components/BottomNavigation';
+import { AgentTypeIcon } from '../src/components/AgentTypeIcon';
 import { HerdScreen } from '../src/components/HerdScreen';
-import type { HerdHostQueue } from '../src/herdQueue';
+import type { HerdHostQueue, HerdQueueAgent } from '../src/herdQueue';
 import { AgentActionsPopup } from '../src/components/AgentActionsPopup';
 import type { AgentInfo, AgentStatus, WorkspaceInfo } from '../src/types';
 import { agentTranscriptService } from '../src/services/NativeTranscriptService';
@@ -26,18 +25,23 @@ jest.mock('react-native-saddle-ssh', () =>
   require('./mockSaddleSsh').createMockWhipSshModule(),
 );
 jest.mock('expo-blur', () => ({ BlurView: 'BlurView' }));
+jest.mock('react-native-svg', () => ({
+  __esModule: true,
+  default: 'Svg',
+  Circle: 'Circle',
+  Line: 'Line',
+  Path: 'Path',
+  Rect: 'Rect',
+}));
 jest.mock('react-native-svg/css', () => ({ LocalSvg: 'LocalSvg' }));
 jest.mock('../src/lib/bundledAsset', () => ({
   bundledAsset: (asset: unknown) => asset,
 }));
 jest.mock('../src/components/ui/switch', () => ({ Switch: 'Switch' }));
-jest.mock('../src/services/shizuku', () => ({
-  getShizukuStatus: jest.fn(async () => 'ready'),
-  subscribeToShizukuStatus: jest.fn(() => jest.fn()),
-}));
 jest.mock('../src/browser/native', () => ({
   supportsBrowserControl: () => true,
 }));
+jest.mock('../src/components/MachineIcon', () => ({ MachineIcon: 'MachineIcon' }));
 jest.mock('lucide-react-native/icons/book-open', () => ('BookOpen'));
 jest.mock('lucide-react-native/icons/bot', () => ('Bot'));
 jest.mock('lucide-react-native/icons/chevron-right', () => ('ChevronRight'));
@@ -47,29 +51,36 @@ jest.mock('lucide-react-native/icons/download', () => ('Download'));
 jest.mock('lucide-react-native/icons/external-link', () => ('ExternalLink'));
 jest.mock('lucide-react-native/icons/focus', () => ('Focus'));
 jest.mock('lucide-react-native/icons/gamepad-2', () => ('Gamepad2'));
+jest.mock('lucide-react-native/icons/globe', () => ('Globe2'));
 jest.mock('lucide-react-native/icons/layers', () => ('Layers3'));
 jest.mock('lucide-react-native/icons/play', () => ('Play'));
 jest.mock('lucide-react-native/icons/pin', () => ('Pin'));
+jest.mock('lucide-react-native/icons/plus', () => ('Plus'));
 jest.mock('lucide-react-native/icons/rotate-ccw', () => ('RotateCcw'));
 jest.mock('lucide-react-native/icons/rotate-ccw-clock', () => ('History'));
 jest.mock('lucide-react-native/icons/search', () => ('Search'));
 jest.mock('lucide-react-native/icons/server', () => ('Server'));
+jest.mock('lucide-react-native/icons/settings', () => ('Settings'));
 jest.mock('lucide-react-native/icons/sparkles', () => ('Sparkles'));
 jest.mock('lucide-react-native/icons/square-terminal', () => ('SquareTerminal'));
+jest.mock('lucide-react-native/icons/terminal', () => ('Terminal'));
 jest.mock('lucide-react-native/icons/x', () => ('X'));
 jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),
 );
 jest.mock('react-native', () => ({
+  ActivityIndicator: 'ActivityIndicator',
   AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   FlatList: (listProps: {
     data: unknown[];
+    ListHeaderComponent?: unknown;
     renderItem: (item: { item: unknown }) => unknown;
   }) => {
     const React = jest.requireActual('react');
     return React.createElement(
       'FlatList',
       listProps,
+      listProps.ListHeaderComponent ?? null,
       listProps.data.map((item, index) =>
         React.createElement(
           React.Fragment,
@@ -87,6 +98,7 @@ jest.mock('react-native', () => ({
   RefreshControl: 'RefreshControl',
   ScrollView: 'ScrollView',
   StyleSheet: { create: (styles: unknown) => styles },
+  TextInput: 'TextInput',
   View: 'View',
 }));
 jest.mock('react-native-reanimated', () => ({
@@ -156,6 +168,7 @@ jest.mock(
   () => ({
     appGlassControlStyle: () => undefined,
     colorWithAlpha: (color: string) => color,
+    radii: { sm: 8, md: 12, lg: 18, xl: 24, full: 999 },
     statusColor: () => '#000',
     sessionTabStatusColor: jest.requireActual('../src/theme').sessionTabStatusColor,
     useTheme: () => ({
@@ -252,7 +265,7 @@ function props(overrides: Record<string, unknown> = {}) {
     onLaunchTab: jest.fn(),
     onOpenSpace: jest.fn(),
     onStartServer: jest.fn(),
-    onCheckHerdr: jest.fn(),
+    onCheckHerdr: jest.fn().mockResolvedValue({ installed: true, installCommand: '' }),
     onInstallHerdr: jest.fn(),
     onOpenHerdrInstallation: jest.fn(),
     herdrInstallations: {},
@@ -263,6 +276,21 @@ function props(overrides: Record<string, unknown> = {}) {
 
 function findHost(root: ReactTestInstance, type: string): ReactTestInstance {
   return root.find(node => node.type === type);
+}
+
+// The Tonal Feed list interleaves section and host headers with agent rows;
+// these assertions concern which agents are listed, in what order.
+function feedAgents(root: ReactTestInstance): HerdQueueAgent[] {
+  return (findHost(root, 'FlatList').props.data as { kind: string; item?: HerdQueueAgent }[])
+    .filter(entry => entry.kind === 'agent')
+    .map(entry => entry.item!);
+}
+
+// Agent rows show their status as a capitalised label beside the status stripe.
+const STATUS_LABELS = ['Idle', 'Working', 'Blocked', 'Done', 'Unknown'];
+function rowStatusLabels(root: ReactTestInstance): string[] {
+  return root.findAll(node => String(node.type) === 'Text' && STATUS_LABELS.includes(node.props.children))
+    .map(node => node.props.children);
 }
 
 describe('Herd workspace selection intent', () => {
@@ -348,17 +376,35 @@ describe('Herd workspace selection intent', () => {
     expect(screenProps.onFocusWorkspace).toHaveBeenCalledWith('host-1', 'space-b');
   });
 
-  test.each(['connecting', 'connected', 'reconnecting', 'disconnected', 'error'] as const)(
-    'a single host still shows its rail when %s',
-    status => {
-      act(() => {
-        renderer = create(<HerdScreen {...props({
-          sessions: [{ hostId: 'host-1', label: 'Host 1', status, agentStatus: 'idle', terminalCount: 1 }],
-        })} />);
-      });
-      expect(findHost(renderer.root, 'LiveSessionRail').props.sessions[0].status).toBe(status);
-    },
-  );
+  test('does not render the legacy LiveSessionRail and keeps all sections visible when tapping a top chip', () => {
+    const screenProps = props({
+      queues: [
+        { ...queue([workspace('space-a', true)]), id: 'host-1', label: 'Cherusci' },
+        { ...queue([workspace('space-b', true)]), id: 'host-2', label: 'Orchard' },
+      ],
+      sessions: [
+        { hostId: 'host-1', label: 'Cherusci', status: 'ready', agentStatus: 'idle', terminalCount: 1 },
+        { hostId: 'host-2', label: 'Orchard', status: 'connecting', agentStatus: 'idle', terminalCount: 1 },
+      ],
+    });
+    act(() => {
+      renderer = create(<HerdScreen {...screenProps} />);
+    });
+    expect(renderer.root.findAll(node => String(node.type) === 'LiveSessionRail')).toHaveLength(0);
+    const orchardChip = renderer.root.find(
+      node =>
+        String(node.type) === 'Pressable' &&
+        node.props.accessibilityRole === 'button' &&
+        node.findAll(child => String(child.type) === 'Text' && child.props.children === 'Orchard').length > 0,
+    );
+    act(() => {
+      orchardChip.props.onPress();
+    });
+    const hostHeaders = (findHost(renderer.root, 'FlatList').props.data as { kind: string; key: string }[])
+      .filter(entry => entry.kind === 'host-header')
+      .map(entry => entry.key);
+    expect(hostHeaders).toEqual(['host:host-1', 'host:host-2']);
+  });
 
   function agentTray(
     overrides: Record<string, unknown> = {},
@@ -389,7 +435,6 @@ describe('Herd workspace selection intent', () => {
           },
         },
       ],
-      onSetAgentReverseControl: jest.fn().mockResolvedValue(undefined),
       onRestartAgent: jest.fn().mockResolvedValue(undefined),
       onCopyAgent: jest.fn().mockResolvedValue(undefined),
       ...overrides,
@@ -408,14 +453,11 @@ describe('Herd workspace selection intent', () => {
       agent: { ...first.agent, pane_id: 'pane-2', terminal_id: 'terminal-2', tab_id: 'tab-2', cwd: '/home/user', foreground_cwd: undefined },
     }];
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    const button = (label: string) => renderer.root.find(node =>
-      String(node.type) === 'Button' && node.props.accessibilityLabel === label);
-    act(() => { button('herd.searchAgents').props.onPress(); });
     const search = (query: string) => {
       act(() => { renderer.root.find(node =>
-        String(node.type) === 'Input' && node.props.accessibilityLabel === 'herd.searchAgents',
+        String(node.type) === 'TextInput' && node.props.accessibilityLabel === 'herd.searchAgents',
       ).props.onChangeText(query); });
-      return findHost(renderer.root, 'FlatList').props.data;
+      return feedAgents(renderer.root);
     };
     expect(search('PROJECT')).toEqual([first]);
     expect(search('build')).toEqual([first]);
@@ -423,8 +465,10 @@ describe('Herd workspace selection intent', () => {
     expect(search('no match')).toEqual([]);
     const empty = findHost(renderer.root, 'FlatList').props.ListEmptyComponent;
     expect(empty.props.children[1].props.children).toBe('herd.noMatchingAgents');
-    act(() => { button('herd.closeSearch').props.onPress(); });
-    expect(findHost(renderer.root, 'FlatList').props.data).toEqual(screenProps.agents);
+    act(() => { renderer.root.find(node =>
+      String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.closeSearch',
+    ).props.onPress(); });
+    expect(feedAgents(renderer.root)).toEqual(screenProps.agents);
   });
 
   test('cards show available Git state after the agent type without fetching it, and follow cache changes', async () => {
@@ -450,12 +494,12 @@ describe('Herd workspace selection intent', () => {
     screenProps.agents[0].agent.cwd = '/repo/src';
     await act(async () => { renderer = create(<HerdScreen {...screenProps} />); });
     const texts = () => renderer.root.findAll(node => String(node.type) === 'Text').map(node => node.props.children);
-    expect(texts()).toContain('codex · feature/review · 1 changed');
+    expect(texts()).toContain('space-a · feature/review · 1 changed');
     await act(async () => {
       appQueryClient.setQueryData(gitStatusQueryOptions(connection, '/repo').queryKey, []);
       await new Promise(resolve => setTimeout(resolve, 0));
     });
-    expect(texts()).toContain('codex · feature/review · clean');
+    expect(texts()).toContain('space-a · feature/review · clean');
     expect(native.discoverGitRepository).not.toHaveBeenCalled();
     expect(native.gitStatus).not.toHaveBeenCalled();
     expect(native.gitSummary).not.toHaveBeenCalled();
@@ -479,9 +523,7 @@ describe('Herd workspace selection intent', () => {
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
 
     const texts = renderer.root.findAll(node => String(node.type) === 'Text');
-    const agentLabels = texts.filter(node =>
-      node.props.className?.includes('text-muted-foreground/70'));
-    expect(agentLabels.map(node => node.props.children)).toEqual(expected);
+    expect(renderer.root.findAllByType(AgentTypeIcon).map(node => node.props.agent)).toEqual(expected);
     expect(texts.map(node => node.props.children)).not.toContain('in');
   });
 
@@ -531,11 +573,13 @@ describe('Herd workspace selection intent', () => {
 
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
     expect(texts()).toContain('My manual tab');
-    const context = renderer.root.find(node =>
-      String(node.type) === 'Text' && node.props.children === 'codex · Host 1');
+    const context = renderer.root.findAll(node =>
+      String(node.type) === 'Text' && node.props.children === 'Project space')[0];
     expect(context.parent!.children.map(child =>
       typeof child === 'string' ? child : child.props.children ?? child.type,
-    )).toEqual(['Project space · ', expect.any(Function), 'codex · Host 1']);
+    )).toEqual([expect.any(Function), 'Project space']);
+    expect(context.parent!.findByType(AgentTypeIcon).props.agent).toBe('codex');
+    expect(texts()).toContain('Host 1');
     expect(texts()).not.toContain('Loaded conversation');
     act(() => { publish(0, 'Loaded conversation'); });
     expect(texts()).toContain('My manual tab');
@@ -562,7 +606,7 @@ describe('Herd workspace selection intent', () => {
   function openAgentMenu() {
     const row = renderer.root.find(
       node =>
-        String(node.type) === 'Button' &&
+        String(node.type) === 'Pressable' &&
         node.props.accessibilityActions?.some(
           (action: { name: string }) => action.name === 'agent-actions',
         ),
@@ -573,37 +617,29 @@ describe('Herd workspace selection intent', () => {
   }
 
   test.each([0, 24, 34])(
-    'the queue can scroll its last card above navigation with a %i-pixel safe area',
+    'the queue can scroll its last card above the New button with a %i-pixel safe area',
     bottom => {
       const insets = { top: 0, right: 0, bottom, left: 0 };
-      jest.mocked(useSafeAreaInsets)
-        .mockReturnValueOnce(insets)
-        .mockReturnValueOnce(insets);
+      jest.mocked(useSafeAreaInsets).mockReturnValueOnce(insets);
       const screenProps = agentTray();
       act(() => {
-        renderer = create(
-          <>
-            <HerdScreen {...screenProps} />
-            <BottomNavigation activeTab="herd" blurTarget={{ current: null }} onSelect={jest.fn()} />
-          </>,
-        );
+        renderer = create(<HerdScreen {...screenProps} />);
       });
 
       const list = findHost(renderer.root, 'FlatList');
-      // The navigation container reaches 16 + 120 + bottom pixels above the
-      // viewport edge. Preserve the queue's existing 32-pixel breathing room.
+      // The bottom navigation is gone; the extended New button floats over the
+      // queue instead. It sits 12 pixels above max(bottom, 16) and is 48
+      // pixels tall. Preserve the queue's existing 32-pixel breathing room.
+      const fab = renderer.root.find(
+        node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'hosts.add',
+      );
+      const fabStyle = fab.props.style as { bottom: number };
+      expect(fabStyle.bottom).toBe(Math.max(bottom, 16) + 12);
       expect(list.props.contentContainerStyle?.paddingBottom).toBe(
-        16 + 120 + bottom + 32,
-      );
-      const navigation = renderer.root.find(
-        node => String(node.type) === 'View' && node.props.className?.includes('z-30'),
-      );
-      const navigationStyle = navigation.props.style as { bottom: number; height: number };
-      expect(list.props.contentContainerStyle.paddingBottom).toBe(
-        navigationStyle.bottom + navigationStyle.height + 32,
+        fabStyle.bottom + 48 + 32,
       );
       const lastCard = renderer.root.findAll(
-        node => String(node.type) === 'Button' && node.props.onLongPress,
+        node => String(node.type) === 'Pressable' && node.props.onLongPress,
       ).at(-1)!;
       act(() => { lastCard.props.onPress(); });
       expect(screenProps.onOpenTerminal).toHaveBeenCalledWith(
@@ -702,7 +738,7 @@ describe('Herd workspace selection intent', () => {
     ).toBe(true);
   });
 
-  test('Core groups collapse recursively and child actions target only the selected terminal', () => {
+  test('directories collapse independently and surface delegated work on the main window', () => {
     const screenProps = agentTray();
     const template = screenProps.agents[0];
     const parent = {
@@ -721,29 +757,30 @@ describe('Herd workspace selection intent', () => {
     };
     screenProps.agents = [parent, child, grandchild];
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    const toggles = () => renderer.root.findAll(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.toggleChildren');
-    const openButtons = () => renderer.root.findAll(node => String(node.type) === 'Button' && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'));
-    const list = () => findHost(renderer.root, 'FlatList').props.data;
-    expect(list()).toEqual([parent, child, grandchild]);
-    expect(renderer.root.findAll(node => String(node.type) === 'AgentStatusMedallion').map(node => node.props.status)).toEqual(['idle', 'blocked', 'unknown']);
-    expect(renderer.root.findAll(node => String(node.type) === 'StatusBadge' && node.props.label === 'herd.childCount').map(node => node.props.status)).toEqual(['blocked', 'blocked']);
-    expect(openButtons()[1].props.accessibilityActions.map((action: { name: string }) => action.name)).not.toContain('close-tab');
-    act(() => { openButtons()[1].props.onPress(); });
-    expect(screenProps.onOpenTerminal).toHaveBeenCalledWith('host-1', child.agent);
-    act(() => { openButtons()[1].props.onAccessibilityAction({ nativeEvent: { actionName: 'close-tab' } }); });
-    expect(screenProps.onCloseTab).not.toHaveBeenCalled();
-    act(() => { toggles()[1].props.onPress({ stopPropagation: jest.fn() }); });
-    expect(list()).toEqual([parent, child]);
-    act(() => { toggles()[0].props.onPress({ stopPropagation: jest.fn() }); });
+    const list = () => feedAgents(renderer.root);
+    const directory = () => renderer.root.find(node => String(node.type) === 'Pressable'
+      && node.props.accessibilityState?.expanded !== undefined && node.props.accessibilityHint === undefined
+      && node.props.accessibilityState?.disabled === false);
     expect(list()).toEqual([parent]);
-    expect(toggles()[0].props.accessibilityState.expanded).toBe(false);
-    act(() => { renderer.root.find(node => String(node.type) === 'Button' && node.props.accessibilityLabel === 'herd.searchAgents').props.onPress(); });
-    act(() => { renderer.root.find(node => String(node.type) === 'Input' && node.props.accessibilityLabel === 'herd.searchAgents').props.onChangeText('worker'); });
-    expect(list()).toEqual([child]);
-    act(() => { renderer.root.find(node => String(node.type) === 'Button' && node.props.accessibilityLabel === 'herd.closeSearch').props.onPress(); });
+    expect(rowStatusLabels(renderer.root)).toEqual(['Blocked']);
+    act(() => { directory().props.onPress(); });
+    expect(list()).toEqual([]);
+    expect(directory().props.accessibilityState.expanded).toBe(false);
+    expect(directory().findAll(node => node.props.children === 'herd.directoryBlocked').length).toBeGreaterThan(0);
+    act(() => { renderer.root.find(node => String(node.type) === 'TextInput' && node.props.accessibilityLabel === 'herd.searchAgents').props.onChangeText(parent.tabLabel); });
+    expect(list()).toEqual([parent]);
+    act(() => { renderer.root.find(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.closeSearch').props.onPress(); });
+    expect(list()).toEqual([]);
+    act(() => { directory().props.onPress(); });
     const orphan = { ...child, coreHierarchy: { ...child.coreHierarchy, parentTerminalId: undefined, ancestors: [], depth: 0 } };
     act(() => { renderer.update(<HerdScreen {...screenProps} agents={[orphan]} />); });
     expect(list()).toEqual([orphan]);
+    const open = renderer.root.find(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'));
+    act(() => { open.props.onPress(); });
+    expect(screenProps.onOpenTerminal).toHaveBeenCalledWith('host-1', child.agent);
+    expect(open.props.accessibilityActions.map((action: { name: string }) => action.name)).not.toContain('close-tab');
+    act(() => { open.props.onAccessibilityAction({ nativeEvent: { actionName: 'close-tab' } }); });
+    expect(screenProps.onCloseTab).not.toHaveBeenCalled();
   });
 
   test('legacy parent-like labels never create a hierarchy or hide rows', () => {
@@ -752,7 +789,7 @@ describe('Herd workspace selection intent', () => {
     const child = { ...parent, agent: { ...parent.agent, terminal_id: 'child', pane_id: 'child-pane', state_labels: { 'hc.parent': parent.agent.terminal_id } } };
     screenProps.agents = [parent, child];
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    expect(findHost(renderer.root, 'FlatList').props.data).toEqual([parent, child]);
+    expect(feedAgents(renderer.root)).toEqual([parent, child]);
     expect(renderer.root.findAll(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.toggleChildren')).toHaveLength(0);
   });
 
@@ -852,7 +889,6 @@ describe('Herd workspace selection intent', () => {
         ['herd.restart', 'herd.copySession'].includes(node.props.accessibilityLabel))).toHaveLength(0);
       expect(menu.find(node => String(node.type) === 'Button' &&
         node.props.accessibilityLabel === 'herd.copyAgent').props.disabled).toBe(false);
-      expect(menu.find(node => String(node.type) === 'Switch').props.disabled).toBe(false);
     },
   );
 
@@ -900,46 +936,6 @@ describe('Herd workspace selection intent', () => {
     });
     expect(onRestartAgent).toHaveBeenCalledWith('host-1', 'terminal-1');
   });
-
-  test.each([
-    ['codex', HerdrAgentKind.Codex],
-    ['opencode', HerdrAgentKind.OpenCode],
-    ['claude', HerdrAgentKind.Claude],
-  ])(
-    'dismissing the %s menu preserves the reverse-control change',
-    async (kind, controlKind) => {
-      const onSetAgentReverseControl = jest.fn().mockResolvedValue(undefined);
-      const onCloseTab = jest.fn();
-      const tray = agentTray({ onSetAgentReverseControl, onCloseTab });
-      tray.agents[0].agent.agent = kind;
-      tray.agents[0].control!.kind = controlKind;
-      act(() => {
-        renderer = create(<HerdScreen {...tray} />);
-      });
-      openAgentMenu();
-      const menu = renderer.root.findByType(AgentActionsPopup);
-      const toggle = menu.find(
-        node =>
-          String(node.type) === 'Switch' &&
-          node.props.accessibilityLabel === 'herd.reverseControl',
-      );
-      expect(toggle.props.disabled).toBe(false);
-      await act(async () => toggle.props.onCheckedChange(true));
-      expect(onSetAgentReverseControl).toHaveBeenCalledWith(
-        'host-1',
-        'terminal-1',
-        true,
-        false,
-      );
-      act(() => {
-        menu.props.onClose();
-      });
-      expect(renderer.root.findByType(AgentActionsPopup).props.visible).toBe(
-        false,
-      );
-      expect(onCloseTab).not.toHaveBeenCalled();
-    },
-  );
 
   test.each([
     ['', undefined],
@@ -1060,12 +1056,13 @@ describe('Herd workspace selection intent', () => {
       });
       for (const status of ['blocked', finalStatus] as AgentStatus[]) {
         act(() => renderer.update(render(status)));
+        const label = status.charAt(0).toUpperCase() + status.slice(1);
+        expect(rowStatusLabels(renderer.root)).toEqual([label]);
         expect(
-          findHost(renderer.root, 'AgentStatusMedallion').props.status,
-        ).toBe(status);
-        expect(findHost(renderer.root, 'StatusBadge').props.status).toBe(
-          status,
-        );
+          renderer.root.findAll(node => String(node.type) === 'Pressable' &&
+            node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'),
+          ).map(node => node.props.accessibilityLabel),
+        ).toEqual([`herd.openAgentTerminal, ${label}`]);
       }
     },
   );
@@ -1232,10 +1229,6 @@ describe('Herd workspace selection intent', () => {
     );
     expect(commandInput.props.value).toBe('codex');
     expect(
-      renderer.root.findByProps({ accessibilityLabel: 'herd.reverseControl' }).props
-        .checked,
-    ).toBe(false);
-    expect(
       renderer.root.findAll(
         node =>
           String(node.type) === 'Button' &&
@@ -1256,99 +1249,6 @@ describe('Herd workspace selection intent', () => {
     expect(onLaunchTab).toHaveBeenCalledWith('host-1', 'space-a', '', {
       type: 'command',
       command: 'codex',
-    });
-  });
-
-  test('Phone Use is opt-in for Claude Code, Codex and OpenCode and clears for unsupported commands', async () => {
-    const onLaunchTab = jest.fn().mockResolvedValue(undefined);
-    act(() => {
-      renderer = create(<HerdScreen {...props({ onLaunchTab })} />);
-    });
-    const open = renderer.root.find(
-      node =>
-        String(node.type) === 'Button' &&
-        node.props.accessibilityLabel === 'herd.runCommand' &&
-        node.props.className.includes('px-4'),
-    );
-    await act(() => open.props.onPress());
-    const toggle = renderer.root.findByProps({
-      accessibilityLabel: 'herd.reverseControl',
-    });
-    await act(() => toggle.props.onCheckedChange(true));
-    const shizuku = renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' });
-    expect(shizuku.props.checked).toBe(false);
-    await act(() => shizuku.props.onCheckedChange(true));
-    const submit = renderer.root.find(
-      node =>
-        String(node.type) === 'Button' &&
-        node.props.accessibilityLabel === 'herd.runCommand' &&
-        node.props.className.includes('size-12'),
-    );
-    await act(async () => submit.props.onPress());
-    expect(onLaunchTab).toHaveBeenLastCalledWith('host-1', 'space-a', '', {
-      type: 'command',
-      command: 'codex',
-      reverseControl: true,
-      shizukuAccess: true,
-    });
-    await act(() => open.props.onPress());
-    expect(
-      renderer.root.findByProps({ accessibilityLabel: 'herd.reverseControl' }).props
-        .checked,
-    ).toBe(false);
-    const input = renderer.root.find(
-      node =>
-        String(node.type) === 'Input' &&
-        node.props.placeholder === 'herd.commandPlaceholder',
-    );
-    await act(() => input.props.onChangeText('opencode --session ses_test'));
-    const openCodeToggle = renderer.root.findByProps({
-      accessibilityLabel: 'herd.reverseControl',
-    });
-    expect(openCodeToggle.props.checked).toBe(false);
-    await act(() => openCodeToggle.props.onCheckedChange(true));
-    expect(renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' }).props.checked).toBe(false);
-    await act(async () => submit.props.onPress());
-    expect(onLaunchTab).toHaveBeenLastCalledWith('host-1', 'space-a', '', {
-      type: 'command',
-      command: 'opencode --session ses_test',
-      reverseControl: true,
-    });
-    await act(() => open.props.onPress());
-    await act(() => input.props.onChangeText('claude'));
-    const claudeToggle = renderer.root.findByProps({
-      accessibilityLabel: 'herd.reverseControl',
-    });
-    expect(claudeToggle.props.checked).toBe(false);
-    await act(() => claudeToggle.props.onCheckedChange(true));
-    await act(() => renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' }).props.onCheckedChange(true));
-    await act(() => claudeToggle.props.onCheckedChange(false));
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'shizuku.access' })).toHaveLength(0);
-    await act(() => claudeToggle.props.onCheckedChange(true));
-    expect(renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' }).props.checked).toBe(false);
-    await act(async () => submit.props.onPress());
-    expect(onLaunchTab).toHaveBeenLastCalledWith('host-1', 'space-a', '', {
-      type: 'command',
-      command: 'claude',
-      reverseControl: true,
-    });
-    await act(() => open.props.onPress());
-    await act(() => input.props.onChangeText('claude'));
-    await act(() =>
-      renderer.root
-        .findByProps({
-          accessibilityLabel: 'herd.reverseControl',
-        })
-        .props.onCheckedChange(true),
-    );
-    await act(() => input.props.onChangeText('echo hello'));
-    expect(
-      renderer.root.findAllByProps({ accessibilityLabel: 'herd.reverseControl' }),
-    ).toHaveLength(0);
-    await act(async () => submit.props.onPress());
-    expect(onLaunchTab).toHaveBeenLastCalledWith('host-1', 'space-a', '', {
-      type: 'command',
-      command: 'echo hello',
     });
   });
 

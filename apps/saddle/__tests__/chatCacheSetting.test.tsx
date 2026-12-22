@@ -3,7 +3,7 @@ import { clearAgentTranscriptCache, getAgentTranscriptCacheSize } from 'react-na
 import { ChatCacheSetting } from '../src/components/ChatCacheSetting';
 import { CollapsibleSectionCard } from '../src/components/CollapsibleSectionCard';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({ View: 'View' }));
 jest.mock('react-native-saddle-ssh', () => ({ clearAgentTranscriptCache: jest.fn(), getAgentTranscriptCacheSize: jest.fn() }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({

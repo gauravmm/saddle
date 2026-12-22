@@ -1,0 +1,23 @@
+%%{init: {"theme":"base","flowchart":{"curve":"basis","htmlLabels":true,"nodeSpacing":28,"rankSpacing":44}}}%%
+flowchart TB
+  subgraph UI["React Native / TypeScript · presentation"]
+    direction LR
+    Screens["Screens<br/>Herd · Terminal · Files"]
+    Bridge["Native bridge<br/>typed records · 中文 labels"]
+  end
+
+  subgraph Boundary["React Native ↔ Rust UI boundary"]
+    JSI["SaddleSsh TurboModule<br/>generated C++ JSI · UniFFI"]
+  end
+
+  subgraph Native["Saddle Rust core · Tokio runtime"]
+    direction TB
+    AppCore["AppCore · Rust-owned session state"]
+    Host["HostRuntime<br/>reconnect · lifecycle"]
+  end
+
+  Screens --> Bridge
+  Bridge -->|commands| JSI
+  JSI --> AppCore
+  AppCore -.->|revisioned views| Bridge
+  AppCore --> Host

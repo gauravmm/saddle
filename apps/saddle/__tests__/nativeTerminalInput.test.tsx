@@ -10,6 +10,7 @@ jest.mock('react-native', () => ({
 }));
 const mockMethods = {
   setEnabled: jest.fn(async (_enabled: boolean) => {}),
+  handOver: jest.fn(async () => {}),
   focus: jest.fn(async () => {}),
   blur: jest.fn(async () => {}),
   reset: jest.fn(async () => {}),
@@ -41,6 +42,17 @@ test.each(['ios', 'android'])('%s preserves native keyboard eligibility while al
   expect(requireNativeView).toHaveBeenCalledWith('ExpoWhipTerminalInput');
   expect(renderer.root.findByType('ExpoWhipTerminalInput' as never).props.pointerEvents)
     .toBe(platform === 'android' ? 'none' : undefined);
+});
+
+test.each(['ios', 'android'])('%s hands the keyboard over with the command its native view has', async platform => {
+  Object.defineProperty(Platform, 'OS', { value: platform, writable: true });
+  mockMethods.setEnabled.mockClear();
+  mockMethods.handOver.mockClear();
+  const ref = createRef<NativeTerminalInputHandle>();
+  act(() => { renderer = create(<NativeTerminalInput ref={ref} binding="pane" onTerminalInput={jest.fn()} />); });
+  await act(async () => { ref.current!.handOver(); });
+  expect(mockMethods.handOver).toHaveBeenCalledTimes(platform === 'android' ? 1 : 0);
+  expect(mockMethods.setEnabled.mock.calls).toEqual(platform === 'ios' ? [[false]] : []);
 });
 
 test('view-ref commands use Expo methods with unchanged bindings and protocol modes', async () => {

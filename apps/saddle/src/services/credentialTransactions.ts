@@ -166,6 +166,7 @@ export function nativeHost(host: HostProfile): HostProfileRecord {
     jumpHostId: host.jumpHostId, forwardAgent: !!host.forwardAgent,
     herdrEnabled: host.herdrEnabled !== false,
     herdrCommand: host.herdrCommand, herdrSocketPath: host.herdrSocketPath ?? '', sessionName: host.sessionName,
+    machineIcon: host.machineIcon,
     agentInstructions: host.agentInstructions ?? '', createdAt: host.createdAt, updatedAt: host.updatedAt,
     lastConnectedAt: host.lastConnectedAt,
   };

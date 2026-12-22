@@ -7,9 +7,7 @@ import { BrowserLibraryScreen } from '../src/browser/BrowserLibraryScreen';
 import { BrowserAddressActions } from '../src/browser/BrowserAddressActions';
 import { browserLibrary } from '../src/browser/library';
 import { en } from '../src/locales/en';
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   Alert: { alert: jest.fn() },
   View: 'View',

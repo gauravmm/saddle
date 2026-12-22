@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer, type ReactTestRendererJSON } from 
 import { JsonOutputViewer } from '../src/components/JsonOutputViewer';
 import { ChatSearchQuery } from '../src/components/SearchText';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({ View: 'View', Text: 'Text', Pressable: 'Pressable' }));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('../src/theme', () => ({ useTheme: () => ({ colors: { link: '#123', done: '#234', warning: '#345', primary: '#456', textTertiary: '#567' } }) }));

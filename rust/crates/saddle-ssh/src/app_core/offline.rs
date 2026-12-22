@@ -42,6 +42,9 @@ pub(crate) fn decode(blob: &str) -> Option<HostStateSnapshot> {
         decode_legacy(cached)?
     };
     validate_snapshot(&snapshot).ok()?;
+    if !cached_identities_are_well_formed(&snapshot) {
+        return None;
+    }
     normalize_snapshot(&mut snapshot);
     Some(HostStateSnapshot {
         chat_capabilities_json: crate::chat_capabilities::projection(Some(&snapshot), false),
@@ -61,6 +64,35 @@ pub(crate) fn decode(blob: &str) -> Option<HostStateSnapshot> {
         },
         snapshot: Some(snapshot),
     })
+}
+
+/// Persisted caches are untrusted input: reject the empty identities and
+/// non-finite or negative ordinals that the live protocol never produces.
+fn cached_identities_are_well_formed(snapshot: &HerdrSessionSnapshot) -> bool {
+    let ordinal = |value: f64| value.is_finite() && value >= 0.0;
+    snapshot
+        .workspaces
+        .iter()
+        .all(|workspace| !workspace.workspace_id.is_empty() && ordinal(workspace.number))
+        && snapshot.tabs.iter().all(|tab| {
+            !tab.tab_id.is_empty() && !tab.workspace_id.is_empty() && ordinal(tab.number)
+        })
+        && snapshot.panes.iter().all(|pane| {
+            !pane.pane_id.is_empty()
+                && !pane.terminal_id.is_empty()
+                && !pane.workspace_id.is_empty()
+                && !pane.tab_id.is_empty()
+        })
+        && snapshot.agents.iter().all(|agent| {
+            !agent.pane_id.is_empty()
+                && !agent.terminal_id.is_empty()
+                && !agent.workspace_id.is_empty()
+                && !agent.tab_id.is_empty()
+        })
+        && snapshot
+            .layouts
+            .iter()
+            .all(|layout| !layout.workspace_id.is_empty() && !layout.tab_id.is_empty())
 }
 
 fn decode_legacy(mut cached: serde_json::Value) -> Option<(HerdrSessionSnapshot, Option<u64>)> {

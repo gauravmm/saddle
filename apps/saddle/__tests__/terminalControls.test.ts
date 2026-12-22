@@ -7,11 +7,12 @@ import {
   terminalArrowControlCanSwap,
   terminalControlIsVisible,
 } from '../src/lib/terminalControls';
+import type { TerminalInputMode } from '../src/lib/terminalInputMode';
 
 test('starts with common controls and keeps secondary navigation at the right end', () => {
-  expect(defaultTerminalControlOrder.slice(0, 20)).toEqual([
-    'keyboard', 'ctrl', 'shift', 'esc', 'tab', 'ctrl-c-x2', 'shift-right', 'alt-m', 'paste', 'history',
-    'compose', 'chat', 'attach', 'files', 'github', 'links', 'up', 'left', 'right', 'down',
+  expect(defaultTerminalControlOrder.slice(0, 18)).toEqual([
+    'ctrl', 'shift', 'esc', 'tab', 'ctrl-c-x2', 'shift-right', 'alt-m', 'paste', 'history',
+    'chat', 'attach', 'files', 'github', 'links', 'up', 'left', 'right', 'down',
   ]);
   expect(defaultTerminalControlOrder.slice(-4)).toEqual(['page-down', 'alt', 'find', 'home']);
   expect(defaultTerminalControlOrder).not.toContain('ctrl-c');
@@ -48,37 +49,26 @@ test('does not swap arrow controls from other buttons', () => {
   expect(terminalArrowControlCanSwap('tab')).toBe(false);
 });
 
-test('filters controls by keyboard visibility', () => {
-  const hiddenControls = (keyboardVisible: boolean) => defaultTerminalControlOrder
-    .filter(control => !terminalControlIsVisible(control, keyboardVisible));
+const visibleControls = (mode: TerminalInputMode, chatViewEnabled = false) => defaultTerminalControlOrder
+  .filter(control => terminalControlIsVisible(control, mode, chatViewEnabled));
 
-  expect(hiddenControls(false)).toEqual(['slash', 'pipe', 'tilde']);
-  expect(hiddenControls(true)).toEqual(['files', 'github', 'links']);
-  expect(terminalControlIsVisible('files', false)).toBe(true);
-  expect(terminalControlIsVisible('paste', true)).toBe(true);
+test('the terminal row is complete in keys and empty when hidden', () => {
+  expect(visibleControls('keys')).toEqual(defaultTerminalControlOrder);
+  expect(visibleControls('hidden')).toEqual([]);
 });
 
-test('chat retains Escape and shared actions with keyboard visibility rules', () => {
-  const visibleControls = (keyboardVisible: boolean) => defaultTerminalControlOrder
-    .filter(control => terminalControlIsVisible(control, keyboardVisible, true));
-
-  expect(visibleControls(false)).toEqual([
-    'esc', 'paste', 'history', 'compose', 'chat', 'attach',
-    'files', 'github', 'links', 'find',
-  ]);
-  expect(visibleControls(true)).toEqual([
-    'esc', 'paste', 'history', 'compose', 'chat', 'attach', 'find',
-  ]);
+test.each([false, true])('the composer keeps Escape and shared actions without a second attach button (chat=%s)', chatViewEnabled => {
+  expect(visibleControls('compose', chatViewEnabled))
+    .toEqual(['esc', 'paste', 'history', 'chat', 'files', 'github', 'links', 'find']);
 });
 
-test.each([false, true])('composer retains Escape and hides other terminal keys and duplicate attachments (keyboard=%s)', keyboardVisible => {
-  const visibleControls = (chatViewEnabled: boolean) => defaultTerminalControlOrder
-    .filter(control => terminalControlIsVisible(control, keyboardVisible, chatViewEnabled, true));
-  const sharedControls = ['esc', 'paste', 'history', 'compose', 'chat',
-    ...keyboardVisible ? [] : ['files', 'github', 'links'], 'find'];
+test('chat keeps its shared actions while its composer is closed', () => {
+  expect(visibleControls('hidden', true))
+    .toEqual(['esc', 'paste', 'history', 'chat', 'attach', 'files', 'github', 'links', 'find']);
+});
 
-  expect(visibleControls(false)).toEqual(['keyboard', ...sharedControls]);
-  expect(visibleControls(true)).toEqual(sharedControls);
+test('usage saved for the old mode buttons is dropped', () => {
+  expect(parseTerminalControlUsage({ keyboard: 9, compose: 4, tab: 2 })).toEqual({ tab: 2 });
 });
 
 test('increments one persisted control without losing other usage', () => {

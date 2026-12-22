@@ -218,14 +218,9 @@ async fn wait_for_terminal_admission(
                 .terminals
                 .get(terminal_id)
                 .ok_or_else(|| HostRuntimeError::StaleOperation("terminal closed".into()))?;
-            if t.operation_epoch != operation_epoch
-                || matches!(
-                    t.state,
-                    HostTerminalState::Closed | HostTerminalState::Yielded
-                )
-            {
+            if t.operation_epoch != operation_epoch || t.state == HostTerminalState::Closed {
                 return Err(HostRuntimeError::StaleOperation(
-                    "terminal attachment superseded or yielded".into(),
+                    "terminal attachment superseded".into(),
                 ));
             }
             state
@@ -299,12 +294,7 @@ pub(super) async fn open_terminal_inner(
             "terminal {terminal_id} was closed while opening"
         )));
     };
-    if current.operation_epoch != operation_epoch
-        || matches!(
-            current.state,
-            HostTerminalState::Closed | HostTerminalState::Yielded
-        )
-    {
+    if current.operation_epoch != operation_epoch || current.state == HostTerminalState::Closed {
         drop(state);
         if let Some(bridge_id) = opened_bridge_id {
             close_owned_herdr_terminal_bridge(&inner.id, &terminal_id, bridge_id);
@@ -458,7 +448,7 @@ pub(super) async fn wait_for_terminal_open(
                 )));
             }
             let should_wait = match terminal.state {
-                HostTerminalState::Attached | HostTerminalState::Yielded => false,
+                HostTerminalState::Attached => false,
                 HostTerminalState::Failed if terminal.retry_running => true,
                 HostTerminalState::Failed => {
                     return Err(HostRuntimeError::TerminalUnavailable(format!(
@@ -516,7 +506,7 @@ pub(super) async fn wait_for_ssh_shell_open(
                     "SSH shell {terminal_id} failed to open"
                 )));
             }
-            HostTerminalState::Closed | HostTerminalState::Yielded => {
+            HostTerminalState::Closed => {
                 return Err(HostRuntimeError::StaleOperation(format!(
                     "SSH shell {terminal_id} was closed while opening"
                 )));
@@ -818,11 +808,7 @@ pub(super) async fn open_ssh_shell_inner(
 fn settle_terminal_failure(inner: &RuntimeInner, terminal_id: &str, operation_epoch: u64) -> bool {
     let mut state = inner.state.lock();
     let Some(terminal) = state.terminals.get_mut(terminal_id).filter(|terminal| {
-        terminal.operation_epoch == operation_epoch
-            && !matches!(
-                terminal.state,
-                HostTerminalState::Closed | HostTerminalState::Yielded
-            )
+        terminal.operation_epoch == operation_epoch && terminal.state != HostTerminalState::Closed
     }) else {
         return false;
     };
@@ -845,10 +831,7 @@ pub(super) async fn open_terminal_with_retry(
         if attempt > 1 {
             if let Some(terminal) = inner.state.lock().terminals.get_mut(&terminal_id)
                 && terminal.operation_epoch == operation_epoch
-                && !matches!(
-                    terminal.state,
-                    HostTerminalState::Closed | HostTerminalState::Yielded
-                )
+                && terminal.state != HostTerminalState::Closed
             {
                 terminal.state = HostTerminalState::Opening;
                 terminal.reconnect_attempt = attempt - 1;
@@ -878,10 +861,7 @@ pub(super) async fn open_terminal_with_retry(
                 || state.connection != HostConnectionState::Connected
                 || state.terminals.get(&terminal_id).is_none_or(|terminal| {
                     terminal.operation_epoch != operation_epoch
-                        || matches!(
-                            terminal.state,
-                            HostTerminalState::Closed | HostTerminalState::Yielded
-                        )
+                        || terminal.state == HostTerminalState::Closed
                 })
             {
                 return Err(HostRuntimeError::StaleOperation(format!(
@@ -975,14 +955,12 @@ pub(super) async fn restore_ssh_shells(inner: Arc<RuntimeInner>, epoch: u64) -> 
 
 pub(super) async fn restore_resources(inner: Arc<RuntimeInner>, epoch: u64) -> u32 {
     let event_requested = inner.state.lock().event.is_some();
-    if event_requested {
-        if let Err(error) = start_desired_events(inner.clone(), epoch).await {
-            emit(HostRuntimeEvent::EventSubscriptionClosed {
-                runtime_id: inner.id.clone(),
-                reason: error.to_string(),
-            });
-            schedule_event_retry(inner.clone(), error.to_string());
-        }
+    if event_requested && let Err(error) = start_desired_events(inner.clone(), epoch).await {
+        emit(HostRuntimeEvent::EventSubscriptionClosed {
+            runtime_id: inner.id.clone(),
+            reason: error.to_string(),
+        });
+        schedule_event_retry(inner.clone(), error.to_string());
     }
     // Direct shells depend only on SSH, so do not delay them behind Herdr
     // readiness or terminal-bridge recovery.
@@ -993,10 +971,7 @@ pub(super) async fn restore_resources(inner: Arc<RuntimeInner>, epoch: u64) -> u
             .terminals
             .iter_mut()
             .filter_map(|(id, terminal)| {
-                if matches!(
-                    terminal.state,
-                    HostTerminalState::Closed | HostTerminalState::Yielded
-                ) {
+                if terminal.state == HostTerminalState::Closed {
                     None
                 } else {
                     terminal.state = HostTerminalState::Restoring;
@@ -1183,37 +1158,27 @@ pub(super) fn schedule_terminal_retry(
         }) {
             return;
         }
-        if let Some(a) = state.terminal_admission.get_mut(&terminal_id) {
-            if reason == crate::herdr_terminal::TERMINAL_TAKEN_OVER_REASON {
-                a.displaced();
+        if state
+            .terminal_admission
+            .get(&terminal_id)
+            .is_some_and(|a| !a.recovery_allowed())
+        {
+            if let Some(t) = state.terminals.get_mut(&terminal_id) {
+                t.bridge_id = None;
+                t.retry_running = false;
+                t.state = HostTerminalState::Closed;
             }
-            if !a.recovery_allowed() {
-                let yielded = a.yielded;
-                if let Some(t) = state.terminals.get_mut(&terminal_id) {
-                    t.bridge_id = None;
-                    t.retry_running = false;
-                    t.state = if yielded {
-                        HostTerminalState::Yielded
-                    } else {
-                        HostTerminalState::Closed
-                    };
-                }
-                drop(state);
-                emit(HostRuntimeEvent::TerminalStateChanged {
-                    runtime_id: inner.id.clone(),
-                    terminal_id,
-                    state: if yielded {
-                        HostTerminalState::Yielded
-                    } else {
-                        HostTerminalState::Closed
-                    },
-                    reconnect_attempt: 0,
-                    retrying: false,
-                    error: None,
-                });
-                inner.terminal_settled.notify_waiters();
-                return;
-            }
+            drop(state);
+            emit(HostRuntimeEvent::TerminalStateChanged {
+                runtime_id: inner.id.clone(),
+                terminal_id,
+                state: HostTerminalState::Closed,
+                reconnect_attempt: 0,
+                retrying: false,
+                error: None,
+            });
+            inner.terminal_settled.notify_waiters();
+            return;
         }
     }
     let (epoch, operation_epoch, start_worker, reconnect_attempt, bridge_to_close) = {
@@ -1223,11 +1188,7 @@ pub(super) fn schedule_terminal_retry(
         let Some(terminal) = state.terminals.get_mut(&terminal_id) else {
             return;
         };
-        if matches!(
-            terminal.state,
-            HostTerminalState::Closed | HostTerminalState::Yielded
-        ) || explicit_disconnect
-        {
+        if terminal.state == HostTerminalState::Closed || explicit_disconnect {
             return;
         }
         if closed_bridge_id.is_some_and(|bridge_id| terminal.bridge_id != Some(bridge_id)) {
@@ -1280,10 +1241,7 @@ pub(super) fn schedule_terminal_retry(
             for attempt in reconnect_attempt + 1..=MAX_RECONNECT_ATTEMPTS {
                 if let Some(terminal) = inner.state.lock().terminals.get_mut(&terminal_id)
                     && terminal.operation_epoch == operation_epoch
-                    && !matches!(
-                        terminal.state,
-                        HostTerminalState::Closed | HostTerminalState::Yielded
-                    )
+                    && terminal.state != HostTerminalState::Closed
                 {
                     terminal.state = HostTerminalState::Restoring;
                     terminal.reconnect_attempt = attempt;
@@ -1310,10 +1268,7 @@ pub(super) fn schedule_terminal_retry(
                         || state.explicit_disconnect
                         || state.terminals.get(&terminal_id).is_none_or(|terminal| {
                             terminal.operation_epoch != operation_epoch
-                                || matches!(
-                                    terminal.state,
-                                    HostTerminalState::Closed | HostTerminalState::Yielded
-                                )
+                                || terminal.state == HostTerminalState::Closed
                         })
                     {
                         return;
@@ -1344,8 +1299,8 @@ pub(super) fn schedule_terminal_retry(
 
 #[uniffi::export]
 impl HostRuntime {
-    /// Release transport ownership in the background without forgetting local
-    /// displacement churn. Explicit logical close uses close_terminal instead.
+    /// Release transport ownership in the background but keep the renderer
+    /// binding. Explicit logical close uses close_terminal instead.
     pub fn suspend_terminal(&self, terminal_id: String) {
         if let Some(a) = self
             .inner
@@ -1365,7 +1320,6 @@ impl HostRuntime {
     pub async fn open_terminal(
         &self,
         terminal_id: String,
-        takeover: bool,
         columns: u32,
         rows: u32,
         cell_width_px: u32,
@@ -1383,15 +1337,7 @@ impl HostRuntime {
                         .terminal_admission
                         .entry(terminal_id.clone())
                         .or_insert_with(super::terminal_admission::Arbitration::transport_owned);
-                    if state
-                        .terminal_admission
-                        .get(&terminal_id)
-                        .is_some_and(|a| a.yielded)
-                    {
-                        return Ok(());
-                    }
                     let open_state = if let Some(terminal) = state.terminals.get_mut(&terminal_id) {
-                        terminal.takeover = takeover;
                         terminal.columns = requested_geometry.columns;
                         terminal.rows = requested_geometry.rows;
                         terminal.cell_width_px = requested_geometry.cell_width_px;
@@ -1424,7 +1370,6 @@ impl HostRuntime {
                             terminal_id.clone(),
                             TerminalRuntime {
                                 state: HostTerminalState::Opening,
-                                takeover,
                                 columns: requested_geometry.columns,
                                 rows: requested_geometry.rows,
                                 cell_width_px: requested_geometry.cell_width_px,
@@ -1527,7 +1472,6 @@ impl HostRuntime {
             .entry(terminal_id.clone())
             .or_insert_with(|| TerminalRuntime {
                 state: HostTerminalState::Closed,
-                takeover: true,
                 columns: geometry.columns,
                 rows: geometry.rows,
                 cell_width_px: geometry.cell_width_px,
@@ -1556,9 +1500,8 @@ impl HostRuntime {
         {
             return Ok(HostTerminalResizeOutcome::Deduplicated);
         }
-        // Serialize the admission check and native queue write with takeover,
-        // close and renderer replacement. A forced automatic resize is still
-        // automatic; it never grants user intent to a yielded client.
+        // Serialize the admission check and native queue write with close and
+        // renderer replacement.
         let result = if bridge_id.is_some()
             && active_herdr_terminal_bridge_id(&self.inner.id, &terminal_id) == bridge_id
         {

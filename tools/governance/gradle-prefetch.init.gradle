@@ -1,0 +1,16 @@
+// Provisioning-only Gradle init script. CI runs it with network access so the
+// kotlin-jvm-test gate can then run with --offline. It resolves every
+// resolvable configuration of every project (including AGP's aapt2 binary and
+// the Kotlin compiler classpaths) without compiling or testing anything.
+// Lenient views skip project-to-project artifacts, which the verification run
+// builds itself. Anything this misses makes the offline run fail loudly.
+allprojects { candidate ->
+    candidate.tasks.register('saddlePrefetchDependencies') { task ->
+        def configurations = candidate.configurations
+        task.doLast {
+            configurations.findAll { it.canBeResolved }.each { configuration ->
+                configuration.incoming.artifactView { lenient(true) }.files.files
+            }
+        }
+    }
+}

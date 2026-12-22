@@ -1,0 +1,283 @@
+{
+  "stages": ["commit", "push", "ci", "release"],
+  "checks": [
+    {
+      "id": "python-lint",
+      "stage": "commit",
+      "summary": "Ruff lint and format check over the Python QA tooling.",
+      "risk": "Syntax, lint, and formatting regressions in tools/*.py.",
+      "tools": ["ruff"],
+      "steps": [
+        { "argv": ["ruff", "check", "--no-fix", "tools/"] },
+        { "argv": ["ruff", "format", "--check", "tools/"] }
+      ]
+    },
+    {
+      "id": "paths-and-artifacts",
+      "stage": "commit",
+      "summary": "Tracked paths have no case or Unicode NFC collisions and no build artifacts, bytecode, .env files or signing keystores.",
+      "risk": "Checkouts that break on case-insensitive or normalising file systems; committed APK/AAB, build/, __pycache__, *.pyc, .env and keystores.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-paths-and-artifacts.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-paths-and-artifacts.cjs"] }
+      ]
+    },
+    {
+      "id": "unicode-safety",
+      "stage": "commit",
+      "summary": "Tracked text files have no bidi controls, zero-width spaces, word joiners or BOMs, and no smart quotes in code syntax.",
+      "risk": "Trojan Source bidi overrides, invisible format characters, and smart quotes an editor substituted for code delimiters.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-unicode-safety.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-unicode-safety.cjs"] }
+      ]
+    },
+    {
+      "id": "markdown",
+      "stage": "commit",
+      "summary": "markdownlint-cli2 then mdformat --check --wrap no --number over the shared tracked Markdown inventory.",
+      "risk": "Invalid CommonMark/GFM structure, untagged code fences, and non-canonical Markdown layout.",
+      "tools": ["node", "node_modules", "git", "uvx"],
+      "steps": [
+        { "argv": ["node", "tools/governance/markdown-inventory.cjs", "--", "node_modules/.bin/markdownlint-cli2", "--"] },
+        { "argv": ["node", "tools/governance/markdown-inventory.cjs", "--", "uvx", "--from", "mdformat==1.0.0", "--with", "mdformat-gfm==1.0.0", "--with", "mdformat-frontmatter==2.3.0", "mdformat", "--check", "--wrap", "no", "--number"] }
+      ]
+    },
+    {
+      "id": "markdown-links",
+      "stage": "commit",
+      "summary": "Every relative link and #fragment in the shared Markdown inventory resolves to a tracked file and heading.",
+      "risk": "Broken internal documentation links, heading fragments, and stale monorepo paths, checked without network or lychee.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-markdown-links.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-markdown-links.cjs"] }
+      ]
+    },
+    {
+      "id": "secrets",
+      "stage": "commit",
+      "summary": "gitleaks over the staged diff locally, or over SADDLE_SECRETS_LOG_OPTS (the pushed or pull-request commit range) in CI, with findings redacted.",
+      "risk": "Committed SSH private keys, tokens, or credentials.",
+      "tools": ["node", "git", "gitleaks"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/scan-secrets.test.cjs"] },
+        { "argv": ["node", "tools/governance/scan-secrets.cjs"] }
+      ]
+    },
+    {
+      "id": "gate-selftest",
+      "stage": "push",
+      "summary": "node --test self-test of the governance gate runner itself.",
+      "risk": "A gate runner that skips checks, accepts unknown IDs, hides missing tools, or stops after the first failure.",
+      "tools": ["node"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/governance-gate.test.cjs"] }
+      ]
+    },
+    {
+      "id": "change-control-selftest",
+      "stage": "push",
+      "summary": "node --test fixtures for the advisory change-control classifier (the classification itself runs only on pull requests in CI, because it needs a base revision).",
+      "risk": "A classifier that misclassifies governance, dependency, documentation or implementation paths, misses new suppressions, or fails open on parse errors.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/classify-change.test.cjs"] }
+      ]
+    },
+    {
+      "id": "ts-typecheck",
+      "stage": "push",
+      "summary": "tsc --noEmit for apps/saddle, tools and packages/webview-assets, then the tracked-TS program-membership check.",
+      "risk": "Broken type contracts and tracked .ts/.tsx files outside every TypeScript project.",
+      "tools": ["node", "npm", "node_modules"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "typecheck"] },
+        { "argv": ["npm", "run", "--silent", "check:tools"] },
+        { "argv": ["npm", "run", "--silent", "check:webview-assets"] },
+        { "argv": ["npm", "run", "--silent", "check:ts-membership"] }
+      ]
+    },
+    {
+      "id": "ts-lint",
+      "stage": "push",
+      "summary": "ESLint over the monorepo with --max-warnings 0 --report-unused-disable-directives.",
+      "risk": "Unsafe any, floating promises, empty catches, the architectural import matrix, and stale disable directives.",
+      "tools": ["node", "npm", "node_modules"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "lint"] }
+      ]
+    },
+    {
+      "id": "rust-fmt",
+      "stage": "push",
+      "summary": "cargo fmt --check across the Rust workspace.",
+      "risk": "Mechanical Rust formatting drift.",
+      "tools": ["cargo", "cargo-fmt"],
+      "steps": [
+        { "argv": ["cargo", "fmt", "--manifest-path", "rust/Cargo.toml", "--all", "--", "--check"] }
+      ]
+    },
+    {
+      "id": "assets-patches-version",
+      "stage": "push",
+      "summary": "Generated WebView assets are current, the native Markdown patch is applied, and the app version has one owner.",
+      "risk": "Stale WebView assets, an unpatched native Markdown dependency, and split marketing versions.",
+      "tools": ["node", "node_modules", "git"],
+      "steps": [
+        { "argv": ["node", "tools/sync-terminal-assets.ts", "--check"] },
+        { "argv": ["node", "tools/check-native-markdown-patch.cjs"] },
+        { "argv": ["node", "tools/check-app-version.cjs"] }
+      ]
+    },
+    {
+      "id": "mandatory-push",
+      "stage": "push",
+      "summary": "The portable push witnesses: Jest witness files and the Python unittest suite, then the push witness inventory check over their results.",
+      "risk": "A protected Jest or Python witness that was deleted, renamed, skipped, marked todo or test.failing, or no longer passes, before a branch is shared.",
+      "tools": ["node", "node_modules", "python3"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-witness-inventory.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "run-jest", "--stage", "push", "--output", "build/governance/push-jest.json"] },
+        { "argv": ["python3", "-I", "-B", "tools/governance/unittest_results.py", "--output", "build/governance/push-python.json"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "push", "--jest", "build/governance/push-jest.json", "--python", "build/governance/push-python.json"] }
+      ]
+    },
+    {
+      "id": "ui-journeys",
+      "stage": "push",
+      "summary": "A push that changes the app's UI has journey frames recorded from that UI and reviewed (matching the baseline, or accepted); not applicable in CI.",
+      "risk": "Unnoticed visual changes: UI edits shared without anyone looking at the screens they alter.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-ui-journeys.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-ui-journeys.cjs"] }
+      ]
+    },
+    {
+      "id": "rust-clippy",
+      "stage": "ci",
+      "summary": "cargo clippy over every workspace target with warnings denied.",
+      "risk": "Rust lint regressions across all four crates under the shared [workspace.lints.clippy] policy.",
+      "tools": ["cargo", "cargo-clippy"],
+      "steps": [
+        { "argv": ["cargo", "clippy", "--manifest-path", "rust/Cargo.toml", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"] }
+      ]
+    },
+    {
+      "id": "rust-test",
+      "stage": "ci",
+      "summary": "cargo test across the Rust workspace (every test binary, then doc tests), then the ci witness inventory check over the libtest output.",
+      "risk": "Rust behavioural regressions in saddle-ssh, herdr-protocol, agent-transcript-core and agent-transcript-view, and inventoried Rust witnesses that are missing, #[ignore]d or failing.",
+      "tools": ["node", "cargo"],
+      "steps": [
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "capture", "--output", "build/governance/rust-test.txt", "--", "cargo", "test", "--manifest-path", "rust/Cargo.toml", "--workspace", "--locked", "--no-fail-fast"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "ci", "--rust-libtest", "build/governance/rust-test.txt"] }
+      ]
+    },
+    {
+      "id": "jest-full",
+      "stage": "ci",
+      "summary": "The full Jest suite in --ci mode, then the ci witness inventory check (no pending or todo tests anywhere in the run).",
+      "risk": "TypeScript and React Native behavioural regressions, and inventoried Jest witnesses that are missing, skipped, todo or failing.",
+      "tools": ["node", "node_modules"],
+      "steps": [
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "run-jest", "--all", "--output", "build/governance/jest-full.json"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "ci", "--jest", "build/governance/jest-full.json"] }
+      ]
+    },
+    {
+      "id": "kotlin-jvm-test",
+      "stage": "ci",
+      "summary": "Offline, uncached Gradle JVM unit tests for :app and :expo-saddle-terminal-input, then the ci witness inventory check over their fresh JUnit XML.",
+      "risk": "Kotlin regressions in XREAL IMU, backup and credential vault, and the terminal IME and key encoder, and inventoried Kotlin witnesses that are missing, skipped or failing.",
+      "tools": ["java", "android-sdk", "node", "node_modules"],
+      "steps": [
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "clean", "apps/saddle/android/app/build/test-results/testDebugUnitTest", "packages/expo-saddle-terminal-input/android/build/test-results/testDebugUnitTest"] },
+        {
+          "argv": ["./gradlew", "--no-daemon", "--offline", "--no-build-cache", "--rerun-tasks", ":app:testDebugUnitTest", ":expo-saddle-terminal-input:testDebugUnitTest"],
+          "cwd": "apps/saddle/android"
+        },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "ci", "--kotlin-junit", "apps/saddle/android/app/build/test-results/testDebugUnitTest", "--kotlin-junit", "packages/expo-saddle-terminal-input/android/build/test-results/testDebugUnitTest"] }
+      ]
+    },
+    {
+      "id": "ffi-cpp",
+      "stage": "ci",
+      "summary": "Compile and run the C++20 terminal callback cleanup harness against the tracked generated bindings.",
+      "risk": "RustBuffer leaks or double frees in native callback entry points.",
+      "tools": ["node", "npm", "node_modules", "c++"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "check:terminal-callback-cleanup"] }
+      ]
+    },
+    {
+      "id": "uniffi-bindings",
+      "stage": "ci",
+      "summary": "Regenerate the four whip_ssh UniFFI binding files with the pinned, locked generator and byte-compare them with the tracked copies.",
+      "risk": "Stale tracked bindings: an API checksum mismatch at startup or wrong native argument marshalling after a Rust API change.",
+      "tools": ["node", "npm", "node_modules", "cargo"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "check:uniffi-bindings"] }
+      ]
+    },
+    {
+      "id": "python-test-and-types",
+      "stage": "ci",
+      "summary": "pyright over tools/, the isolated unittest runner, and the ci witness inventory check over per-test unittest results.",
+      "risk": "Flow-ID validation, path confinement, HTML escaping, emulator-only refusal, and instrumentation parsing in tools/*.py, and inventoried Python witnesses that are missing, skipped or failing.",
+      "tools": ["pyright", "python3", "node"],
+      "steps": [
+        { "argv": ["pyright", "tools/"] },
+        { "argv": ["python3", "-I", "-B", "tools/tests/run.py"] },
+        { "argv": ["python3", "-I", "-B", "tools/governance/unittest_results.py", "--output", "build/governance/ci-python.json"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "ci", "--python", "build/governance/ci-python.json"] }
+      ]
+    },
+    {
+      "id": "docs-links",
+      "stage": "ci",
+      "summary": "lychee --offline --include-fragments over the shared tracked Markdown inventory.",
+      "risk": "Broken internal doc links, heading fragments, and stale monorepo paths (an independent second opinion to markdown-links).",
+      "tools": ["node", "git", "lychee"],
+      "steps": [
+        { "argv": ["node", "tools/governance/markdown-inventory.cjs", "--", "lychee", "--offline", "--include-fragments", "--no-progress"] }
+      ]
+    },
+    {
+      "id": "licenses",
+      "stage": "ci",
+      "summary": "npm and Cargo third-party licence notices match the bundled notices.",
+      "risk": "Missing or stale third-party attribution for AGPL-3.0 distribution.",
+      "tools": ["node", "npm", "node_modules", "cargo", "cargo-about"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "check:license-notices"] }
+      ]
+    },
+    {
+      "id": "workflows-and-wrapper",
+      "stage": "ci",
+      "summary": "Workflows pin actions by SHA, declare least-privilege permissions, never persist checkout credentials or use pull_request_target; the Gradle wrapper is checksum-pinned; actionlint passes.",
+      "risk": "Mutable or broken Actions, missing permissions:, privileged untrusted triggers, and a tampered gradle-wrapper.jar or distribution.",
+      "tools": ["node", "actionlint"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-workflows.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-workflows.cjs"] },
+        { "argv": ["actionlint", "-config-file", ".github/actionlint.yaml"] }
+      ]
+    },
+    {
+      "id": "release-witness-inventory",
+      "stage": "release",
+      "summary": "Every manual release witness (live OpenSSH and Android instrumentation tests) still resolves to a real test, and the list is printed for release sign-off.",
+      "risk": "A device-only or live-service release witness that was deleted or renamed, so release sign-off silently stops covering it.",
+      "tools": ["node", "cargo"],
+      "steps": [
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "capture", "--output", "build/governance/rust-list.txt", "--", "cargo", "test", "--manifest-path", "rust/Cargo.toml", "--workspace", "--locked", "--", "--list"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "release", "--rust-list", "build/governance/rust-list.txt"] }
+      ]
+    }
+  ]
+}

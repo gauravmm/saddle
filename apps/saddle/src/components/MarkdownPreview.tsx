@@ -26,6 +26,7 @@ interface Props {
 
 const MAX_REMOTE_MARKDOWN_IMAGES = 24;
 const MAX_REMOTE_MARKDOWN_IMAGE_BYTES = 50 * 1024 * 1024;
+const EXTERNAL_LINK_SCHEME = /^(?:https?|mailto):/i;
 const IOS_ASSET_DIRECTORY = IOS_TERMINAL_ASSETS?.directoryURL || '';
 const MARKDOWN_SOURCE = Platform.select({
   android: { uri: 'file:///android_asset/markdown-preview.html' },
@@ -148,6 +149,8 @@ export function MarkdownPreview({ client, content, remotePath, onOpenRemotePath,
       } } as NativeSyntheticEvent<NativeScrollEvent>);
     } else if (message.type === 'link' && typeof message.target === 'string') {
       const path = resolveRemoteMarkdownPath(remotePath, message.target);
+      // The page is untrusted: only web and mail links may leave the app.
+      if (!path && !EXTERNAL_LINK_SCHEME.test(message.target)) return;
       const open = path ? onOpenRemotePath(path) : Linking.openURL(message.target);
       open.catch(reason => { Alert.alert(t('files.linkFailed'), String(reason)); });
     }

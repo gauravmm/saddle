@@ -9,13 +9,14 @@ class ExpoWhipTerminalInputModule : Module() {
 
     View(ExpoWhipTerminalInputView::class) {
       Events("onTerminalInput")
-      Prop("exitOnBack") { view, enabled: Boolean -> view.input.exitOnBack = enabled }
+      Prop("interceptBack") { view, enabled: Boolean -> view.input.interceptBack = enabled }
       Prop("binding") { view, binding: String -> view.input.binding = binding }
 
       // Expo view functions execute on the UI thread, alongside IME mutations.
       AsyncFunction("setEnabled") { view: ExpoWhipTerminalInputView, enabled: Boolean ->
         view.input.inputEnabled = enabled
       }
+      AsyncFunction("handOver") { view: ExpoWhipTerminalInputView -> view.input.handOver() }
       AsyncFunction("focus") { view: ExpoWhipTerminalInputView -> view.input.focusInput() }
       AsyncFunction("blur") { view: ExpoWhipTerminalInputView -> view.input.blurInput() }
       AsyncFunction("reset") { view: ExpoWhipTerminalInputView -> view.input.resetEditor() }

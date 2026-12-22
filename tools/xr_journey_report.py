@@ -2,25 +2,102 @@
 
 from base64 import b64encode
 from html import escape
+import os
 from pathlib import Path
+import re
 from struct import unpack
+from typing import Any, cast
+
+FLOW_ID = re.compile(r"[a-z0-9-]+")
+FLOW_TEXT = ("title", "goal")
+STEP_TEXT = ("action", "description")
 
 
-def write_report(output_dir: Path, flows: list[dict]) -> None:
-    """Write index.html with the ordered steps and their full-resolution PNGs embedded."""
+def validate_flows(flows: object) -> list[dict[str, Any]]:
+    """Reject journey definitions whose IDs could reach ADB or a file name unsanitised."""
+    if not isinstance(flows, list) or not flows:
+        raise ValueError("Journeys must be a non-empty list")
+    seen: set[str] = set()
+    for item in cast(list[object], flows):
+        if not isinstance(item, dict):
+            raise ValueError("Each journey must be an object")
+        flow = cast(dict[str, object], item)
+        flow_id = flow.get("id")
+        if not isinstance(flow_id, str) or not FLOW_ID.fullmatch(flow_id):
+            raise ValueError(f"Journey ID {flow_id!r} must match [a-z0-9-]+")
+        if flow_id in seen:
+            raise ValueError(f"Journey ID {flow_id!r} is duplicated")
+        seen.add(flow_id)
+        if not all(isinstance(flow.get(key), str) for key in FLOW_TEXT) or not isinstance(flow.get("nav", ""), str):
+            raise ValueError(f"Journey {flow_id} needs text title, goal and nav")
+        steps = flow.get("steps")
+        if not isinstance(steps, list) or not steps:
+            raise ValueError(f"Journey {flow_id} needs steps")
+        for step in cast(list[object], steps):
+            if not isinstance(step, dict) or not all(
+                isinstance(cast(dict[str, object], step).get(key), str) for key in STEP_TEXT
+            ):
+                raise ValueError(f"Journey {flow_id} has a step without text action and description")
+    return cast(list[dict[str, Any]], flows)
+
+
+def output_root(output_dir: Path) -> Path:
+    """Resolve the chosen output directory, refusing a symlink or a non-directory."""
+    if Path(output_dir).is_symlink():
+        raise ValueError("The report directory must not be a symlink")
     root = Path(output_dir).resolve()
-    links, sections = [], []
+    if root.exists() and not root.is_dir():
+        raise ValueError("The report directory is not a directory")
+    return root
+
+
+def confined(root: Path, name: str, suffix: str) -> Path:
+    """Return root/name if name is one plain file name inside root and not a symlink."""
+    if (
+        not name
+        or Path(name).is_absolute()
+        or "/" in name
+        or "\\" in name
+        or name in (".", "..")
+        or Path(name).suffix.lower() != suffix
+    ):
+        raise ValueError(f"Expected a plain {suffix} file name inside the report directory")
+    path = root / name
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError(f"{name} in the report directory must be a regular file, not a symlink")
+    return path
+
+
+def write_confined(root: Path, name: str, suffix: str, data: bytes) -> None:
+    path = confined(root, name, suffix)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(descriptor, "wb") as file:
+        file.write(data)
+
+
+def read_confined(root: Path, name: str, suffix: str) -> bytes:
+    path = confined(root, name, suffix)
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as file:
+        return file.read()
+
+
+def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
+    """Write index.html with the ordered steps and their full-resolution PNGs embedded."""
+    validate_flows(flows)
+    root = output_root(output_dir)
+    links: list[str] = []
+    sections: list[str] = []
     count = 0
     for number, flow in enumerate(flows, 1):
         title = escape(flow["title"])
         label = escape(flow.get("nav", flow["title"]))
         links.append(f'<a href="#story-{number}">{number:02} &nbsp; {label}</a>')
-        cards = []
+        cards: list[str] = []
         for index, step in enumerate(flow["steps"], 1):
-            path = (root / step["image"]).resolve()
-            if not path.is_relative_to(root) or path.suffix.lower() != ".png":
-                raise ValueError("Expected a PNG inside the report directory")
-            png = path.read_bytes()
+            name = step["image"]
+            png = read_confined(root, name, ".png")
+            if not png.startswith(b"\x89PNG") or len(png) < 24:
+                raise ValueError(f"{name} is not a PNG")
             width, height = unpack(">II", png[16:24])
             tall = height > 2.35 * width
             image = b64encode(png).decode("ascii")
@@ -32,18 +109,18 @@ def write_report(output_dir: Path, flows: list[dict]) -> None:
                   <span class="number">{index}</span>
                   <div><h3>{action}</h3><p>{description}</p></div>
                 </div>
-                <button class="frame{' tall' if tall else ''}" data-name="{escape(path.name)}" aria-label="Enlarge step {index} of {title}">
+                <button class="frame{" tall" if tall else ""}" data-name="{escape(name)}" aria-label="Enlarge step {index} of {title}">
                   <img loading="lazy" alt="{description}" src="data:image/png;base64,{image}">
-                  <span aria-hidden="true">{'Full page ↓' if tall else '⤢'}</span>
+                  <span aria-hidden="true">{"Full page ↓" if tall else "⤢"}</span>
                 </button>
               </li>""")
         sections.append(f"""
-          <section id="story-{number}" data-id="{escape(flow['id'])}">
-            <small>Story {number:02} &nbsp; / &nbsp; {len(cards)} {'step' if len(cards) == 1 else 'steps'}</small>
-            <h2>{title}</h2><p>{escape(flow['goal'])}</p>
-            <ol>{''.join(cards)}</ol>
+          <section id="story-{number}" data-id="{escape(flow["id"])}">
+            <small>Story {number:02} &nbsp; / &nbsp; {len(cards)} {"step" if len(cards) == 1 else "steps"}</small>
+            <h2>{title}</h2><p>{escape(flow["goal"])}</p>
+            <ol>{"".join(cards)}</ol>
           </section>""")
-    (root / "index.html").write_text(
+    page = (
         HEAD
         + f"""
         <header>
@@ -51,11 +128,11 @@ def write_report(output_dir: Path, flows: list[dict]) -> None:
           <h1>User journeys</h1>
           <p>{len(flows)} stories · {count} screens · Simulated backend</p>
         </header>
-        <nav aria-label="Jump to a story">{''.join(links)}</nav>
-        <main>{''.join(sections)}</main>"""
-        + VIEWER,
-        encoding="utf-8",
+        <nav aria-label="Jump to a story">{"".join(links)}</nav>
+        <main>{"".join(sections)}</main>"""
+        + VIEWER
     )
+    write_confined(root, "index.html", ".html", page.encode("utf-8"))
 
 
 HEAD = """<!doctype html>

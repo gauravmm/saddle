@@ -5,27 +5,685 @@ on:
     branches: [main, feature/android-xr]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Each job provisions pinned toolchains first, then verifies through the
+# governance gate catalog (tools/governance/catalog.json). Verification steps
+# run only after every provisioning step succeeded, keep going after a failed
+# check, and finish by asserting that no tracked or untracked file changed.
+# tools/governance/governance-gate.test.cjs fails if a catalog check up to the
+# ci stage is not invoked below exactly once.
+
+env:
+  NODE_VERSION: 24.24.0
+
 jobs:
-  rust:
-    runs-on: ubuntu-latest
+  typescript:
+    name: TypeScript, Jest and native harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      # The mandatory-push check runs the Python witnesses through python3.
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.12.16
+
+      - name: Report toolchain
+        id: provisioned
+        run: |
+          node --version
+          npm --version
+          python3 --version
+          c++ --version
+
+      # Verification
+      - name: Gate self-test
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check gate-selftest
+
+      - name: TypeScript type check and program membership
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check ts-typecheck
+
+      - name: ESLint
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check ts-lint
+
+      - name: WebView assets, native patches and app version
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check assets-patches-version
+
+      - name: UI journey review self-test
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check ui-journeys
+
+      - name: Push witnesses and inventory
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check mandatory-push
+
+      - name: Full Jest suite and witness inventory
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check jest-full
+
+      - name: C++ terminal callback cleanup harness
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check ffi-cpp
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  uniffi-bindings:
+    name: Generated UniFFI bindings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Install the Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Cache Rust build
+        id: provisioned
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-      - run: cargo check --manifest-path rust/Cargo.toml --workspace
-      - run: cargo test --manifest-path rust/Cargo.toml -p herdr-protocol -p agent-transcript-core -p agent-transcript-view
 
-  typescript:
-    runs-on: ubuntu-latest
+      # Verification. The generator is built with --locked from its own lockfile, so this
+      # step needs crates.io for the first build.
+      - name: Regenerate and compare the bindings
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check uniffi-bindings
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  rust:
+    name: Rust workspace
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
+          persist-credentials: false
+
+      # Node runs the zero-dependency gate; no npm install is needed.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install the Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+
+      - name: Fetch locked Rust dependencies
+        id: provisioned
+        run: cargo fetch --locked --manifest-path rust/Cargo.toml
+
+      # Verification (offline: CARGO_NET_OFFLINE makes --locked behave as --frozen)
+      - name: Rust formatting
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: node tools/governance-gate.cjs --check rust-fmt
+
+      - name: Clippy
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: node tools/governance-gate.cjs --check rust-clippy
+
+      - name: Rust tests
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: node tools/governance-gate.cjs --check rust-test
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  licenses:
+    name: Third-party licence notices
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run check:tools
-      - run: npx jest --config apps/saddle/jest.config.js --runInBand apps/saddle/__tests__/terminalAssets.test.ts apps/saddle/__tests__/terminalAssetGeneration.test.ts apps/saddle/__tests__/hostsScreen.test.tsx apps/saddle/__tests__/sessionChatOpen.test.tsx
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Install the Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Install cargo-about
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-about@0.9.1
+          fallback: none
+
+      - name: Fetch locked Rust dependencies
+        id: provisioned
+        run: cargo fetch --locked --manifest-path rust/Cargo.toml
+
+      # Verification
+      - name: Licence notices
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: node tools/governance-gate.cjs --check licenses
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  kotlin-jvm:
+    name: Kotlin JVM unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # Gradle evaluates autolinking and the React Native plugin through Node.
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # compileSdk 37 / build-tools 37.0.0 come from apps/saddle/android/build.gradle;
+      # library modules default to AGP's build-tools 36.0.0.
+      - name: Install Android SDK packages
+        run: >-
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install
+          "platforms;android-37.0"
+          "build-tools;37.0.0"
+          "build-tools;36.0.0"
+          "ndk;27.1.12297006"
+          "cmake;3.22.1"
+
+      # Robolectric android-all jars for SDK 35, for Robolectric 4.18.1 (:app)
+      # and 4.16.1 (:expo-saddle-terminal-input). SHA-256 pinned.
+      - name: Fetch Robolectric runtime jars
+        env:
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.temp }}/robolectric
+        run: |
+          mkdir -p "$ROBOLECTRIC_DEPENDENCY_DIR"
+          cd "$ROBOLECTRIC_DEPENDENCY_DIR" || exit 1
+          base=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
+          mirror=https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented
+          while read -r sha version; do
+            jar="android-all-instrumented-$version.jar"
+            # Maven Central rate-limits hosted runners (HTTP 429); Google's mirror serves the same bytes.
+            curl --fail --silent --show-error --location --retry 3 --output "$jar" "$base/$version/$jar" ||
+              curl --fail --silent --show-error --location --retry 3 --output "$jar" "$mirror/$version/$jar"
+            echo "$sha  $jar" | sha256sum --check --strict
+          done <<'EOF'
+          725bfeef52877008fda3ee2ab764577f50d4195ac8954ee54b937f1266bf48bb 15-robolectric-14663667-2-i7
+          06c4c8602d6db7486266a982bc55834ed6dfebd62a0b88daca204139ecf142cb 15-robolectric-13954326-i7
+          EOF
+
+      # AGP resolves aapt2 from a detached configuration at task execution, which
+      # the prefetch task cannot see, so one aapt2-backed task runs online here.
+      - name: Resolve Gradle dependencies
+        id: provisioned
+        working-directory: apps/saddle/android
+        run: >-
+          ./gradlew --no-daemon
+          --init-script "$GITHUB_WORKSPACE/tools/governance/gradle-prefetch.init.gradle"
+          saddlePrefetchDependencies
+          :app:compileDebugNavigationResources
+
+      # Verification (Gradle --offline, Robolectric offline on every test worker JVM)
+      - name: Kotlin JVM unit tests
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.temp }}/robolectric
+        run: node tools/governance-gate.cjs --check kotlin-jvm-test
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  keyboard-e2e:
+    name: Terminal keyboard on an emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.12.16
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+
+      - name: Install Android SDK packages
+        run: >-
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install
+          "platforms;android-37.0"
+          "build-tools;37.0.0"
+          "build-tools;36.0.0"
+          "ndk;27.1.12297006"
+          "cmake;3.22.1"
+
+      # GitHub's documented step for hardware-accelerated emulators on Linux runners.
+      - name: Allow the runner user to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+
+      - name: Build the end-to-end APK
+        run: tools/build-android-e2e.sh
+
+      # The same image and script as a local run; see docs/README.build.md.
+      - name: Boot the emulator
+        env:
+          SADDLE_E2E_CORES: 3
+          SADDLE_E2E_MEMORY: 4096
+        run: tools/e2e-emulator.sh start
+
+      # Verification
+      - name: Keyboard scenarios
+        run: tools/run-keyboard-e2e.py
+
+      - name: Keep screenshots of failures
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: keyboard-e2e-failures
+          path: artifacts/keyboard-e2e
+          if-no-files-found: ignore
+
+      - name: Stop the emulator
+        if: ${{ always() }}
+        run: tools/e2e-emulator.sh stop
+
+  docs-and-hygiene:
+    name: Markdown, Unicode and repository hygiene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # markdownlint-cli2 is a pinned dev dependency.
+      - name: Install npm dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.12.16
+
+      # uv resolves the mdformat pins named in tools/governance/catalog.json;
+      # running it once here fills the cache before verification.
+      - name: Install uv and mdformat
+        run: |
+          python -m pip install --disable-pip-version-check uv==0.14.0
+          uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.3.0 mdformat --version
+
+      - name: Install lychee
+        id: provisioned
+        env:
+          LYCHEE_VERSION: 0.24.2
+          LYCHEE_SHA256: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
+        run: |
+          archive="$RUNNER_TEMP/lychee.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://github.com/lycheeverse/lychee/releases/download/lychee-v$LYCHEE_VERSION/lychee-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$LYCHEE_SHA256  $archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/lychee"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/lychee"
+          binary="$(find "$RUNNER_TEMP/lychee" -type f -name lychee | head -n 1)"
+          install -D -m 0755 "$binary" "$HOME/.local/bin/lychee"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/lychee" --version
+
+      # Verification
+      - name: Tracked paths and artifacts
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check paths-and-artifacts
+
+      - name: Unicode safety
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check unicode-safety
+
+      - name: Markdown lint and format
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check markdown
+
+      - name: Markdown relative links
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check markdown-links
+
+      - name: Offline lychee link and fragment check
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check docs-links
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  python:
+    name: Python QA tooling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.12.16
+
+      # Node runs the gate and pyright.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install ruff and pyright
+        id: provisioned
+        run: |
+          python -m pip install --disable-pip-version-check ruff==0.17.5
+          npm install --global --no-fund --no-audit pyright@1.1.408
+          ruff --version
+          pyright --version
+
+      # Verification
+      - name: Ruff lint and format
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check python-lint
+
+      - name: Pyright and unittest
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check python-test-and-types
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  governance:
+    name: Secrets, workflows and change control
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Provisioning
+      # Full history so gitleaks and the classifier can read the commit range.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Node runs the zero-dependency gate scripts; no npm install is needed.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # gitleaks 8.30.1: https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1
+      # actionlint 1.7.12: https://github.com/rhysd/actionlint/releases/tag/v1.7.12
+      # Checksums from each release's *_checksums.txt.
+      - name: Install gitleaks and actionlint
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          fetch() {
+            curl --fail --silent --show-error --location --retry 3 --output "$1" "$2"
+            echo "$3  $1" | sha256sum --check --strict
+          }
+          mkdir -p "$RUNNER_TEMP/gitleaks" "$RUNNER_TEMP/actionlint" "$HOME/.local/bin"
+          fetch "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            "$GITLEAKS_SHA256"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          install -m 0755 "$RUNNER_TEMP/gitleaks/gitleaks" "$HOME/.local/bin/gitleaks"
+          fetch "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            "$ACTIONLINT_SHA256"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
+          install -m 0755 "$RUNNER_TEMP/actionlint/actionlint" "$HOME/.local/bin/actionlint"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/gitleaks" version
+          "$HOME/.local/bin/actionlint" -version
+
+      # The secrets scan covers exactly the commits this event introduces. A
+      # new branch, or a force push whose old tip is gone, scans all history
+      # reachable from the new tip rather than an empty range.
+      - name: Select the commit range to scan
+        id: provisioned
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          case "$EVENT_NAME" in
+            pull_request)
+              range="$PR_BASE_SHA..$PR_HEAD_SHA"
+              ;;
+            push)
+              if [ -z "${PUSH_BEFORE//0/}" ] || ! git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+                range="$PUSH_AFTER"
+              else
+                range="$PUSH_BEFORE..$PUSH_AFTER"
+              fi
+              ;;
+            *)
+              echo "No secrets range is defined for $EVENT_NAME" >&2
+              exit 1
+              ;;
+          esac
+          echo "Scanning $range"
+          echo "SADDLE_SECRETS_LOG_OPTS=$range" >> "$GITHUB_ENV"
+
+      # Verification
+      - name: Secrets in the commit range
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check secrets
+
+      - name: Workflows, actionlint and Gradle wrapper
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check workflows-and-wrapper
+
+      - name: Change-control classifier self-test
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check change-control-selftest
+
+      # Advisory only, reduced assurance: Saddle has one maintainer, so this
+      # reports the classification and new suppressions and never blocks
+      # (GOVERNANCE.md section 3 item 5). It exits non-zero only when it
+      # cannot classify (bad revision, ambiguous merge base, parse error).
+      # The classifier, rules and catalog are taken from the base revision
+      # when it has them, so the pull request cannot rewrite its own verdict.
+      - name: Change-control classification (advisory)
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' && github.event_name == 'pull_request' }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          trusted="$RUNNER_TEMP/change-control"
+          mkdir -p "$trusted"
+          files=(classify-change.cjs change-classes.json catalog.json)
+          source="base revision $BASE_SHA"
+          for file in "${files[@]}"; do
+            if ! git cat-file -e "$BASE_SHA:tools/governance/$file" 2>/dev/null; then
+              source="this pull request (the base has no classifier yet, so this run is untrusted)"
+            fi
+          done
+          for file in "${files[@]}"; do
+            if [ "${source#base}" != "$source" ]; then
+              git show "$BASE_SHA:tools/governance/$file" > "$trusted/$file"
+            else
+              cp "tools/governance/$file" "$trusted/$file"
+            fi
+          done
+          node "$trusted/classify-change.cjs" --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --rules "$trusted/change-classes.json" --catalog "$trusted/catalog.json" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '\nClassifier source: %s.\n' "$source" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi

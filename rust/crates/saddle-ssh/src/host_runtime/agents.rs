@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{
-    HostRuntime, HostRuntimeError, RuntimeInner,
-    authoritative_agent_chat_identity, control_request_inner,
+    HostRuntime, HostRuntimeError, RuntimeInner, authoritative_agent_chat_identity,
+    control_request_inner,
 };
 use crate::agent_sessions::ids::TranscriptKey;
 use crate::agent_sessions::{
@@ -14,13 +14,15 @@ use crate::agent_sessions::{
 };
 use crate::agent_transcript::AgentTranscriptState;
 use crate::herdr_api::{
-    HerdrAgentKind, HerdrControlError, HerdrControlRequest, HerdrControlResult,
-    HerdrTabLaunch, HerdrTabLaunchResult, HerdrTabLaunchStage,
+    HerdrAgentKind, HerdrControlError, HerdrControlRequest, HerdrControlResult, HerdrTabLaunch,
+    HerdrTabLaunchResult, HerdrTabLaunchStage,
 };
 use crate::host_state::{HostFreshness, HostSyncStatus};
 
 const AGENT_SHELL_READINESS_TIMEOUT: Duration = Duration::from_secs(2);
 const AGENT_SHELL_READINESS_INTERVAL: Duration = Duration::from_millis(100);
+const BRACKETED_PASTE_END: &str = "\u{1b}[201~";
+const PASTE_SETTLE: Duration = Duration::from_millis(200);
 
 impl HostRuntime {
     pub(crate) fn bind_transcript_candidate(
@@ -318,7 +320,10 @@ pub(super) fn pane_submission_requests(
     }
 
     let part_count = parts.len();
-    let mut requests = Vec::with_capacity(part_count.saturating_mul(2).saturating_sub(1));
+    let bracketed = parts
+        .last()
+        .is_some_and(|part| part.ends_with(BRACKETED_PASTE_END));
+    let mut requests = Vec::with_capacity(part_count.saturating_mul(2));
     for (index, text) in parts.into_iter().enumerate() {
         if index > 0 {
             requests.push((
@@ -333,7 +338,7 @@ pub(super) fn pane_submission_requests(
             HerdrControlRequest::PaneSendInput {
                 pane_id: pane_id.clone(),
                 text,
-                keys: if index + 1 == part_count {
+                keys: if index + 1 == part_count && !bracketed {
                     vec!["enter".to_owned()]
                 } else {
                     Vec::new()
@@ -342,7 +347,26 @@ pub(super) fn pane_submission_requests(
             true,
         ));
     }
+    if bracketed {
+        // A request of its own, so that `settle_paste` can hold it back.
+        requests.push((
+            HerdrControlRequest::PaneSendKeys {
+                pane_id,
+                keys: vec!["enter".to_owned()],
+            },
+            false,
+        ));
+    }
     requests
+}
+
+/// Pause between a bracketed paste and the Enter that submits it, as Herdr's own `send` does.
+/// Claude Code loads a pasted image path in the background and submits without the image if
+/// Enter arrives first.
+pub(super) async fn settle_paste(index: usize, request: &HerdrControlRequest) {
+    if index > 0 && matches!(request, HerdrControlRequest::PaneSendKeys { .. }) {
+        tokio::time::sleep(PASTE_SETTLE).await;
+    }
 }
 
 pub(super) async fn submit_pastes_inner(
@@ -351,7 +375,11 @@ pub(super) async fn submit_pastes_inner(
     parts: Vec<String>,
 ) -> Result<(), HostRuntimeError> {
     let mut submitted_parts = 0_u32;
-    for (request, completes_part) in pane_submission_requests(pane_id, parts) {
+    for (index, (request, completes_part)) in pane_submission_requests(pane_id, parts)
+        .into_iter()
+        .enumerate()
+    {
+        settle_paste(index, &request).await;
         control_request_inner(inner.clone(), request)
             .await
             .map_err(|error| HostRuntimeError::PaneSubmissionFailure {

@@ -3,7 +3,7 @@
 use super::*;
 use crate::AgentFileDiff;
 use crate::agent_transcript::*;
-#[path = "../../../../../crates/agent-transcript-view/src/rows/fixtures.rs"]
+#[path = "../../../agent-transcript-view/src/rows/fixtures.rs"]
 mod fixtures;
 use crate::test_allocations::measured;
 

@@ -12,7 +12,7 @@ use super::{
     CredentialProfileView, CredentialRecoveryState, CredentialResult, CredentialSlot,
     CredentialStorageEntry, CredentialStorageKey, CredentialTransactionError, GlobalKeyInput,
 };
-use crate::{HostActionProfilePatch, HostAuthMode, HostProfileRecord};
+use crate::{HostAuthMode, HostProfileRecord};
 
 type TestResult = Result<(), Box<dyn Error>>;
 type TransactionResult = Result<CredentialResult, CredentialTransactionError>;
@@ -250,7 +250,7 @@ async fn run(
     coordinator: &Arc<CredentialCoordinator>,
     command: CredentialCommand,
 ) -> TransactionResult {
-    coordinator.begin(command, None).result().await
+    coordinator.begin(command).result().await
 }
 async fn load(
     platform: &Platform,
@@ -283,14 +283,12 @@ fn host(id: &str) -> HostProfileRecord {
         username: "user".into(),
         jump_host_id: None,
         forward_agent: false,
-        tailcat_enabled: false,
-        tailcat_ssh_server: false,
         auth_mode: HostAuthMode::Key,
         herdr_enabled: true,
-        herdr_backend: crate::HostHerdrBackend::Legacy,
         herdr_command: "herdr".into(),
         herdr_socket_path: String::new(),
         session_name: String::new(),
+        machine_icon: None,
         agent_instructions: "User instructions".into(),
         created_at: "2026-01-01T00:00:00.000Z".into(),
         updated_at: "2026-01-01T00:00:00.000Z".into(),
@@ -301,7 +299,6 @@ fn material() -> CredentialMaterial {
     CredentialMaterial {
         secret: "PRIVATE-MATERIAL".into(),
         passphrase: "PRIVATE-PASSPHRASE".into(),
-        ..CredentialMaterial::default()
     }
 }
 fn global_input(name: &str) -> GlobalKeyInput {
@@ -536,16 +533,13 @@ fn cancelled_inflight_write_drains_before_delete_and_cannot_complete_over_the_de
         let (_lock, platform, coordinator) = fixture().await;
         load(&platform, &coordinator, vec![]).await?;
         platform.state.lock().hold = Some(Phase::WriteSecure);
-        let save = coordinator.begin(
-            CredentialCommand::SaveHost {
-                profile: host("a"),
-                credential: material(),
-            },
-            None,
-        );
+        let save = coordinator.begin(CredentialCommand::SaveHost {
+            profile: host("a"),
+            credential: material(),
+        });
         until(|| platform.count(&Phase::WriteSecure) == 1).await?;
         save.cancel();
-        let delete = coordinator.begin(CredentialCommand::DeleteHost { id: "a".into() }, None);
+        let delete = coordinator.begin(CredentialCommand::DeleteHost { id: "a".into() });
         tokio::task::yield_now().await;
         assert_eq!(platform.count(&Phase::ClearSecure), 0);
         platform.resume();
@@ -588,26 +582,22 @@ fn dropped_callers_and_replaced_adapters_do_not_release_started_writes_early() -
         let (_lock, platform, coordinator) = fixture().await;
         load(&platform, &coordinator, vec![]).await?;
         platform.state.lock().hold = Some(Phase::WriteSecure);
-        let save = coordinator.begin(
-            CredentialCommand::SaveHost {
-                profile: host("a"),
-                credential: material(),
-            },
-            None,
-        );
+        let save = coordinator.begin(CredentialCommand::SaveHost {
+            profile: host("a"),
+            credential: material(),
+        });
         until(|| platform.count(&Phase::WriteSecure) == 1).await?;
         drop(save);
         coordinator.close();
         let restarted = CredentialCoordinator::new(platform.clone());
-        let read = restarted.begin(
-            CredentialCommand::LoadHosts {
-                from_storage: false,
-                hosts: None,
-                legacy: None,
-            },
-            None,
-        );
-        assert_eq!(platform.count(&Phase::ReadSecure), 1);
+        let read = restarted.begin(CredentialCommand::LoadHosts {
+            from_storage: false,
+            hosts: None,
+            legacy: None,
+        });
+        // The replacement coordinator must not touch the keychain while the
+        // dropped caller's write is still in flight.
+        assert_eq!(platform.count(&Phase::ReadSecure), 0);
         platform.resume();
         read.result().await?;
         assert!(restarted.view().repair_host_ids.is_empty());
@@ -802,18 +792,12 @@ fn failed_global_compensation_is_reconciled_from_a_receipt_after_restart() -> Te
 fn concurrent_global_saves_merge_fresh_material_and_delete_the_final_key() -> TestResult {
     crate::runtime()?.block_on(async {
         let (_lock, platform, coordinator) = fixture().await;
-        let first = coordinator.begin(
-            CredentialCommand::SaveGlobalKey {
-                input: global_input("first"),
-            },
-            None,
-        );
-        let second = coordinator.begin(
-            CredentialCommand::SaveGlobalKey {
-                input: global_input("second"),
-            },
-            None,
-        );
+        let first = coordinator.begin(CredentialCommand::SaveGlobalKey {
+            input: global_input("first"),
+        });
+        let second = coordinator.begin(CredentialCommand::SaveGlobalKey {
+            input: global_input("second"),
+        });
         first.result().await?;
         let CredentialResult::GlobalMaterials { keys } = second.result().await? else {
             return Err("missing global keys".into());
@@ -1115,8 +1099,7 @@ fn cancellation_drains_recovery_effects_and_leaves_only_receipt_proven_repair() 
             let backup = platform.metadata(CredentialStorageKey::Backups);
             let before = platform.count(&phase);
             platform.state.lock().hold = Some(phase.clone());
-            let operation =
-                coordinator.begin(CredentialCommand::RecoverHost { host: host("a") }, None);
+            let operation = coordinator.begin(CredentialCommand::RecoverHost { host: host("a") });
             until(|| platform.count(&phase) > before).await?;
             operation.cancel();
             platform.resume();
@@ -1142,76 +1125,6 @@ fn cancellation_drains_recovery_effects_and_leaves_only_receipt_proven_repair() 
             platform.assert_no_plaintext();
             restarted.close();
         }
-        Ok(())
-    })
-}
-
-#[test]
-fn tailcat_identity_is_stable_and_locked_or_incomplete_recovery_never_rotates_it() -> TestResult {
-    crate::runtime()?.block_on(async {
-        let (_lock, platform, coordinator) = fixture().await;
-        let mut profile = host("a");
-        profile.tailcat_enabled = true;
-        let first = coordinator.begin(
-            CredentialCommand::EnsureIdentity {
-                host: profile.clone(),
-                credential: material(),
-            },
-            None,
-        );
-        let second = coordinator.begin(
-            CredentialCommand::EnsureIdentity {
-                host: profile.clone(),
-                credential: material(),
-            },
-            None,
-        );
-        let CredentialResult::Material { credential: a } = first.result().await? else {
-            return Err("missing identity".into());
-        };
-        let CredentialResult::Material { credential: b } = second.result().await? else {
-            return Err("missing identity".into());
-        };
-        assert!(a.tailcat_private_key.is_some());
-        assert!(a == b);
-        platform.state.lock().secure.remove("a");
-        platform.state.lock().vault = true;
-        platform.put(
-            CredentialStorageKey::Backups,
-            "{\"a\":\"locked-ciphertext\"}".into(),
-        );
-        assert_eq!(
-            error(
-                run(
-                    &coordinator,
-                    CredentialCommand::EnsureIdentity {
-                        host: profile.clone(),
-                        credential: material()
-                    }
-                )
-                .await
-            ),
-            Some(CredentialTransactionError::RecoveryRequired)
-        );
-        platform.state.lock().secure.insert(
-            "a".into(),
-            "{\"secret\":\"old\",\"tailcatPrivateKey\":\"privkey:partial\"}".into(),
-        );
-        assert_eq!(
-            error(
-                run(
-                    &coordinator,
-                    CredentialCommand::EnsureIdentity {
-                        host: profile,
-                        credential: material()
-                    }
-                )
-                .await
-            ),
-            Some(CredentialTransactionError::IncompleteIdentity)
-        );
-        platform.assert_no_plaintext();
-        coordinator.close();
         Ok(())
     })
 }
@@ -1271,7 +1184,7 @@ fn interrupted_legacy_migration_retains_its_source_and_receipt_retries_exactly_t
 }
 
 #[test]
-fn metadata_edits_preserve_instructions_and_authentication_mode_and_deletion_repairs_jump_links()
+fn host_edits_preserve_instructions_and_authentication_mode_and_deletion_repairs_jump_links()
 -> TestResult {
     crate::runtime()?.block_on(async {
         let (_lock, platform, coordinator) = fixture().await;
@@ -1279,27 +1192,30 @@ fn metadata_edits_preserve_instructions_and_authentication_mode_and_deletion_rep
         let mut target = host("a");
         target.jump_host_id = Some(bastion.id.clone());
         load(&platform, &coordinator, vec![bastion, target]).await?;
-        let patch: HostActionProfilePatch =
-            serde_json::from_value(serde_json::json!({"name":"renamed"}))?;
+        let mut renamed = coordinator
+            .view()
+            .hosts
+            .into_iter()
+            .find(|host| host.id == "a")
+            .ok_or("missing host")?;
+        renamed.name = "renamed".into();
         run(
             &coordinator,
-            CredentialCommand::SaveMetadata {
-                id: "a".into(),
-                patch,
-                source: None,
+            CredentialCommand::SaveHost {
+                profile: renamed,
+                credential: material(),
             },
         )
         .await?;
-        assert_eq!(
-            coordinator
-                .view()
-                .hosts
-                .iter()
-                .find(|host| host.id == "a")
-                .ok_or("missing host")?
-                .agent_instructions,
-            "User instructions"
-        );
+        let edited = coordinator
+            .view()
+            .hosts
+            .into_iter()
+            .find(|host| host.id == "a")
+            .ok_or("missing host")?;
+        assert_eq!(edited.name, "renamed");
+        assert_eq!(edited.agent_instructions, "User instructions");
+        assert_eq!(edited.auth_mode, HostAuthMode::Key);
         run(
             &coordinator,
             CredentialCommand::DeleteHost {
@@ -1339,14 +1255,11 @@ fn a_second_coordinator_reads_committed_profiles_instead_of_overwriting_from_its
             },
         )
         .await?;
-        let patch: HostActionProfilePatch =
-            serde_json::from_value(serde_json::json!({"host":"second.example","username":"user"}))?;
         run(
             &second,
-            CredentialCommand::SaveMetadata {
-                id: "b".into(),
-                patch,
-                source: None,
+            CredentialCommand::SaveHost {
+                profile: host("b"),
+                credential: material(),
             },
         )
         .await?;
@@ -1575,16 +1488,13 @@ fn cancellation_during_failed_optional_backup_drains_before_deletion() -> TestRe
         platform.state.lock().vault = true;
         platform.state.lock().backup_unavailable = true;
         platform.state.lock().hold = Some(Phase::Encrypt);
-        let save = coordinator.begin(
-            CredentialCommand::SaveHost {
-                profile: host("a"),
-                credential: material(),
-            },
-            None,
-        );
+        let save = coordinator.begin(CredentialCommand::SaveHost {
+            profile: host("a"),
+            credential: material(),
+        });
         until(|| platform.count(&Phase::Encrypt) == 1).await?;
         save.cancel();
-        let delete = coordinator.begin(CredentialCommand::DeleteHost { id: "a".into() }, None);
+        let delete = coordinator.begin(CredentialCommand::DeleteHost { id: "a".into() });
         tokio::task::yield_now().await;
         assert_eq!(platform.count(&Phase::ClearSecure), 0);
         platform.resume();

@@ -1,7 +1,8 @@
 jest.mock('expo-notifications', () => ({
-  AndroidImportance: { NONE: 'none', DEFAULT: 'default', HIGH: 'high' },
+  AndroidImportance: { NONE: 'none', LOW: 'low', DEFAULT: 'default', HIGH: 'high' },
   AndroidNotificationPriority: { DEFAULT: 'default', MAX: 'max' },
   dismissNotificationAsync: jest.fn(),
+  getPresentedNotificationsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
@@ -34,11 +35,6 @@ jest.mock('react-native-saddle-ssh', () => ({
   ),
   LocalAlertCoordinator: jest.fn(() => mockNative),
 }));
-const mockPlayback = {
-  speakStatusAnnouncement: jest.fn<Promise<SpeechEndReason>, [string]>(),
-  stopAnnouncement: jest.fn<Promise<void>, [string]>(),
-  refreshStatusAnnouncements: jest.fn<Promise<void>, []>(),
-};
 jest.mock('../src/services/NativeTranscriptService', () => ({
   agentTranscriptService: {
     currentChatForPane: jest.fn(),
@@ -78,11 +74,9 @@ import {
   LocalAlertDelivery,
   LocalAlertEffectAdmission,
   LocalAlertOutcome,
-  LocalAlertSpeechEnd,
   type LocalAlertRequest,
   type LocalAlertEffect,
 } from 'react-native-saddle-ssh';
-type SpeechEndReason = 'completed' | 'interrupted' | 'stopped' | 'busy' | 'shake' | 'replaced' | 'unavailable';
 import type { AgentChatState } from '../src/agentChat';
 import type { AgentInfo } from '../src/types';
 import {
@@ -91,7 +85,10 @@ import {
   dismissAgentAlerts,
   dismissAgentAlertsForPane,
   dismissAgentAlertsForTab,
+  isCoreAgentSeen,
   prepareAlerts,
+  reconcilePresentedAgentAlerts,
+  suppressAgentAlertsForPane,
   suppressAgentAlertsForTab,
   retainAgentAlertSpeech,
   setAgentAlertSpeechEnabled,
@@ -169,15 +166,13 @@ beforeEach(() => {
   mockNative.setSuppression.mockReturnValue([]);
   mockNative.retainSpeech.mockReturnValue([]);
   mockNative.setSpeechEnabled.mockReturnValue([]);
-  mockPlayback.refreshStatusAnnouncements.mockResolvedValue();
   mockNative.beginEffect.mockReturnValue(LocalAlertEffectAdmission.Run);
   mockNative.completeEffect.mockReturnValue([]);
-  mockPlayback.speakStatusAnnouncement.mockResolvedValue('completed');
-  mockPlayback.stopAnnouncement.mockResolvedValue();
   jest
     .mocked(Notifications.scheduleNotificationAsync)
     .mockResolvedValue('notification-1');
   jest.mocked(Notifications.dismissNotificationAsync).mockResolvedValue();
+  jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([]);
   jest.mocked(armPersistentAgentAlert).mockResolvedValue();
   jest.mocked(prepareSpokenAgentAlert).mockResolvedValue();
   jest.mocked(dismissPersistentAgentAlert).mockResolvedValue();
@@ -413,7 +408,7 @@ test('spoken iOS alerts use native atomic playback and suppress system notificat
 });
 
 test.each(['android', 'ios'] as const)(
-  'AFK-off idle alerts on %s keep notification, vibration and speech without a ringtone',
+  'AFK-off idle alerts on %s keep notification and vibration without a ringtone',
   async platform => {
     Platform.OS = platform;
     mockNative.transition.mockImplementation(({ request }: { request: LocalAlertRequest }) => {
@@ -448,7 +443,6 @@ test.each(['android', 'ios'] as const)(
       shouldShowBanner: true,
       shouldShowList: true,
     });
-    expect(mockPlayback.speakStatusAnnouncement).toHaveBeenCalledWith('native-token');
     expect(prepareSpokenAgentAlert).toHaveBeenCalledWith(
       'notification-1', 'agent-state-silent-v1', false, [], 'schedule',
     );
@@ -530,44 +524,15 @@ test('dispatches status, preferences and foreground state for Rust admission', a
   );
 });
 
-test.each([
-  ['completed', LocalAlertSpeechEnd.Completed],
-  ['stopped', LocalAlertSpeechEnd.Stopped],
-  ['shake', LocalAlertSpeechEnd.Shake],
-  ['replaced', LocalAlertSpeechEnd.Replaced],
-  ['interrupted', LocalAlertSpeechEnd.Interrupted],
-  ['busy', LocalAlertSpeechEnd.Busy],
-] as const)(
-  'acknowledges %s speech without inventing lifecycle decisions',
-  async (reason, nativeReason) => {
-    mockNative.alert.mockImplementation(speak);
-    mockPlayback.speakStatusAnnouncement.mockResolvedValue(reason);
-    await alertAgent(agent, true, target, 'work');
-    expect(mockPlayback.speakStatusAnnouncement).toHaveBeenCalledWith(
-      'native-token',
-    );
-    expect(mockNative.completeEffect).toHaveBeenCalledWith(
-      'speech',
-      new LocalAlertOutcome.SpeechEnded({ reason: nativeReason }),
-    );
-    expect(mockNative.dismiss).not.toHaveBeenCalled();
-    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-  },
-);
-
-test('chat activity still forwards the status token for Rust/native deferred admission', async () => {
+test('acknowledges speech effects as skipped now that native playback is retired', async () => {
   mockNative.alert.mockImplementation(speak);
-  const pending = alertAgent(agent, true, target);
-  await pending;
-  expect(mockPlayback.speakStatusAnnouncement).toHaveBeenCalledWith(
-    'native-token',
-  );
+  await alertAgent(agent, true, target, 'work');
   expect(mockNative.completeEffect).toHaveBeenCalledWith(
     'speech',
-    new LocalAlertOutcome.SpeechEnded({
-      reason: LocalAlertSpeechEnd.Completed,
-    }),
+    new LocalAlertOutcome.Skipped(),
   );
+  expect(mockNative.dismiss).not.toHaveBeenCalled();
+  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
 });
 
 test('preserves conversation title and language and rejects the prior session title', async () => {
@@ -642,10 +607,9 @@ test('preserves conversation title and language and rejects the prior session ti
 });
 
 test.each(['android', 'ios'] as const)(
-  'delivers %s notification and vibration while native speech is waiting',
+  'delivers %s notification and vibration alongside a speech effect',
   async platform => {
     Platform.OS = platform;
-    const playback = deferred<SpeechEndReason>();
     const scheduled = deferred<boolean>();
     mockNative.completeEffect.mockImplementation(id => {
       if (id === 'schedule') scheduled.resolve(true);
@@ -655,19 +619,14 @@ test.each(['android', 'ios'] as const)(
       effect('schedule', new LocalAlertAction.Schedule({ request })),
       ...speak(request),
     ]);
-    mockPlayback.speakStatusAnnouncement.mockReturnValue(playback.promise);
     const pending = alertAgent(agent, true, target);
     await scheduled.promise;
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
     expect(Vibration.vibrate).toHaveBeenCalledTimes(platform === 'ios' ? 1 : 0);
-    expect(mockPlayback.speakStatusAnnouncement).toHaveBeenCalledWith(
-      'native-token',
-    );
     expect(mockNative.completeEffect).toHaveBeenCalledWith(
       'schedule',
       new LocalAlertOutcome.Scheduled({ notificationId: 'notification-1' }),
     );
-    playback.resolve('completed');
     await pending;
   },
 );
@@ -689,7 +648,6 @@ test('revalidates snapshot session identity and current preferences without admi
   );
   await setAgentAlertSpeechEnabled(false);
   expect(mockNative.setSpeechEnabled).toHaveBeenCalledWith(false);
-  expect(mockPlayback.refreshStatusAnnouncements).toHaveBeenCalled();
   expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
 });
 
@@ -729,38 +687,10 @@ test.each(['all', 'pane', 'tab'] as const)(
   },
 );
 
-test.each(['all', 'pane', 'tab'] as const)(
-  '%s dismissal stops a pending announcement by its Rust token',
-  async scope => {
-    const playback = deferred<SpeechEndReason>();
-    mockNative.alert.mockImplementation(speak);
-    mockPlayback.speakStatusAnnouncement.mockReturnValue(playback.promise);
-    mockPlayback.stopAnnouncement.mockImplementation(async () => {
-      playback.resolve('stopped');
-    });
-    mockNative.dismiss.mockReturnValue([
-      effect(
-        'stop',
-        new LocalAlertAction.StopSpeech({ token: 'native-token' }),
-      ),
-    ]);
-    const pending = alertAgent(agent, true, target);
-    await Promise.resolve();
-    if (scope === 'all') await dismissAgentAlerts();
-    else if (scope === 'pane')
-      await dismissAgentAlertsForPane(target.hostId, target.paneId);
-    else await dismissAgentAlertsForTab(target.hostId, agent.tab_id);
-    await pending;
-    expect(mockPlayback.stopAnnouncement).toHaveBeenCalledWith('native-token');
-    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
-  },
-);
-
 test('honors cancelled admission before starting TTS and ignores duplicate effects', async () => {
   mockNative.alert.mockImplementation(speak);
   mockNative.beginEffect.mockReturnValueOnce(LocalAlertEffectAdmission.Skip);
   await alertAgent(agent, true, target);
-  expect(mockPlayback.speakStatusAnnouncement).not.toHaveBeenCalled();
   expect(mockNative.completeEffect).toHaveBeenCalledWith(
     'speech',
     new LocalAlertOutcome.Skipped(),
@@ -859,21 +789,16 @@ test('runtime replacement and detachment reach Rust with incarnation identity', 
   ]);
 });
 
-test.each(['schedule', 'speech', 'arm'] as const)(
+test.each(['schedule', 'arm'] as const)(
   '%s failures are acknowledged and preserve backend readiness semantics',
   async stage => {
     const error = new Error('backend unavailable');
-    const log = jest
-      .spyOn(console, stage === 'speech' ? 'warn' : 'error')
-      .mockImplementation();
+    const log = jest.spyOn(console, 'error').mockImplementation();
     if (stage === 'schedule')
       jest
         .mocked(Notifications.scheduleNotificationAsync)
         .mockRejectedValue(error);
-    else if (stage === 'speech') {
-      mockNative.alert.mockImplementation(speak);
-      mockPlayback.speakStatusAnnouncement.mockRejectedValue(error);
-    } else {
+    else {
       mockNative.alert.mockReturnValue([
         effect(
           'arm',
@@ -885,14 +810,14 @@ test.each(['schedule', 'speech', 'arm'] as const)(
       ]);
       jest.mocked(armPersistentAgentAlert).mockRejectedValue(error);
     }
-    const pending = alertAgent(agent, stage === 'speech', target);
+    const pending = alertAgent(agent, false, target);
     if (stage === 'schedule') await expect(pending).rejects.toThrow(error);
     else await pending;
     expect(mockNative.completeEffect).toHaveBeenCalledWith(
       stage,
       new LocalAlertOutcome.Failed({ message: error.message }),
     );
-    expect(notificationDeliveryAvailable()).toBe(stage === 'speech');
+    expect(notificationDeliveryAvailable()).toBe(false);
     log.mockRestore();
   },
 );
@@ -967,7 +892,7 @@ test('initialization rejection is diagnosed and disables delivery', async () => 
   log.mockRestore();
 });
 
-test('a failed speech stop does not block unrelated notification cleanup', async () => {
+test('a speech stop effect does not block unrelated notification cleanup', async () => {
   mockNative.dismiss.mockReturnValue([
     effect('stop', new LocalAlertAction.StopSpeech({ token: 'old-token' })),
     effect(
@@ -977,14 +902,10 @@ test('a failed speech stop does not block unrelated notification cleanup', async
       }),
     ),
   ]);
-  mockPlayback.stopAnnouncement.mockRejectedValueOnce(
-    new Error('player stopped responding'),
-  );
-  const log = jest.spyOn(console, 'warn').mockImplementation();
   await dismissAgentAlerts();
   expect(mockNative.completeEffect).toHaveBeenCalledWith(
     'stop',
-    new LocalAlertOutcome.Failed({ message: 'player stopped responding' }),
+    new LocalAlertOutcome.Done(),
   );
   expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(
     'old-notification',
@@ -993,19 +914,85 @@ test('a failed speech stop does not block unrelated notification cleanup', async
     'cleanup',
     new LocalAlertOutcome.Done(),
   );
-  log.mockRestore();
 });
 
-test('a native speech wake failure cannot prevent notification delivery', async () => {
-  const log = jest.spyOn(console, 'error').mockImplementation();
-  mockPlayback.refreshStatusAnnouncements.mockRejectedValueOnce(
-    new Error('speech unavailable'),
-  );
-  await alertAgent(agent, false, target);
-  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-  expect(notificationDeliveryAvailable()).toBe(true);
-  expect(log).toHaveBeenCalledWith(
-    expect.stringContaining('background-operation-failed'),
-  );
-  log.mockRestore();
+test('non-escalating per-pane replacements update quietly without buzzing or heads-up banner', async () => {
+  mockNative.transition.mockImplementation(({ request }: { request: LocalAlertRequest }) => {
+    request.delivery = LocalAlertDelivery.Silent;
+    return [
+      effect(
+        'dismiss-old',
+        new LocalAlertAction.DismissNotification({ notificationId: 'old-blocked' }),
+      ),
+      effect('schedule', new LocalAlertAction.Schedule({ request })),
+    ];
+  });
+  await transitionAgentAlert({ ...agent, agent_status: 'done' }, 'done', target, {
+    enabled: true,
+    previousStatus: 'blocked',
+    speak: false,
+    foreground: false,
+    delivery: 'persistent',
+    timeoutMs: 30_000,
+  });
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('old-blocked');
+  const scheduled = jest.mocked(Notifications.scheduleNotificationAsync).mock.calls[0][0];
+  expect(scheduled.trigger).toEqual({ channelId: 'agent-state-quiet-v1' });
+  expect(scheduled.content.vibrate).toBeUndefined();
+  expect(scheduled.content.data).toMatchObject({
+    ...target,
+    status: 'done',
+    quietReplacement: true,
+  });
+  expect(prepareSpokenAgentAlert).not.toHaveBeenCalled();
+  expect(
+    await notificationHandler.handleNotification({
+      request: { content: scheduled.content },
+    } as unknown as Notifications.Notification),
+  ).toMatchObject({
+    shouldPlaySound: false,
+    shouldShowBanner: false,
+    shouldShowList: true,
+  });
+});
+
+test('reconcilePresentedAgentAlerts preemptively closes closed, working, stale-status, and Core-seen notifications', async () => {
+  expect(isCoreAgentSeen({ state_labels: { 'herdr.seen': '3', 'hc.turn': '3' } })).toBe(true);
+  expect(isCoreAgentSeen({ state_labels: { 'herdr.seen': '2', 'hc.turn': '3' } })).toBe(false);
+
+  jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([
+    { request: { identifier: 'n-closed', content: { data: { hostId: 'host-1', paneId: 'pane-closed', status: 'blocked' } } } },
+    { request: { identifier: 'n-working', content: { data: { hostId: 'host-1', paneId: 'pane-working', status: 'blocked' } } } },
+    { request: { identifier: 'n-stale', content: { data: { hostId: 'host-1', paneId: 'pane-stale', status: 'blocked' } } } },
+    { request: { identifier: 'n-seen', content: { data: { hostId: 'host-1', paneId: 'pane-seen', status: 'blocked' } } } },
+    { request: { identifier: 'n-active', content: { data: { hostId: 'host-1', paneId: 'pane-active', status: 'blocked' } } } },
+    { request: { identifier: 'n-other-host', content: { data: { hostId: 'host-2', paneId: 'pane-1', status: 'blocked' } } } },
+  ] as unknown as Notifications.Notification[]);
+
+  await reconcilePresentedAgentAlerts('host-1', [
+    { ...agent, pane_id: 'pane-working', agent_status: 'working' },
+    { ...agent, pane_id: 'pane-stale', agent_status: 'idle' },
+    { ...agent, pane_id: 'pane-seen', agent_status: 'blocked', state_labels: { 'herdr.seen': '4', 'hc.turn': '4' } },
+    { ...agent, pane_id: 'pane-active', agent_status: 'blocked', state_labels: { 'herdr.seen': '3', 'hc.turn': '4' } },
+  ]);
+
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-closed');
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-working');
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-stale');
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-seen');
+  expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith('n-active');
+  expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith('n-other-host');
+});
+
+test('suppressAgentAlertsForPane suppresses the pane and clears presented notifications', async () => {
+  jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([
+    { request: { identifier: 'n-viewed', content: { data: { hostId: 'host-1', paneId: 'pane-1' } } } },
+  ] as unknown as Notifications.Notification[]);
+  const release = suppressAgentAlertsForPane('viewed-pane', 'host-1', 'pane-1');
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(mockNative.setSuppression).toHaveBeenCalledWith('viewed-pane', expect.anything());
+  expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-viewed');
+  release();
+  expect(mockNative.setSuppression).toHaveBeenCalledWith('viewed-pane', undefined);
 });

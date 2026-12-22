@@ -11,9 +11,7 @@ import { agentTranscriptService } from '../src/services/NativeTranscriptService'
 import { alertAgent } from '../src/services/alerts';
 import type { TerminalRenderTarget } from '../src/lib/terminalRenderer';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('react-native', () => ({
   View: 'View',
@@ -36,9 +34,6 @@ jest.mock('react-i18next', () => ({
 }));
 jest.mock('../src/theme', () => ({
   useTheme: () => ({ colors: {}, isDark: false }),
-}));
-jest.mock('../src/billing/effectiveSettings', () => ({
-  effectiveDevicePreferences: (value: unknown) => value,
 }));
 jest.mock('../src/services/alerts', () => ({
   dismissAgentAlertsForTab: jest.fn(),
@@ -80,7 +75,6 @@ jest.mock('../src/components/HostsScreen', () => ({
   HostsScreen: 'HostsScreen',
 }));
 jest.mock('../src/components/MoreScreen', () => ({ MoreScreen: 'MoreScreen' }));
-jest.mock('../src/components/GlobalVoiceCall', () => ({ GlobalVoiceCall: 'GlobalVoiceCall' }));
 jest.mock('../src/components/AppPlatformBindings', () => ({
   StableStatusBar: 'StatusBar',
   TerminalKeepAwake: 'KeepAwake',
@@ -201,28 +195,6 @@ test.each([undefined, 'Host unavailable'])('notification transition keeps the cu
   } finally { act(() => renderer?.unmount()); }
 });
 
-test('app lock hides agent/terminal presentation without replacing the mounted session', () => {
-  const { props } = setup();
-  let renderer!: ReactTestRenderer;
-  try {
-    act(() => { renderer = create(<AppShell {...props} />); });
-    const terminal = renderer.root.findByType(LiveSessionView);
-    const session = terminal.props.session;
-    const client = terminal.props.client;
-    expect(terminal.props.visible).toBe(true);
-    act(() => { renderer.update(<AppShell {...props} security={{ ...props.security, locked: true }} />); });
-    expect(renderer.root.findByType(LiveSessionView)).toBe(terminal);
-    expect(terminal.props.visible).toBe(false);
-    expect(terminal.props.attentionVisible).toBe(false);
-    expect(terminal.props.session).toBe(session);
-    expect(terminal.props.client).toBe(client);
-    act(() => { renderer.update(<AppShell {...props} security={{ ...props.security, locked: false }} />); });
-    expect(renderer.root.findByType(LiveSessionView)).toBe(terminal);
-    expect(terminal.props.visible).toBe(true);
-    expect(terminal.props.session).toBe(session);
-  } finally { act(() => renderer?.unmount()); }
-});
-
 test.each([false, true])('prepares the first three agents before opening Terminal (host selected=%s)', selected => {
   const host = setup();
   const panes = Array.from({ length: 5 }, (_, index) => ({
@@ -241,7 +213,8 @@ test.each([false, true])('prepares the first three agents before opening Termina
   } };
   const props = {
     ...host.props,
-    navigation: { ...host.props.navigation, state: { ...host.props.navigation.state, tab: 'hosts' }, mountedTabs: new Set(['hosts']) },
+    // Hosts and Herd share one screen, so stay on a tab that does not project Herd.
+    navigation: { ...host.props.navigation, state: { ...host.props.navigation.state, tab: 'more' }, mountedTabs: new Set() },
     sessions: { ...host.props.sessions, activeSession: selected ? session : null, presentationSessions: [session], herdView, getClient: () => client },
   } as unknown as Props;
   let renderer!: ReactTestRenderer;

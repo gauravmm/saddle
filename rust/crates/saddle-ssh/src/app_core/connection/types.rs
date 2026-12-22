@@ -50,7 +50,6 @@ pub enum SessionConnectionFailureKind {
     ConnectionRefused,
     HerdrUnavailable,
     HostKey,
-    IncompatibleProtocol,
     InvalidKey,
     Timeout,
     UnsupportedHostCertificate,
@@ -66,8 +65,6 @@ pub struct SessionConnectionFailure {
     pub kind: SessionConnectionFailureKind,
     pub host_id: String,
     pub host: String,
-    pub expected_protocol: Option<String>,
-    pub received_protocol: Option<String>,
 }
 
 #[derive(Clone, Debug, thiserror::Error, uniffi::Error)]
@@ -79,18 +76,12 @@ pub enum SessionConnectionPlatformError {
     #[error("SSH host key changed")]
     ChangedHostKey { challenge: HostKeyChallenge },
     #[error("Connection effect failed")]
-    Failed {
-        kind: SessionConnectionFailureKind,
-        expected_protocol: Option<String>,
-        received_protocol: Option<String>,
-    },
+    Failed { kind: SessionConnectionFailureKind },
 }
 impl From<uniffi::UnexpectedUniFFICallbackError> for SessionConnectionPlatformError {
     fn from(_: uniffi::UnexpectedUniFFICallbackError) -> Self {
         Self::Failed {
             kind: SessionConnectionFailureKind::Platform,
-            expected_protocol: None,
-            received_protocol: None,
         }
     }
 }
