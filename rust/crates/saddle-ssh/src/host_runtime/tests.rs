@@ -1392,6 +1392,30 @@ fn pane_submission_sequence_is_one_semantic_native_operation() {
     ));
 }
 
+#[tokio::test(start_paused = true)]
+async fn enter_after_a_bracketed_paste_is_separate_and_waits() {
+    let paste = "\u{1b}[200~one\rtwo\u{1b}[201~";
+    let requests = pane_submission_requests("pane-1".to_owned(), vec![paste.to_owned()]);
+    let [(input, true), (enter, false)] = requests.as_slice() else {
+        panic!("expected the paste and then Enter, got {requests:?}");
+    };
+    assert!(matches!(
+        input,
+        HerdrControlRequest::PaneSendInput { text, keys, .. } if text == paste && keys.is_empty()
+    ));
+    assert!(matches!(
+        enter,
+        HerdrControlRequest::PaneSendKeys { keys, .. } if keys == &["enter"]
+    ));
+
+    let started = tokio::time::Instant::now();
+    super::agents::settle_paste(0, input).await;
+    super::agents::settle_paste(0, enter).await; // Enter alone has nothing to wait for
+    assert_eq!(started.elapsed(), Duration::ZERO);
+    super::agents::settle_paste(1, enter).await;
+    assert_eq!(started.elapsed(), Duration::from_millis(200));
+}
+
 pub(super) fn batch_test_snapshot() -> HerdrSessionSnapshot {
     let pane = |id: &str| HerdrPaneInfo {
         pane_id: id.to_owned(),

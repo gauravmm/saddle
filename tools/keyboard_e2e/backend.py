@@ -117,6 +117,12 @@ class Backend:
         text = docker("exec", self.container, "sh", "-c", "cat /record/input.jsonl 2>/dev/null || true")
         return [json.loads(line) for line in text.splitlines()]
 
+    def set_bracketed_paste(self, terminal: str, on: bool) -> None:
+        """Switch the mode as a program would: with output from the recorder's own terminal."""
+        sequence, output = f"\\033[?2004{'h' if on else 'l'}", f"/proc/{self.sessions[terminal]}/fd/1"
+        docker("exec", "--user", USERNAME, self.container, "sh", "-c", f"printf '{sequence}' > {output}")
+        time.sleep(SETTLE)  # nothing on screen tells when the app has it
+
     def mark(self) -> Mark:
         return Mark(len(self.events()))
 

@@ -14,6 +14,7 @@ import {
 } from '../src/components/TerminalRendererHost';
 import type { TerminalControlEvent, TerminalOutput } from '../src/lib/terminalBridge';
 import type { TerminalRenderTarget } from '../src/lib/terminalRenderer';
+import { prepareTerminalPaste } from '../src/lib/terminalPaste';
 import { MIN_XTERM_CACHE_CAPACITY } from '../src/lib/terminalRendererLru';
 import type { TerminalPreferences } from '../src/services/devicePreferences';
 import type { TerminalBatchRenderer } from '../src/services/TerminalBridgeController';
@@ -346,6 +347,24 @@ describe('TerminalRendererHost lifecycle', () => {
       });
       await Promise.resolve();
     });
+  };
+
+  // The page's reply to the latest encoding request, as xterm makes it.
+  const encodePaste = (webView: ReactTestInstance, injected: string[], bracketedPaste: boolean) => {
+    const script = injected.filter(value => value.includes('herdrEncodePastes')).at(-1)!;
+    const [key, requestId, parts] = JSON.parse(`[${script.slice(script.indexOf('(') + 1, script.lastIndexOf(')'))}]`) as [string, number, string[]];
+    return sendRendererMessage(webView, {
+      type: 'encoded-paste', key, requestId,
+      parts: parts.map(part => bracketedPaste ? `\u001b[200~${prepareTerminalPaste(part)}\u001b[201~` : prepareTerminalPaste(part)),
+    });
+  };
+
+  const requestClipboardPaste = async (webView: ReactTestInstance, key: string) => {
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = webView.props.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'clipboard-read', key, identity: rendererIdentities.get('term-1') }) } });
+    });
+    return { pending }; // unsettled until the page answers
   };
 
   const fit = (webView: ReactTestInstance, key: string, cols: number, rows: number) =>
@@ -818,7 +837,7 @@ describe('TerminalRendererHost lifecycle', () => {
   test('native typing, rail Tab and paste stay ordered while an earlier write is pending', async () => {
     const client = createClient({ 'term-1': latestScroll });
     const target = createTarget('term-1', client, latestScroll);
-    const { handle, eventCallbacks } = await mountReadyHost(target);
+    const { handle, webView, injected, eventCallbacks } = await mountReadyHost(target);
     act(() => handle.current!.setKeyboardEnabled(true));
     const input = renderer.root.findByType('WhipTerminalInput' as never);
     const order: string[] = [];
@@ -843,6 +862,8 @@ describe('TerminalRendererHost lifecycle', () => {
     });
     expect(order).toEqual(['/']);
     await act(async () => { release(); });
+    expect(order).toEqual(['/', 'r', '\t']);
+    await encodePaste(webView, injected, true);
     expect(order).toEqual(['/', 'r', '\t', 'paste', 'x']);
   });
 
@@ -958,21 +979,21 @@ describe('TerminalRendererHost lifecycle', () => {
   test('clipboard reads reserve native input order before their asynchronous result', async () => {
     const client = createClient({ 'term-1': latestScroll });
     const target = createTarget('term-1', client, latestScroll);
-    const { handle, webView, eventCallbacks } = await mountReadyHost(target);
+    const { handle, webView, injected, eventCallbacks } = await mountReadyHost(target);
     act(() => handle.current!.setKeyboardEnabled(true));
     let complete!: (value: string) => void;
     jest.mocked(Clipboard.getString).mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
-    let clipboard!: Promise<void>;
-    await act(async () => {
-      clipboard = webView.props.onMessage({ nativeEvent: { data: JSON.stringify({ type: 'clipboard-read', key: target.key, identity: rendererIdentities.get('term-1') }) } });
-    });
+    const { pending: clipboard } = await requestClipboardPaste(webView, target.key);
     const input = renderer.root.findByType('WhipTerminalInput' as never);
     await act(async () => { input.props.onTerminalInput({ nativeEvent: { binding: input.props.binding, data: 'later' } }); });
     expect(eventCallbacks.onInput).not.toHaveBeenCalled();
     const order: string[] = [];
     client.native.requestHerdrApi.mockImplementation(async () => { order.push('paste'); return { type: 'ok' }; });
     eventCallbacks.onInput.mockImplementation(() => { order.push('input'); });
-    await act(async () => { complete('clipboard'); await clipboard; });
+    await act(async () => { complete('clipboard'); });
+    expect(order).toEqual([]);
+    await encodePaste(webView, injected, false);
+    await clipboard;
     expect(order).toEqual(['paste', 'input']);
   });
 
@@ -1004,6 +1025,95 @@ describe('TerminalRendererHost lifecycle', () => {
     expect(order).toEqual(['submission']);
     expect(eventCallbacks.onInput).toHaveBeenCalledWith(target, 'x', expect.any(Object));
     expect(target.client.native.submitPastes).not.toHaveBeenCalled();
+  });
+
+  describe.each([
+    { mode: 'on', bracketedPaste: true, encoded: '\u001b[200~two\rlines\u001b[201~' },
+    { mode: 'off', bracketedPaste: false, encoded: 'two\rlines' },
+  ])('Herdr with bracketed paste $mode', ({ bracketedPaste, encoded }) => {
+    const mount = async () => {
+      const client = createClient({ 'term-1': latestScroll });
+      const target = createTarget('term-1', client, latestScroll);
+      return { client, target, ...await mountReadyHost(target) };
+    };
+    const pasteRequest = {
+      method: 'pane.send_input', params: { pane_id: 'pane-term-1', text: encoded, keys: [] },
+    };
+
+    test('the composer submits what xterm encodes', async () => {
+      const { target, handle, injected, webView } = await mount();
+      const permit = { checkActive: jest.fn(), dispatch: jest.fn(async () => {}) } as unknown as TerminalSubmissionPermitLike;
+      let pending!: Promise<void>;
+      await act(async () => { pending = handle.current!.submitPastes(target, ['two\nlines'], true, permit); });
+      expect(permit.dispatch).not.toHaveBeenCalled();
+      await encodePaste(webView, injected, bracketedPaste);
+      await pending;
+      expect(permit.dispatch).toHaveBeenCalledWith([encoded]);
+    });
+
+    test('the Paste button sends it without Enter', async () => {
+      const { client, handle, injected, webView } = await mount();
+      await act(async () => { handle.current!.paste('two\nlines'); });
+      await encodePaste(webView, injected, bracketedPaste);
+      expect(client.native.requestHerdrApi.mock.calls).toEqual([[pasteRequest]]);
+      expect(client.native.submitPastes).not.toHaveBeenCalled();
+    });
+
+    test('a clipboard paste sends it without Enter', async () => {
+      const { client, target, injected, webView } = await mount();
+      jest.mocked(Clipboard.getString).mockResolvedValueOnce('two\nlines');
+      const { pending: pasted } = await requestClipboardPaste(webView, target.key);
+      await encodePaste(webView, injected, bracketedPaste);
+      await pasted;
+      expect(client.native.requestHerdrApi.mock.calls).toEqual([[pasteRequest]]);
+      expect(client.native.submitPastes).not.toHaveBeenCalled();
+    });
+  });
+
+  test('a Herdr paste goes out unbracketed at once while xterm is not ready', async () => {
+    const client = createClient({ 'term-1': latestScroll, 'term-2': latestScroll });
+    const first = createTarget('term-1', client, latestScroll);
+    const second = createTarget('term-2', client, latestScroll);
+    const { handle, injected, activateTarget } = await mountReadyHost(first, [first, second]);
+    await activateTarget(second); // its xterm has not reported terminal-ready
+    const permit = { checkActive: jest.fn(), dispatch: jest.fn(async () => {}) } as unknown as TerminalSubmissionPermitLike;
+    await act(async () => {
+      handle.current!.paste('two\nlines');
+      await handle.current!.submitPastes(second, ['three\nmore'], true, permit);
+    });
+    expect(client.native.requestHerdrApi).toHaveBeenCalledWith({
+      method: 'pane.send_input', params: { pane_id: 'pane-term-2', text: 'two\rlines', keys: [] },
+    });
+    expect(permit.dispatch).toHaveBeenCalledWith(['three\rmore']);
+    expect(injected.some(script => script.includes('herdrEncodePastes'))).toBe(false);
+  });
+
+  test.each(['does not answer', 'encodes nothing'])('a Herdr paste keeps its text and place when xterm %s', async failure => {
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
+    const { handle, webView, eventCallbacks } = await mountReadyHost(target);
+    act(() => handle.current!.setKeyboardEnabled(true));
+    const order: unknown[] = [];
+    client.native.requestHerdrApi.mockImplementation(async request => { order.push(request); return { type: 'ok' }; });
+    eventCallbacks.onInput.mockImplementation((_target, data: string) => { order.push(data); });
+    const input = renderer.root.findByType('WhipTerminalInput' as never);
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        handle.current!.paste('two\nlines');
+        input.props.onTerminalInput({ nativeEvent: { binding: input.props.binding, data: 'x' } });
+      });
+      expect(order).toEqual([]);
+      if (failure === 'encodes nothing') {
+        await sendRendererMessage(webView, { type: 'encoded-paste', key: target.key, requestId: 1, parts: [''] });
+      } else {
+        await act(async () => { await jest.advanceTimersByTimeAsync(5_000); });
+        // A late answer must not send the text again.
+        await sendRendererMessage(webView, { type: 'encoded-paste', key: target.key, requestId: 1, parts: ['late'] });
+      }
+    } finally { jest.useRealTimers(); }
+    expect(order).toEqual([expect.objectContaining({ params: { pane_id: 'pane-term-1', text: 'two\rlines', keys: [] } }), 'x']);
+    expect(eventCallbacks.onError).not.toHaveBeenCalled();
   });
 
   test('xterm cursor mode and transport keyboard protocol are forwarded to native hardware input', async () => {
@@ -1215,14 +1325,16 @@ describe('TerminalRendererHost lifecycle', () => {
   test('copies terminal text and pastes clipboard text through the maintained native module', async () => {
     const client = createClient({ 'term-1': latestScroll });
     const target = createTarget('term-1', client, latestScroll);
-    const { webView, eventCallbacks } = await mountReadyHost(target);
+    const { webView, injected, eventCallbacks } = await mountReadyHost(target);
     const text = 'printf "你好 🌍"';
 
     await sendRendererMessage(webView, { type: 'clipboard-write', key: target.key, text });
     expect(Clipboard.setString).toHaveBeenCalledWith(text);
 
     jest.mocked(Clipboard.getString).mockResolvedValueOnce(text);
-    await sendRendererMessage(webView, { type: 'clipboard-read', key: target.key });
+    const { pending: pasted } = await requestClipboardPaste(webView, target.key);
+    await encodePaste(webView, injected, false);
+    await pasted;
     expect(client.native.requestHerdrApi).toHaveBeenCalledWith({
       method: 'pane.send_input',
       params: { pane_id: target.session.paneId, text, keys: [] },
