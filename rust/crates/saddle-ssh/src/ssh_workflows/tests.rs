@@ -137,8 +137,10 @@ impl SshWorkflowPlatform for Prompts {
         self.calls.lock().push("confirm");
         self.permits.lock().push(permit.clone());
         if self.revoke.load(Ordering::Acquire) {
-            set_locked_for(&permit.control.upgrade().unwrap().security, true);
-            set_locked_for(&permit.control.upgrade().unwrap().security, false);
+            // A completed credential edit advances the epoch during approval.
+            drop(CredentialMutation::begin_for(
+                permit.control.upgrade().unwrap().security.clone(),
+            ));
         }
         let repository = self.concurrent_trust.lock().clone();
         if let Some(repository) = repository {
@@ -177,7 +179,6 @@ enum Step {
     Fail(bool),
     Hang(bool),
     Edit,
-    Lock,
 }
 struct FakeTransport {
     steps: Mutex<VecDeque<Step>>,
@@ -225,11 +226,6 @@ impl Transport for FakeTransport {
             }
             Step::Edit => {
                 let _edit = CredentialMutation::begin_for(control.security.clone());
-                control.admit_mutation()?;
-            }
-            Step::Lock => {
-                set_locked_for(&control.security, true);
-                set_locked_for(&control.security, false);
                 control.admit_mutation()?;
             }
             Step::Success => control.admit_mutation()?,
@@ -455,7 +451,7 @@ fn rejection_changed_keys_and_foreign_challenges_never_auto_trust() {
     }
 }
 #[test]
-fn app_lock_during_approval_or_connection_cannot_resume_on_unlock() {
+fn credential_edit_during_approval_or_connection_cancels_the_workflow() {
     let f = Fixture::new(vec![host("target", None)]);
     f.prompts.revoke.store(true, Ordering::Release);
     assert!(matches!(
@@ -465,13 +461,11 @@ fn app_lock_during_approval_or_connection_cannot_resume_on_unlock() {
         Ok(SshWorkflowResult::Cancelled)
     ));
     assert!(f.operation.known_hosts.view().unwrap().hosts.is_empty());
-    for step in [Step::Edit, Step::Lock] {
-        let f = Fixture::new(vec![host("target", None)]);
-        assert!(matches!(
-            f.run(&FakeTransport::new(vec![step])),
-            Ok(SshWorkflowResult::Cancelled)
-        ));
-    }
+    let f = Fixture::new(vec![host("target", None)]);
+    assert!(matches!(
+        f.run(&FakeTransport::new(vec![Step::Edit])),
+        Ok(SshWorkflowResult::Cancelled)
+    ));
 }
 #[test]
 fn transport_failures_never_replay_mutations_and_report_lost_acknowledgements() {

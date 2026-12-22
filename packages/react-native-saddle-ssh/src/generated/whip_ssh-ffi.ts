@@ -820,10 +820,6 @@ interface NativeModuleInterface {
     enabled: number,
     uniffi_out_err: UniffiRustCallStatus,
   ): void;
-  ubrn_uniffi_whip_ssh_fn_func_set_ssh_workflow_locked(
-    locked: number,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
   ubrn_uniffi_whip_ssh_fn_func_set_terminal_delivery_event_sink(
     value: bigint,
     uniffi_out_err: UniffiRustCallStatus,
@@ -1818,7 +1814,6 @@ interface NativeModuleInterface {
     uniffiSelf: bigint,
     appActive: number,
     hostsVisible: number,
-    accessLocked: number,
     uniffi_out_err: UniffiRustCallStatus,
   ): void;
   ubrn_uniffi_whip_ssh_fn_method_hostruntime_set_viewed_agent(
@@ -2498,7 +2493,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_checksum_func_set_host_runtime_event_sink(): number;
   ubrn_uniffi_whip_ssh_checksum_func_set_known_hosts(): number;
   ubrn_uniffi_whip_ssh_checksum_func_set_ssh_agent_forwarding(): number;
-  ubrn_uniffi_whip_ssh_checksum_func_set_ssh_workflow_locked(): number;
   ubrn_uniffi_whip_ssh_checksum_func_set_terminal_delivery_event_sink(): number;
   ubrn_uniffi_whip_ssh_checksum_func_set_trusted_host_keys(): number;
   ubrn_uniffi_whip_ssh_checksum_func_shutdown(): number;

@@ -80,11 +80,6 @@ impl AppSession {
         }
     }
 
-    pub(super) fn agent_order(&self) -> Option<Vec<String>> {
-        self.runtime
-            .as_ref()
-            .and_then(|runtime| runtime.herd_agent_order())
-    }
     pub(super) fn core_backend(&self) -> bool {
         self.runtime
             .as_ref()

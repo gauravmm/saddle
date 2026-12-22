@@ -12,8 +12,7 @@ pub(super) struct State {
     dirty: bool,
 }
 fn visible(inner: &RuntimeInner) -> bool {
-    let monitoring = inner.monitoring.lock();
-    monitoring.app_active && !monitoring.access_locked
+    inner.monitoring.lock().app_active
 }
 pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
     if !inner.config.herdr_enabled {
@@ -81,7 +80,7 @@ pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
 #[uniffi::export]
 impl HostRuntime {
     /// The caller supplies only the terminal actually displayed in the foreground.
-    /// Monitoring state independently gates background/locked-app writes.
+    /// Monitoring state independently gates background-app writes.
     pub fn set_viewed_agent(&self, terminal_id: Option<String>) {
         self.inner.core_attention.lock().requested = terminal_id;
         schedule(&self.inner);

@@ -73,18 +73,6 @@ pub(super) fn project(
     requested_workspace_id: Option<String>,
 ) -> HerdView {
     state.reconcile_selections();
-    let agent_orders = state
-        .sessions
-        .iter()
-        .filter_map(|session| {
-            session
-                .agent_order()
-                .map(|order| (session.id.clone(), order))
-        })
-        .collect::<HashMap<_, _>>();
-    // Server orders are host-local. Mixed views keep the existing host ranking,
-    // with attention sorting inside groups that have no server projection.
-    let follow_server_order = !agent_orders.is_empty();
     let metadata = metadata
         .into_iter()
         .map(|entry| (entry.session_id.clone(), entry))
@@ -115,12 +103,7 @@ pub(super) fn project(
                             .collect::<Vec<_>>()
                     });
             let meta = metadata.get(&session.id);
-            let mut agents = snapshot.map_or_else(Vec::new, |snapshot| {
-                project_agents(snapshot, agent_orders.get(&session.id).map(Vec::as_slice))
-            });
-            if !agent_orders.contains_key(&session.id) && follow_server_order {
-                agents.sort_by(compare_agent_priority);
-            }
+            let mut agents = snapshot.map_or_else(Vec::new, project_agents);
             if core_backend {
                 agents.sort_by(|left, right| {
                     pinned_terminals
@@ -168,16 +151,14 @@ pub(super) fn project(
         hosts,
         requested_host_id,
         requested_workspace_id,
-        follow_server_order,
     )
 }
 
 /// Shared agent membership for the Herd UI and application tools.
 pub(crate) fn project_agents(
     snapshot: &crate::herdr_api::HerdrSessionSnapshot,
-    order: Option<&[String]>,
 ) -> Vec<HerdrAgentInfo> {
-    let agents = snapshot
+    snapshot
         .agents
         .iter()
         .map(|agent| {
@@ -185,16 +166,7 @@ pub(crate) fn project_agents(
             agent.focused = snapshot.focused_pane_id.as_deref() == Some(agent.pane_id.as_str());
             agent
         })
-        .collect::<Vec<_>>();
-    if let Some(order) = order {
-        let mut by_pane = agents
-            .into_iter()
-            .map(|agent| (agent.pane_id.clone(), agent))
-            .collect::<HashMap<_, _>>();
-        order.iter().filter_map(|id| by_pane.remove(id)).collect()
-    } else {
-        agents
-    }
+        .collect()
 }
 
 fn project_hosts(
@@ -202,7 +174,6 @@ fn project_hosts(
     hosts: Vec<HerdHostView>,
     requested_host_id: Option<String>,
     requested_workspace_id: Option<String>,
-    follow_server_order: bool,
 ) -> HerdView {
     let selected_host_id = if hosts.len() == 1 {
         Some(hosts[0].id.clone())
@@ -298,9 +269,7 @@ fn project_hosts(
                 .collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();
-    if !follow_server_order {
-        agents.sort_by(|left, right| compare_agent_priority(&left.agent, &right.agent));
-    }
+    agents.sort_by(|left, right| compare_agent_priority(&left.agent, &right.agent));
     // A terminal can be drawn in several desktop panes. Herd lists it once;
     // legacy hosts keep their existing pane-oriented rows.
     let mut seen = HashSet::new();
@@ -492,13 +461,7 @@ mod tests {
     #[test]
     fn core_workspace_filter_inherits_only_unattached_child_locations_and_keeps_targets() {
         let core = delegation_host();
-        let view = project_hosts(
-            1,
-            vec![core.clone()],
-            Some("core".into()),
-            Some("a".into()),
-            false,
-        );
+        let view = project_hosts(1, vec![core.clone()], Some("core".into()), Some("a".into()));
         assert_eq!(
             view.agents
                 .iter()
@@ -528,7 +491,7 @@ mod tests {
             child.core_hierarchy.as_ref().map(|node| node.depth),
             Some(1)
         );
-        let view = project_hosts(2, vec![core], Some("core".into()), Some("b".into()), false);
+        let view = project_hosts(2, vec![core], Some("core".into()), Some("b".into()));
         assert_eq!(view.agents.len(), 1);
         assert_eq!(view.agents[0].agent.terminal_id, "b-terminal");
         assert_eq!(
@@ -551,8 +514,8 @@ mod tests {
         legacy.agents.push(duplicate.clone());
         let mut core = core;
         core.agents.push(duplicate);
-        let baseline = project_hosts(1, vec![legacy.clone()], None, None, false);
-        let mixed = project_hosts(2, vec![core, legacy], None, None, false);
+        let baseline = project_hosts(1, vec![legacy.clone()], None, None);
+        let mixed = project_hosts(2, vec![core, legacy], None, None);
         assert_eq!(
             mixed
                 .agents
@@ -600,7 +563,7 @@ mod tests {
             .into(),
         );
         let legacy = host("legacy", &["c", "d"]);
-        let view = project_hosts(1, vec![core, legacy], None, None, false);
+        let view = project_hosts(1, vec![core, legacy], None, None);
         assert_eq!(
             view.agents
                 .iter()
@@ -638,7 +601,6 @@ mod tests {
             vec![host("host-1", &["space-a", "space-b"])],
             Some("host-1".to_owned()),
             Some("space-b".to_owned()),
-            false,
         );
 
         assert_eq!(view.selected_host_id.as_deref(), Some("host-1"));
@@ -648,7 +610,7 @@ mod tests {
 
     #[test]
     fn single_workspace_is_auto_selected_without_a_workspace_request() {
-        let view = project_hosts(7, vec![host("host-1", &["only-space"])], None, None, false);
+        let view = project_hosts(7, vec![host("host-1", &["only-space"])], None, None);
 
         assert_eq!(view.selected_host_id.as_deref(), Some("host-1"));
         assert_eq!(view.selected_workspace_id.as_deref(), Some("only-space"));
@@ -665,7 +627,6 @@ mod tests {
             ],
             Some("host-2".to_owned()),
             Some("space-b".to_owned()),
-            false,
         );
 
         assert_eq!(view.selected_host_id.as_deref(), Some("host-2"));
@@ -680,7 +641,6 @@ mod tests {
             vec![host("host-1", &["space-a", "space-b"])],
             Some("host-1".to_owned()),
             None,
-            false,
         );
 
         assert_eq!(view.selected_workspace_id, None);

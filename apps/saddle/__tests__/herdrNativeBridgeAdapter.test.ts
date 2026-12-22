@@ -217,7 +217,6 @@ jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () =>
   startHerdrTerminalBridge: jest.fn().mockResolvedValue(undefined),
 }));
 
-import { isHerdrProtocolMismatch } from '../src/lib/herdrProtocol';
 import { createHostRuntime, NativeAppCore, HerdrAgentKind, listSavedAgentTranscripts, readSavedAgentTranscript, deleteAgentTranscriptsForHost, getAgentTranscriptCacheSize, clearAgentTranscriptCache } from '../../../packages/react-native-saddle-ssh/src';
 import {
   AgentTurnStatus,
@@ -931,37 +930,6 @@ describe('native HostRuntime adapter', () => {
     });
     await expect(runtime.connect()).rejects.not.toHaveProperty('details');
     consoleError.mockRestore();
-  });
-
-  it('preserves structured Herdr protocol mismatch fields', async () => {
-    const rustRuntime = {
-      runtimeId: jest.fn(() => 'runtime-protocol-mismatch'),
-      startHerdrServer: jest.fn().mockRejectedValue({
-        tag: 'HerdrProtocolMismatch',
-        inner: { expected: '17–22', received: 23 },
-      }),
-    };
-    mockGenerated.createHostRuntime.mockReturnValueOnce(rustRuntime);
-    const runtime = createHostRuntime({
-      runtimeId: 'runtime-protocol-mismatch',
-      ssh: {
-        host: 'host.test',
-        port: 22,
-        username: 'me',
-        authMode: 'password',
-        secret: 'secret',
-      },
-      jumpHosts: [],
-      sessionName: 'main',
-      herdrCommand: 'herdr',
-    });
-
-    await expect(runtime.startHerdrServer()).rejects.toMatchObject({
-      code: 'HERDR_PROTOCOL_MISMATCH',
-      expected: '17–22',
-      received: 23,
-    });
-    expect(isHerdrProtocolMismatch(await runtime.startHerdrServer().catch((error: unknown) => error))).toBe(true);
   });
 
   it.each([[1, 'codex'], [2, 'opencode'], [0, 'claude']] as const)('projects native %s (%s) snapshots and callbacks without JSON', async (nativeAgent, agent) => {

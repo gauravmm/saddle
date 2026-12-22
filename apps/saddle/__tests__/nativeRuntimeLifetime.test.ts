@@ -78,7 +78,7 @@ test('new UI adopts the same native incarnation/generation and stale cleanup can
     .mockReturnValue(native as unknown as HostRuntimeLike);
   const adopted = getHostRuntime('lifetime-host', newHandler)!;
   old.detach();
-  old.setMonitoringState(false, false, false);
+  old.setMonitoringState(false, false);
   expect(native.setMonitoringState).not.toHaveBeenCalled();
   expect(adopted.runtimeIncarnation).toBe(old.runtimeIncarnation);
   expect(adopted.status()).toMatchObject({

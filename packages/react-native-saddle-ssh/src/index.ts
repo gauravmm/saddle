@@ -1383,8 +1383,6 @@ class HostRuntimeBridgeError extends Error {
   runtimeId?: string;
   generation?: bigint;
   details?: unknown;
-  expected?: string;
-  received?: number;
 
   constructor(message: string) {
     super(message);
@@ -1419,8 +1417,6 @@ function hostRuntimeMessage(
   error: unknown,
   inner: unknown,
   hostKeyCode: string | undefined,
-  expected: string | undefined,
-  received: number | undefined,
   lastReadinessError: string | undefined,
   sshFailureMessage: string | undefined,
 ): string {
@@ -1428,9 +1424,6 @@ function hostRuntimeMessage(
   if (hostKeyCode === 'HOST_KEY_CHANGED') return 'SSH host key changed';
   if (hostKeyCode === 'UNSUPPORTED_HOST_CERTIFICATE') {
     return 'SSH host certificates are not supported';
-  }
-  if (expected !== undefined && received !== undefined) {
-    return `Herdr protocol mismatch: Whip supports ${expected}, server reports ${received}`;
   }
   if (lastReadinessError)
     return `Herdr did not become ready: ${lastReadinessError}`;
@@ -1445,16 +1438,6 @@ function hostRuntimeError(error: unknown): HostRuntimeBridgeError {
   const inner = nativeError.inner;
   const hostKeyCode = hostKeyErrorCode(tag);
   const structuredInner = isRecord(inner) ? inner : undefined;
-  const expected =
-    tag === 'HerdrProtocolMismatch' &&
-    typeof structuredInner?.expected === 'string'
-      ? structuredInner.expected
-      : undefined;
-  const received =
-    tag === 'HerdrProtocolMismatch' &&
-    typeof structuredInner?.received === 'number'
-      ? structuredInner.received
-      : undefined;
   const lastReadinessError =
     tag === 'HerdrReadinessTimeout' &&
     typeof structuredInner?.lastError === 'string'
@@ -1479,8 +1462,6 @@ function hostRuntimeError(error: unknown): HostRuntimeBridgeError {
     error,
     inner,
     hostKeyCode,
-    expected,
-    received,
     lastReadinessError,
     sshFailureMessage,
   );
@@ -1497,10 +1478,6 @@ function hostRuntimeError(error: unknown): HostRuntimeBridgeError {
     result.code = 'HERDR_UNAVAILABLE';
   } else if (tag === 'TransferCancelled') {
     result.code = 'TRANSFER_CANCELLED';
-  } else if (tag === 'HerdrProtocolMismatch') {
-    result.code = 'HERDR_PROTOCOL_MISMATCH';
-    result.expected = expected;
-    result.received = received;
   } else if (tag === 'HerdrReadinessTimeout') {
     result.code = 'HERDR_READINESS_TIMEOUT';
   }
@@ -2889,13 +2866,9 @@ export class NativeHostRuntime {
     }
   }
 
-  setMonitoringState(
-    appActive: boolean,
-    hostsVisible: boolean,
-    accessLocked: boolean,
-  ): void {
+  setMonitoringState(appActive: boolean, hostsVisible: boolean): void {
     if (runtimeAttachments.get(this.runtimeId) !== this) return;
-    this.runtime.setMonitoringState(appActive, hostsVisible, accessLocked);
+    this.runtime.setMonitoringState(appActive, hostsVisible);
   }
 
   setViewedAgent(terminalId?: string): void {

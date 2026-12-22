@@ -3,7 +3,6 @@ export type ConnectionErrorKind =
   | 'connectionRefused'
   | 'herdrUnavailable'
   | 'hostKey'
-  | 'incompatibleProtocol'
   | 'invalidKey'
   | 'timeout'
   | 'unsupportedHostCertificate'
@@ -15,7 +14,6 @@ export const connectionErrorTranslationKeys: Record<ConnectionErrorKind, string>
   connectionRefused: 'app.connectRefusedError',
   herdrUnavailable: 'app.connectHerdrUnavailableError',
   hostKey: 'app.connectHostKeyError',
-  incompatibleProtocol: 'app.connectProtocolError',
   invalidKey: 'app.connectKeyError',
   timeout: 'app.connectTimeoutError',
   unsupportedHostCertificate: 'app.connectUnsupportedHostCertificateError',
@@ -40,22 +38,6 @@ export function privateKeyErrorTranslationKey(error: unknown): PrivateKeyErrorTr
   return 'connection.unreadableKey';
 }
 
-export function connectionErrorContext(error: unknown): Record<string, string> {
-  if (error && typeof error === 'object' && 'expected' in error) {
-    const mismatch = error as { expected?: unknown; received?: unknown };
-    if (typeof mismatch.expected === 'number' || typeof mismatch.expected === 'string') {
-      return {
-        expectedProtocol: String(mismatch.expected),
-        receivedProtocol:
-          typeof mismatch.received === 'number' || typeof mismatch.received === 'string'
-            ? String(mismatch.received)
-            : 'unavailable',
-      };
-    }
-  }
-  return {};
-}
-
 export function classifyConnectionError(error: unknown): ConnectionErrorKind {
   switch (errorCode(error)) {
     case null:
@@ -67,8 +49,6 @@ export function classifyConnectionError(error: unknown): ConnectionErrorKind {
       return 'hostKey';
     case 'UNSUPPORTED_HOST_CERTIFICATE':
       return 'unsupportedHostCertificate';
-    case 'HERDR_PROTOCOL_MISMATCH':
-      return 'incompatibleProtocol';
     case 'HERDR_READINESS_TIMEOUT':
     case 'HERDR_UNAVAILABLE':
       return 'herdrUnavailable';

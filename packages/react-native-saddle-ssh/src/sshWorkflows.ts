@@ -7,7 +7,6 @@ export {
   SshWorkflowError,
   SshWorkflowPlatformError,
   PublicKeyInstallOutcome,
-  setSshWorkflowLocked,
 } from './generated-entry';
 export type {
   SshWorkflowPlatform,

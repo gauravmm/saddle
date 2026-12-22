@@ -125,7 +125,7 @@ test.each([true, false])('credential storage failures remain distinct from missi
   await expect(adapter.loadProfile(lease(), nativeHost(host), interactive)).rejects.toMatchObject({
     inner: { kind: Kind.Platform },
   });
-  const failed = { phase: Phase.Credentials, kind: Kind.Platform, hostId: host.id, host: host.host, expectedProtocol: undefined, receivedProtocol: undefined };
+  const failed = { phase: Phase.Credentials, kind: Kind.Platform, hostId: host.id, host: host.host };
   expect(adapter.failureMessage(failed)).toBe('app.credentialStorageError');
   adapter.present(lease(), new SessionConnectionPresentation.Failed({ navigate: false, failure: failed }));
   expect(recordNetworkDiagnostic).toHaveBeenLastCalledWith('warn', 'connection-failed', { phase: Phase.Credentials, cause: Kind.Platform });
@@ -164,7 +164,7 @@ test('UI presentation maps native terminal decisions and localized failures', ()
   const { adapter, options } = setup(); const permit = lease();
   adapter.present(permit, new SessionConnectionPresentation.Ready({ sessionId: host.id, terminal: true, navigate: true }));
   expect(options.navigation.showTerminal).toHaveBeenCalledWith(host.id);
-  adapter.present(permit, new SessionConnectionPresentation.Failed({ navigate: false, failure: { phase: Phase.Transport, kind: Kind.Authentication, hostId: host.id, host: host.host, expectedProtocol: undefined, receivedProtocol: undefined } }));
+  adapter.present(permit, new SessionConnectionPresentation.Failed({ navigate: false, failure: { phase: Phase.Transport, kind: Kind.Authentication, hostId: host.id, host: host.host } }));
   expect(options.hosts.setError).toHaveBeenCalledWith('app.connectAuthenticationError');
 });
 

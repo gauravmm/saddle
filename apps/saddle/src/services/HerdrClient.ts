@@ -197,7 +197,7 @@ export class HerdrClient {
     this.attachmentEpoch += 1;
     this.terminal.detach();
     if (this.runtime) unbindNotificationRuntime(this.runtime.runtimeId, this.runtime);
-    this.runtime?.setMonitoringState(false, false, false);
+    this.runtime?.setMonitoringState(false, false);
     this.runtime?.detach();
     this.runtime = null;
     this.profile = null;
@@ -263,8 +263,7 @@ export class HerdrClient {
   }
 
   setMonitoringState(appActive: boolean, hostsVisible: boolean): void {
-    // The native API still takes an access-locked flag; the app no longer has an access lock.
-    this.native.setMonitoringState(appActive, hostsVisible, false);
+    this.native.setMonitoringState(appActive, hostsVisible);
   }
 }
 

@@ -3473,13 +3473,13 @@ fn foreground_activation_interrupts_a_persistent_reconnect_delay() {
         });
         tokio::task::yield_now().await;
 
-        set_monitoring_state(&inner, true, false, false);
+        set_monitoring_state(&inner, true, false);
 
         assert!(matches!(
             tokio::time::timeout(Duration::from_millis(100), waiter).await,
             Ok(Ok(true))
         ));
-        set_monitoring_state(&inner, false, false, false);
+        set_monitoring_state(&inner, false, false);
     });
 }
 
@@ -4111,7 +4111,7 @@ fn foreground_service_policy_changes_never_disconnect_registered_runtime() {
         drop(state);
     }
     publish_lifecycle_status(inner);
-    set_monitoring_state(inner, false, true, false);
+    set_monitoring_state(inner, false, true);
     monitoring::whip_set_background_monitoring_active(true);
     assert!(inner.monitoring.lock().health_enabled());
     whip_detach_runtime_ui();
