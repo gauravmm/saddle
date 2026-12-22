@@ -59,6 +59,7 @@ ______________________________________________________________________
 - **User stories:**
   - Attach to Herdr panes via direct binary `AttachTerminal` streams (bypassing Herdr TUI chrome) or open plain SSH login-shell tabs.
   - Render high-throughput ANSI output via native WebView running xterm.js fed directly from Rust (bypassing the RN JS thread), with warm LRU caching.
+  - Switch the input area between hidden, terminal keys and the composer; the choice is app-wide and survives restarts.
   - Type on mobile with the key rail (`Ctrl`/`Alt`/arrows/`PgUp`/`PgDn`), native key encoder, buffered `MessageComposer` with offline outbox queue, persistent command history, scrollback search, text selection ("Add to chat composer"), and offline read-only ANSI replay.
 - **Key files & modules:**
   - UI: `LiveSessionView.tsx`, `SessionScreen.tsx`, `TerminalScreen.tsx`, `TerminalRendererHost.tsx`, `TerminalTabRail.tsx`, `MessageComposer.tsx`, `NativeTerminalInput.tsx`, `AnsiOutput.tsx`, `HostSessionRecoveryScreen.tsx`

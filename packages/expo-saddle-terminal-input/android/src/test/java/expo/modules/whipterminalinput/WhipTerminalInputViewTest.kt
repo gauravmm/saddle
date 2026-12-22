@@ -6,11 +6,14 @@ import android.os.Looper
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -55,14 +58,14 @@ class WhipTerminalInputViewTest {
     assertEquals(5, events.size)
   }
 
-  @Test fun editorAllowsNormalKeyboardCorrectionAndDictation() {
+  @Test fun editorAsksForNoSuggestionsOrCorrectionButStillComposes() {
     val info = EditorInfo()
     assertNotNull(view.onCreateInputConnection(info))
     assertEquals(InputType.TYPE_CLASS_TEXT, info.inputType and InputType.TYPE_MASK_CLASS)
     assertEquals(InputType.TYPE_TEXT_VARIATION_NORMAL, info.inputType and InputType.TYPE_MASK_VARIATION)
-    assertTrue(info.inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT != 0)
+    assertEquals(0, info.inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
     assertTrue(info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0)
-    assertEquals(0, info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+    assertTrue(info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
     assertEquals(0, info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
     assertEquals(EditorInfo.IME_ACTION_NONE, info.imeOptions and EditorInfo.IME_MASK_ACTION)
   }
@@ -191,6 +194,155 @@ class WhipTerminalInputViewTest {
     view.inputEnabled = false
     assertTrue(shadowOf(imm).isSoftInputVisible)
   }
+
+  private fun recordBacks(): List<Map<String, Any>> {
+    val events = mutableListOf<Map<String, Any>>()
+    view.onTerminalInput = { events.add(it) }
+    return events
+  }
+
+  private var backPresses = 0L
+
+  private fun backKey(action: Int, press: Long, flags: Int = 0) = view.onKeyPreIme(KeyEvent.KEYCODE_BACK,
+    KeyEvent(press, press, action, KeyEvent.KEYCODE_BACK, 0, 0, -1, 0, flags))
+
+  /** One whole press. Returns whether the view swallowed it. */
+  private fun pressBackKey(canceled: Boolean = false): Boolean {
+    val press = ++backPresses
+    val down = backKey(KeyEvent.ACTION_DOWN, press)
+    assertEquals(down, backKey(KeyEvent.ACTION_UP, press, if (canceled) KeyEvent.FLAG_CANCELED else 0))
+    return down
+  }
+
+  /** The callback the window would run for Back, or null when this view holds none. */
+  private fun registeredBack(): OnBackInvokedCallback? = BackDispatcher.registered.singleOrNull()
+
+  // The suite runs on API 35, where the view expects key events.
+  @Test fun beforeAndroid16BackActsOncePerPressFromItsKeyEvents() {
+    val events = recordBacks()
+    assertFalse(pressBackKey())
+    view.interceptBack = true
+    assertTrue(pressBackKey())
+    assertEquals(listOf(mapOf("binding" to view.binding, "back" to true)), events)
+    assertTrue(pressBackKey(canceled = true))
+    assertEquals(1, events.size)
+    view.interceptBack = false
+    assertFalse(pressBackKey())
+    assertEquals(1, events.size)
+  }
+
+  @Test fun beforeAndroid16NoCallbackIsRegistered() {
+    useBackDispatcher(byCallback = false)
+    view.interceptBack = true
+    assertNull(registeredBack())
+  }
+
+  @Test fun backCallbackIsHeldOnlyWhileInterceptingInAFocusedWindow() {
+    useBackDispatcher()
+    assertNull(registeredBack())
+    view.interceptBack = true
+    assertNotNull(registeredBack())
+    assertEquals(OnBackInvokedDispatcher.PRIORITY_OVERLAY, BackDispatcher.priority)
+    view.interceptBack = false
+    assertNull(registeredBack())
+
+    view.interceptBack = true
+    view.onWindowFocusChanged(false) // A dialog or sheet on top.
+    assertNull(registeredBack())
+    view.onWindowFocusChanged(true)
+    assertNotNull(registeredBack())
+
+    val parent = view.parent as ViewGroup
+    parent.removeView(view)
+    assertNull(registeredBack())
+    parent.addView(view)
+    assertNotNull(registeredBack())
+  }
+
+  @Test fun aBackGestureActsThroughTheCallbackAlone() {
+    useBackDispatcher()
+    val events = recordBacks()
+    view.interceptBack = true
+    registeredBack()!!.onBackInvoked()
+    registeredBack()!!.onBackInvoked()
+    assertEquals(List(2) { mapOf("binding" to view.binding, "back" to true) }, events)
+  }
+
+  @Test fun inKeysOneBackKeyPressIsOneStepAlthoughItsUpArrivesAfterTheModeChanged() {
+    useBackDispatcher()
+    var backs = 0
+    // The app leaves keys as soon as it hears of Back.
+    view.onTerminalInput = { backs++; view.interceptBack = false }
+    view.interceptBack = true
+    assertTrue(backKey(KeyEvent.ACTION_DOWN, 1))
+    registeredBack()!!.onBackInvoked()
+    assertTrue(backKey(KeyEvent.ACTION_UP, 1))
+    assertEquals(1, backs)
+    // The next press starts outside keys and belongs to the app.
+    assertFalse(backKey(KeyEvent.ACTION_DOWN, 2))
+    assertFalse(backKey(KeyEvent.ACTION_UP, 2))
+    assertEquals(1, backs)
+  }
+
+  @Test fun inXrOneBackKeyPressIsOneExitWhileInterceptionContinues() {
+    useBackDispatcher()
+    val events = recordBacks()
+    view.interceptBack = true
+    for (press in 1L..2L) {
+      assertTrue(backKey(KeyEvent.ACTION_DOWN, press))
+      registeredBack()!!.onBackInvoked()
+      assertTrue(backKey(KeyEvent.ACTION_UP, press))
+      assertEquals(press.toInt(), events.size)
+    }
+  }
+
+  @Test fun aBackPressThatStartedElsewhereIsNotSwallowed() {
+    val events = recordBacks()
+    assertFalse(backKey(KeyEvent.ACTION_DOWN, 1))
+    view.interceptBack = true
+    assertFalse(backKey(KeyEvent.ACTION_UP, 1))
+    // A press whose up event never came must not claim a later one.
+    assertTrue(backKey(KeyEvent.ACTION_DOWN, 2))
+    assertFalse(backKey(KeyEvent.ACTION_UP, 3))
+    assertTrue(events.isEmpty())
+  }
+
+  @Test fun aCallbackThatOutlivesInterceptionReportsNothing() {
+    useBackDispatcher()
+    val events = recordBacks()
+    view.interceptBack = true
+    val callback = registeredBack()!!
+    view.interceptBack = false
+    callback.onBackInvoked()
+    assertTrue(events.isEmpty())
+  }
+
+  /** Replaces the view with one whose window records back callbacks, as on Android 16. */
+  private fun useBackDispatcher(byCallback: Boolean = true) {
+    BackDispatcher.registered.clear()
+    val activity = view.context as Activity
+    val layout = object : FrameLayout(activity) {
+      override fun findOnBackInvokedDispatcherForChild(child: View, requester: View) = BackDispatcher
+    }
+    view = WhipTerminalInputView(activity, backArrivesByCallback = byCallback)
+    layout.addView(view)
+    activity.setContentView(layout)
+    view.binding = "pane-1:1"
+    view.inputEnabled = true
+    view.focusInput()
+    shadowOf(Looper.getMainLooper()).idle()
+    assertTrue(view.isFocused)
+  }
+}
+
+private object BackDispatcher : OnBackInvokedDispatcher {
+  val registered = mutableListOf<OnBackInvokedCallback>()
+  var priority = -1
+  override fun registerOnBackInvokedCallback(priority: Int, callback: OnBackInvokedCallback) {
+    this.priority = priority
+    registered.add(callback)
+  }
+  override fun unregisterOnBackInvokedCallback(callback: OnBackInvokedCallback) { registered.remove(callback) }
 }
 
 @Implements(InputMethodManager::class)

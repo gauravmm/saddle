@@ -2,7 +2,7 @@
 
 A standalone React Native package for native terminal keyboard input on Android and iOS, implemented with Expo Modules. Tested with Expo SDK 57. This package requires Expo Modules Core; a bare React Native app must install Expo modules. Whip consumes it as a local package. It is not published to npm.
 
-Android uses a custom `InputConnection`; iOS uses UIKit's `UITextView` and `UITextInput` behavior for composition, QuickType and dictation. Every edit is forwarded immediately, including preedit updates. Typing `/resume` reaches the terminal without waiting for Enter or composition finalization.
+Android uses a custom `InputConnection`; iOS uses UIKit's `UITextView` and `UITextInput` behavior for composition, QuickType and dictation. Android asks the keyboard for no suggestions or autocorrection, because this editor types commands. Every edit is forwarded immediately, including preedit updates. Typing `/resume` reaches the terminal without waiting for Enter or composition finalization.
 
 The component is a nonvisual keyboard owner. Your terminal renderer remains responsible for output, cursor drawing, selection and paste encoding. Disable its own hidden input element to prevent duplicate keyboard input.
 
@@ -30,7 +30,9 @@ input.current?.setEnabled(true);
 input.current?.focus();
 ```
 
-The package has no SSH, Rust, WebView or Herdr dependency. Its event payload is `{ binding, data? , commandId? }`; events are never coalesced. A new binding retires the previous editor and rejects its late IME callbacks. The app must also reject events whose binding differs from its active session generation.
+Android delivers Back to the keyboard before the app. Set `interceptBack` while Back should reach the app instead: each press then arrives once as an event with `back: true`, and the keyboard stays up until the app disables the input. Clear it when the input is off screen, because it takes Back from the whole window. iOS has no equivalent.
+
+The package has no SSH, Rust, WebView or Herdr dependency. Its event payload is `{ binding, data?, commandId?, back? }`; events are never coalesced. A new binding retires the previous editor and rejects its late IME callbacks. The app must also reject events whose binding differs from its active session generation.
 
 `NativeTerminalInputHandle` exposes `setEnabled`, `focus`, `blur`, `reset`, `barrier(binding, commandId)`, `cursorKeys(application)`, `modifiedInput(active)` and `kittyKeyboard(reportAll)`. Commands execute on the native UI thread. Calling `barrier` retires correction context before emitting its acknowledgment in the input event stream. Wait for that event before queuing external keys or pastes; returning from a method is not a transport barrier. Command failures are delivered to `onCommandError`; the app should reject pending barriers and report the error. Without a handler the error is logged.
 

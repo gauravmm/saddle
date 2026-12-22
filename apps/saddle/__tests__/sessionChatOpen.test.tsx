@@ -420,7 +420,7 @@ test('a background upload joins the original draft after switching terminals', a
   const [first] = host.props.terminalTargets;
   const other = { ...first, key: 'other', session: { ...first.session, terminalId: 'other' } };
   const props = { ...host.props, terminalTargets: [first, other] };
-  store.setToggles(first.key, true);
+  store.inputMode.dispatch('compose');
   await act(async () => { renderer = create(<SessionScreen {...props} />); });
   act(() => { ui('TerminalScreen').props.onRequestAttachment(); });
   const { finish } = ui('AttachmentSheet').props.onUploadStart('file', jest.fn());

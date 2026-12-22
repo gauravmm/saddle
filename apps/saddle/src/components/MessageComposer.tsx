@@ -127,10 +127,12 @@ interface MessageComposerProps extends ComposerInputProps {
     actionColor: ColorValue;
     attachLabel: string;
     expandLabel: string;
+    expandTestID?: string;
     onAttach: () => void;
     onExpand: () => void;
     onSend: () => boolean;
     sendLabel: string;
+    sendTestID?: string;
     sendClassName?: string;
     sendColor: ColorValue;
     sendDisabled?: boolean;
@@ -216,6 +218,7 @@ export function MessageComposer({
         <View collapsable={false} className="absolute bottom-1.5 right-1.5 flex-row items-center justify-end">
           {expanded && (
             <Button
+              testID={actions.expandTestID}
               accessibilityLabel={actions.expandLabel}
               className={COMPOSER_CONTROL_CLASS}
               variant="ghost"
@@ -225,6 +228,7 @@ export function MessageComposer({
             </Button>
           )}
           <Button
+            testID={actions.sendTestID}
             accessibilityLabel={actions.sendLabel}
             className={COMPOSER_CONTROL_CLASS}
             disabled={actions.sendDisabled}

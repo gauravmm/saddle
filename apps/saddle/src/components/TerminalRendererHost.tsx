@@ -239,7 +239,8 @@ interface Props {
   deferPrewarm?: boolean;
   preferences: TerminalPreferences;
   xrActive?: boolean;
-  onXrBack?: () => void;
+  /** While set, Back goes here before the keyboard or navigation can take it. */
+  onInputBack?: () => void;
   visualViewport?: TerminalVisualViewport;
   offlineTranscript?: string;
   offlineScroll?: PaneScrollInfo;
@@ -289,7 +290,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   deferPrewarm = false,
   preferences,
   xrActive = false,
-  onXrBack,
+  onInputBack,
   visualViewport = DEFAULT_TERMINAL_VISUAL_VIEWPORT,
   offlineTranscript = '',
   offlineScroll,
@@ -330,8 +331,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   }>());
   const nativeCommandSequence = useRef(0);
   const keyboardEnabled = useRef(false);
-  const inputFocused = useRef(false);
-  const inputPresentation = useRef({ key: activeTarget?.key, visible, renderingEnabled });
   const hostReady = useRef(false);
   const entries = useRef(new Map<string, RendererEntry>());
   const resumeScrolls = useRef(new Map<string, TerminalResumeScrollState>());
@@ -1000,8 +999,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   const focusInput = useCallback(() => {
     if (usesNativeTerminalInput) {
       if (keyboardEnabled.current && visible && renderingEnabled && appState.current === 'active') {
-        inputFocused.current = true;
-        nativeInput.current?.setEnabled(true);
         nativeInput.current?.focus();
         activeCall('herdrFocus');
       }
@@ -1011,10 +1008,10 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     }
   }, [activeCall, renderingEnabled, visible]);
 
-  const handleNativeInput = ({ binding, data, commandId, exitOnBack }: NativeTerminalInputEvent) => {
+  const handleNativeInput = ({ binding, data, commandId, back }: NativeTerminalInputEvent) => {
     if (binding !== nativeBinding) return;
-    if (exitOnBack) {
-      if (visible && renderingEnabled && xrActive && appState.current === 'active') onXrBack?.();
+    if (back) {
+      if (visible && renderingEnabled && appState.current === 'active') onInputBack?.();
       return;
     }
     if (typeof commandId === 'number') {
@@ -1035,7 +1032,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
 
   useImperativeHandle(forwardedRef, () => ({
     blur: () => {
-      inputFocused.current = false;
       nativeInput.current?.blur();
       activeCall('herdrBlur');
     },
@@ -1149,8 +1145,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     ),
     setKeyboardEnabled: enabled => {
       keyboardEnabled.current = enabled;
-      if (!enabled) inputFocused.current = false;
-      nativeInput.current?.setEnabled(enabled && visible && renderingEnabled && inputFocused.current);
+      nativeInput.current?.setEnabled(enabled && visible && renderingEnabled);
       activeCall('herdrSetKeyboardEnabled', [enabled]);
     },
     setInputModifiers: active => nativeInput.current?.modifiedInput(active),
@@ -1199,11 +1194,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   }), [activeCall, afterNativeInput, cancelResumeScroll, connectEntry, encodeSshPastes, enqueueInput, ensureEntry, focusInput, inject, pasteToSsh, renderingEnabled, reportQueuedInput, visible]);
 
   useEffect(() => {
-    const previous = inputPresentation.current;
-    if (previous.key !== activeTarget?.key || previous.visible !== visible || previous.renderingEnabled !== renderingEnabled)
-      inputFocused.current = false;
-    inputPresentation.current = { key: activeTarget?.key, visible, renderingEnabled };
-    nativeInput.current?.setEnabled(keyboardEnabled.current && visible && renderingEnabled && inputFocused.current);
+    nativeInput.current?.setEnabled(keyboardEnabled.current && visible && renderingEnabled);
     nativeInput.current?.cursorKeys(activeKey.current
       ? entries.current.get(activeKey.current)?.applicationCursorKeys === true : false);
     nativeInput.current?.kittyKeyboard(activeKey.current
@@ -1884,6 +1875,9 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       } catch (reason) {
         reportError(entry.target, String(reason));
       }
+    } else if (message.type === 'tap') {
+      // Restores a keyboard the system hid. A scroll or long press is not a tap.
+      if (entry.target.key === activeKey.current) focusInput();
     } else if (message.type === 'scroll-activity') {
       if (typeof message.scrolling !== 'boolean') return;
       reportScrollActivity(entry.target, message.scrolling);
@@ -2040,10 +2034,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         if (!visible || !activeKey.current) return;
         const entry = entries.current.get(activeKey.current);
         if (entry) cancelResumeScroll(entry);
-        // Scroll gestures must not take native focus from the composer.
-        if (keyboardEnabled.current) {
-          focusInput();
-        }
       }}
       style={usesNativeTerminalInput ? TERMINAL_WEBVIEW_STYLE : style}
       containerStyle={WEBVIEW_CONTAINER_STYLE}
@@ -2053,7 +2043,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     <View style={style}>
       {terminalWebView}
       <NativeTerminalInput ref={nativeInput} binding={nativeBinding}
-        exitOnBack={Platform.OS === 'android' ? !!onXrBack : undefined}
+        interceptBack={Platform.OS === 'android' ? !!onInputBack : undefined}
         onCommandError={error => {
           if (nativeBindingRef.current !== nativeBinding) return;
           const commands = [...nativeCommands.current.values()];

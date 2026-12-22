@@ -1677,7 +1677,8 @@ function SessionContent({
   };
 
   const beginAttachmentUpload = (target: TerminalRenderTarget, filename: string | undefined, cancel: () => void) => {
-    const toComposer = composerStore.snapshot(target.key).composeOpen;
+    const toComposer = chatVisible ? composerStore.snapshot(target.key).composeOpen
+      : composerStore.inputMode.snapshot().mode === 'compose';
     const id = composerStore.beginImagePaste(target.key, cancel, filename);
     return {
       onProgress: (progress: RuntimeTransferProgress) => composerStore.updateUploadProgress(target.key, id, progress),

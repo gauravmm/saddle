@@ -345,7 +345,7 @@ For a real smoke test, connect to a disposable or known-safe Herdr pane, open **
 
 1. The complete remote TUI appears, not an SSH banner or attach command.
 2. The Herd host/space scopes and the Terminal tab/pane rails match the selected terminal.
-3. A tap focuses xterm and the Android keyboard causes the terminal to refit.
+3. Show opens the key row and the Android keyboard, the canvas moves without refitting, and one Back closes both. With the keyboard dismissed by gesture, a terminal tap brings it back.
 4. Extra keys and typed input update the remote TUI.
 5. A vertical swipe scrolls the Herdr viewport and a double-tap sends Tab.
 6. Switching away and back preserves the terminal surface.

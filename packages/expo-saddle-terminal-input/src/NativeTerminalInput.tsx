@@ -10,12 +10,13 @@ export interface NativeTerminalInputEvent {
   binding: string;
   data?: string;
   commandId?: number;
-  exitOnBack?: boolean;
+  back?: boolean;
 }
 
 export interface NativeTerminalInputProps extends ViewProps {
   binding: string;
-  exitOnBack?: boolean;
+  /** Android only: deliver Back as a `back` event before the keyboard or activity sees it. */
+  interceptBack?: boolean;
   onTerminalInput: (event: NativeSyntheticEvent<NativeTerminalInputEvent>) => void;
   onCommandError?: (error: Error) => void;
 }

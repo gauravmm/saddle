@@ -195,6 +195,37 @@ describe('useAppNavigation', () => {
     expect(navigation?.state.tab).toBe('herd');
   });
 
+  test('a screen that registers for Back later is asked first, even after navigation changes state', () => {
+    // As React Native keeps them: in order of registration, asked newest first.
+    const handlers: (() => boolean)[] = [];
+    const { addEventListener } = jest.requireMock('react-native').BackHandler as { addEventListener: jest.Mock };
+    const register = (_event: string, handler: () => boolean) => {
+      handlers.push(handler);
+      return { remove: () => { handlers.splice(handlers.indexOf(handler), 1); } };
+    };
+    const original = addEventListener.getMockImplementation();
+    addEventListener.mockImplementation(register);
+    try {
+      const pressBack = () => { act(() => { [...handlers].reverse().some(handler => handler()); }); };
+      act(() => { renderer = create(<NavigationHarness onFirstTabMounted={jest.fn()} />); });
+      let screenHandles = true;
+      const screen = jest.fn(() => screenHandles);
+      const subscription = register('hardwareBackPress', screen);
+      act(() => navigation?.selectTab('terminal'));
+
+      pressBack();
+      expect(screen).toHaveBeenCalledTimes(1);
+      expect(navigation?.state.tab).toBe('terminal');
+      screenHandles = false;
+      pressBack();
+      expect(screen).toHaveBeenCalledTimes(2);
+      expect(navigation?.state.tab).toBe('herd');
+      subscription.remove();
+    } finally {
+      addEventListener.mockImplementation(original);
+    }
+  });
+
   test('coordinates terminal navigation and session filter cleanup without losing other hosts', () => {
     act(() => { renderer = create(<NavigationHarness onFirstTabMounted={jest.fn()} />); });
     act(() => {

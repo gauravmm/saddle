@@ -11,7 +11,10 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 
 /** A nonvisual input owner. xterm remains responsible for all terminal drawing. */
-internal class WhipTerminalInputView(context: Context) : View(context) {
+internal class WhipTerminalInputView(
+  context: Context,
+  private val backArrivesByCallback: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA,
+) : View(context) {
   var onTerminalInput: ((Map<String, Any>) -> Unit)? = null
   var binding = ""
     set(value) {
@@ -52,7 +55,8 @@ internal class WhipTerminalInputView(context: Context) : View(context) {
   override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
     if (!acceptsInput) return null
     connection?.retire()
-    outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or
+    // Commands, not prose: the composer is where the keyboard may correct text.
+    outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
       InputType.TYPE_TEXT_FLAG_MULTI_LINE
     outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION or
       EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
@@ -141,32 +145,40 @@ internal class WhipTerminalInputView(context: Context) : View(context) {
 
   override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
     super.onWindowFocusChanged(hasWindowFocus)
+    syncBackHandler(hasWindowFocus)
     if (!hasWindowFocus) resetEditor()
     else if (inputEnabled && isFocused) resetEditor()
   }
 
-  // The system keyboard normally consumes Back before React navigation sees it.
-  // Intercept the committed gesture only while a visible XR shell owns the IME.
-  var exitOnBack = false
+  // The system otherwise spends Back on hiding the keyboard, and React navigation
+  // never hears of it. The app sets this only while Back should come here.
+  var interceptBack = false
     set(value) {
       if (field == value) return
       field = value
       syncBackHandler()
     }
   private var unregisterBack: (() -> Unit)? = null
+  /** The Back press whose key events belong to this view, by its down time. */
+  private var backPressDownTime: Long? = null
 
-  private fun exitShell() {
-    if (exitOnBack && hasWindowFocus() && binding.isNotEmpty()) {
-      onTerminalInput?.invoke(mapOf("binding" to binding, "exitOnBack" to true))
+  private fun reportBack() {
+    if (interceptBack && hasWindowFocus() && binding.isNotEmpty()) {
+      onTerminalInput?.invoke(mapOf("binding" to binding, "back" to true))
     }
   }
 
-  private fun syncBackHandler() {
-    unregisterBack?.invoke()
-    unregisterBack = null
-    if (exitOnBack && isAttachedToWindow && Build.VERSION.SDK_INT >= 33) {
+  // Only PRIORITY_OVERLAY runs before the keyboard's own callback. A registration
+  // that outlives its need would swallow Back for the rest of the app.
+  private fun syncBackHandler(windowFocused: Boolean = hasWindowFocus()) {
+    if (!backArrivesByCallback || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val wanted = interceptBack && isAttachedToWindow && windowFocused
+    if (!wanted) {
+      unregisterBack?.invoke()
+      unregisterBack = null
+    } else if (unregisterBack == null) {
       val dispatcher = findOnBackInvokedDispatcher() ?: return
-      val callback = android.window.OnBackInvokedCallback { exitShell() }
+      val callback = android.window.OnBackInvokedCallback { reportBack() }
       dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
       unregisterBack = { dispatcher.unregisterOnBackInvokedCallback(callback) }
     }
@@ -177,12 +189,20 @@ internal class WhipTerminalInputView(context: Context) : View(context) {
     syncBackHandler()
   }
 
+  // From Android 16 a Back key runs the callback between its down and up events,
+  // so there the key events are only swallowed. By the time the up event arrives
+  // the app may have stopped intercepting; the press still belongs to this view.
   override fun onKeyPreIme(keyCode: Int, event: KeyEvent): Boolean {
-    if (exitOnBack && keyCode == KeyEvent.KEYCODE_BACK && acceptsInput) {
-      if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) exitShell()
-      return true
+    if (keyCode != KeyEvent.KEYCODE_BACK) return super.onKeyPreIme(keyCode, event)
+    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+      backPressDownTime = if (interceptBack && acceptsInput) event.downTime else null
     }
-    return super.onKeyPreIme(keyCode, event)
+    if (backPressDownTime != event.downTime) return super.onKeyPreIme(keyCode, event)
+    if (event.action == KeyEvent.ACTION_UP) {
+      backPressDownTime = null
+      if (!backArrivesByCallback && !event.isCanceled) reportBack()
+    }
+    return true
   }
 
   override fun onDetachedFromWindow() {

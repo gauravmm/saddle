@@ -1,5 +1,4 @@
 import {
-  directTerminalKeyboardEnabled,
   isOfflineTerminalNavigationInput,
   nativeTerminalInputWrites,
   TerminalRendererContentState,
@@ -108,14 +107,6 @@ describe('TerminalRendererContentState', () => {
 
     expect(evicted.restoreAction('herdr', 'snapshot')).toBe('preserve');
     expect(recreated.restoreAction('herdr', 'snapshot')).toBe('restore');
-  });
-});
-
-describe('directTerminalKeyboardEnabled', () => {
-  it('preserves the input request independently of connection state', () => {
-    expect(directTerminalKeyboardEnabled(true, false)).toBe(true);
-    expect(directTerminalKeyboardEnabled(false, false)).toBe(false);
-    expect(directTerminalKeyboardEnabled(true, true)).toBe(false);
   });
 });
 

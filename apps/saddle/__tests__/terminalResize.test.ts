@@ -95,6 +95,26 @@ describe.each([
     });
   });
 
+  test('only a stationary tap with the keyboard enabled asks the app for the keyboard', async () => {
+    const state = await setup();
+    Object.assign(state.terminal.buffer.active, { getLine: () => ({ translateToString: () => 'text text text text text text' }) });
+    const taps = () => state.report.mock.calls.filter(([message]) => message.type === 'tap').length;
+    const gesture = (start: number, end: number, holdMs = 0) => {
+      state.touch('touchstart', start);
+      jest.advanceTimersByTime(holdMs);
+      if (end !== start) state.touch('touchmove', end);
+      state.touch('touchend', end);
+    };
+    gesture(200, 200);
+    expect(taps()).toBe(0);
+    state.api.herdrSetKeyboardEnabled(true);
+    gesture(200, 260);
+    gesture(200, 200, 420);
+    expect(taps()).toBe(0);
+    gesture(200, 200);
+    expect(taps()).toBe(1);
+  });
+
   test.each(['normal', 'alternate'])('mouse-tracking TUIs accept taps automatically in the %s buffer', async bufferType => {
     const state = await setup();
     state.terminal.buffer.active.type = bufferType;

@@ -91,9 +91,23 @@ The repository uses the existing `herdr.known-hosts.v1` row and Rust known-host 
 
 Loads and replacement owners advance a native generation. Queued work and read completions from an older generation cannot install records or publish Loaded. Bridge detachment closes the owner while retaining committed trust. Dropped callers and explicit cancellation stop queued work. Under the native state lock, a mutation seals its commit point immediately before database I/O: `cancel()` returns false after this boundary, and the native worker completes that durable operation before processing the next one. Disk I/O holds no UI-facing state lock. If ownership changes during a sealed commit, the write finishes in order while the replacement stays Loading until its own authoritative read. Result consumption is single-use; delayed result delivery cannot regress the rendered trust list.
 
+### Terminal input modes
+
+The terminal's input area is `hidden`, `keys` or `compose`. `apps/saddle/src/lib/terminalInputMode.ts` holds the only copy, as a pure state machine. The mode is app-wide and saved with the mode that Show reopens (`whip.terminal.input.v1`); drafts stay per terminal. Only user actions change it, and a value read from disk loses to anything the user did while it loaded. Whether a keyboard is on screen is used for layout and never changes the mode.
+
+`TerminalScreen` reconciles native input with the mode:
+
+- **`keys`:** the native terminal input is enabled and asked for the keyboard once on entry, on each return to the screen or window, and on a stationary terminal tap. The system may hide the keyboard; the mode stays.
+- **`compose`:** the composer takes focus once when the user opens it. After that the user and Android control its keyboard, and returning to the screen does not raise it.
+- **`hidden`:** native input is disabled. This is also what shows when there is no terminal, without changing the saved mode.
+
+Back closes `keys` in one press. Android would otherwise spend that press on the keyboard, so the native input takes Back first, only while `keys` owns input in the focused window: through a `PRIORITY_OVERLAY` back callback from Android 16, and from the key event before that. A Back key on Android 16 produces both, and the view swallows its key events. In `compose` the system hides the keyboard first; the next Back collapses an expanded composer or closes the bubble. An open Find bar or history sheet closes first. `TerminalScreen` registers that handler above app navigation.
+
+A connected XR shell pins the keyboard: `hidden` is presented as `keys` without being saved, and Back exits to Herd. Chat has no `keys` mode; its composer is open or closed per pane.
+
 ### Terminal composer submissions
 
-Rust `TerminalSubmissionQueue` owns per-terminal message IDs, admission, FIFO ordering, retry limits, cancellation and typed submission projections. React retains editable drafts, keyboard/focus state, image previews and native attachment resources. A queued message transfers those resources out of the draft; successful native completion releases them and publishes command history exactly once. Unqueue transfers them back without discarding subsequent draft edits. Renderer remounts retain unsent queues; authoritative terminal/session removal cancels them.
+Rust `TerminalSubmissionQueue` owns per-terminal message IDs, admission, FIFO ordering, retry limits, cancellation and typed submission projections. React retains editable drafts, the input mode, image previews and native attachment resources. A queued message transfers those resources out of the draft; successful native completion releases them and publishes command history exactly once. Unqueue transfers them back without discarding subsequent draft edits. Renderer remounts retain unsent queues; authoritative terminal/session removal cancels them.
 
 The renderer supplies the existing native keyboard barrier and terminal arbitration reservation. SSH pastes are encoded by the originating xterm instance inside that reservation. Only a Rust-minted permit can dispatch the resulting input. Native writes pin runtime incarnation, SSH generation and terminal/pane identity; SSH shell writes also pin the shell operation epoch. Delayed encoding, reconnection or adapter replacement cannot revalidate an old permit or redirect it to another terminal.
 

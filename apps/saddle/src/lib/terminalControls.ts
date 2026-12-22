@@ -1,7 +1,7 @@
+import type { TerminalInputMode } from './terminalInputMode';
 import { APP_GLASS_FLOATING_CONTROL_CLASS } from './appGlass';
 
 export const defaultTerminalControlOrder = [
-  'keyboard',
   'ctrl',
   'shift',
   'esc',
@@ -11,7 +11,6 @@ export const defaultTerminalControlOrder = [
   'alt-m',
   'paste',
   'history',
-  'compose',
   'chat',
   'attach',
   'files',
@@ -47,22 +46,11 @@ const sharedInputControls = new Set<TerminalControlId>([
   'esc',
   'paste',
   'history',
-  'compose',
   'chat',
   'files',
   'github',
   'links',
   'find',
-]);
-const terminalControlsHiddenWithKeyboard = new Set<TerminalControlId>([
-  'files',
-  'github',
-  'links',
-]);
-const terminalControlsHiddenWithoutKeyboard = new Set<TerminalControlId>([
-  'slash',
-  'pipe',
-  'tilde',
 ]);
 const terminalControlSwapTargets: Partial<
   Record<TerminalControlId, TerminalControlId>
@@ -102,18 +90,15 @@ export function terminalArrowControlCanSwap(
   return Boolean(terminalControlSwapTargets[control]);
 }
 
+/** Which keys the row holds. The buttons that change the mode are not part of it. */
 export function terminalControlIsVisible(
   control: TerminalControlId,
-  keyboardVisible: boolean,
+  mode: TerminalInputMode,
   chatViewEnabled = false,
-  composeOpen = false,
 ): boolean {
-  if (composeOpen && control !== 'keyboard' && !sharedInputControls.has(control)) return false;
-  if (chatViewEnabled && control !== 'attach' && !sharedInputControls.has(control)) return false;
-  const hiddenControls = keyboardVisible
-    ? terminalControlsHiddenWithKeyboard
-    : terminalControlsHiddenWithoutKeyboard;
-  return !hiddenControls.has(control);
+  if (mode === 'keys') return true;
+  if (mode === 'compose') return sharedInputControls.has(control);
+  return chatViewEnabled && (control === 'attach' || sharedInputControls.has(control));
 }
 
 export function incrementTerminalControlUsage(

@@ -1,5 +1,6 @@
 import { terminalRendererKey } from './terminalRenderer';
 import { localVoicePromptText } from './localVoicePrompt';
+import { TerminalInputModeStore } from './terminalInputMode';
 import type { TerminalRenderTarget } from './terminalRenderer';
 import {
   TerminalSubmissionQueue,
@@ -36,7 +37,7 @@ export interface PendingAttachmentUpload {
 
 export interface TerminalComposerSnapshot {
   readonly restoration: number;
-  readonly keyboardEnabled: boolean;
+  /** Chat's composer only. The terminal's is open when the app-wide input mode is `compose`. */
   readonly composeOpen: boolean;
   readonly composeExpanded: boolean;
   readonly text: string;
@@ -49,7 +50,6 @@ export type PersistedComposerState = Pick<TerminalComposerSnapshot, 'text' | 'co
 
 const EMPTY_COMPOSER: TerminalComposerSnapshot = {
   restoration: 0,
-  keyboardEnabled: false,
   composeOpen: false,
   composeExpanded: false,
   text: '',
@@ -66,6 +66,7 @@ const SUBMISSION_ERRORS: Record<TerminalSubmissionFailure, string> = {
 
 /** Authoritative UI drafts and ownership of their native attachment resources. */
 export class TerminalComposerStore {
+  readonly inputMode = new TerminalInputModeStore();
   private readonly drafts = new Map<string, TerminalComposerSnapshot>();
   private readonly listeners = new Set<(targetKey: string) => void>();
   private readonly submissions = new TerminalSubmissionQueue();
@@ -158,7 +159,9 @@ export class TerminalComposerStore {
 
   restore(targetKey: string, state: PersistedComposerState): void {
     const current = this.snapshot(targetKey);
-    this.publish(targetKey, { ...current, ...state, restoration: current.restoration + 1 });
+    // A new restoration replaces the native input, so only new text is worth one.
+    const restoration = current.restoration + (state.text === current.text ? 0 : 1);
+    this.publish(targetKey, { ...current, ...state, restoration });
   }
 
   nextAttachmentId(): number {
@@ -169,12 +172,6 @@ export class TerminalComposerStore {
     const current = this.snapshot(targetKey);
     if (current.composeOpen !== composeOpen || current.composeExpanded !== composeExpanded)
       this.publish(targetKey, { ...current, composeOpen, composeExpanded });
-  }
-
-  setKeyboardEnabled(targetKey: string, keyboardEnabled: boolean): void {
-    const current = this.snapshot(targetKey);
-    if (current.keyboardEnabled !== keyboardEnabled)
-      this.publish(targetKey, { ...current, keyboardEnabled });
   }
 
   setText(targetKey: string, text: string): void {
@@ -343,7 +340,6 @@ export class TerminalComposerStore {
       composeOpen: current.composeOpen,
       composeExpanded: current.composeExpanded,
       restoration: current.restoration,
-      keyboardEnabled: current.keyboardEnabled,
       queue: current.queue,
     });
     for (const paste of current.imagePastes.values()) paste.cancel();
@@ -351,7 +347,7 @@ export class TerminalComposerStore {
   }
 
   private publish(targetKey: string, snapshot: TerminalComposerSnapshot): void {
-    if (!snapshot.keyboardEnabled && !snapshot.composeOpen && !snapshot.composeExpanded && !snapshot.text && !snapshot.attachments.length && !snapshot.queue.length && !snapshot.imagePastes.size)
+    if (!snapshot.composeOpen && !snapshot.composeExpanded && !snapshot.text && !snapshot.attachments.length && !snapshot.queue.length && !snapshot.imagePastes.size)
       this.drafts.delete(targetKey);
     else this.drafts.set(targetKey, snapshot);
     this.emit(targetKey);
