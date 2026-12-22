@@ -21,7 +21,6 @@ const EFFECT_TIMEOUT: Duration = Duration::from_mins(2);
 pub(crate) struct Security {
     epoch: u64,
     writers: usize,
-    biometric: bool,
     admission: Arc<tokio::sync::Mutex<()>>,
 }
 static SECURITY: OnceLock<Arc<Mutex<Security>>> = OnceLock::new();

@@ -179,8 +179,7 @@ impl SshWorkflow {
         {
             return Err(SshWorkflowError::InvalidRoute);
         }
-        let biometric = self.biometric || self.control.security.lock().biometric;
-        if biometric
+        if self.biometric
             && profiles
                 .iter()
                 .any(|host| host.auth_mode == HostAuthMode::Key)
