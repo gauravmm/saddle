@@ -125,14 +125,31 @@ class Phone:
                         if seen.bounds != node.bounds or not seen.visible:
                             since = time.monotonic()
                         node = seen
-                        return time.monotonic() - since >= REST
+                        return time.monotonic() - since >= REST and not self._keyboard_will_cover(node)
             return False
 
         wait_until(f"{node.id or node.label or node.text} is at rest", still, UI_TIMEOUT)
         self.tap_at(*node.center)
 
+    def _keyboard_will_cover(self, node: Node) -> bool:
+        """A slow keyboard can be on its way before anything has moved. Then this is not where to tap."""
+        if not self.keyboard().shown:
+            return False
+        # Asking for the insets, as keyboard_top does, would itself log keyboard activity.
+        state = self.shell("dumpsys window InputMethod | grep -m1 mGivenContentInsets || true")
+        top = re.search(r"mGivenContentInsets=\[\d+,(\d+)\]", state)
+        return not self._keyboard_drawn() or not top or node.center[1] >= int(top[1])
+
+    def _keyboard_drawn(self) -> bool:
+        """Android calls the keyboard shown from the request on, which can be seconds before it is there."""
+        return bool(self.screen.nodes("keyboard"))
+
     def tap_at(self, x: int, y: int) -> None:
         self.shell(f"input tap {x} {y}")
+
+    def double_tap_at(self, x: int, y: int, gap_ms: int) -> None:
+        """Two taps exactly this far apart by their own clock, which `input` cannot promise on a slow device."""
+        self.screen.double_tap(x, y, gap_ms)
 
     def fill(self, label: str, text: str, clear: int = 0) -> None:
         """Set-up only: injected key events, not the on-screen keyboard."""
@@ -195,7 +212,9 @@ class Phone:
         """Wait until the keyboard is there or gone, and has finished sliding."""
 
         def reached() -> bool:
-            return self.keyboard().shown == shown and self._quiet_for() >= ANIMATION
+            if self.keyboard().shown != shown or shown and not self._keyboard_drawn():
+                return False
+            return self._quiet_for() >= ANIMATION
 
         wait_until(f"the keyboard is {'shown' if shown else 'hidden'}", reached, timeout)
         return self.keyboard()

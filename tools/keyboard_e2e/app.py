@@ -42,6 +42,7 @@ class App:
         self.open_terminal()
 
     def _close_form_keyboard(self) -> None:
+        self.phone.expect_keyboard(True)  # without a keyboard, Back leaves the form
         self.phone.back_key()
         self.phone.expect_keyboard(False)
 
