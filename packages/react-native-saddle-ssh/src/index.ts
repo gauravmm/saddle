@@ -263,8 +263,6 @@ function runtimeTerminalState(state: HostTerminalState): RuntimeTerminalState {
       return 'closed';
     case HostTerminalState.Failed:
       return 'failed';
-    case HostTerminalState.Yielded:
-      return 'yielded';
   }
   throw new Error(`Unknown native terminal state: ${state}`);
 }
@@ -548,8 +546,7 @@ export type RuntimeTerminalState =
   | 'attached'
   | 'restoring'
   | 'closed'
-  | 'failed'
-  | 'yielded';
+  | 'failed';
 
 export type RuntimeAgentStatusTransition = {
   paneId: string;
@@ -3301,7 +3298,6 @@ export class NativeHostRuntime {
 
   async startHerdrBridge(
     terminalId: string,
-    takeover: boolean,
     columns: number,
     rows: number,
     cellWidthPx: number,
@@ -3312,7 +3308,6 @@ export class NativeHostRuntime {
     try {
       await this.runtime.openTerminal(
         terminalId,
-        takeover,
         columns,
         rows,
         cellWidthPx,
@@ -3340,17 +3335,8 @@ export class NativeHostRuntime {
     this.runtime.detachTerminalRenderer(terminalId, identity);
   }
 
-  reserveTerminalInput(terminalId: string, identity: string, userInput: boolean) {
-    return this.runtime.reserveTerminalInput(terminalId, identity, userInput);
-  }
-
-  terminalAdmission(terminalId: string) {
-    const view = this.runtime.terminalAdmission(terminalId);
-    return view ? { ...view, state: runtimeTerminalState(view.state) } : undefined;
-  }
-
-  resumeTerminal(terminalId: string, identity: string): void {
-    this.runtime.resumeTerminal(terminalId, identity);
+  reserveTerminalInput(terminalId: string, identity: string) {
+    return this.runtime.reserveTerminalInput(terminalId, identity);
   }
 
   suspendHerdrBridge(terminalId: string): void {
@@ -3976,8 +3962,6 @@ export class NativeAppCore {
         ? HostTerminalState.Attached
         : state === 'restoring'
         ? HostTerminalState.Restoring
-        : state === 'yielded'
-        ? HostTerminalState.Yielded
         : state === 'failed'
         ? HostTerminalState.Failed
         : HostTerminalState.Closed;

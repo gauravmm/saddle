@@ -343,8 +343,6 @@ class NativeWhipSsh : public jsi::HostObject {
     jsi::Value cpp_uniffi_whip_ssh_fn_method_hostruntime_bind_terminal_renderer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_method_hostruntime_detach_terminal_renderer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_method_hostruntime_reserve_terminal_input(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
-    jsi::Value cpp_uniffi_whip_ssh_fn_method_hostruntime_resume_terminal(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
-    jsi::Value cpp_uniffi_whip_ssh_fn_method_hostruntime_terminal_admission(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_method_hostruntime_update_terminal_renderer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_clone_hostruntimeeventsink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_free_hostruntimeeventsink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
@@ -886,8 +884,6 @@ class NativeWhipSsh : public jsi::HostObject {
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_hostruntime_bind_terminal_renderer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_hostruntime_detach_terminal_renderer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_hostruntime_reserve_terminal_input(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
-    jsi::Value cpp_uniffi_whip_ssh_checksum_method_hostruntime_resume_terminal(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
-    jsi::Value cpp_uniffi_whip_ssh_checksum_method_hostruntime_terminal_admission(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_hostruntime_update_terminal_renderer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_hostruntimeeventsink_event(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_remotetextreader_close(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);

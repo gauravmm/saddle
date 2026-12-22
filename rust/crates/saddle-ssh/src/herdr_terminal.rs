@@ -14,7 +14,6 @@ use parking_lot::{Mutex, RwLock};
 
 use crate::herdr_connection::HerdrConnection;
 
-pub(crate) const TERMINAL_TAKEN_OVER_REASON: &str = "terminal attach taken over";
 const DEFAULT_CLOSE_REASON: &str = "Herdr Core terminal attachment closed";
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]

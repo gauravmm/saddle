@@ -919,7 +919,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     if (newUserInput) cancelResumeScroll(entry);
     updateInputFacts(entry);
     const identity = entry.identity;
-    const permit = entry.target.client.terminal.reserveInput(entry.target.session.terminalId, identity, newUserInput);
+    const permit = entry.target.client.terminal.reserveInput(entry.target.session.terminalId, identity);
     const coldWaitTrace = beginTerminalColdInputWait();
     try {
       connectEntry(entry);
@@ -1069,8 +1069,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       if (!entry) return false;
       if (
         entry.target.session.status !== 'connected'
-        && entry.target.client.terminal.admission(entry.target.session.terminalId)?.state !== 'yielded'
-        && !entry.target.client.terminal.admission(entry.target.session.terminalId)?.consecutiveDisplacements
         && isOfflineTerminalNavigationInput(data)
       ) {
         activeCall('herdrOfflineInput', [data]);
@@ -1105,7 +1103,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       entry.controllerAttached = false;
       entry.controllerAttachment = null;
       entry.connecting = false;
-      entry.target.client.terminal.resumeTerminal(entry.target.session.terminalId, entry.identity);
       recordNetworkDiagnostic('info', 'terminal-manual-retry', {
         sessionId: entry.target.hostSessionId,
         terminalId: entry.target.session.terminalId,
@@ -1692,10 +1689,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       return;
     }
     if (message.type === 'fit-complete') {
-      if (
-        (appState.current !== 'active' && !preferences.afkMode)
-        || (entry.target.client.terminal.admission(entry.target.session.terminalId)?.state === 'yielded')
-      ) return;
+      if (appState.current !== 'active' && !preferences.afkMode) return;
       const resume = resumeScrolls.current.get(entry.target.key);
       const pending = entry.pendingResize;
       if (pending) {
@@ -1833,11 +1827,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         entry.pendingResize = dimensions;
         entry.sizeReady = true;
         terminalRendererSizeBecameReady(entry.readinessTrace);
-        if ((entry.target.client.terminal.admission(entry.target.session.terminalId)?.state === 'yielded')) {
-          terminalResizeRequestReady(resizeTrace);
-          abandonTerminalResizeTrace(resizeTrace);
-          return;
-        }
         if (
           appState.current !== 'active'
           && !preferences.afkMode
@@ -1867,10 +1856,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         (message.direction !== 'up' && message.direction !== 'down')
         || !isFiniteNumber(message.lines)
       ) return;
-      if (
-        entry.target.session.status !== 'connected'
-        || (entry.target.client.terminal.admission(entry.target.session.terminalId)?.state === 'yielded')
-      ) return;
+      if (entry.target.session.status !== 'connected') return;
       cancelResumeScroll(entry);
       reportScroll(entry.target, message.direction, message.lines);
       try {

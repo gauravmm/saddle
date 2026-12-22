@@ -23,7 +23,7 @@ mod host_latency;
 mod shell_directory;
 mod terminal_admission;
 pub use herdr_setup::{HerdrInstallOutcome, HerdrInstallationStatus, HerdrSetup};
-pub use terminal_admission::{TerminalAdmissionView, TerminalInputPermit};
+pub use terminal_admission::TerminalInputPermit;
 mod interaction;
 pub use interaction::{AgentInteractionChoice, AgentInteractionKind, AgentInteractionPrompt};
 mod monitoring;
@@ -168,7 +168,6 @@ pub enum HostTerminalState {
     Restoring,
     Closed,
     Failed,
-    Yielded,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -395,7 +394,6 @@ impl From<SshFailure> for HostRuntimeError {
 #[derive(Clone, Debug)]
 struct TerminalRuntime {
     state: HostTerminalState,
-    takeover: bool,
     columns: u32,
     rows: u32,
     cell_width_px: u32,

@@ -15611,117 +15611,6 @@ const FfiConverterTypeStartupSessionResult = (() => {
   return new FFIConverter();
 })();
 
-export enum HostTerminalState {
-  Opening,
-  Attached,
-  Restoring,
-  Closed,
-  Failed,
-  Yielded,
-}
-
-const FfiConverterTypeHostTerminalState = (() => {
-  type TypeName = HostTerminalState;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      switch (c.readI32()) {
-        case 1:
-          return HostTerminalState.Opening;
-        case 2:
-          return HostTerminalState.Attached;
-        case 3:
-          return HostTerminalState.Restoring;
-        case 4:
-          return HostTerminalState.Closed;
-        case 5:
-          return HostTerminalState.Failed;
-        case 6:
-          return HostTerminalState.Yielded;
-        default:
-          throw new UniffiInternalError.UnexpectedEnumCase();
-      }
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      switch (value) {
-        case HostTerminalState.Opening:
-          return c.writeI32(1);
-        case HostTerminalState.Attached:
-          return c.writeI32(2);
-        case HostTerminalState.Restoring:
-          return c.writeI32(3);
-        case HostTerminalState.Closed:
-          return c.writeI32(4);
-        case HostTerminalState.Failed:
-          return c.writeI32(5);
-        case HostTerminalState.Yielded:
-          return c.writeI32(6);
-      }
-    }
-    allocationSize(value: TypeName): number {
-      return 4;
-    }
-  }
-  return new FFIConverter();
-})();
-
-export type TerminalAdmissionView = {
-  state: HostTerminalState;
-  inputGeneration: bigint;
-  reconnectGeneration: bigint;
-  consecutiveDisplacements: number;
-  pendingInputs: number;
-};
-
-/**
- * Generated factory for {@link TerminalAdmissionView} record objects.
- */
-export const TerminalAdmissionView = (() => {
-  const defaults = () => ({});
-  const create = (() => {
-    return uniffiCreateRecord<
-      TerminalAdmissionView,
-      ReturnType<typeof defaults>
-    >(defaults);
-  })();
-  return Object.freeze({
-    create,
-    new: create,
-    defaults: () => Object.freeze(defaults()) as Partial<TerminalAdmissionView>,
-  });
-})();
-
-const FfiConverterTypeTerminalAdmissionView = (() => {
-  type TypeName = TerminalAdmissionView;
-  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
-    readFromCursor(c: UniffiCursor): TypeName {
-      return {
-        state: FfiConverterTypeHostTerminalState.readFromCursor(c),
-        inputGeneration: FfiConverterUInt64.readFromCursor(c),
-        reconnectGeneration: FfiConverterUInt64.readFromCursor(c),
-        consecutiveDisplacements: FfiConverterUInt32.readFromCursor(c),
-        pendingInputs: FfiConverterUInt32.readFromCursor(c),
-      };
-    }
-    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
-      FfiConverterTypeHostTerminalState.writeIntoCursor(value.state, c);
-      FfiConverterUInt64.writeIntoCursor(value.inputGeneration, c);
-      FfiConverterUInt64.writeIntoCursor(value.reconnectGeneration, c);
-      FfiConverterUInt32.writeIntoCursor(value.consecutiveDisplacements, c);
-      FfiConverterUInt32.writeIntoCursor(value.pendingInputs, c);
-    }
-    allocationSize(value: TypeName): number {
-      return (
-        FfiConverterTypeHostTerminalState.allocationSize(value.state) +
-        FfiConverterUInt64.allocationSize(value.inputGeneration) +
-        FfiConverterUInt64.allocationSize(value.reconnectGeneration) +
-        FfiConverterUInt32.allocationSize(value.consecutiveDisplacements) +
-        FfiConverterUInt32.allocationSize(value.pendingInputs)
-      );
-    }
-  }
-  return new FFIConverter();
-})();
-
 export type TerminalDeliveryBatch = {
   batchId: string;
   payloadBytes: number;
@@ -25513,6 +25402,54 @@ const FfiConverterTypeHostRuntimeError = (() => {
   return new FFIConverter();
 })();
 
+export enum HostTerminalState {
+  Opening,
+  Attached,
+  Restoring,
+  Closed,
+  Failed,
+}
+
+const FfiConverterTypeHostTerminalState = (() => {
+  type TypeName = HostTerminalState;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      switch (c.readI32()) {
+        case 1:
+          return HostTerminalState.Opening;
+        case 2:
+          return HostTerminalState.Attached;
+        case 3:
+          return HostTerminalState.Restoring;
+        case 4:
+          return HostTerminalState.Closed;
+        case 5:
+          return HostTerminalState.Failed;
+        default:
+          throw new UniffiInternalError.UnexpectedEnumCase();
+      }
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      switch (value) {
+        case HostTerminalState.Opening:
+          return c.writeI32(1);
+        case HostTerminalState.Attached:
+          return c.writeI32(2);
+        case HostTerminalState.Restoring:
+          return c.writeI32(3);
+        case HostTerminalState.Closed:
+          return c.writeI32(4);
+        case HostTerminalState.Failed:
+          return c.writeI32(5);
+      }
+    }
+    allocationSize(value: TypeName): number {
+      return 4;
+    }
+  }
+  return new FFIConverter();
+})();
+
 // Enum: HostRuntimeEvent
 export enum HostRuntimeEvent_Tags {
   ConnectionStateChanged = 'ConnectionStateChanged',
@@ -32539,7 +32476,6 @@ export interface HostRuntimeLike {
   ) /*throws*/ : Promise<void>;
   openTerminal(
     terminalId: string,
-    takeover: boolean,
     columns: number,
     rows: number,
     cellWidthPx: number,
@@ -32599,7 +32535,6 @@ export interface HostRuntimeLike {
   reserveTerminalInput(
     terminalId: string,
     renderer: string,
-    userInput: boolean,
   ) /*throws*/ : TerminalInputPermitLike;
   resizeSshShell(
     terminalId: string,
@@ -32631,7 +32566,6 @@ export interface HostRuntimeLike {
     asyncOpts_?: { signal: AbortSignal },
   ) /*throws*/ : Promise<void>;
   restoreAgentPreferences(value: string) /*throws*/ : void;
-  resumeTerminal(terminalId: string, renderer: string) /*throws*/ : void;
   runtimeId(): string;
   runtimeIncarnation(): bigint;
   scrollTerminal(
@@ -32700,11 +32634,10 @@ export interface HostRuntimeLike {
     asyncOpts_?: { signal: AbortSignal },
   ) /*throws*/ : Promise<void>;
   /**
-   * Release transport ownership in the background without forgetting local
-   * displacement churn. Explicit logical close uses close_terminal instead.
+   * Release transport ownership in the background but keep the renderer
+   * binding. Explicit logical close uses close_terminal instead.
    */
   suspendTerminal(terminalId: string): void;
-  terminalAdmission(terminalId: string): TerminalAdmissionView | undefined;
   terminalGeometry(terminalId: string): HostTerminalGeometry | undefined;
   terminalInput(terminalId: string, text: string) /*throws*/ : void;
   terminalKittyKeyboardReportAll(terminalId: string): boolean;
@@ -35044,7 +34977,6 @@ export class HostRuntime
 
   async openTerminal(
     terminalId: string,
-    takeover: boolean,
     columns: number,
     rows: number,
     cellWidthPx: number,
@@ -35062,7 +34994,6 @@ export class HostRuntime
               terminalId,
               nativeModule().rustbuffer_alloc,
             ),
-            FfiConverterBool.lower(takeover, nativeModule().rustbuffer_alloc),
             FfiConverterUInt32.lower(columns, nativeModule().rustbuffer_alloc),
             FfiConverterUInt32.lower(rows, nativeModule().rustbuffer_alloc),
             FfiConverterUInt32.lower(
@@ -35555,7 +35486,6 @@ export class HostRuntime
   reserveTerminalInput(
     terminalId: string,
     renderer: string,
-    userInput: boolean,
   ): TerminalInputPermitLike /*throws*/ {
     return FfiConverterTypeTerminalInputPermit.lift(
       uniffiCaller.rustCallWithError(
@@ -35570,7 +35500,6 @@ export class HostRuntime
               nativeModule().rustbuffer_alloc,
             ),
             FfiConverterString.lower(renderer, nativeModule().rustbuffer_alloc),
-            FfiConverterBool.lower(userInput, nativeModule().rustbuffer_alloc),
             callStatus,
           );
         },
@@ -35779,23 +35708,6 @@ export class HostRuntime
         nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_restore_agent_preferences(
           uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
           FfiConverterString.lower(value, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    );
-  }
-
-  resumeTerminal(terminalId: string, renderer: string): void /*throws*/ {
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeHostRuntimeError.lift.bind(
-        FfiConverterTypeHostRuntimeError,
-      ),
-      /*caller:*/ callStatus => {
-        nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_resume_terminal(
-          uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-          FfiConverterString.lower(terminalId, nativeModule().rustbuffer_alloc),
-          FfiConverterString.lower(renderer, nativeModule().rustbuffer_alloc),
           callStatus,
         );
       },
@@ -36506,8 +36418,8 @@ export class HostRuntime
   }
 
   /**
-   * Release transport ownership in the background without forgetting local
-   * displacement churn. Explicit logical close uses close_terminal instead.
+   * Release transport ownership in the background but keep the renderer
+   * binding. Explicit logical close uses close_terminal instead.
    */
   suspendTerminal(terminalId: string): void {
     uniffiCaller.rustCall(
@@ -36520,24 +36432,6 @@ export class HostRuntime
       },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
     );
-  }
-
-  terminalAdmission(terminalId: string): TerminalAdmissionView | undefined {
-    const __rb: Uint8Array = uniffiCaller.rustCall(
-      /*caller:*/ callStatus => {
-        return nativeModule().ubrn_uniffi_whip_ssh_fn_method_hostruntime_terminal_admission(
-          uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
-          FfiConverterString.lower(terminalId, nativeModule().rustbuffer_alloc),
-          callStatus,
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
-    );
-    try {
-      return FfiConverterOptionalTypeTerminalAdmissionView.lift(__rb);
-    } finally {
-      nativeModule().rustbuffer_free(__rb);
-    }
   }
 
   terminalGeometry(terminalId: string): HostTerminalGeometry | undefined {
@@ -46503,11 +46397,6 @@ const FfiConverterOptionalTypeHostTerminalGeometry = new FfiConverterOptional(
   FfiConverterTypeHostTerminalGeometry,
 );
 
-// FfiConverter for TerminalAdmissionView | undefined
-const FfiConverterOptionalTypeTerminalAdmissionView = new FfiConverterOptional(
-  FfiConverterTypeTerminalAdmissionView,
-);
-
 // FfiConverter for TransferProgress | undefined
 const FfiConverterOptionalTypeTransferProgress = new FfiConverterOptional(
   FfiConverterTypeTransferProgress,
@@ -48534,7 +48423,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_open_terminal() !==
-    6003
+    53685
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_open_terminal',
@@ -48630,7 +48519,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_reserve_terminal_input() !==
-    28624
+    62223
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_reserve_terminal_input',
@@ -48682,14 +48571,6 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_restore_agent_preferences',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_resume_terminal() !==
-    45461
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_resume_terminal',
     );
   }
   if (
@@ -48878,18 +48759,10 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_suspend_terminal() !==
-    9295
+    11524
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_suspend_terminal',
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_terminal_admission() !==
-    49356
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_whip_ssh_checksum_method_hostruntime_terminal_admission',
     );
   }
   if (
@@ -50010,7 +49883,6 @@ export default Object.freeze({
     FfiConverterTypeStartupSessionRestore,
     FfiConverterTypeStartupSessionResult,
     FfiConverterTypeSyntaxSpan,
-    FfiConverterTypeTerminalAdmissionView,
     FfiConverterTypeTerminalDeliveryBatch,
     FfiConverterTypeTerminalDeliveryEventSink,
     FfiConverterTypeTerminalEntryView,
