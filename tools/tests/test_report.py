@@ -1,0 +1,86 @@
+"""xr_journey_report.write_report confines every read and write and escapes all text."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from support import PNG
+
+from xr_journey_report import write_report
+
+
+def flows(image: str = "main-01.png", title: str = "Main") -> list[dict[str, Any]]:
+    step = {"action": "Look", "description": "A screen.", "image": image}
+    return [{"id": "main", "title": title, "goal": "Goal", "steps": [step]}]
+
+
+class ReportTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.out = self.tmp / "out"
+        self.out.mkdir()
+        (self.out / "main-01.png").write_bytes(PNG)
+        self.victim = self.tmp / "victim.png"
+        self.victim.write_bytes(PNG)
+
+    def test_report_embeds_png_and_escapes_text(self) -> None:
+        hostile = '<script>alert("x")</script>'
+        records = flows(title=hostile)
+        records[0]["steps"][0]["description"] = '" onerror="alert(1)'
+        records[0]["nav"] = "<b>nav</b>"
+        write_report(self.out, records)
+        page = (self.out / "index.html").read_text(encoding="utf-8")
+        self.assertIn("data:image/png;base64,", page)
+        self.assertIn("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;", page)
+        self.assertIn("&lt;b&gt;nav&lt;/b&gt;", page)
+        for raw in (hostile, '" onerror="', "<b>nav"):
+            self.assertNotIn(raw, page)
+
+    def assert_rejected(self, records: list[dict[str, Any]], output: Path | None = None) -> None:
+        with self.assertRaises(ValueError):
+            write_report(output or self.out, records)
+        self.assertFalse((self.out / "index.html").exists())
+
+    def test_absolute_png_path_is_rejected(self) -> None:
+        self.assert_rejected(flows(str(self.victim)))
+
+    def test_parent_png_path_is_rejected(self) -> None:
+        self.assert_rejected(flows("../victim.png"))
+
+    def test_symlinked_png_is_rejected(self) -> None:
+        os.symlink(self.victim, self.out / "link-01.png")
+        self.assert_rejected(flows("link-01.png"))
+
+    def test_symlinked_index_is_rejected(self) -> None:
+        target = self.tmp / "target.html"
+        target.write_text("keep", encoding="utf-8")
+        os.symlink(target, self.out / "index.html")
+        with self.assertRaises(ValueError):
+            write_report(self.out, flows())
+        self.assertEqual(target.read_text(encoding="utf-8"), "keep")
+
+    def test_symlink_raced_in_after_the_check_is_not_followed(self) -> None:
+        # Simulates a link swapped in between the lstat check and open(); O_NOFOLLOW must still refuse it.
+        target = self.tmp / "target.html"
+        target.write_text("keep", encoding="utf-8")
+        os.symlink(self.victim, self.out / "link-01.png")
+        with mock.patch.object(Path, "is_symlink", return_value=False):
+            with self.assertRaises(OSError):
+                write_report(self.out, flows("link-01.png"))
+            self.assertFalse((self.out / "index.html").exists())
+            os.symlink(target, self.out / "index.html")
+            with self.assertRaises(OSError):
+                write_report(self.out, flows())
+        self.assertEqual(target.read_text(encoding="utf-8"), "keep")
+
+    def test_symlinked_output_directory_is_rejected(self) -> None:
+        link = self.tmp / "link"
+        os.symlink(self.out, link)
+        self.assert_rejected(flows(), link)
+
+
+if __name__ == "__main__":
+    unittest.main()

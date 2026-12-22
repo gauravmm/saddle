@@ -5,40 +5,29 @@ import argparse
 import re
 import sys
 
-from android_emulator import Device, EmulatorError
+from android_emulator import Device, EmulatorError, require_single_pass
 
 PACKAGE = "io.github.gauravmm.saddle"
 RUNNER = f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"
-TESTS = ("ViewportPresentationTest",)
+TESTS = (("ViewportPresentationTest", "drawsAndUpdatesMountedViewportsWithoutMovingHandsetFocus"),)
 
 
-def run_smoke(device, apk, test_apk):
+def run_smoke(device: Device, apk: str | None, test_apk: str | None) -> None:
     device.verify_emulator()
-    if apk:
+    if apk and test_apk:
         device.install(apk)
         device.install(test_apk)
         # A first-launch dialog would steal focus from the test editor.
         if int(device.run("shell", "getprop", "ro.build.version.sdk").strip()) >= 33:
             device.run("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
-    for test in TESTS:
+    for test, method in TESTS:
         name = f"io.github.gauravmm.saddle.{test}"
         result = device.run("shell", "am", "instrument", "-w", "-r", "-e", "class", name, RUNNER, timeout=180)
-        statuses = re.findall(r"^INSTRUMENTATION_STATUS_CODE:\s*(-?\d+)\s*$", result, re.MULTILINE)
-        if (
-            statuses != ["1", "0"]
-            or not re.search(r"^OK \(1 test\)\s*$", result, re.MULTILINE)
-            or not re.search(r"^INSTRUMENTATION_CODE:\s*-1\s*$", result, re.MULTILINE)
-        ):
-            detail = re.search(
-                r"^(?:INSTRUMENTATION_STATUS: stack=|INSTRUMENTATION_RESULT: shortMsg=|INSTRUMENTATION_FAILED: )(.*)$",
-                result, re.MULTILINE,
-            )
-            cause = detail.group(1) if detail else f"status codes {statuses}"
-            raise EmulatorError(f"{test} did not report exactly one passing test. {cause}")
+        require_single_pass(result, name, method)
         print(f"{test} passed.", flush=True)
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--adb", default="adb", help="ADB executable (can be adb.exe under WSL)")
     parser.add_argument("--port", type=int, help="ADB server port, such as 5038")

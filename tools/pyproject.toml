@@ -1,0 +1,14 @@
+# Lint and type-check configuration for the standard-library Python QA tools.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "S", "PL"]
+ignore = [
+  "S603",    # subprocess argv lists are built from validated values
+  "S607",    # adb is resolved from PATH by design
+  "S101",    # assert in tests
+  "PLR2004", # magic values in tests and protocol codes
+  "E501",    # the formatter owns wrapping; HTML templates keep long lines
+]
