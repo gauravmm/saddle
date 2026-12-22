@@ -23,7 +23,7 @@ jest.mock('../src/theme', () => ({
 }));
 jest.mock('lucide-react-native/icons/earth', () => ('Globe2'));
 
-test('Open Browser appears only for this explicitly authorized launch and closes with its session', async () => {
+test('Open Browser appears only for its own pane and closes with its session', async () => {
   let view!: ReactTestRenderer;
   await act(async () => {
     view = create(<OpenBrowserButton runtimeId="host" paneId="pane" />);
@@ -58,10 +58,6 @@ test('Open Browser appears only for this explicitly authorized launch and closes
     browserRegistry.forPane(identity.runtimeId, identity.paneId),
   ).toMatchObject({
     restored: true,
-  });
-  expect(view.toJSON()).toBeNull();
-  await act(async () => {
-    browserRegistry.ensure(identity, transport);
   });
   const button = view.root.findByProps({ accessibilityLabel: 'Open browser' });
   await act(async () => {

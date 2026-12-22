@@ -37,9 +37,6 @@ jest.mock('react-i18next', () => ({
 jest.mock('../src/theme', () => ({
   useTheme: () => ({ colors: {}, isDark: false }),
 }));
-jest.mock('../src/billing/effectiveSettings', () => ({
-  effectiveDevicePreferences: (value: unknown) => value,
-}));
 jest.mock('../src/services/alerts', () => ({
   dismissAgentAlertsForTab: jest.fn(),
   alertAgent: jest.fn(),
@@ -80,7 +77,6 @@ jest.mock('../src/components/HostsScreen', () => ({
   HostsScreen: 'HostsScreen',
 }));
 jest.mock('../src/components/MoreScreen', () => ({ MoreScreen: 'MoreScreen' }));
-jest.mock('../src/components/GlobalVoiceCall', () => ({ GlobalVoiceCall: 'GlobalVoiceCall' }));
 jest.mock('../src/components/AppPlatformBindings', () => ({
   StableStatusBar: 'StatusBar',
   TerminalKeepAwake: 'KeepAwake',
@@ -241,7 +237,8 @@ test.each([false, true])('prepares the first three agents before opening Termina
   } };
   const props = {
     ...host.props,
-    navigation: { ...host.props.navigation, state: { ...host.props.navigation.state, tab: 'hosts' }, mountedTabs: new Set(['hosts']) },
+    // Hosts and Herd share one screen, so stay on a tab that does not project Herd.
+    navigation: { ...host.props.navigation, state: { ...host.props.navigation.state, tab: 'more' }, mountedTabs: new Set() },
     sessions: { ...host.props.sessions, activeSession: selected ? session : null, presentationSessions: [session], herdView, getClient: () => client },
   } as unknown as Props;
   let renderer!: ReactTestRenderer;

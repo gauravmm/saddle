@@ -159,7 +159,7 @@ export class BrowserController {
   }
 
   private createTabRecord(active: boolean): BrowserTab {
-    const id = `tab-${this.nextTabNumber++}`;
+    const id = `${this.id}-tab-${this.nextTabNumber++}`;
     const tab: BrowserTab = {
       id,
       source: 'about:blank',
@@ -306,6 +306,8 @@ export class BrowserController {
     if (viewGeneration !== tab?.viewGeneration) return;
     this.discardState(tab);
     tab.generation += 1;
+    // A crashed renderer cannot be reused; remount a replacement view.
+    tab.viewGeneration += 1;
     tab.lifecycle = 'crashed';
     tab.driver = null;
     tab.loading = false;
@@ -381,6 +383,7 @@ export class BrowserController {
       this.discardState(tab);
       tab.savedState = saved;
       tab.generation += 1;
+      tab.viewGeneration += 1;
       tab.lifecycle = 'suspended';
       tab.driver = null;
       tab.loading = false;

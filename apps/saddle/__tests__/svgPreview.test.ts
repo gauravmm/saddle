@@ -17,8 +17,8 @@ function imageSource(document: ReturnType<typeof preview>): string {
   return decodeURIComponent(document.getElementsByTagName('img')[0].getAttribute('src')!.split(',').slice(1).join(','));
 }
 
-test.each(['react-native-frontend', 'whip-rust-core'])('preserves the %s architecture diagram as an SVG image, including labels and arrowheads', name => {
-  const svg = readFileSync(resolve(__dirname, `../docs/${name}-architecture.svg`), 'utf8');
+test('preserves a Pele architecture diagram as an SVG image, including labels and arrowheads', () => {
+  const svg = readFileSync(resolve(__dirname, '__fixtures__/architecture.svg'), 'utf8');
   const document = preview(svg);
 
   expect(imageSource(document)).toBe(svg);

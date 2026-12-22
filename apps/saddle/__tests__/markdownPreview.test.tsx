@@ -32,7 +32,7 @@ const mockInject = jest.fn();
 const mockProgress = jest.fn();
 const content = '<a href="docs/details.md"><img src="images/icon.svg" width="128"></a>';
 const path = '/repo/README.md';
-const svgPath = resolve(__dirname, '../docs/react-native-frontend-architecture.svg');
+const svgPath = resolve(__dirname, '__fixtures__/architecture.svg');
 const svg = readFileSync(svgPath, 'utf8');
 const svgBase64 = readFileSync(svgPath, 'base64');
 const svgData = `data:image/svg+xml;base64,${svgBase64}`;

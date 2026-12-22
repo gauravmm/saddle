@@ -48,7 +48,7 @@ it.each(['report.html', 'report.htm', 'REPORT.HTML'])('opens %s links without mo
     expect(fixture.controller.request).toBeNull();
     expect(browserRegistry.ensure).toHaveBeenLastCalledWith({
       runtimeId: 'host', sessionId: 'manual-host-terminal', paneId: 'pane', terminalId: 'terminal',
-    }, fixture.client.native, false);
+    }, fixture.client.native);
     expect(browserRegistry.openHtmlPreview).toHaveBeenLastCalledWith('html-browser', `/repo/${filename}`, expect.any(Function));
     await act(async () => { finish(); });
     expect(fixture.controller.request).toBeNull();

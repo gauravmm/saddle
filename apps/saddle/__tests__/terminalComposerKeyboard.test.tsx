@@ -35,7 +35,6 @@ import { ChatComposerSelection, ChatComposerSelectionScope } from '../src/compon
 import { FLOATING_WARNING_BANNER_HEIGHT } from '../src/components/FloatingWarningBanner';
 import { useAppGlassEnabled } from '../src/components/GlassSurface';
 import type { TerminalSubmissionPermitLike } from 'react-native-saddle-ssh/src/terminalSubmissions';
-import { TerminalResidencyEndReason } from '../src/lib/terminalResidency';
 import { browserRegistry } from '../src/browser/registry';
 
 jest.mock('../src/services/composerImagePaste', () => ({ uploadPastedComposerImage: jest.fn() }));

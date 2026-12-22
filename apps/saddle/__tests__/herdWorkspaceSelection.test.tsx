@@ -8,7 +8,6 @@ import {
   type ReactTestRenderer,
 } from 'react-test-renderer';
 import type { ComponentProps } from 'react';
-import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomNavigation } from '../src/components/BottomNavigation';
@@ -31,10 +30,6 @@ jest.mock('../src/lib/bundledAsset', () => ({
   bundledAsset: (asset: unknown) => asset,
 }));
 jest.mock('../src/components/ui/switch', () => ({ Switch: 'Switch' }));
-jest.mock('../src/services/shizuku', () => ({
-  getShizukuStatus: jest.fn(async () => 'ready'),
-  subscribeToShizukuStatus: jest.fn(() => jest.fn()),
-}));
 jest.mock('../src/browser/native', () => ({
   supportsBrowserControl: () => true,
 }));
@@ -47,20 +42,25 @@ jest.mock('lucide-react-native/icons/download', () => ('Download'));
 jest.mock('lucide-react-native/icons/external-link', () => ('ExternalLink'));
 jest.mock('lucide-react-native/icons/focus', () => ('Focus'));
 jest.mock('lucide-react-native/icons/gamepad-2', () => ('Gamepad2'));
+jest.mock('lucide-react-native/icons/globe', () => ('Globe2'));
 jest.mock('lucide-react-native/icons/layers', () => ('Layers3'));
 jest.mock('lucide-react-native/icons/play', () => ('Play'));
 jest.mock('lucide-react-native/icons/pin', () => ('Pin'));
+jest.mock('lucide-react-native/icons/plus', () => ('Plus'));
 jest.mock('lucide-react-native/icons/rotate-ccw', () => ('RotateCcw'));
 jest.mock('lucide-react-native/icons/rotate-ccw-clock', () => ('History'));
 jest.mock('lucide-react-native/icons/search', () => ('Search'));
 jest.mock('lucide-react-native/icons/server', () => ('Server'));
+jest.mock('lucide-react-native/icons/settings', () => ('Settings'));
 jest.mock('lucide-react-native/icons/sparkles', () => ('Sparkles'));
 jest.mock('lucide-react-native/icons/square-terminal', () => ('SquareTerminal'));
+jest.mock('lucide-react-native/icons/terminal', () => ('Terminal'));
 jest.mock('lucide-react-native/icons/x', () => ('X'));
 jest.mock('react-native-css-interop/jsx-runtime', () =>
   jest.requireActual('react/jsx-runtime'),
 );
 jest.mock('react-native', () => ({
+  ActivityIndicator: 'ActivityIndicator',
   AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) },
   FlatList: (listProps: {
     data: unknown[];
@@ -87,6 +87,7 @@ jest.mock('react-native', () => ({
   RefreshControl: 'RefreshControl',
   ScrollView: 'ScrollView',
   StyleSheet: { create: (styles: unknown) => styles },
+  TextInput: 'TextInput',
   View: 'View',
 }));
 jest.mock('react-native-reanimated', () => ({
@@ -389,7 +390,6 @@ describe('Herd workspace selection intent', () => {
           },
         },
       ],
-      onSetAgentReverseControl: jest.fn().mockResolvedValue(undefined),
       onRestartAgent: jest.fn().mockResolvedValue(undefined),
       onCopyAgent: jest.fn().mockResolvedValue(undefined),
       ...overrides,
@@ -902,46 +902,6 @@ describe('Herd workspace selection intent', () => {
   });
 
   test.each([
-    ['codex', HerdrAgentKind.Codex],
-    ['opencode', HerdrAgentKind.OpenCode],
-    ['claude', HerdrAgentKind.Claude],
-  ])(
-    'dismissing the %s menu preserves the reverse-control change',
-    async (kind, controlKind) => {
-      const onSetAgentReverseControl = jest.fn().mockResolvedValue(undefined);
-      const onCloseTab = jest.fn();
-      const tray = agentTray({ onSetAgentReverseControl, onCloseTab });
-      tray.agents[0].agent.agent = kind;
-      tray.agents[0].control!.kind = controlKind;
-      act(() => {
-        renderer = create(<HerdScreen {...tray} />);
-      });
-      openAgentMenu();
-      const menu = renderer.root.findByType(AgentActionsPopup);
-      const toggle = menu.find(
-        node =>
-          String(node.type) === 'Switch' &&
-          node.props.accessibilityLabel === 'herd.reverseControl',
-      );
-      expect(toggle.props.disabled).toBe(false);
-      await act(async () => toggle.props.onCheckedChange(true));
-      expect(onSetAgentReverseControl).toHaveBeenCalledWith(
-        'host-1',
-        'terminal-1',
-        true,
-        false,
-      );
-      act(() => {
-        menu.props.onClose();
-      });
-      expect(renderer.root.findByType(AgentActionsPopup).props.visible).toBe(
-        false,
-      );
-      expect(onCloseTab).not.toHaveBeenCalled();
-    },
-  );
-
-  test.each([
     ['', undefined],
     ['  My copy  ', 'My copy'],
   ])(
@@ -1256,99 +1216,6 @@ describe('Herd workspace selection intent', () => {
     expect(onLaunchTab).toHaveBeenCalledWith('host-1', 'space-a', '', {
       type: 'command',
       command: 'codex',
-    });
-  });
-
-  test('Phone Use is opt-in for Claude Code, Codex and OpenCode and clears for unsupported commands', async () => {
-    const onLaunchTab = jest.fn().mockResolvedValue(undefined);
-    act(() => {
-      renderer = create(<HerdScreen {...props({ onLaunchTab })} />);
-    });
-    const open = renderer.root.find(
-      node =>
-        String(node.type) === 'Button' &&
-        node.props.accessibilityLabel === 'herd.runCommand' &&
-        node.props.className.includes('px-4'),
-    );
-    await act(() => open.props.onPress());
-    const toggle = renderer.root.findByProps({
-      accessibilityLabel: 'herd.reverseControl',
-    });
-    await act(() => toggle.props.onCheckedChange(true));
-    const shizuku = renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' });
-    expect(shizuku.props.checked).toBe(false);
-    await act(() => shizuku.props.onCheckedChange(true));
-    const submit = renderer.root.find(
-      node =>
-        String(node.type) === 'Button' &&
-        node.props.accessibilityLabel === 'herd.runCommand' &&
-        node.props.className.includes('size-12'),
-    );
-    await act(async () => submit.props.onPress());
-    expect(onLaunchTab).toHaveBeenLastCalledWith('host-1', 'space-a', '', {
-      type: 'command',
-      command: 'codex',
-      reverseControl: true,
-      shizukuAccess: true,
-    });
-    await act(() => open.props.onPress());
-    expect(
-      renderer.root.findByProps({ accessibilityLabel: 'herd.reverseControl' }).props
-        .checked,
-    ).toBe(false);
-    const input = renderer.root.find(
-      node =>
-        String(node.type) === 'Input' &&
-        node.props.placeholder === 'herd.commandPlaceholder',
-    );
-    await act(() => input.props.onChangeText('opencode --session ses_test'));
-    const openCodeToggle = renderer.root.findByProps({
-      accessibilityLabel: 'herd.reverseControl',
-    });
-    expect(openCodeToggle.props.checked).toBe(false);
-    await act(() => openCodeToggle.props.onCheckedChange(true));
-    expect(renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' }).props.checked).toBe(false);
-    await act(async () => submit.props.onPress());
-    expect(onLaunchTab).toHaveBeenLastCalledWith('host-1', 'space-a', '', {
-      type: 'command',
-      command: 'opencode --session ses_test',
-      reverseControl: true,
-    });
-    await act(() => open.props.onPress());
-    await act(() => input.props.onChangeText('claude'));
-    const claudeToggle = renderer.root.findByProps({
-      accessibilityLabel: 'herd.reverseControl',
-    });
-    expect(claudeToggle.props.checked).toBe(false);
-    await act(() => claudeToggle.props.onCheckedChange(true));
-    await act(() => renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' }).props.onCheckedChange(true));
-    await act(() => claudeToggle.props.onCheckedChange(false));
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'shizuku.access' })).toHaveLength(0);
-    await act(() => claudeToggle.props.onCheckedChange(true));
-    expect(renderer.root.findByProps({ accessibilityLabel: 'shizuku.access' }).props.checked).toBe(false);
-    await act(async () => submit.props.onPress());
-    expect(onLaunchTab).toHaveBeenLastCalledWith('host-1', 'space-a', '', {
-      type: 'command',
-      command: 'claude',
-      reverseControl: true,
-    });
-    await act(() => open.props.onPress());
-    await act(() => input.props.onChangeText('claude'));
-    await act(() =>
-      renderer.root
-        .findByProps({
-          accessibilityLabel: 'herd.reverseControl',
-        })
-        .props.onCheckedChange(true),
-    );
-    await act(() => input.props.onChangeText('echo hello'));
-    expect(
-      renderer.root.findAllByProps({ accessibilityLabel: 'herd.reverseControl' }),
-    ).toHaveLength(0);
-    await act(async () => submit.props.onPress());
-    expect(onLaunchTab).toHaveBeenLastCalledWith('host-1', 'space-a', '', {
-      type: 'command',
-      command: 'echo hello',
     });
   });
 

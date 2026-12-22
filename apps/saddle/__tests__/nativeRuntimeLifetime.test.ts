@@ -104,18 +104,3 @@ test('new UI adopts the same native incarnation/generation and stale cleanup can
   expect(native.disconnect).toHaveBeenCalledTimes(1);
 });
 
-test('Phone Use off uses the existing launch path without creating an MCP session', async () => {
-  const result = { tag: 'created', inner: { tab: { tabId: 'tab', workspaceId: 'space', number: 1, label: 'Codex', paneCount: 1 }, rootPane: { paneId: 'pane', terminalId: 'terminal', workspaceId: 'space', tabId: 'tab', revision: 0 } } };
-  const native = { ...nativeRuntime(), createTabWithLaunch: jest.fn(async () => result), createTabWithReverseControl: jest.fn(async () => result) };
-  const connection = new NativeHostRuntime(native as unknown as HostRuntimeLike);
-  await connection.createTabWithLaunch('space', 'Codex', { type: 'command', command: 'codex' });
-  await connection.createTabWithLaunch('space', 'Codex', { type: 'command', command: 'codex', reverseControl: false });
-  expect(native.createTabWithLaunch).toHaveBeenCalledTimes(2);
-  expect(native.createTabWithReverseControl).not.toHaveBeenCalled();
-  await connection.createTabWithLaunch('space', 'Codex', { type: 'command', command: 'codex', reverseControl: true });
-  expect(native.createTabWithReverseControl).toHaveBeenCalledTimes(1);
-  expect(native.createTabWithReverseControl).toHaveBeenLastCalledWith('space', 'Codex', expect.anything(), false);
-  await connection.createTabWithLaunch('space', 'Codex', { type: 'command', command: 'codex', reverseControl: true, shizukuAccess: true });
-  expect(native.createTabWithReverseControl).toHaveBeenLastCalledWith('space', 'Codex', expect.anything(), true);
-  connection.detach();
-});

@@ -25,17 +25,45 @@ beforeEach(() => {
 });
 afterEach(() => dom.window.close());
 
-test('preserves README image dimensions, centered paragraphs, linked badges, and gallery table cells', () => {
-  render(readFileSync(resolve(__dirname, '../../../README.md'), 'utf8'));
+const readmeLikeMarkdown = `<p align="center">
+  <img src="assets/logo.svg" alt="App icon" width="128">
+</p>
+
+<h1 align="center">App</h1>
+
+<p align="center">
+  <a href="https://example.com/actions/workflows/ci.yml"><img src="https://example.com/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+</p>
+
+<p align="center">
+  <a href="https://example.com/store"><img src="https://example.com/store-badge.png" alt="Download on the store" width="190" align="middle"></a>
+</p>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="assets/screenshots/hosts.webp" alt="Hosts screen" width="320"></td>
+    <td align="center"><img src="assets/screenshots/herd.webp" alt="Herd screen" width="320"></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Manage every host</strong><br>See live connection state.</td>
+    <td align="center"><img src="assets/screenshots/chat.webp" alt="Chat screen" width="320"></td>
+  </tr>
+</table>
+`;
+
+test('preserves README-style image dimensions, centered paragraphs, linked badges, and gallery table cells', () => {
+  render(readmeLikeMarkdown);
   const document = dom.window.document;
-  const logo = document.querySelector('img[alt="Whip app icon"]')!;
+  const logo = document.querySelector('img[alt="App icon"]')!;
   expect(logo.getAttribute('width')).toBe('128');
   expect(logo.parentElement!.getAttribute('align')).toBe('center');
   expect(document.querySelector('img[alt="CI status"]')!.parentElement!.tagName).toBe('A');
-  expect(document.querySelector('img[alt="Download Whip Herd on the App Store"]')!.getAttribute('width')).toBe('190');
+  expect(document.querySelector('img[alt="Download on the store"]')!.getAttribute('width')).toBe('190');
   expect(document.querySelectorAll('table img').length).toBeGreaterThan(2);
   expect(document.querySelector('table img')!.closest('td')).not.toBeNull();
-  expect(messages.find(message => message.type === 'images')!.targets).toContain('assets/whip-cyborg-hand-concept.svg');
+  expect(messages.find(message => message.type === 'images')!.targets).toContain('assets/logo.svg');
 });
 
 test('discovers real image nodes, decodes HTML entities, and ignores code samples and unsafe sources', () => {
@@ -61,9 +89,9 @@ test('updates cached images in place and rejects stale or arbitrary local URLs',
   expect(messages.at(-1)).toEqual({ type: 'link', target: 'details.md', requestId: 1 });
 });
 
-test.each(['react-native-frontend', 'whip-rust-core'])('keeps the %s diagram as an SVG image with its original labels and link', name => {
-  const target = `docs/${name}-architecture.svg`;
-  const svgBase64 = readFileSync(resolve(__dirname, '../../..', target), 'base64');
+test('keeps an architecture diagram as an SVG image with its original labels and link', () => {
+  const target = 'docs/architecture.svg';
+  const svgBase64 = readFileSync(resolve(__dirname, '__fixtures__/architecture.svg'), 'base64');
   const uri = `data:image/svg+xml;base64,${svgBase64}`;
   render(`[![Architecture](${target})](${target})`);
   const image = dom.window.document.querySelector('a img')!;

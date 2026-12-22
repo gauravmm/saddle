@@ -38,7 +38,7 @@ test.each([
 ])('%s has exactly the expected include and exclude rules', (section, resource) => {
   const xml = projectFile(`android/app/src/main/res/xml/${resource}`);
   const policies = new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagName(section);
-  expect(policies.length).toBe(1);
+  expect(policies).toHaveLength(1);
   const rules = (tag: string) => Array.from(policies[0].getElementsByTagName(tag), entry => [
     entry.getAttribute('domain'), entry.getAttribute('path'),
   ]);
