@@ -2175,7 +2175,7 @@ extern "C" {
         RustBuffer source, 
         int8_t diagrams, 
         uint32_t revision, 
-        RustBuffer _identity, 
+        RustBuffer identity, 
         RustCallStatus *uniffi_out_err
     );
     RustBuffer uniffi_whip_ssh_fn_method_preparedmarkdown_rewrite_images(
@@ -2456,11 +2456,11 @@ extern "C" {
     void uniffi_whip_ssh_fn_func_herdr_terminal_scroll(
         RustBuffer client_key, 
         RustBuffer terminal_id, 
-        int8_t _up, 
-        uint32_t _lines, 
-        RustBuffer _column, 
-        RustBuffer _row, 
-        uint8_t _modifiers, 
+        int8_t up, 
+        uint32_t lines, 
+        RustBuffer column, 
+        RustBuffer row, 
+        uint8_t modifiers, 
         RustCallStatus *uniffi_out_err
     );
     void uniffi_whip_ssh_fn_func_set_herdr_terminal_event_sink(

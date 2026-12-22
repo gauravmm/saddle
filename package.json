@@ -13,6 +13,7 @@
     "build:ios": "bash tools/build-ios.sh",
     "sync:assets": "node tools/sync-terminal-assets.ts",
     "check:terminal-callback-cleanup": "node tools/check-terminal-callback-cleanup.ts",
+    "check:uniffi-bindings": "node tools/check-uniffi-bindings.cjs",
     "check:cargo-license-notices": "node tools/check-cargo-license-notices.ts",
     "check:app-version": "node tools/check-app-version.cjs",
     "check:tools": "tsc --project tools/tsconfig.json",

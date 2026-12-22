@@ -47094,7 +47094,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_func_herdr_terminal_scroll() !==
-    17430
+    52695
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_func_herdr_terminal_scroll',
@@ -49221,7 +49221,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare() !==
-    62968
+    50622
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare',
