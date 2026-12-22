@@ -307,6 +307,8 @@ jobs:
           06c4c8602d6db7486266a982bc55834ed6dfebd62a0b88daca204139ecf142cb 15-robolectric-13954326-i7
           EOF
 
+      # AGP resolves aapt2 from a detached configuration at task execution, which
+      # the prefetch task cannot see, so one aapt2-backed task runs online here.
       - name: Resolve Gradle dependencies
         id: provisioned
         working-directory: apps/saddle/android
@@ -314,6 +316,7 @@ jobs:
           ./gradlew --no-daemon
           --init-script "$GITHUB_WORKSPACE/tools/governance/gradle-prefetch.init.gradle"
           saddlePrefetchDependencies
+          :app:compileDebugNavigationResources
 
       # Verification (Gradle --offline, Robolectric offline on every test worker JVM)
       - name: Kotlin JVM unit tests
