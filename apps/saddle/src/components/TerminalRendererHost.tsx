@@ -218,6 +218,8 @@ export interface TerminalRendererHandle {
   scrollToVisualBottom: () => void;
   search: (query: string, caseSensitive: boolean, regex: boolean, direction: number, selected?: number) => void;
   setKeyboardEnabled: (enabled: boolean) => void;
+  /** Disable native input without hiding its keyboard: another editor is about to take it. */
+  handOverKeyboard: () => void;
   setInputModifiers: (active: boolean) => void;
   submitPastes: (
     target: TerminalRenderTarget,
@@ -1144,6 +1146,11 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       keyboardEnabled.current = enabled;
       nativeInput.current?.setEnabled(enabled && visible && renderingEnabled);
       activeCall('herdrSetKeyboardEnabled', [enabled]);
+    },
+    handOverKeyboard: () => {
+      keyboardEnabled.current = false;
+      nativeInput.current?.handOver();
+      activeCall('herdrSetKeyboardEnabled', [false]);
     },
     setInputModifiers: active => nativeInput.current?.modifiedInput(active),
     submitPastes: (target, parts, newUserInput = true, permit) => {

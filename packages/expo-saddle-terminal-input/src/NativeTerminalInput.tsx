@@ -23,6 +23,8 @@ export interface NativeTerminalInputProps extends ViewProps {
 
 export interface NativeTerminalInputHandle {
   setEnabled: (enabled: boolean) => void;
+  /** Disable, but leave the keyboard up for an editor that is about to take focus. */
+  handOver: () => void;
   focus: () => void;
   blur: () => void;
   reset: () => void;
@@ -68,6 +70,8 @@ export const NativeTerminalInput = forwardRef<NativeTerminalInputHandle, NativeT
       };
       return {
         setEnabled: enabled => command(input => input.setEnabled(enabled)),
+        // UIKit moves the keyboard between responders without being asked.
+        handOver: () => command(input => Platform.OS === 'android' ? input.handOver() : input.setEnabled(false)),
         focus: () => command(input => input.focus()),
         blur: () => command(input => input.blur()),
         reset: () => command(input => input.reset()),

@@ -195,6 +195,38 @@ class WhipTerminalInputViewTest {
     assertTrue(shadowOf(imm).isSoftInputVisible)
   }
 
+  @Test fun handingOverStopsInputButLeavesTheKeyboardForTheNextEditor() {
+    val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+    val activity = view.context as Activity
+    val layout = FrameLayout(activity)
+    activity.setContentView(layout)
+    layout.addView(view)
+    val composer = EditText(activity)
+    layout.addView(composer)
+    view.focusInput()
+    shadowOf(Looper.getMainLooper()).idle()
+    val old = connection()
+    view.handOver()
+    assertTrue(shadowOf(imm).isSoftInputVisible)
+    assertFalse(old.commitText("late", 1))
+    composer.requestFocus()
+    assertFalse(view.isFocused)
+    assertFalse(view.isFocusable)
+    view.inputEnabled = false
+    assertTrue(shadowOf(imm).isSoftInputVisible)
+  }
+
+  @Test fun aHandOverNobodyTookIsHiddenByTheNextDisable() {
+    val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+    view.focusInput()
+    shadowOf(Looper.getMainLooper()).idle()
+    view.handOver()
+    assertTrue(shadowOf(imm).isSoftInputVisible)
+    view.inputEnabled = false
+    assertFalse(shadowOf(imm).isSoftInputVisible)
+    assertFalse(view.isFocused)
+  }
+
   private fun recordBacks(): List<Map<String, Any>> {
     val events = mutableListOf<Map<String, Any>>()
     view.onTerminalInput = { events.add(it) }

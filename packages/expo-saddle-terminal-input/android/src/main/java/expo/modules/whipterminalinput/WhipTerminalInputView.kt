@@ -24,10 +24,15 @@ internal class WhipTerminalInputView(
     }
   var inputEnabled = false
     set(value) {
-      if (field == value) return
+      if (field == value) {
+        // A hand-over that no editor took still leaves its keyboard here.
+        if (!value && isFocused) blurInput()
+        return
+      }
       field = value
-      if (!value) blurInput()
+      if (!value && !handingOver) blurInput()
     }
+  private var handingOver = false
   val keys = TerminalKeyEncoder()
   var modifiedInput = false
     set(value) {
@@ -90,18 +95,42 @@ internal class WhipTerminalInputView(
     }
   }
 
-  fun blurInput() {
-    val ownedKeyboard = isFocused
+  private fun retireInput() {
     connection?.retire()
     connection = null
     keys.reset()
     pressedKeys.clear()
+  }
+
+  private fun releaseFocus() {
     isFocusableInTouchMode = false
     isFocusable = false
+  }
+
+  fun blurInput() {
+    val ownedKeyboard = isFocused
+    retireInput()
+    releaseFocus()
     clearFocus()
     // React Native's Keyboard.dismiss only knows registered TextInputs. Hide
     // our own IME, while leaving an editor that already took focus alone.
     if (ownedKeyboard) imm.hideSoftInputFromWindow(windowToken, 0)
+  }
+
+  /**
+   * Stop taking input but keep focus, so the keyboard stays up for the editor
+   * that is about to take it. Blurring first would hide it and show it again.
+   */
+  fun handOver() {
+    if (!inputEnabled) return
+    if (!isFocused) {
+      inputEnabled = false
+      return
+    }
+    retireInput()
+    handingOver = true
+    inputEnabled = false
+    handingOver = false
   }
 
   fun resetEditor() {
@@ -140,7 +169,9 @@ internal class WhipTerminalInputView(
 
   override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
     super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
-    if (!gainFocus) resetEditor()
+    if (gainFocus) return
+    resetEditor()
+    if (!inputEnabled) releaseFocus()
   }
 
   override fun onWindowFocusChanged(hasWindowFocus: Boolean) {

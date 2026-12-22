@@ -396,7 +396,10 @@ fn validate_entry(entry: &AppStorageEntry, importing: bool) -> Result<(), AppSto
         || (!importing
             && matches!(
                 entry.key.as_str(),
-                downloads::KEY | "whip.sftp-downloads.v1" | "whip.downloads.expanded.v1"
+                downloads::KEY
+                    | "whip.sftp-downloads.v1"
+                    | "whip.downloads.expanded.v1"
+                    | "whip.terminal.input.v1"
             ));
     if !allowed || importing && entry.value.is_none() {
         return Err(AppStorageError::InvalidEntry(entry.key.clone()));

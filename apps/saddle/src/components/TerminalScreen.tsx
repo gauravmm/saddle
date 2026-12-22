@@ -551,12 +551,19 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       composerContextRef.current = { targetKey: activeTarget?.key, visible, restoration: composer.restoration, chatViewEnabled };
     }
     const composerContext = composerContextRef.current;
+    // React Native hides the keyboard when it blurs or unmounts a focused editor.
+    // On the way to keys the bubble therefore stays mounted, unseen, until the
+    // native input has taken focus from it.
+    const [handOverFrom, setHandOverFrom] = useState<typeof composerContext | null>(null);
+    const bubbleHandingOver = handOverFrom === composerContext && inputMode === 'keys';
+    // Reopening during a hand-over needs a bubble that has not lost its focus.
+    const [composeVisit, setComposeVisit] = useState(0);
     const composeSelectionRef = useRef<{
       context: typeof composerContext;
       start: number;
       end: number;
     } | null>(null);
-    const composerInputKey = JSON.stringify([activeTarget?.key, composer.restoration]);
+    const composerInputKey = JSON.stringify([activeTarget?.key, composer.restoration, composeVisit]);
     const imagePastePending = composer.imagePastes.size > 0;
     const [historyOpen, setHistoryOpen] = useState(false);
     const dispatchInput = useCallback((event: TerminalInputEvent) => {
@@ -1001,7 +1008,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
 
     // The reconciler. Native input follows the mode; nothing native changes it.
     useEffect(() => {
-      if (ready) renderer.current?.setKeyboardEnabled(keysActive);
+      if (!ready) return;
+      // A bubble that opens focused takes the keyboard over; hiding it first would make it blink.
+      if (!keysActive && composeOpenRef.current && composeFocusRef.current) renderer.current?.handOverKeyboard();
+      else renderer.current?.setKeyboardEnabled(keysActive);
     }, [activeTarget?.key, keysActive, ready]);
 
     // Ask for the keyboard once on entering keys and once on each return to the
@@ -1237,11 +1247,15 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       const targetKey = composerContext.targetKey;
       if (!targetKey || !isComposerCurrent()) return;
       setHistoryOpen(false);
-      if (composeOpen) {
+      if (event === 'switch' && composeOpen && ready && !searchOpen && composeInput()?.isFocused()) {
+        setHandOverFrom(composerContext);
+      } else if (composeOpen) {
         // Unmounting a focused editor does not reliably take its keyboard along.
         composeInput()?.blur();
       } else {
         composeFocusRef.current = true;
+        setHandOverFrom(null);
+        setComposeVisit(visit => visit + 1);
       }
       if (chatViewEnabled) {
         setSearchOpen(false);
@@ -1736,6 +1750,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         if (composerContextRef.current === composerContext) composeFocusRef.current = true;
       },
       onBlur: () => {
+        setHandOverFrom(null);
         if (composerContextRef.current === composerContext &&
             composerStore.snapshot(activeTarget?.key || '').composeExpanded === composeExpanded) {
           composeFocusRef.current = false;
@@ -2083,9 +2098,14 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             </View>
           </View>
         )}
-        {visible && normalComposerVisible && !composeExpanded && (
+        {visible && (normalComposerVisible && !composeExpanded || bubbleHandingOver) && (
           <GlassPortal name={`terminal-composer-${terminalId}`}>
-            <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+            <View
+              accessibilityElementsHidden={bubbleHandingOver}
+              importantForAccessibility={bubbleHandingOver ? 'no-hide-descendants' : 'auto'}
+              pointerEvents={bubbleHandingOver ? 'none' : 'box-none'}
+              style={[StyleSheet.absoluteFill, bubbleHandingOver && { opacity: 0 }]}
+            >
               <Animated.View
                 className="absolute inset-x-0 bg-transparent px-3 py-2"
                 style={composerStyle}

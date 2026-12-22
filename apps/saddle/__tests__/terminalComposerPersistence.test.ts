@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { appStorage } from '../src/services/appStorage';
 import { TerminalComposerStore } from '../src/lib/terminalComposerStore';
 import { terminalRendererKey } from '../src/lib/terminalRenderer';
@@ -14,6 +16,15 @@ jest.mock('../src/services/storageDiagnostics', () => ({
 jest.mock('../src/services/backgroundOperations', () => ({
   reportBackgroundFailure: (promise: Promise<unknown>) => { void promise.catch(jest.fn()); },
 }));
+
+// The real database refuses a write to any key its source does not list.
+const nativeKeys = [...readFileSync(join(__dirname, '../../../rust/crates/saddle-ssh/src/app_database.rs'), 'utf8')
+  .matchAll(/"((?:whip|herdr)\.[^"]+)"/g)].map(match => match[1]);
+function requireNativeKey(id: string) {
+  if (!nativeKeys.some(listed => listed === id || (/[.:]$/.test(listed) && id.startsWith(listed)))) {
+    throw new Error(`InvalidEntry: ${id}`);
+  }
+}
 
 const STORAGE_KEY = 'whip.terminal.composers.v1.host';
 const OTHER_STORAGE_KEY = 'whip.terminal.composers.v1.other-host';
@@ -35,8 +46,8 @@ beforeEach(() => {
   instances = [];
   disk = new Map([[TERMINAL_INPUT_STORAGE_KEY, JSON.stringify({ mode: 'hidden', lastOpenMode: 'keys' })]]);
   jest.mocked(appStorage.getItem).mockReset().mockImplementation(async id => disk.get(id) ?? null);
-  jest.mocked(appStorage.setItem).mockReset().mockImplementation(async (id, value) => { disk.set(id, value); });
-  jest.mocked(appStorage.removeItem).mockReset().mockImplementation(async id => { disk.delete(id); });
+  jest.mocked(appStorage.setItem).mockReset().mockImplementation(async (id, value) => { requireNativeKey(id); disk.set(id, value); });
+  jest.mocked(appStorage.removeItem).mockReset().mockImplementation(async id => { requireNativeKey(id); disk.delete(id); });
   jest.mocked(recordStorageDiagnostic).mockClear();
 });
 afterEach(async () => {

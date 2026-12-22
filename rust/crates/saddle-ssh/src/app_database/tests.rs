@@ -57,6 +57,26 @@ fn initialization_failure_reaches_storage_operations_and_bootstrap_can_retry() {
 }
 
 #[test]
+fn the_terminal_input_mode_survives_a_reopen_but_is_never_imported() {
+    const INPUT: &str = "whip.terminal.input.v1";
+    let mode = entry(
+        INPUT,
+        Some(r#"{"mode":"compose","lastOpenMode":"compose"}"#),
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    let mut database = store(&path);
+    assert!(matches!(
+        database.write(vec![mode.clone()], true),
+        Err(AppStorageError::InvalidEntry(key)) if key == INPUT
+    ));
+    database.write(Vec::new(), true).unwrap();
+    database.write(vec![mode.clone()], false).unwrap();
+    drop(database);
+    assert_eq!(store(&path).read(vec![INPUT.into()]).unwrap(), vec![mode]);
+}
+
+#[test]
 fn creation_import_reopen_and_committed_observer() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("app.db");

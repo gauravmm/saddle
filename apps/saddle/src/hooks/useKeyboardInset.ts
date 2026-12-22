@@ -41,6 +41,19 @@ export function useAnimatedKeyboardHeight() {
         clearPresentation(foregroundRef.current);
       }
     };
+    // JS hears of a hide after the UI thread may have begun the next show, so the
+    // reset above can land on that show and drop its frames. Its own events follow
+    // in order and take the geometry back.
+    const showSubscriptions = (['keyboardWillShow', 'keyboardDidShow'] as const).map(name =>
+      KeyboardEvents.addListener(name, event => {
+        if (!foregroundRef.current || event.height <= 0) return;
+        runOnUI((settledHeight: number | null) => {
+          'worklet';
+          if (!foreground.value) return;
+          current.value = true;
+          if (settledHeight !== null) height.value = settledHeight;
+        })(name === 'keyboardDidShow' ? event.height : null);
+      }));
     const hiddenSubscription = KeyboardEvents.addListener('keyboardDidHide', reconcileHiddenKeyboard);
     // Cover a hide between the render-time cache read and handler registration,
     // or a missing native animation-end event. Normal movement stays on the UI thread.
@@ -54,6 +67,7 @@ export function useAnimatedKeyboardHeight() {
     });
     return () => {
       hiddenSubscription.remove();
+      for (const show of showSubscriptions) show.remove();
       subscription.remove();
     };
   }, [current, foreground, height]);

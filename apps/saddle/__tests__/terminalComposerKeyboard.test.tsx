@@ -211,6 +211,7 @@ const terminalHandle = {
   focus: jest.fn(),
   blur: jest.fn(),
   setKeyboardEnabled: jest.fn(),
+  handOverKeyboard: jest.fn(),
   setInputModifiers: jest.fn(),
   clearSearch: jest.fn(),
   search: jest.fn(),
@@ -378,6 +379,8 @@ beforeEach(() => {
   mockBackListeners.length = 0;
   mockRealPortal = false;
   mockComposerHandle.isFocused.mockReturnValue(true);
+  for (const command of [terminalHandle.setKeyboardEnabled, terminalHandle.handOverKeyboard, terminalHandle.focus, terminalHandle.blur,
+    mockComposerHandle.focus, mockComposerHandle.blur, jest.mocked(Keyboard.dismiss)]) command.mockReset();
   AppState.currentState = 'active';
   resetKeyboardController();
 });
@@ -1465,7 +1468,10 @@ describe.each(['android', 'ios'] as const)(
       act(() => { terminal.props.onVisualScrollState(scrollTarget, true); });
       expect(latestButtons()).toHaveLength(0);
       expect(scrollTerminal).toHaveBeenCalledWith('terminal-1', 'up', 10);
-      expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
+      expect(terminalHandle.handOverKeyboard).toHaveBeenCalledTimes(1);
+      // Native input was given up after it was last enabled, and never asked for again.
+      expect(terminalHandle.handOverKeyboard.mock.invocationCallOrder[0])
+        .toBeGreaterThan(terminalHandle.setKeyboardEnabled.mock.invocationCallOrder.at(-1)!);
       expect(terminalHandle.focus).not.toHaveBeenCalled();
       expect(mockComposerHandle.blur).not.toHaveBeenCalled();
       expect(Keyboard.dismiss).not.toHaveBeenCalled();
@@ -1972,7 +1978,8 @@ describe('input modes', () => {
     clearCommands();
     await pressMode('switch');
     expect(ui('MessageComposer').props.autoFocus).toBe(true);
-    expect(terminalHandle.setKeyboardEnabled.mock.calls).toEqual([[false]]);
+    expect(terminalHandle.handOverKeyboard).toHaveBeenCalledTimes(1);
+    expect(terminalHandle.setKeyboardEnabled).not.toHaveBeenCalled();
     expect(terminalHandle.focus).not.toHaveBeenCalled();
     clearCommands();
     emitKeyboard(true);
@@ -2219,6 +2226,82 @@ describe('input modes', () => {
       act(() => { ui('TerminalRendererHost').props.onReady(); });
       await enter('compose');
     }
+  });
+
+  describe('switching with the keyboard up', () => {
+    /** Every call that can move the keyboard, in order. */
+    const recordCalls = () => {
+      const calls: string[] = [];
+      const record = (name: string, command: jest.Mock) => command.mockImplementation((...args: unknown[]) => { calls.push([name, ...args].join(' ')); });
+      record('native enabled', terminalHandle.setKeyboardEnabled);
+      record('native hand over', terminalHandle.handOverKeyboard);
+      record('native focus', terminalHandle.focus);
+      record('native blur', terminalHandle.blur);
+      record('bubble focus', mockComposerHandle.focus);
+      record('bubble blur', mockComposerHandle.blur);
+      record('dismiss', jest.mocked(Keyboard.dismiss) as jest.Mock);
+      return calls;
+    };
+
+    test.each([false, true])('compose to keys focuses native input before the bubble goes away (real portal=%s)', async portal => {
+      mockRealPortal = portal;
+      act(() => {
+        renderer = create(<><TerminalScreen {...props} /><PortalHost /></>, {
+          createNodeMock: element => element.type === 'TerminalRendererHost' ? terminalHandle : null,
+        });
+      });
+      act(() => { ui('TerminalRendererHost').props.onReady(); });
+      await enter('compose');
+      emitKeyboard(true);
+      const calls = recordCalls();
+      await pressMode('switch');
+      expect(calls).toEqual(['native enabled true', 'native focus']);
+      expect(shownMode()).toBe('keys');
+      // React Native would hide the keyboard if the bubble left while it still had focus.
+      const bubble = ui('MessageComposer');
+      const hidden = renderer.root.find(node => String(node.type) === 'View' && node.props.pointerEvents === 'none'
+        && node.findAllByType(MockMessageComposer).length > 0);
+      expect(hidden.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
+      act(() => { bubble.props.onBlur(); });
+      expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
+      expect(calls).toEqual(['native enabled true', 'native focus']);
+    });
+
+    test('keys to compose leaves the keyboard for the bubble that opens focused', async () => {
+      mount({}, 'keys');
+      emitKeyboard(true);
+      const calls = recordCalls();
+      await pressMode('switch');
+      expect(calls).toEqual(['native hand over']);
+      expect(ui('MessageComposer').props.autoFocus).toBe(true);
+    });
+
+    test('switching back before the hand-over ends opens a bubble that takes focus itself', async () => {
+      mount();
+      await enter('compose');
+      emitKeyboard(true);
+      const instance = () => renderer.root.findByType(MockMessageComposer);
+      const first = instance();
+      await pressMode('switch');
+      expect(instance()).toBe(first);
+      await pressMode('switch');
+      expect(instance()).not.toBe(first);
+      expect(ui('MessageComposer').props.autoFocus).toBe(true);
+      expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(1);
+    });
+
+    test('a bubble without focus, or Find holding the keyboard, needs no hand-over', async () => {
+      mount();
+      await enter('compose');
+      mockComposerHandle.isFocused.mockReturnValue(false);
+      await pressMode('switch');
+      expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
+      await pressMode('switch');
+      mockComposerHandle.isFocused.mockReturnValue(true);
+      await press('find');
+      await pressMode('switch');
+      expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
+    });
   });
 
   test('a collapse hand-over cannot focus another terminal', async () => {

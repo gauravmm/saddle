@@ -16,6 +16,7 @@ class ExpoWhipTerminalInputModule : Module() {
       AsyncFunction("setEnabled") { view: ExpoWhipTerminalInputView, enabled: Boolean ->
         view.input.inputEnabled = enabled
       }
+      AsyncFunction("handOver") { view: ExpoWhipTerminalInputView -> view.input.handOver() }
       AsyncFunction("focus") { view: ExpoWhipTerminalInputView -> view.input.focusInput() }
       AsyncFunction("blur") { view: ExpoWhipTerminalInputView -> view.input.blurInput() }
       AsyncFunction("reset") { view: ExpoWhipTerminalInputView -> view.input.resetEditor() }

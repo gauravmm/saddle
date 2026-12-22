@@ -94,7 +94,7 @@ const mockAppState = jest.requireMock('react-native').AppState as {
   addEventListener: jest.Mock;
 };
 const mockNativeInput = {
-  setEnabled: jest.fn(), focus: jest.fn(), blur: jest.fn(), reset: jest.fn(),
+  setEnabled: jest.fn(), handOver: jest.fn(), focus: jest.fn(), blur: jest.fn(), reset: jest.fn(),
   cursorKeys: jest.fn(), kittyKeyboard: jest.fn(), modifiedInput: jest.fn(), hold: false, pending: [] as Array<() => void>,
 };
 
@@ -731,6 +731,24 @@ describe('TerminalRendererHost lifecycle', () => {
     await fit(replacement, target.key, 90, 30);
     expect(client.openTerminal).toHaveBeenCalledTimes(1);
     expect(client.openTerminal.mock.calls[0][4]).toMatchObject({ columns: 90, rows: 30 });
+  });
+
+  test('handing the keyboard over stops native input without disabling it with a hide', async () => {
+    const client = createClient({ 'term-1': latestScroll });
+    const { handle, eventCallbacks, webView, injected } = await mountReadyHost(createTarget('term-1', client, latestScroll));
+    act(() => handle.current!.setKeyboardEnabled(true));
+    mockNativeInput.setEnabled.mockClear();
+    mockNativeInput.focus.mockClear();
+    act(() => handle.current!.handOverKeyboard());
+    expect(mockNativeInput.handOver).toHaveBeenCalledTimes(1);
+    expect(mockNativeInput.setEnabled).not.toHaveBeenCalled();
+    expect(mockNativeInput.blur).not.toHaveBeenCalled();
+    expect(injected.join('')).toContain('herdrSetKeyboardEnabled');
+    const input = renderer.root.findByType('WhipTerminalInput' as never);
+    await act(async () => { input.props.onTerminalInput({ nativeEvent: { binding: input.props.binding, data: 'late' } }); });
+    expect(eventCallbacks.onInput).not.toHaveBeenCalled();
+    await sendRendererMessage(webView, { type: 'tap', key: 'term-1' });
+    expect(mockNativeInput.focus).not.toHaveBeenCalled();
   });
 
   test('native Back is requested only with a handler and reaches it only from the current terminal on screen', async () => {
