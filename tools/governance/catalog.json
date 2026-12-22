@@ -13,6 +13,61 @@
       ]
     },
     {
+      "id": "paths-and-artifacts",
+      "stage": "commit",
+      "summary": "Tracked paths have no case or Unicode NFC collisions and no build artifacts, bytecode, .env files or signing keystores.",
+      "risk": "Checkouts that break on case-insensitive or normalising file systems; committed APK/AAB, build/, __pycache__, *.pyc, .env and keystores.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-paths-and-artifacts.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-paths-and-artifacts.cjs"] }
+      ]
+    },
+    {
+      "id": "unicode-safety",
+      "stage": "commit",
+      "summary": "Tracked text files have no bidi controls, zero-width spaces, word joiners or BOMs, and no smart quotes in code syntax.",
+      "risk": "Trojan Source bidi overrides, invisible format characters, and smart quotes an editor substituted for code delimiters.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-unicode-safety.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-unicode-safety.cjs"] }
+      ]
+    },
+    {
+      "id": "markdown",
+      "stage": "commit",
+      "summary": "markdownlint-cli2 then mdformat --check --wrap no --number over the shared tracked Markdown inventory.",
+      "risk": "Invalid CommonMark/GFM structure, untagged code fences, and non-canonical Markdown layout.",
+      "tools": ["node", "node_modules", "git", "uvx"],
+      "steps": [
+        { "argv": ["node", "tools/governance/markdown-inventory.cjs", "--", "node_modules/.bin/markdownlint-cli2", "--"] },
+        { "argv": ["node", "tools/governance/markdown-inventory.cjs", "--", "uvx", "--from", "mdformat==1.0.0", "--with", "mdformat-gfm==1.0.0", "--with", "mdformat-frontmatter==2.3.0", "mdformat", "--check", "--wrap", "no", "--number"] }
+      ]
+    },
+    {
+      "id": "markdown-links",
+      "stage": "commit",
+      "summary": "Every relative link and #fragment in the shared Markdown inventory resolves to a tracked file and heading.",
+      "risk": "Broken internal documentation links, heading fragments, and stale monorepo paths, checked without network or lychee.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-markdown-links.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-markdown-links.cjs"] }
+      ]
+    },
+    {
+      "id": "secrets",
+      "stage": "commit",
+      "summary": "gitleaks over the staged diff locally, or over SADDLE_SECRETS_LOG_OPTS (the pushed or pull-request commit range) in CI, with findings redacted.",
+      "risk": "Committed SSH private keys, tokens, or credentials.",
+      "tools": ["node", "git", "gitleaks"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/scan-secrets.test.cjs"] },
+        { "argv": ["node", "tools/governance/scan-secrets.cjs"] }
+      ]
+    },
+    {
       "id": "gate-selftest",
       "stage": "push",
       "summary": "node --test self-test of the governance gate runner itself.",
@@ -20,6 +75,16 @@
       "tools": ["node"],
       "steps": [
         { "argv": ["node", "--test", "tools/governance/governance-gate.test.cjs"] }
+      ]
+    },
+    {
+      "id": "change-control-selftest",
+      "stage": "push",
+      "summary": "node --test fixtures for the advisory change-control classifier (the classification itself runs only on pull requests in CI, because it needs a base revision).",
+      "risk": "A classifier that misclassifies governance, dependency, documentation or implementation paths, misses new suppressions, or fails open on parse errors.",
+      "tools": ["node", "git"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/classify-change.test.cjs"] }
       ]
     },
     {
@@ -132,6 +197,16 @@
       ]
     },
     {
+      "id": "docs-links",
+      "stage": "ci",
+      "summary": "lychee --offline --include-fragments over the shared tracked Markdown inventory.",
+      "risk": "Broken internal doc links, heading fragments, and stale monorepo paths (an independent second opinion to markdown-links).",
+      "tools": ["node", "git", "lychee"],
+      "steps": [
+        { "argv": ["node", "tools/governance/markdown-inventory.cjs", "--", "lychee", "--offline", "--include-fragments", "--no-progress"] }
+      ]
+    },
+    {
       "id": "licenses",
       "stage": "ci",
       "summary": "npm and Cargo third-party licence notices match the bundled notices.",
@@ -139,6 +214,18 @@
       "tools": ["node", "npm", "node_modules", "cargo", "cargo-about"],
       "steps": [
         { "argv": ["npm", "run", "--silent", "check:license-notices"] }
+      ]
+    },
+    {
+      "id": "workflows-and-wrapper",
+      "stage": "ci",
+      "summary": "Workflows pin actions by SHA, declare least-privilege permissions, never persist checkout credentials or use pull_request_target; the Gradle wrapper is checksum-pinned; actionlint passes.",
+      "risk": "Mutable or broken Actions, missing permissions:, privileged untrusted triggers, and a tampered gradle-wrapper.jar or distribution.",
+      "tools": ["node", "actionlint"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-workflows.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-workflows.cjs"] },
+        { "argv": ["actionlint", "-config-file", ".github/actionlint.yaml"] }
       ]
     }
   ]

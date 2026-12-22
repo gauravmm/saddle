@@ -239,7 +239,7 @@ jobs:
           ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.temp }}/robolectric
         run: |
           mkdir -p "$ROBOLECTRIC_DEPENDENCY_DIR"
-          cd "$ROBOLECTRIC_DEPENDENCY_DIR"
+          cd "$ROBOLECTRIC_DEPENDENCY_DIR" || exit 1
           base=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
           while read -r sha version; do
             jar="android-all-instrumented-$version.jar"
@@ -264,6 +264,86 @@ jobs:
         env:
           ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.temp }}/robolectric
         run: node tools/governance-gate.cjs --check kotlin-jvm-test
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  docs-and-hygiene:
+    name: Markdown, Unicode and repository hygiene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # markdownlint-cli2 is a pinned dev dependency.
+      - name: Install npm dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.12.16
+
+      # uv resolves the mdformat pins named in tools/governance/catalog.json;
+      # running it once here fills the cache before verification.
+      - name: Install uv and mdformat
+        run: |
+          python -m pip install --disable-pip-version-check uv==0.14.0
+          uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.3.0 mdformat --version
+
+      - name: Install lychee
+        id: provisioned
+        env:
+          LYCHEE_VERSION: 0.24.2
+          LYCHEE_SHA256: 1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
+        run: |
+          archive="$RUNNER_TEMP/lychee.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://github.com/lycheeverse/lychee/releases/download/lychee-v$LYCHEE_VERSION/lychee-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$LYCHEE_SHA256  $archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/lychee"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/lychee"
+          binary="$(find "$RUNNER_TEMP/lychee" -type f -name lychee | head -n 1)"
+          install -D -m 0755 "$binary" "$HOME/.local/bin/lychee"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/lychee" --version
+
+      # Verification
+      - name: Tracked paths and artifacts
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check paths-and-artifacts
+
+      - name: Unicode safety
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check unicode-safety
+
+      - name: Markdown lint and format
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check markdown
+
+      - name: Markdown relative links
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check markdown-links
+
+      - name: Offline lychee link and fragment check
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check docs-links
 
       - name: Assert the working tree is unchanged
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
@@ -312,6 +392,141 @@ jobs:
       - name: Pyright and unittest
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
         run: node tools/governance-gate.cjs --check python-test-and-types
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  governance:
+    name: Secrets, workflows and change control
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Provisioning
+      # Full history so gitleaks and the classifier can read the commit range.
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Node runs the zero-dependency gate scripts; no npm install is needed.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # gitleaks 8.30.1: https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1
+      # actionlint 1.7.12: https://github.com/rhysd/actionlint/releases/tag/v1.7.12
+      # Checksums from each release's *_checksums.txt.
+      - name: Install gitleaks and actionlint
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          fetch() {
+            curl --fail --silent --show-error --location --retry 3 --output "$1" "$2"
+            echo "$3  $1" | sha256sum --check --strict
+          }
+          mkdir -p "$RUNNER_TEMP/gitleaks" "$RUNNER_TEMP/actionlint" "$HOME/.local/bin"
+          fetch "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            "$GITLEAKS_SHA256"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          install -m 0755 "$RUNNER_TEMP/gitleaks/gitleaks" "$HOME/.local/bin/gitleaks"
+          fetch "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            "$ACTIONLINT_SHA256"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
+          install -m 0755 "$RUNNER_TEMP/actionlint/actionlint" "$HOME/.local/bin/actionlint"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/gitleaks" version
+          "$HOME/.local/bin/actionlint" -version
+
+      # The secrets scan covers exactly the commits this event introduces. A
+      # new branch, or a force push whose old tip is gone, scans all history
+      # reachable from the new tip rather than an empty range.
+      - name: Select the commit range to scan
+        id: provisioned
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          case "$EVENT_NAME" in
+            pull_request)
+              range="$PR_BASE_SHA..$PR_HEAD_SHA"
+              ;;
+            push)
+              if [ -z "${PUSH_BEFORE//0/}" ] || ! git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+                range="$PUSH_AFTER"
+              else
+                range="$PUSH_BEFORE..$PUSH_AFTER"
+              fi
+              ;;
+            *)
+              echo "No secrets range is defined for $EVENT_NAME" >&2
+              exit 1
+              ;;
+          esac
+          echo "Scanning $range"
+          echo "SADDLE_SECRETS_LOG_OPTS=$range" >> "$GITHUB_ENV"
+
+      # Verification
+      - name: Secrets in the commit range
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check secrets
+
+      - name: Workflows, actionlint and Gradle wrapper
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check workflows-and-wrapper
+
+      - name: Change-control classifier self-test
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check change-control-selftest
+
+      # Advisory only, reduced assurance: Saddle has one maintainer, so this
+      # reports the classification and new suppressions and never blocks
+      # (GOVERNANCE.md section 3 item 5). It exits non-zero only when it
+      # cannot classify (bad revision, ambiguous merge base, parse error).
+      # The classifier, rules and catalog are taken from the base revision
+      # when it has them, so the pull request cannot rewrite its own verdict.
+      - name: Change-control classification (advisory)
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' && github.event_name == 'pull_request' }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          trusted="$RUNNER_TEMP/change-control"
+          mkdir -p "$trusted"
+          files=(classify-change.cjs change-classes.json catalog.json)
+          source="base revision $BASE_SHA"
+          for file in "${files[@]}"; do
+            if ! git cat-file -e "$BASE_SHA:tools/governance/$file" 2>/dev/null; then
+              source="this pull request (the base has no classifier yet, so this run is untrusted)"
+            fi
+          done
+          for file in "${files[@]}"; do
+            if [ "${source#base}" != "$source" ]; then
+              git show "$BASE_SHA:tools/governance/$file" > "$trusted/$file"
+            else
+              cp "tools/governance/$file" "$trusted/$file"
+            fi
+          done
+          node "$trusted/classify-change.cjs" --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --rules "$trusted/change-classes.json" --catalog "$trusted/catalog.json" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '\nClassifier source: %s.\n' "$source" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Assert the working tree is unchanged
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}

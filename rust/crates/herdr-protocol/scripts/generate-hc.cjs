@@ -95,7 +95,7 @@ const resultGroups = new Map();
 for (const method of methods) { if (!resultGroups.has(method.result)) resultGroups.set(method.result,[]); resultGroups.get(method.result).push(method.name); }
 code += `impl Response {\n    pub fn as_value(&self) -> Result<Value, Error> { Ok(match self {\n${[...resultGroups.values()].map(names => names.map(name => `Self::${name}(v)`).join(" | ")+" => serde_json::to_value(v)?,").join('\n')}\n}) }\n`;
 code += '    pub fn stream_channel(&self) -> Option<u32> { match self {\n';
-for (const m of methods.filter(m => ['terminal.attach','events.subscribe'].includes(m.method))) {
+for (const m of methods.filter(candidate => ['terminal.attach','events.subscribe'].includes(candidate.method))) {
   const schema = definitions.get(m.result);
   const optional = !schema.required?.includes('channel') || nullable(schema.properties.channel);
   code += `Self::${m.name}(v) => ${optional ? 'v.channel' : 'Some(v.channel)'},\n`;

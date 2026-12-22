@@ -1,0 +1,84 @@
+name: Supply-chain advisories
+
+# Online advisory evaluation (GOVERNANCE.md, "CI Separation of Concerns" item
+# 4, and the `supply-chain-and-licenses` gate). This is deliberately separate
+# from the offline verification jobs in ci.yml: it needs the RustSec advisory
+# database and the npm registry, so its result can change without a commit.
+#
+# ADVISORY ONLY. Each job sets `continue-on-error: true`, so a finding marks
+# the job failed (red in the run) without failing the workflow or any required
+# check. Promotion rule: once Phase 1-2 gates are green, findings become
+# blocking on a risk basis (high/critical in shipped runtime code first), and
+# every accepted finding needs a dated waiver (owner, advisory ID, scope,
+# reason, expires YYYY-MM-DD) checked on every PR and on the weekly run.
+#
+# Unreachable or stale registries: if the advisory database or the npm audit
+# endpoint cannot be reached, the tool exits non-zero and the job shows as
+# failed, never as a silent pass. Re-run it; a weekly run that keeps failing
+# for network reasons must be investigated, since it means advisories are
+# going unchecked.
+
+on:
+  schedule:
+    - cron: '37 4 * * 3'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - package-lock.json
+      - '**/package.json'
+      - rust/Cargo.lock
+      - '.github/workflows/supply-chain.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24.24.0
+
+jobs:
+  cargo-audit:
+    name: cargo audit (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # cargo-audit 0.23.0 (https://github.com/rustsec/rustsec/releases/tag/cargo-audit%2Fv0.23.0);
+      # install-action verifies the release binary against its SHA-256 manifest.
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-audit@0.23.0
+          fallback: none
+
+      - name: Audit rust/Cargo.lock against RustSec
+        run: cargo audit --file rust/Cargo.lock
+
+  npm-audit:
+    name: npm audit, including dev dependencies (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # --include=dev keeps build and test tooling in scope even if NODE_ENV
+      # is production. Reads package-lock.json only; nothing is installed.
+      - name: Audit package-lock.json
+        run: npm audit --include=dev --audit-level=high

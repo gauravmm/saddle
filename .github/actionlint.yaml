@@ -1,3 +1,5 @@
+# actionlint configuration (rhysd/actionlint, pinned in .github/workflows/ci.yml).
+# Every workflow runs on GitHub-hosted runners, so no self-hosted labels are
+# declared; add a label here only alongside the workflow that needs it.
 self-hosted-runner:
-  labels:
-    - android-perfetto
+  labels: []
