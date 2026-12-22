@@ -100,3 +100,28 @@ tools/e2e-emulator.sh stop
 Build before booting; both are heavy. The scenarios are split over `SADDLE_E2E_SHARDS` emulators, fewer if memory is short. `SADDLE_E2E_CORES` and `SADDLE_E2E_MEMORY` (MB) size each one, and `SADDLE_E2E_PORT` moves the first. If your account is in the `kvm` group but the current shell predates that, the script enters the group itself. Logs and screenshots of failures go to `artifacts/keyboard-e2e/`, one directory for each emulator.
 
 To run them on an Apple Silicon Mac instead, build with `SADDLE_ANDROID_ABI=arm64-v8a` and set `SADDLE_E2E_HOST` to its ssh name for the other three commands. The Mac needs `~/saddle-e2e/env.sh`, which puts the Android SDK, `docker`, `uv` and a Lima VM named `docker` on the `PATH`; [`tools/e2e-remote.sh`](../tools/e2e-remote.sh) copies the rest. Four emulators is the default there.
+
+#### Open problems in the keyboard tests
+
+Counts are failures of attempts on arm64 emulators on a fast machine.
+
+**Android raises the keyboard on return from the launcher, in `compose` with the keyboard left down.** `Returning.test_compose_keeps_the_draft_and_leaves_the_keyboard_alone` then reports an unexpected `show`, and the log gives the reason as `SHOW_AUTO_EDITOR_FORWARD_NAV`.
+
+- *Measured:* before any change, 3 of 40 scenario runs and 10 of 60 bare returns. With `stateUnchanged` in the manifest, 4 of 48 and 4 of 60, so that did not fix it and was dropped. The current code, in `MainActivity.onWindowAttributesChanged`, has not been looped.
+- *Ruled out:* the app asking for the keyboard; the logged request is Android's own.
+- *Best hypothesis:* the window's soft input state was unspecified. `react-native-keyboard-controller` sets the whole soft input mode at runtime, which removed the state given in the manifest. With the current code, `dumpsys window windows` shows `state=unchanged` on the running window.
+- *Next:* repeat the scenario at least 40 times, and at least 60 bare returns, on the current build. If `SHOW_AUTO_EDITOR_FORWARD_NAV` still appears, check the window's mode at the moment of return.
+
+**`Back.test_compose_first_loses_the_keyboard_then_closes` stays in `keys` during set-up.** It timed out in CI waiting for `hidden`. It was the first scenario of the run, and the screenshot shows a comma typed in the shell.
+
+- *Measured:* no failure in 32 runs under CPU load. With the keyboard process restarted and throttled, and the tap delayed until the keyboard had arrived, the same set-up failed 7 of 40 times with the same comma. With the current harness it failed 0 of 40.
+- *Ruled out:* the launcher problem above; this failure comes before the scenario leaves the terminal.
+- *Best hypothesis:* the harness took the position of Hide before a slow first keyboard was drawn, and tapped the comma key that then covered it. `Phone.tap` now waits for the keyboard to be drawn and clear of the target.
+- *Next:* watch CI, since the failure was reproduced only by forcing the delay. If it returns, look for a stray character in the screenshot first.
+
+**The composer is behind the keyboard after a very quick return from the launcher.** In `compose` with the keyboard up, going home and reopening the app at once can leave the keyboard on screen, covering the composer and its buttons.
+
+- *Measured:* up to 15 such returns in a row on each of 4 emulators hit it on all 4 before any change, and on 3 of 4 with the manifest change. In the log examined, the app was in the background for about 50 ms. No scenario in the suite covers it.
+- *Ruled out:* the changes above as the cause, since the unchanged app does it too. Longer absences were not measured.
+- *Best hypothesis:* `useKeyboardInset` discards the last keyboard state on going to the background and waits for a new keyboard event. On a quick return the keyboard never went away, so no event comes and the inset stays 0.
+- *Next:* repeat with absences of 0, 0.5 and 1.5 s and log keyboard events around the return. If none arrives, read the window's actual keyboard insets on return.

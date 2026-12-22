@@ -59,6 +59,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type GestureResponderEvent,
   type TextInputInstance,
   type ViewInstance,
 } from 'react-native';
@@ -262,10 +263,14 @@ const TERMINAL_FIT_DEFER_MS = 40;
 const XR_KEYBOARD_RESTORE_MS = 120;
 /** How long after switching to keys an unseen bubble that has lost focus may stay, ready for a switch back. */
 const COMPOSER_HAND_OVER_MS = 500;
+/** Two taps are one double-tap when their fingers lift within this time, about this close together (dp). */
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_SLOP = 24;
 const nativeComposerCommands = () => codegenNativeCommands<{
   focus: (input: TextInputInstance) => void;
   setTextAndSelection: (input: TextInputInstance, eventCount: number, value: string, start: number, end: number) => void;
 }>({ supportedCommands: ['focus', 'setTextAndSelection'] });
+type ModeButton = Extract<TerminalInputEvent, 'show' | 'switch' | 'hide'>;
 const TERMINAL_CONTROL_LONG_PRESS_MS = 450;
 
 const TERMINAL_KEYS: Partial<Record<TerminalControlId, TerminalKeyDefinition>> =
@@ -565,6 +570,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     // A bubble kept from an unfinished hand-over has already spent its autoFocus.
     const refocusBubbleRef = useRef(false);
     const [composeVisit, setComposeVisit] = useState(0);
+    const lastModeTapRef = useRef<{ event: ModeButton; x: number; y: number; time: number } | null>(null);
     const composeSelectionRef = useRef<{
       context: typeof composerContext;
       start: number;
@@ -1258,7 +1264,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       if (composerContext.targetKey) composerStore.setToggles(composerContext.targetKey, false);
     };
 
-    const changeInputMode = (event: 'show' | 'switch' | 'hide') => {
+    const changeInputMode = (event: ModeButton) => {
       const targetKey = composerContext.targetKey;
       if (!targetKey || !isComposerCurrent()) return;
       setHistoryOpen(false);
@@ -1280,6 +1286,21 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       }
       composerStore.setToggles(targetKey, composer.composeOpen);
       dispatchInput(event);
+    };
+
+    // A mode button can be replaced by another at the same place between the taps of
+    // a double-tap, and the second tap was not meant for that one. The times are those
+    // of the touches themselves, so how late the app handles them does not matter.
+    const pressModeButton = (event: ModeButton, { nativeEvent }: GestureResponderEvent) => {
+      const { pageX: x, pageY: y, timestamp: time } = nativeEvent;
+      const last = lastModeTapRef.current;
+      if (last && last.event !== event && time - last.time < DOUBLE_TAP_MS
+        && Math.hypot(x - last.x, y - last.y) < DOUBLE_TAP_SLOP) {
+        last.time = time; // a third tap still belongs to the first
+        return;
+      }
+      lastModeTapRef.current = { event, x, y, time };
+      changeInputMode(event);
     };
 
     const enqueueComposeMessage = (
@@ -1689,7 +1710,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     };
 
     const renderModeButton = (
-      event: 'show' | 'switch' | 'hide',
+      event: ModeButton,
       ModeIcon: LucideIcon,
       accessibilityLabel: string,
       disabled = false,
@@ -1701,7 +1722,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         className={TERMINAL_ICON_CONTROL_CLASS}
         disabled={disabled}
         variant="secondary"
-        onPress={() => changeInputMode(event)}
+        onPress={press => pressModeButton(event, press)}
       >
         {/* A new mode replaces the icon, and touches aimed at a removed view are lost. */}
         <View pointerEvents="none" className={TERMINAL_ICON_BOX_CLASS}>

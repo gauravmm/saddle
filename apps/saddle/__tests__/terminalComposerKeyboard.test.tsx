@@ -316,8 +316,17 @@ function shownMode(): TerminalInputMode {
   return shown[0];
 }
 
-async function pressMode(action: 'show' | 'switch' | 'hide') {
-  await act(async () => byTestID(`terminal-input-${action}`)[0].props.onPress());
+/** A tap at `ms`, at the left end of the control bar unless `x` says otherwise. */
+const tap = (ms: number, x = 28) => ({ nativeEvent: { pageX: x, pageY: 800, timestamp: ms } });
+let clock = 0;
+function nextTap(gapMs = 1000) {
+  clock += gapMs;
+  return tap(clock);
+}
+
+/** Taps a second apart, unless `touch` says when and where. */
+async function pressMode(action: 'show' | 'switch' | 'hide', touch = nextTap()) {
+  await act(async () => byTestID(`terminal-input-${action}`)[0].props.onPress(touch));
 }
 
 /** Reach a mode through the buttons a user has. */
@@ -1946,6 +1955,42 @@ describe('input modes', () => {
     expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
   });
 
+  test('a double-tap does not press the button that took the place of the first', async () => {
+    mount();
+    await pressMode('show', tap(1000));
+    await pressMode('switch', tap(1150));
+    await pressMode('switch', tap(1500)); // a third tap is still the same burst
+    expect(shownMode()).toBe('keys');
+    await pressMode('switch', tap(1900));
+    expect(shownMode()).toBe('compose');
+    await pressMode('switch', tap(2000)); // the same button takes every tap
+    expect(shownMode()).toBe('keys');
+
+    await pressMode('hide', tap(2100, 77)); // another place is another intention
+    expect(shownMode()).toBe('hidden');
+    await pressMode('show', tap(2200));
+    await pressMode('hide', tap(2300, 77));
+    expect(shownMode()).toBe('hidden');
+  });
+
+  test('a double-tap in Chat neither opens and closes the composer nor closes and opens it', async () => {
+    mount({ chatViewEnabled: true });
+    await pressMode('show', tap(1000));
+    await pressMode('hide', tap(1200));
+    expect(shownMode()).toBe('compose');
+    await pressMode('hide', tap(3000));
+    await pressMode('show', tap(3200));
+    expect(shownMode()).toBe('hidden');
+  });
+
+  test('a press without a touch, as a screen reader makes it, always counts', async () => {
+    mount();
+    const click = { nativeEvent: {} } as ReturnType<typeof tap>;
+    await pressMode('show', click);
+    await pressMode('switch', click);
+    expect(shownMode()).toBe('compose');
+  });
+
   test('typing in keys never refocuses', async () => {
     const writeToTerminal = jest.fn(async () => {});
     const connected = { ...target, client: { ...target.client, terminal: { writeToTerminal } } } as unknown as typeof target;
@@ -2232,7 +2277,7 @@ describe('input modes', () => {
       // The blur of the hand-over is late: the user has already left keys.
       const lateBlur = first.props.onBlur;
       await act(async () => {
-        byTestID('terminal-input-switch')[0].props.onPress();
+        byTestID('terminal-input-switch')[0].props.onPress(nextTap());
         lateBlur();
       });
       expect(ui('MessageComposer')).toBe(first);
@@ -2255,7 +2300,7 @@ describe('input modes', () => {
       for (const [taps, mode] of [[2, 'keys'], [3, 'compose'], [2, 'compose'], [5, 'keys']] as const) {
         await act(async () => {
           const { onPress } = byTestID('terminal-input-switch')[0].props;
-          for (let tap = 0; tap < taps; tap++) onPress();
+          for (let count = 0; count < taps; count++) onPress(nextTap(30));
         });
         expect(shownMode()).toBe(mode);
       }

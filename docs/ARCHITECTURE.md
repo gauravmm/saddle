@@ -95,10 +95,12 @@ Loads and replacement owners advance a native generation. Queued work and read c
 
 The terminal's input area is `hidden`, `keys` or `compose`. `apps/saddle/src/lib/terminalInputMode.ts` holds the only copy, as a pure state machine. The mode is app-wide and saved with the mode that Show reopens (`whip.terminal.input.v1`); drafts stay per terminal. Only user actions change it, and a value read from disk loses to anything the user did while it loaded. Whether a keyboard is on screen is used for layout and never changes the mode.
 
+Every tap on a mode button counts, in order, with one exception: when a different button has taken the place of the one just tapped, the rest of that double-tap is ignored. Without this, a double-tap on Show would also press the switch button that replaces it.
+
 `TerminalScreen` reconciles native input with the mode:
 
 - **`keys`:** the native terminal input is enabled and asked for the keyboard once on entry, on each return to the screen or window, and on a stationary terminal tap. The system may hide the keyboard; the mode stays.
-- **`compose`:** the composer takes focus once when the user opens it. After that the user and Android control its keyboard, and returning to the screen does not raise it. The expanded composer is the same text field at full size, so expanding and collapsing keep its focus and keyboard.
+- **`compose`:** the composer takes focus once when the user opens it. After that the user and Android control its keyboard, and returning to the screen does not raise it. `MainActivity` holds the window's soft input state at `stateUnchanged`, because Android otherwise may raise it for the focused field when the app is opened again from the launcher (how often this still happens is [not yet measured](README.build.md#open-problems-in-the-keyboard-tests)). The expanded composer is the same text field at full size, so expanding and collapsing keep its focus and keyboard.
 - **`hidden`:** native input is disabled. This is also what shows when there is no terminal, without changing the saved mode.
 
 Back closes `keys` in one press. Android would otherwise spend that press on the keyboard, so the native input takes Back first, only while `keys` owns input in the focused window: through a `PRIORITY_OVERLAY` back callback from Android 16, and from the key event before that. A Back key on Android 16 produces both, and the view swallows its key events. In `compose` the system hides the keyboard first; the next Back collapses an expanded composer or closes the bubble. An open Find bar or history sheet closes first. `TerminalScreen` registers that handler above app navigation.

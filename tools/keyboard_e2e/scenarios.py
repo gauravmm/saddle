@@ -407,16 +407,19 @@ class RapidToggling(Scenario):
         self.backend.expect("t1", mark, b"ok")
 
     def test_double_tapping_hide_and_show(self) -> None:
-        self.app.enter("keys")
-        self.phone.expect_keyboard(True)
-        x, y = self.phone.by_id("terminal-input-hide").center
-        with self.phone.transitions("hide", settle=True):
-            self.phone.shell(f"input tap {x} {y}; input tap {x} {y}")
-        self.app.expect_mode("hidden")
-        x, y = self.phone.by_id("terminal-input-show").center
-        with self.phone.transitions("show", settle=True):
-            self.phone.shell(f"input tap {x} {y}; input tap {x} {y}")
-        self.app.expect_mode("keys")
+        """A double-tap does what its first tap says, before and after the screen has redrawn."""
+        for gap_ms in (60, 150, 250):
+            with self.subTest(gap_ms=gap_ms):
+                self.app.enter("keys")
+                self.phone.expect_keyboard(True)
+                x, y = self.phone.by_id("terminal-input-hide").center
+                with self.phone.transitions("hide", settle=True):
+                    self.phone.double_tap_at(x, y, gap_ms)
+                self.app.expect_mode("hidden")
+                x, y = self.phone.by_id("terminal-input-show").center
+                with self.phone.transitions("show", settle=True):
+                    self.phone.double_tap_at(x, y, gap_ms)
+                self.app.expect_mode("keys")
 
 
 class HardwareKeys(Scenario):

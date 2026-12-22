@@ -103,10 +103,16 @@ class Screen:
         return True
 
     def nodes(self, window: Literal["active", "keyboard"]) -> list[Node]:
+        return parse_nodes(self._ask(window))
+
+    def double_tap(self, x: int, y: int, gap_ms: int) -> None:
+        self._ask(f"double-tap {x} {y} {gap_ms}")
+
+    def _ask(self, request: str) -> str:
         if not self._socket or not self._replies:
             raise EmulatorError("The screen helper is not running.")
-        self._socket.sendall(f"{window}\n".encode())
+        self._socket.sendall(f"{request}\n".encode())
         reply = self._replies.readline()
         if not reply:
             raise EmulatorError("The screen helper stopped answering.")
-        return parse_nodes(reply)
+        return reply
