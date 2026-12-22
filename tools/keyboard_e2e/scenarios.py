@@ -359,20 +359,27 @@ class RapidToggling(Scenario):
     """Group 8: taps faster than the keyboard can animate."""
 
     def test_switching(self) -> None:
-        """The app may drop a tap that arrives while it is still switching; it must not get confused."""
         self.app.enter("keys")
         self.app.expect_buttons_above_keyboard()
         x, y = self.phone.by_id("terminal-input-switch").center
-        for times in (6, 5):
-            with self.subTest(times=times):
-                with self.phone.transitions(settle=True):
-                    self.phone.shell("; ".join([f"input tap {x} {y}"] * times))
-                self.app.expect_buttons_above_keyboard(hold=1)
-                landed = self.app.mode()
-                self.assertIn(landed, ("keys", "compose"))
-                with self.phone.transitions(settle=True):
-                    self.app.press("switch")
-                self.app.expect_mode("compose" if landed == "keys" else "keys")
+        mode: Mode = "keys"
+        gaps = ("", "sleep 0.03; ", "sleep 0.1; ")
+        for gap in gaps:
+            for times in (6, 5, 3):
+                with self.subTest(times=times, gap=gap):
+                    if times % 2:
+                        mode = "compose" if mode == "keys" else "keys"
+                    with self.phone.transitions(settle=True):
+                        self.phone.shell(gap.join([f"input tap {x} {y}; "] * times))
+                    self.app.expect_mode(mode)
+                    self.app.expect_buttons_above_keyboard(hold=1)
+                    if mode == "compose":
+                        self.assertTrue(self.app.bubble().focused)
+        # The keyboard belongs to the mode on show: what is typed goes there.
+        self.app.enter("keys")
+        mark = self.backend.mark()
+        self.phone.type("ok")
+        self.backend.expect("t1", mark, b"ok")
 
     def test_double_tapping_hide_and_show(self) -> None:
         self.app.enter("keys")

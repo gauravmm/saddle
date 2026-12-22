@@ -260,6 +260,12 @@ const ENTER_INPUT = '\r';
 const TERMINAL_FIT_DEFER_MS = 40;
 /** How long an XR shell may be without its keyboard before it is asked for again. */
 const XR_KEYBOARD_RESTORE_MS = 120;
+/** How long after switching to keys an unseen bubble that has lost focus may stay, ready for a switch back. */
+const COMPOSER_HAND_OVER_MS = 500;
+const nativeComposerCommands = () => codegenNativeCommands<{
+  focus: (input: TextInputInstance) => void;
+  setTextAndSelection: (input: TextInputInstance, eventCount: number, value: string, start: number, end: number) => void;
+}>({ supportedCommands: ['focus', 'setTextAndSelection'] });
 const TERMINAL_CONTROL_LONG_PRESS_MS = 450;
 
 const TERMINAL_KEYS: Partial<Record<TerminalControlId, TerminalKeyDefinition>> =
@@ -546,10 +552,18 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const composerContext = composerContextRef.current;
     // React Native hides the keyboard when it blurs or unmounts a focused editor.
     // On the way to keys the bubble therefore stays mounted, unseen, until the
-    // native input has taken focus from it.
+    // native input has taken focus from it and the user has stopped switching.
     const [handOverFrom, setHandOverFrom] = useState<typeof composerContext | null>(null);
     const bubbleHandingOver = handOverFrom === composerContext && inputMode === 'keys';
-    // Reopening during a hand-over needs a bubble that has not lost its focus.
+    useEffect(() => {
+      if (!bubbleHandingOver) return;
+      const timer = setInterval(() => {
+        if (!composeInput()?.isFocused()) setHandOverFrom(null);
+      }, COMPOSER_HAND_OVER_MS);
+      return () => clearInterval(timer);
+    }, [bubbleHandingOver, composeInput]);
+    // A bubble kept from an unfinished hand-over has already spent its autoFocus.
+    const refocusBubbleRef = useRef(false);
     const [composeVisit, setComposeVisit] = useState(0);
     const composeSelectionRef = useRef<{
       context: typeof composerContext;
@@ -1002,9 +1016,14 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     useEffect(() => {
       if (!ready) return;
       // A bubble that opens focused takes the keyboard over; hiding it first would make it blink.
-      if (!keysActive && composeOpenRef.current && composeFocusRef.current) renderer.current?.handOverKeyboard();
-      else renderer.current?.setKeyboardEnabled(keysActive);
-    }, [activeTarget?.key, keysActive, ready]);
+      if (!keysActive && composeOpenRef.current && composeFocusRef.current) {
+        renderer.current?.handOverKeyboard();
+        const input = composeInput();
+        // React Native's own focus() trusts a focus state that lags behind and may do nothing.
+        if (input && refocusBubbleRef.current) nativeComposerCommands().focus(input);
+      } else renderer.current?.setKeyboardEnabled(keysActive);
+      refocusBubbleRef.current = false;
+    }, [activeTarget?.key, composeInput, keysActive, ready]);
 
     // Ask for the keyboard once on entering keys and once on each return to the
     // window. In between, a keyboard the system hid stays hidden until a tap.
@@ -1067,9 +1086,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       if (!input) return;
       if (Platform.OS === 'ios') {
         // Fabric's iOS text input accepts programmatic text through its versioned edit command.
-        const { setTextAndSelection } = codegenNativeCommands<{
-          setTextAndSelection: (input: TextInputInstance, eventCount: number, value: string, start: number, end: number) => void;
-        }>({ supportedCommands: ['setTextAndSelection'] });
+        const { setTextAndSelection } = nativeComposerCommands();
         const edit = lastComposeEdit.current;
         setTextAndSelection(input, edit?.input === input ? edit.eventCount : 0, text, cursor, cursor);
       } else {
@@ -1245,7 +1262,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       const targetKey = composerContext.targetKey;
       if (!targetKey || !isComposerCurrent()) return;
       setHistoryOpen(false);
-      if (event === 'switch' && composeOpen && ready && !searchOpen && composeInput()?.isFocused()) {
+      if (event === 'switch' && composeOpen && ready && !searchOpen) {
         setHandOverFrom(composerContext);
       } else if (composeOpen) {
         // Unmounting a focused editor does not reliably take its keyboard along.
@@ -1253,7 +1270,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       } else {
         composeFocusRef.current = true;
         setHandOverFrom(null);
-        setComposeVisit(visit => visit + 1);
+        refocusBubbleRef.current = bubbleHandingOver;
+        if (!bubbleHandingOver) setComposeVisit(visit => visit + 1);
       }
       if (chatViewEnabled) {
         setSearchOpen(false);
@@ -1685,7 +1703,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         variant="secondary"
         onPress={() => changeInputMode(event)}
       >
-        <View className={TERMINAL_ICON_BOX_CLASS}>
+        {/* A new mode replaces the icon, and touches aimed at a removed view are lost. */}
+        <View pointerEvents="none" className={TERMINAL_ICON_BOX_CLASS}>
           <ModeIcon size={TERMINAL_ICON_SIZE} color={appColors.text} />
         </View>
       </TerminalControlButton>
@@ -1714,7 +1733,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       pasteTargetKey: activeTarget?.key,
       onImagePaste: pasteComposerImage,
       onImagePasteError: (pasteError: Error) => setError(pasteError.message),
-      autoFocus: composeFocusRef.current,
+      autoFocus: composeOpen && composeFocusRef.current,
       multiline: true,
       textAlignVertical: 'top',
       onChange: Platform.OS === 'ios' ? ({ nativeEvent: { eventCount } }) => {
@@ -1722,11 +1741,13 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       } : undefined,
       onChangeText: updateComposeText,
       onFocus: () => {
-        if (composerContextRef.current === composerContext) composeFocusRef.current = true;
+        if (composerContextRef.current !== composerContext) return;
+        composeFocusRef.current = true;
+        // Focus asked for before a quick switch back to keys can land after it.
+        if (bubbleHandingOver) renderer.current?.focus();
       },
       onBlur: () => {
-        setHandOverFrom(null);
-        if (composerContextRef.current === composerContext) composeFocusRef.current = false;
+        if (!bubbleHandingOver && composerContextRef.current === composerContext) composeFocusRef.current = false;
       },
       onSelectionChange: ({ nativeEvent: { selection } }) => {
         if (composerContextRef.current === composerContext)
@@ -2135,6 +2156,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         {visible && (normalComposerVisible || bubbleHandingOver) && (
           <GlassPortal name={`terminal-composer-${terminalId}`}>
             <View
+              // Flattening this view would move the text field to another parent, and its focus to another field.
+              collapsable={false}
               accessibilityElementsHidden={bubbleHandingOver}
               accessibilityViewIsModal={composeExpanded}
               importantForAccessibility={bubbleHandingOver ? 'no-hide-descendants' : 'auto'}

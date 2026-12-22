@@ -50,6 +50,7 @@ jest.mock('react-native-css-interop/jsx-runtime', () =>
 jest.mock('react', () => ({ ...jest.requireActual('react'), lazy: () => 'VoiceChatScreen' }));
 jest.mock('react-native', () => ({
   codegenNativeCommands: () => ({
+    focus: (input: typeof mockComposerHandle) => input.focus(),
     setTextAndSelection: (input: typeof mockComposerHandle, _version: number, text: string, start: number, end: number) => {
       input.setNativeProps({ text });
       input.setSelection(start, end);
@@ -2199,8 +2200,15 @@ describe('input modes', () => {
       const bubble = ui('MessageComposer');
       const hidden = renderer.root.find(node => String(node.type) === 'View' && node.props.pointerEvents === 'none'
         && node.findAllByType(MockMessageComposer).length > 0);
-      expect(hidden.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
+      expect(hidden.props).toMatchObject({
+        accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants', collapsable: false,
+      });
+      act(() => jest.advanceTimersByTime(500));
+      expect(ui('MessageComposer')).toBe(bubble);
+      mockComposerHandle.isFocused.mockReturnValue(false);
       act(() => { bubble.props.onBlur(); });
+      expect(ui('MessageComposer')).toBe(bubble);
+      act(() => jest.advanceTimersByTime(500));
       expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
       expect(calls).toEqual(['native enabled true', 'native focus']);
     });
@@ -2214,28 +2222,57 @@ describe('input modes', () => {
       expect(ui('MessageComposer').props.autoFocus).toBe(true);
     });
 
-    test('switching back before the hand-over ends opens a bubble that takes focus itself', async () => {
+    test('switching back before the hand-over ends keeps the bubble and focuses it again', async () => {
       mount();
       await enter('compose');
       emitKeyboard(true);
-      const instance = () => renderer.root.findByType(MockMessageComposer);
-      const first = instance();
+      const first = ui('MessageComposer');
       await pressMode('switch');
-      expect(instance()).toBe(first);
-      await pressMode('switch');
-      expect(instance()).not.toBe(first);
-      expect(ui('MessageComposer').props.autoFocus).toBe(true);
-      expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(1);
+      const calls = recordCalls();
+      // The blur of the hand-over is late: the user has already left keys.
+      const lateBlur = first.props.onBlur;
+      await act(async () => {
+        byTestID('terminal-input-switch')[0].props.onPress();
+        lateBlur();
+      });
+      expect(ui('MessageComposer')).toBe(first);
+      expect(calls).toEqual(['native hand over', 'bubble focus']);
+      act(() => jest.advanceTimersByTime(1000));
+      expect(ui('MessageComposer')).toBe(first);
     });
 
-    test('a bubble without focus, or Find holding the keyboard, needs no hand-over', async () => {
+    test('a bubble that takes focus late, in keys, gives it back', async () => {
       mount();
       await enter('compose');
-      mockComposerHandle.isFocused.mockReturnValue(false);
       await pressMode('switch');
-      expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
-      await pressMode('switch');
-      mockComposerHandle.isFocused.mockReturnValue(true);
+      const calls = recordCalls();
+      act(() => { ui('MessageComposer').props.onFocus(); });
+      expect(calls).toEqual(['native focus']);
+    });
+
+    test('taps that arrive before the screen redraws all count', async () => {
+      mount({}, 'keys');
+      for (const [taps, mode] of [[2, 'keys'], [3, 'compose'], [2, 'compose'], [5, 'keys']] as const) {
+        await act(async () => {
+          const { onPress } = byTestID('terminal-input-switch')[0].props;
+          for (let tap = 0; tap < taps; tap++) onPress();
+        });
+        expect(shownMode()).toBe(mode);
+      }
+    });
+
+    test('nothing inside a mode button can be the target of a touch, as the icon goes with the mode', async () => {
+      mount({}, 'keys');
+      for (const action of ['switch', 'hide']) {
+        const { children } = byTestID(`terminal-input-${action}`)[0];
+        expect(children).toHaveLength(1);
+        expect((children[0] as ReactTestInstance).props.pointerEvents).toBe('none');
+      }
+    });
+
+    test('Find holding the keyboard needs no hand-over', async () => {
+      mount();
+      await enter('compose');
       await press('find');
       await pressMode('switch');
       expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
