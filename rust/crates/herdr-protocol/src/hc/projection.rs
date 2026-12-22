@@ -557,6 +557,7 @@ pub fn agent_kind(app: &str) -> Option<&'static str> {
         "codex" => Some("codex"),
         "opencode" => Some("opencode"),
         "pi" => Some("pi"),
+        "omp" | "ohmypi" | "oh-my-pi" => Some("ohmypi"),
         "agy" | "antigravity" | "antigravity-cli" => Some("agy"),
         _ => None,
     }
