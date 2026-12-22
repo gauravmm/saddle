@@ -186,6 +186,7 @@ Decided 2026-12-22:
 
 - **Localization:** (A) permanent English-only.
 - **Legacy secret import recovery (H1):** exclude the affected stores via Android backup rules; no scrub, no write rejection for `tailcatPrivateKey` / `tailcatAddress`. The stores and residual exposure are recorded with the backup-rule change.
+- **Legacy secret writes (H1, 2026-12-22, supersedes "no write rejection" in the entry above; the backup-rule exclusion and "no scrub" stand):** `whip-app.db` again refuses metadata writes that contain a non-empty `tailcatPrivateKey` or `tailcatAddress`, as it did before `61a28fa6`. A legacy AsyncStorage import drops those two fields from the copy it stores, instead of failing and blocking every other saved record; the AsyncStorage source is not modified. Other plaintext credential fields still fail the import. Rows already in `whip-app.db` are not rewritten.
 - **iOS support tier (P0.5):** compatibility-only; full support is tracked in [gauravmm/whip#2](https://github.com/gauravmm/whip/issues/2).
 - **App lock:** removed. The biometric-on-resume setting, its TypeScript lock, the native SSH workflow lock (`set_ssh_workflow_locked`) and the monitoring access-locked flag are deleted, and the A5 witness is retired. Biometric protection for keys is unchanged.
 - **Legacy voice transcripts:** scrubbed. `whip.voice.live.transcripts` and `whip.voice.transcripts` are removed from AsyncStorage at startup and from the Rust app database on open; this is the only exception to AsyncStorage being a read-only upgrade source.
