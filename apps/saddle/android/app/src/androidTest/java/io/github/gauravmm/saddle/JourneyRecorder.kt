@@ -71,6 +71,7 @@ class JourneyRecorder {
           when {
             step.has("start") -> find(step.getString("start"))
             step.has("tap") -> tap(find(step.getString("tap")))
+            step.has("type") -> instrumentation.sendStringSync(step.getString("type"))
             step.has("field") -> {
               val editor = find(step.getString("field"), editable = true)
               val text = Bundle().apply {
