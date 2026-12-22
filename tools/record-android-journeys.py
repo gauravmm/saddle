@@ -85,6 +85,13 @@ def check_destinations(output_dir: Path, flows: list[dict[str, Any]]) -> Path:
     return output
 
 
+def name_frames(flows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    for flow in flows:
+        for i, step in enumerate(flow["steps"], 1):
+            step["image"] = f"{flow['id']}-{i:02}.png"
+    return flows
+
+
 def main() -> None:
     flows = json.loads(FLOWS.read_text(encoding="utf-8"))
     parser = argparse.ArgumentParser(description=__doc__)
@@ -108,11 +115,9 @@ def main() -> None:
         parser.error("Select an emulator-NNNN serial")
     if bool(args.apk) != bool(args.test_apk):
         parser.error("Supply both journey APKs or neither")
+    every = name_frames(flows)
     if args.flow:
         flows = [item for item in flows if item["id"] in args.flow]
-    for flow in flows:
-        for i, step in enumerate(flow["steps"], 1):
-            step["image"] = f"{flow['id']}-{i:02}.png"
     try:
         output = check_destinations(args.output, flows)
         if remote:
@@ -129,7 +134,9 @@ def main() -> None:
             output = output_root(args.output)
             for flow in flows:
                 record(device, flow, output)
-        write_report(output, flows)
+        # A partial run still reports every flow whose frames are already there.
+        shown = [f for f in every if f in flows or all((output / s["image"]).is_file() for s in f["steps"])]
+        write_report(output, shown)
         print(output / "index.html")
     except (EmulatorError, OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")
