@@ -155,13 +155,13 @@ class Back(Scenario):
         self.phone.expect_keyboard(True)
         self.phone.tap(self.phone.by_id("terminal-compose-expand"))
         self.phone.by_label("Collapse input composer")
-        self.phone.expect_keyboard(self.phone.keyboard().shown)
-        if self.phone.keyboard().shown:
+        with self.phone.transitions("hide"):
             self.phone.back_gesture()
-            self.phone.expect_keyboard(False)
-            self.phone.by_label("Collapse input composer")
-        self.phone.back_gesture()
-        self.app.expect_mode("compose")  # the full-screen composer hides the three modes
+        self.phone.by_label("Collapse input composer")
+        with self.phone.transitions():
+            self.phone.back_gesture()
+            self.phone.by_label("Expand input composer")
+        self.app.expect_mode("compose")
 
     def test_hidden_leaves_the_terminal(self) -> None:
         with self.phone.transitions():
@@ -192,6 +192,28 @@ class Typing(Scenario):
             self.phone.tap(self.phone.by_id("terminal-compose-send"))
         self.backend.expect("t1", mark, draft.encode() + b"\r", settle=True)
         self.app.expect_mode("compose")
+
+
+class Expanding(Scenario):
+    """The composer fills the screen and shrinks back around one text field."""
+
+    def test_typing_goes_on_across_expand_and_collapse(self) -> None:
+        self.app.enter("compose")
+        self.phone.type("zqv")
+        self.app.typed_draft("zqv")
+        self.phone.shell("input keyevent KEYCODE_DPAD_LEFT")
+        steps = (("Collapse input composer", "k", "zqkv"), ("Expand input composer", "w", "zqkwv"))
+        for next_label, letter, text in steps:
+            with self.subTest(then=next_label):
+                with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
+                    self.phone.tap(self.phone.by_id("terminal-compose-expand"))
+                    self.phone.by_label(next_label)
+                self.assertTrue(self.app.bubble().focused)
+                self.phone.type(letter)  # lands at the caret, not at an end
+                draft = self.app.typed_draft(text)
+        mark = self.backend.mark()
+        self.phone.tap(self.phone.by_id("terminal-compose-send"))
+        self.backend.expect("t1", mark, draft.encode() + b"\r")
 
 
 class Returning(Scenario):

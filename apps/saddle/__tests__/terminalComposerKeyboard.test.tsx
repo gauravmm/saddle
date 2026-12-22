@@ -34,6 +34,7 @@ import { TerminalComposerStore } from '../src/lib/terminalComposerStore';
 import type { TerminalInputMode } from '../src/lib/terminalInputMode';
 import { ChatComposerSelection, ChatComposerSelectionScope } from '../src/components/ChatComposerSelection';
 import { FLOATING_WARNING_BANNER_HEIGHT } from '../src/components/FloatingWarningBanner';
+import type { MessageComposer } from '../src/components/MessageComposer';
 import { useAppGlassEnabled } from '../src/components/GlassSurface';
 import type { TerminalSubmissionPermitLike } from 'react-native-saddle-ssh/src/terminalSubmissions';
 import { browserRegistry } from '../src/browser/registry';
@@ -151,7 +152,6 @@ jest.mock('../src/components/TerminalRendererHost', () => ({
 }));
 jest.mock('../src/components/MessageComposer', () => ({
   MessageComposer: MockMessageComposer,
-  ComposerInput: 'ComposerInput',
   ComposerVoiceButton: 'ComposerVoiceButton',
 }));
 jest.mock('../src/components/GlassSurface', () => ({
@@ -198,9 +198,10 @@ const { Portal: MockRealPortal, PortalHost } = jest.requireActual<typeof import(
 function MockGlassPortal(portalProps: ComponentProps<typeof MockRealPortal>) {
   return require('react/jsx-runtime').jsx(mockRealPortal ? MockRealPortal : 'Portal', portalProps);
 }
-function MockMessageComposer(composerProps: { inputRef: Ref<unknown>; beforeInput?: ReactNode }) {
-  useImperativeHandle(composerProps.inputRef, () => mockComposerHandle);
-  return require('react/jsx-runtime').jsx('MessageComposer', { ...composerProps, children: composerProps.beforeInput });
+function MockMessageComposer(composerProps: ComponentProps<typeof MessageComposer>) {
+  useImperativeHandle(composerProps.inputRef as Ref<unknown>, () => mockComposerHandle);
+  const { backdrop, header, footer } = composerProps.fullScreen ?? {};
+  return require('react/jsx-runtime').jsxs('MessageComposer', { ...composerProps, children: [backdrop, header, composerProps.beforeInput, footer] });
 }
 const submitPastes = async (_target: unknown, parts: readonly string[], _first: boolean, permit: TerminalSubmissionPermitLike): Promise<void> => { await permit.dispatch([...parts]); };
 const terminalHandle = {
@@ -332,7 +333,6 @@ function mount(overrides: Partial<Props> = {}, saved?: TerminalInputMode) {
     renderer = create(<TerminalScreen {...props} {...overrides} />, {
       createNodeMock: element => {
         if (element.type === 'TerminalRendererHost') return terminalHandle;
-        if (element.type === 'ComposerInput') return mockComposerHandle;
         if (element.type === 'FlashList') return chatListHandle;
         return null;
       },
@@ -422,7 +422,7 @@ describe.each([false, true])('Escape availability (chat=%s)', chatViewEnabled =>
     for (const keyboardVisible of [false, true]) {
       emitKeyboard(keyboardVisible);
       const scope = state === 'expanded'
-        ? renderer.root.find(node => String(node.type) === 'Modal' && node.props.animationType === 'slide')
+        ? ui('MessageComposer')
         : renderer.root;
       const escape = scope.find(node => String(node.type) === 'Button' && node.props.accessibilityLabel === 'terminal.escapeKey');
       expectTouchEnabled(escape);
@@ -563,7 +563,7 @@ test.each([
   mount({ chatViewEnabled, composerAgent: 'opencode' });
   await enter('compose');
   if (expanded) await act(async () => ui('MessageComposer').props.actions.onExpand());
-  const input = ui(expanded ? 'ComposerInput' : 'MessageComposer');
+  const input = ui('MessageComposer');
   function type(draft: string) {
     act(() => { input.props.onChangeText(draft); });
   }
@@ -815,10 +815,8 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
       });
     });
     if (expanded) act(() => { ui('MessageComposer').props.actions.onExpand(); });
-    const input = ui(expanded ? 'ComposerInput' : 'MessageComposer');
+    const input = ui('MessageComposer');
     const staleFocus = input.props.onFocus;
-    const staleModalShow = expanded ? ui('GlassOverlayHost').parent!.props.onShow : undefined;
-    if (expanded) act(() => { staleModalShow(); });
     const draft = props.composerStore.snapshot(target.key);
     const cancelPaste = jest.fn();
     act(() => { props.composerStore.beginImagePaste(target.key, cancelPaste); });
@@ -830,7 +828,6 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
     // The toolbar uses this same registry, including the phone-local browser.
     await act(async () => { await browserRegistry.openLocal(); });
     expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
-    expect(renderer.root.findAll(node => String(node.type) === 'ComposerInput')).toHaveLength(0);
     expect(renderer.root.findAll(node => String(node.type) === 'Modal' && node.props.visible)).toHaveLength(0);
     const controls = byTestID('terminal-input-compose')[0];
     expect(controls.parent!.props.pointerEvents).toBe('none');
@@ -839,17 +836,16 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
     // are still arriving. Those events must not dismiss the browser keyboard.
     emitKeyboard(true);
     act(() => { ui('TerminalRendererHost').props.onScrollActivity(target, true); });
-    act(() => { staleFocus(); staleModalShow?.(); jest.advanceTimersByTime(1100); });
+    act(() => { staleFocus(); jest.advanceTimersByTime(1100); });
     expect(Keyboard.dismiss).not.toHaveBeenCalled();
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
     expect(terminalHandle.focus).not.toHaveBeenCalled();
     expect(props.composerStore.snapshot(target.key)).toBe(pendingDraft);
 
     act(() => { browserRegistry.hide(); });
-    const restored = ui(expanded ? 'ComposerInput' : 'MessageComposer');
+    const restored = ui('MessageComposer');
     expect(restored.props.initialValue).toBe('unsent draft');
     expect(restored.props.autoFocus).toBe(false);
-    if (expanded) act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
     act(() => jest.advanceTimersByTime(1100));
     expect(props.composerStore.snapshot(target.key)).toBe(pendingDraft);
     expect(pendingDraft).toMatchObject({ composeOpen: chatViewEnabled, composeExpanded: expanded, queue: draft.queue, attachments: draft.attachments });
@@ -878,13 +874,12 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
     select(target);
     act(() => jest.advanceTimersByTime(1100));
     expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
-    expect(renderer.root.findAll(node => String(node.type) === 'ComposerInput')).toHaveLength(0);
     expect(Keyboard.dismiss).not.toHaveBeenCalled();
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
 
     act(() => browserRegistry.hide());
-    expect(ui('ComposerInput').props.initialValue).toBe('first pane');
-    expect(ui('ComposerInput').props.autoFocus).toBe(false);
+    expect(ui('MessageComposer').props.initialValue).toBe('first pane');
+    expect(ui('MessageComposer').props.autoFocus).toBe(false);
     select(other);
     expect(ui('MessageComposer').props.initialValue).toBe('second pane');
     expect(ui('MessageComposer').props.autoFocus).toBe(false);
@@ -905,14 +900,12 @@ describe('composer across tabs and visits', () => {
     act(() => renderer.update(<TerminalScreen {...props} targets={targets} visible={false} />));
     mockComposerHandle.focus.mockClear();
     select(target);
-    const inputName = expanded ? 'ComposerInput' : 'MessageComposer';
-    expect(ui(inputName).props.autoFocus).toBe(false);
-    if (expanded) act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
+    expect(ui('MessageComposer').props.autoFocus).toBe(false);
     act(() => jest.advanceTimersByTime(100));
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
     act(() => renderer.unmount());
     mount({ targets });
-    expect(ui(inputName).props.autoFocus).toBe(false);
+    expect(ui('MessageComposer').props.autoFocus).toBe(false);
     expect(props.composerStore.snapshot(target.key)).toMatchObject({ composeExpanded: expanded });
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
   });
@@ -923,12 +916,11 @@ describe('composer across tabs and visits', () => {
     if (!focused) act(() => { ui('MessageComposer').props.onBlur(); });
     mockComposerHandle.focus.mockClear();
     act(() => props.composerStore.restore(target.key, { text: 'restored from disk', composeOpen: false, composeExpanded: expanded }));
-    const input = ui(expanded ? 'ComposerInput' : 'MessageComposer');
+    const input = ui('MessageComposer');
     expect(input.props.initialValue).toBe('restored from disk');
-    expect(input.props.autoFocus).toBe(focused && !expanded);
-    if (expanded) act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
+    expect(input.props.autoFocus).toBe(focused);
     act(() => jest.advanceTimersByTime(100));
-    expect(mockComposerHandle.focus).toHaveBeenCalledTimes(focused && expanded ? 1 : 0);
+    expect(mockComposerHandle.focus).toHaveBeenCalledTimes(0);
   });
 
 
@@ -973,7 +965,7 @@ test.each([false, true])('the composer shows byte progress and cancels just the 
   mount();
   await enter('compose');
   if (expanded) act(() => { ui('MessageComposer').props.actions.onExpand(); });
-  const input = () => ui(expanded ? 'ComposerInput' : 'MessageComposer');
+  const input = () => ui('MessageComposer');
   act(() => { input().props.onImagePaste(pastedImage); });
   act(() => { input().props.onChangeText('Keep this draft'); });
   const progress = jest.mocked(uploadPastedComposerImage).mock.lastCall?.[2];
@@ -1038,7 +1030,7 @@ test('the expanded composer handles image paste and waits for its upload', async
   mount();
   await enter('compose');
   await act(async () => ui('MessageComposer').props.actions.onExpand());
-  act(() => { ui('ComposerInput').props.onImagePaste(pastedImage); });
+  act(() => { ui('MessageComposer').props.onImagePaste(pastedImage); });
   expect(button('sendBufferedInput').props.disabled).toBe(true);
   await act(async () => upload.resolve());
   expect(button('sendBufferedInput').props.disabled).toBe(false);
@@ -1054,7 +1046,7 @@ test('attachments use the expanded composer as their blur source and reset to na
 
   await act(async () => ui('MessageComposer').props.actions.onExpand());
   const capture = ui('GlassOverlayHost');
-  const attachButton = capture.find(node => node.props.accessibilityLabel === 'terminal.attach');
+  const attachButton = ui('MessageComposer').find(node => node.props.accessibilityLabel === 'terminal.attach');
   act(() => { attachButton.props.onPress(); });
   expect(onRequestAttachment).toHaveBeenLastCalledWith(capture.props.blurTarget);
 
@@ -1069,20 +1061,11 @@ test.each(['android', 'ios'] as const)('the expanded composer stays opaque with 
   mount();
   await enter('compose');
   await act(async () => ui('MessageComposer').props.actions.onExpand());
-  const modal = ui('GlassOverlayHost').parent!;
-  expect(modal.type).toBe('Modal');
-  expect(modal.props.transparent).toBe(false);
-  expect(modal.props.presentationStyle).toBeUndefined();
-  expect(modal.findAll(node => String(node.type) === 'GlassSurface')).toHaveLength(0);
-  expect(ui('ComposerInput').parent!.props.className).toContain('bg-terminal-canvas');
-  expect(ui('ComposerInput').props.className).toContain('text-terminal-text');
-
-  jest.mocked(useAppGlassEnabled).mockReturnValue(false);
-  act(() => renderer.update(<TerminalScreen {...props} />));
-  expect(ui('GlassOverlayHost').parent!.props.transparent).toBe(false);
+  expect(ui('GlassOverlayHost').findByType('View' as never).props.className).toContain('bg-terminal-canvas');
+  expect(ui('MessageComposer').props.inputClassName).toContain('text-terminal-text');
 
   act(() => renderer.update(<TerminalScreen {...props} visible={false} />));
-  expect(renderer.root.findAll(node => String(node.type) === 'ComposerInput')).toHaveLength(0);
+  expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
 });
 
 afterEach(() => {
@@ -2153,7 +2136,8 @@ describe('input modes', () => {
     mount();
     await enter('compose');
     act(() => { ui('MessageComposer').props.onChangeText('kept'); ui('MessageComposer').props.actions.onExpand(); });
-    act(() => { ui('GlassOverlayHost').parent!.props.onRequestClose(); });
+    expect(pressBack()).toBe(true);
+    expect(ui('MessageComposer').props.fullScreen).toBeUndefined();
     expect(shownMode()).toBe('compose');
     expect(ui('MessageComposer').props.initialValue).toBe('kept');
     expect(pressBack()).toBe(true);
@@ -2161,71 +2145,25 @@ describe('input modes', () => {
     expect(props.composerStore.snapshot(target.key).text).toBe('kept');
   });
 
-  test.each(['android', 'ios'] as const)('expanding and collapsing hand the keyboard over only while it is up on %s', async platform => {
-    Platform.OS = platform;
-    try {
-      mount();
-      await enter('compose');
-      const expand = () => {
-        act(() => { ui('MessageComposer').props.actions.onExpand(); });
-        act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
-      };
-      emitKeyboard(true);
-      clearCommands();
-      expand();
-      expect(mockComposerHandle.focus).toHaveBeenCalledTimes(1);
-      clearCommands();
-      await press('collapseComposer');
-      expect(ui('MessageComposer').props.autoFocus).toBe(platform === 'ios');
-      focusWindow();
-      focusWindow();
-      expect(mockComposerHandle.focus).toHaveBeenCalledTimes(platform === 'android' ? 1 : 0);
-
-      emitKeyboard(false);
-      clearCommands();
-      expand();
-      await press('collapseComposer');
-      focusWindow();
-      expect(ui('MessageComposer').props.autoFocus).toBe(false);
-      expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-    } finally {
-      Platform.OS = 'android';
-    }
-  });
-
-  test('the expanded editor stays reachable when the portal removes the bubble after it attaches', async () => {
-    mockRealPortal = true;
-    const expanded = { ...mockComposerHandle, focus: jest.fn(), clear: jest.fn(), setNativeProps: jest.fn(), isFocused: jest.fn(() => true) };
-    await enterWithPortal();
+  test.each([false, true])('expanding and collapsing keep one text field and leave its keyboard alone (chat=%s)', async chatViewEnabled => {
+    mount({ chatViewEnabled });
+    if (chatViewEnabled) await pressMode('show');
+    else await enter('compose');
     emitKeyboard(true);
+    act(() => { ui('MessageComposer').props.onChangeText('kept'); });
+    const instance = ui('MessageComposer');
     clearCommands();
-    act(() => { ui('MessageComposer').props.onChangeText('to send'); });
-    act(() => { ui('MessageComposer').props.actions.onExpand(); });
-    expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
-
-    act(() => { ui('GlassOverlayHost').parent!.props.onShow(); });
-    expect(expanded.focus).toHaveBeenCalledTimes(1);
-    await act(async () => { byTestID('terminal-compose-send')[0].props.onPress(); });
-    expect(expanded.setNativeProps).toHaveBeenLastCalledWith({ text: '' });
-    expect(expanded.clear).toHaveBeenCalledTimes(1);
-
-    await press('collapseComposer');
-    expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(1);
+    act(() => { instance.props.actions.onExpand(); });
+    expect(ui('MessageComposer')).toBe(instance);
+    expect(instance.props.fullScreen).toBeDefined();
+    if (chatViewEnabled) expect(pressBack()).toBe(true);
+    else await press('collapseComposer');
+    expect(ui('MessageComposer')).toBe(instance);
+    expect(instance.props.fullScreen).toBeUndefined();
+    expect(props.composerStore.snapshot(target.key)).toMatchObject({ text: 'kept', composeExpanded: false });
     expect(mockComposerHandle.focus).not.toHaveBeenCalled();
-    focusWindow();
-    expect(mockComposerHandle.focus).toHaveBeenCalledTimes(1);
-    expect(expanded.focus).toHaveBeenCalledTimes(1);
-
-    async function enterWithPortal() {
-      act(() => {
-        renderer = create(<><TerminalScreen {...props} /><PortalHost /></>, {
-          createNodeMock: element => element.type === 'TerminalRendererHost' ? terminalHandle
-            : element.type === 'ComposerInput' ? expanded : null,
-        });
-      });
-      act(() => { ui('TerminalRendererHost').props.onReady(); });
-      await enter('compose');
-    }
+    expect(mockComposerHandle.blur).not.toHaveBeenCalled();
+    expect(Keyboard.dismiss).not.toHaveBeenCalled();
   });
 
   describe('switching with the keyboard up', () => {
@@ -2302,18 +2240,6 @@ describe('input modes', () => {
       await pressMode('switch');
       expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
     });
-  });
-
-  test('a collapse hand-over cannot focus another terminal', async () => {
-    mount({ targets });
-    await enter('compose');
-    emitKeyboard(true);
-    act(() => { ui('MessageComposer').props.actions.onExpand(); });
-    await press('collapseComposer');
-    render({ activeTarget: other });
-    clearCommands();
-    focusWindow();
-    expect(mockComposerHandle.focus).not.toHaveBeenCalled();
   });
 
   test('Chat opens and closes its own composer without touching the terminal mode', async () => {
