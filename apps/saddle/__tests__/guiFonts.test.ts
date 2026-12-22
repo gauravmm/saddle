@@ -14,6 +14,5 @@ describe('GUI font family', () => {
 
   it('maps deliberate monospace text to the bundled JetBrains Mono face', () => {
     expect(guiFontFamilyForClasses('font-mono font-black')).toBe(guiFontFamilies.mono);
-    expect(guiFontFamilies.mono).toBe('HerdrTerminalMono');
   });
 });

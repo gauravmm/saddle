@@ -8,9 +8,7 @@ import {
 import { beginAppPerformanceTrace } from '../src/services/performanceTrace';
 import type { AppTab } from '../src/types';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   BackHandler: {
     addEventListener: jest.fn(() => ({ remove: jest.fn() })),

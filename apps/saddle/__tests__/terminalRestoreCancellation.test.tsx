@@ -7,9 +7,7 @@ import {
   type PersistedTerminalRestore,
 } from '../src/services/persistedTerminals';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('../src/services/persistedTerminals', () => ({
   loadPersistedTerminals: jest.fn(),
 }));

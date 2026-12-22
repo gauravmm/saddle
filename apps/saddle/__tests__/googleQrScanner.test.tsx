@@ -7,7 +7,7 @@ import { BrowserQrScanner } from '../src/browser/BrowserQrScanner';
 
 type ScanListener = (event: { data: string }) => void;
 const mockListeners = new Set<ScanListener>();
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   Modal: 'Modal', View: 'View', ActivityIndicator: 'ActivityIndicator',
   Platform: { OS: 'android' },

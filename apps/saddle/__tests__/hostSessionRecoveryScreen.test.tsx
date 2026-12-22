@@ -15,9 +15,7 @@ import type { HostProfile } from '../src/types';
 
 jest.mock('lucide-react-native/icons/refresh-cw', () => ('RefreshCw'));
 jest.mock('lucide-react-native/icons/server-off', () => ('ServerOff'));
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({ View: 'View' }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({

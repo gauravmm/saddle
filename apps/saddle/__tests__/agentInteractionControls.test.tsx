@@ -6,9 +6,7 @@ import {
 import type { NativeAgentInteractionPrompt } from 'react-native-saddle-ssh';
 import { NativeAgentInteractionKind } from 'react-native-saddle-ssh/src/agentInteraction';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   ScrollView: 'ScrollView',

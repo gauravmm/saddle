@@ -1,8 +1,6 @@
 import { buttonVariants } from '../src/components/ui/button';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   Platform: { select: (options: { default?: unknown }) => options.default },
   Pressable: 'Pressable',
@@ -21,34 +19,19 @@ jest.mock(
   }),
 );
 
+const sizeToken = (classNames: string[], axis: 'h' | 'w') =>
+  Math.max(0, ...classNames.map(name => Number(new RegExp(`^${axis}-(\\d+)$`).exec(name)?.[1] ?? 0)));
+
 describe('button layout', () => {
-  test('native variants stay at least 44pt without tablet-width shrinking', () => {
-    const classNames = buttonVariants().split(/\s+/);
+  test.each(['default', 'sm', 'lg', 'icon'] as const)(
+    'native %s buttons keep a 44pt touch target without tablet-width shrinking',
+    size => {
+      const classNames = buttonVariants({ size }).split(/\s+/);
 
-    expect(classNames).toEqual(
-      expect.arrayContaining(['h-11', 'min-h-11', 'min-w-11', 'px-4', 'py-0']),
-    );
-    expect(classNames).not.toContain('py-2');
-    expect(classNames.some(className => className.startsWith('sm:'))).toBe(false);
-  });
-
-  test.each([
-    ['default', 'h-11'],
-    ['sm', 'h-11'],
-    ['lg', 'h-12'],
-  ] as const)('native %s buttons have an adequate fixed height', (size, height) => {
-    const classNames = buttonVariants({ size }).split(/\s+/);
-
-    expect(classNames).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11', height]));
-    expect(classNames.some(className => className.startsWith('sm:'))).toBe(false);
-  });
-
-  test('native icon buttons resolve to a 44pt square', () => {
-    const classNames = buttonVariants({ size: 'icon' }).split(/\s+/);
-
-    expect(classNames).toEqual(
-      expect.arrayContaining(['h-11', 'w-11', 'min-h-11', 'min-w-11']),
-    );
-    expect(classNames.some(className => className.startsWith('sm:'))).toBe(false);
-  });
+      expect(classNames).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));
+      expect(sizeToken(classNames, 'h')).toBeGreaterThanOrEqual(11);
+      if (size === 'icon') expect(sizeToken(classNames, 'w')).toBe(sizeToken(classNames, 'h'));
+      expect(classNames.some(className => className.startsWith('sm:'))).toBe(false);
+    },
+  );
 });

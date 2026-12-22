@@ -1,7 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { ZoomableImagePreview } from '../src/components/ZoomableImagePreview';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   View: 'View',
   PanResponder: { create: (handlers: unknown) => ({ panHandlers: handlers }) },

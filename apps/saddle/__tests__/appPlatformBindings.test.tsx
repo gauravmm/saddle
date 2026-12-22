@@ -4,9 +4,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { StableStatusBar } from '../src/components/AppPlatformBindings';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   AppState: { addEventListener: jest.fn() },
   Platform: { OS: 'android' },

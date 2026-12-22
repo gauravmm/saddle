@@ -8,7 +8,7 @@ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, ar
   const value = require('../src/locales/en').en[key] ?? key;
   return args?.name ? value.replace('{{name}}', args.name) : value;
 } }) }));
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({ ActivityIndicator: 'ActivityIndicator', Pressable: 'Pressable', View: 'View' }));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('../src/components/SearchText', () => ({ SearchText: 'SearchText' }));

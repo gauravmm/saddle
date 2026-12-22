@@ -5,7 +5,7 @@ import { useSshShellDirectory } from '../src/hooks/useSshShellDirectory';
 import type { HerdrClient } from '../src/services/HerdrClient';
 import { appQueryClient } from '../src/services/appQueryClient';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 const repo = { directory: '/repo', nameWithOwner: 'owner/repo', url: 'https://github.com/owner/repo' };
 const found = { status: 'found', repository: repo };
 const negative = { status: 'not-github', repository: null };

@@ -16,9 +16,7 @@ jest.mock('../src/browser/registry', () => ({
   },
 }));
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 
 function htmlLinkFixture() {
   const pane = { terminal_id: 'terminal', pane_id: 'pane', workspace_id: 'workspace', cwd: '/repo' };

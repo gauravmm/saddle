@@ -5,7 +5,7 @@ import { ConfirmationPopup } from '../src/components/ConfirmationPopup';
 import { remoteDownloads, type RemoteDownload } from '../src/services/remoteDownloads';
 
 let mockItems: readonly RemoteDownload[] = [];
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native-css-interop', () => ({ createInteropElement: jest.requireActual('react').createElement }));
 jest.mock('../src/services/remoteDownloads', () => ({
   remoteDownloads: { snapshot: () => mockItems, subscribe: jest.fn(() => () => {}), initialize: jest.fn(),

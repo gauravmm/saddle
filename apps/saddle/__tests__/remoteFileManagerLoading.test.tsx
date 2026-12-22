@@ -27,7 +27,7 @@ import { refreshRemoteFilesOnAgentDone } from '../src/services/remoteFilesAgentR
 import type { HerdrSnapshot } from '../src/types';
 import { loadGitReviewState } from '../src/services/gitReviewState';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native-css-interop', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   return { createElement, createInteropElement: createElement };

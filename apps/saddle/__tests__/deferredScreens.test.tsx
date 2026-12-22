@@ -5,7 +5,7 @@ import { HerdScreen, MoreScreen } from '../src/components/deferredScreens';
 const mockMoreInitialized = jest.fn();
 const mockHerdInitialized = jest.fn();
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('../src/components/MoreScreen', () => {
   mockMoreInitialized();
   const React = jest.requireActual<typeof import('react')>('react');

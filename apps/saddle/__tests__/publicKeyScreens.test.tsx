@@ -16,7 +16,7 @@ import { pickPrivateKeyFile } from '../src/services/privateKeyFilePicker';
 import { saveGlobalSshKey } from '../src/services/globalSshKeychain';
 import type { ConnectionProfile } from '../src/types';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator', Alert: { alert: jest.fn() },
   KeyboardAvoidingView: 'KeyboardAvoidingView', Keyboard: { dismiss: jest.fn() }, NativeModules: {}, Platform: { OS: 'android' },

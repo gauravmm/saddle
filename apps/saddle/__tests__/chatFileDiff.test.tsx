@@ -23,9 +23,7 @@ let mockIsDark = false;
 jest.mock('react-native-saddle-ssh/src/chatDiff', () => ({
   prepareChatDiff: (...args: unknown[]) => mockPrepare(...args),
 }));
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   Text: 'Text',
   View: 'View',

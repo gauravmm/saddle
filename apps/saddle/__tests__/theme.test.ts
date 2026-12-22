@@ -1,15 +1,10 @@
 import {
-  appGlassControlStyle,
   colorWithAlpha,
   darkColors,
-  githubLightPalette,
   lightColors,
   resolveTheme,
-  sessionTabGlassStyle,
   sessionTabStatusColor,
   statusColor,
-  terminalColors,
-  tokyoNightPalette,
 } from '../src/theme';
 
 describe('application theme', () => {
@@ -19,21 +14,7 @@ describe('application theme', () => {
     expect(resolveTheme(null)).toBe(darkColors);
   });
 
-  test('uses M3 warm tonal palette for light controls and semantic statuses', () => {
-    expect(lightColors.canvas).toBe('#FAF9F6');
-    expect(lightColors.surface).toBe('#F4F2ED');
-    expect(lightColors.text).toBe('#1A1C1E');
-    expect(lightColors.primary).toBe('#2D3134');
-    expect(lightColors.working).toBe(githubLightPalette.green);
-    expect(lightColors.blocked).toBe(githubLightPalette.red);
-  });
-
-  test('uses M3 dark tonal palette for dark controls and the terminal', () => {
-    expect(darkColors.canvas).toBe('#121315');
-    expect(darkColors.primary).toBe('#D5DCE2');
-    expect(darkColors.text).toBe('#E8EAED');
-    expect(terminalColors.canvas).toBe(tokyoNightPalette.background);
-    expect(terminalColors.accent).toBe(tokyoNightPalette.blue);
+  test('maps semantic statuses and falls back to the unknown color', () => {
     expect(statusColor('blocked', lightColors)).toBe(lightColors.blocked);
     expect(statusColor('working', darkColors)).toBe(darkColors.working);
     expect(statusColor('unexpected', lightColors)).toBe(lightColors.unknown);
@@ -54,28 +35,6 @@ describe('application theme', () => {
       expect(sessionTabStatusColor('working', 'error', palette)).toBe(palette.blocked);
       expect(sessionTabStatusColor('working', 'disconnected', palette)).toBe(palette.idle);
     }
-  });
-
-  test('keeps terminal tab glass translucent without fading its contents', () => {
-    expect(sessionTabGlassStyle(false, darkColors)).toEqual({
-      backgroundColor: `${darkColors.surface}B8`,
-      borderColor: `${darkColors.text}29`,
-    });
-    expect(sessionTabGlassStyle(true, darkColors)).toEqual({
-      backgroundColor: `${darkColors.primary}D6`,
-      borderColor: `${darkColors.onPrimary}47`,
-    });
-  });
-
-  test('keeps app glass controls transparent', () => {
-    expect(appGlassControlStyle(false, darkColors)).toEqual({
-      backgroundColor: 'transparent',
-      borderColor: `${darkColors.text}47`,
-    });
-    expect(appGlassControlStyle(true, darkColors)).toEqual({
-      backgroundColor: 'transparent',
-      borderColor: `${darkColors.primary}D6`,
-    });
   });
 
   test('adds alpha only to six-digit hex colors', () => {

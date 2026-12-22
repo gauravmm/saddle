@@ -4,9 +4,7 @@ import type { AppCoreProjection } from 'react-native-saddle-ssh';
 
 import { useAppCoreSessions } from '../src/hooks/useAppCoreSessions';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 
 const host = { id: 'host' };
 const view: AppCoreProjection = {

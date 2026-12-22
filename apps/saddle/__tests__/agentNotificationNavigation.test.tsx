@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { useAppNavigation, type AppNavigationController } from '../src/hooks/useAppNavigation';
 import { useAgentNotificationNavigation } from '../src/hooks/useAgentNotificationSideEffects';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('expo-notifications', () => ({ DEFAULT_ACTION_IDENTIFIER: 'default' }));
 jest.mock('../src/services/credentialTransactions', () => ({ credentialTransactions: { native: {} }, nativeHost: (host: unknown) => host }));
 jest.mock('../src/services/alerts', () => ({}));

@@ -3,9 +3,7 @@ import { useSessionStartupRestore } from '../src/hooks/useSessionStartupRestore'
 import type { SessionRestorePlatform } from 'react-native-saddle-ssh';
 import { loadConnectionProfile } from '../src/services/hostProfiles';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native-saddle-ssh', () => ({
   ...jest.requireActual('./mockSaddleSsh').createMockWhipSshModule(),
   SessionRestoreError: {

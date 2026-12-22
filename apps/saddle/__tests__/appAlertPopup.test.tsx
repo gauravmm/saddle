@@ -8,9 +8,7 @@ import {
 import { AppAlertPopup } from '../src/components/AppAlertPopup';
 
 jest.mock('lucide-react-native/icons/circle-alert', () => ('CircleAlert'));
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   Modal: 'Modal',
   Pressable: 'Pressable',

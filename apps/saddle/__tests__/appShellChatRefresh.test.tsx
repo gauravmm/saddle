@@ -11,9 +11,7 @@ import { agentTranscriptService } from '../src/services/NativeTranscriptService'
 import { alertAgent } from '../src/services/alerts';
 import type { TerminalRenderTarget } from '../src/lib/terminalRenderer';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('react-native', () => ({
   View: 'View',

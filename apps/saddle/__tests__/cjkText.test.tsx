@@ -7,7 +7,7 @@ import { RemoteTextPreview } from '../src/components/RemoteTextPreview';
 import { Text } from '../src/components/ui/text';
 import { chatCjkFontFamily, guiFontFamilies } from '../src/lib/guiFonts';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('nativewind', () => ({ cssInterop: (component: unknown) => component }));
 jest.mock('@rn-primitives/slot', () => ({ Slot: 'Slot' }));
 jest.mock('react-native', () => ({

@@ -217,6 +217,7 @@ jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () =>
   startHerdrTerminalBridge: jest.fn().mockResolvedValue(undefined),
 }));
 
+import { isHerdrProtocolMismatch } from '../src/lib/herdrProtocol';
 import { createHostRuntime, NativeAppCore, HerdrAgentKind, listSavedAgentTranscripts, readSavedAgentTranscript, deleteAgentTranscriptsForHost, getAgentTranscriptCacheSize, clearAgentTranscriptCache } from '../../../packages/react-native-saddle-ssh/src';
 import {
   AgentTurnStatus,
@@ -960,6 +961,7 @@ describe('native HostRuntime adapter', () => {
       expected: '17–22',
       received: 23,
     });
+    expect(isHerdrProtocolMismatch(await runtime.startHerdrServer().catch((error: unknown) => error))).toBe(true);
   });
 
   it.each([[1, 'codex'], [2, 'opencode'], [0, 'claude']] as const)('projects native %s (%s) snapshots and callbacks without JSON', async (nativeAgent, agent) => {

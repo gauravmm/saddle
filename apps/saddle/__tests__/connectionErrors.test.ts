@@ -5,6 +5,7 @@ import {
   errorCode,
   privateKeyErrorTranslationKey,
 } from '../src/lib/connectionErrors';
+import { isHerdrProtocolMismatch } from '../src/lib/herdrProtocol';
 
 describe('connection error presentation', () => {
   test.each([
@@ -51,6 +52,14 @@ describe('connection error presentation', () => {
     expect(connectionErrorContext(
       'Herdr protocol mismatch: Whip supports 17–22, server reports 16',
     )).toEqual({});
+  });
+
+  it('recognizes only the native Herdr protocol mismatch code', () => {
+    const error = Object.assign(new Error('protocol mismatch'), {
+      code: 'HERDR_PROTOCOL_MISMATCH',
+    });
+    expect(isHerdrProtocolMismatch(error)).toBe(true);
+    expect(isHerdrProtocolMismatch(new Error('connection lost'))).toBe(false);
   });
 
   it('reads native error codes without using any', () => {

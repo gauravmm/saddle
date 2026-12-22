@@ -12,9 +12,7 @@ import type { HerdrClient } from '../src/services/HerdrClient';
 import type { HerdrSnapshot, PaneInfo } from '../src/types';
 import type { ChatAgent } from '../src/lib/agentChatSession';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

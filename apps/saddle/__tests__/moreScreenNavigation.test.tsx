@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { ComponentProps } from 'react';
 import { MoreScreen } from '../src/components/MoreScreen';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native-css-interop', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   return { createElement, createInteropElement: createElement };

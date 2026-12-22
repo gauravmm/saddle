@@ -5,9 +5,7 @@ import { useDecorativeProgress } from '../src/hooks/useDecorativeProgress';
 import { useViewableKeys } from '../src/hooks/useViewableKeys';
 import { AnimationVisibilityProvider } from '../src/lib/animationVisibility';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 
 const mockFrames: { active: boolean; setActive: (active: boolean) => void }[] = [];
 jest.mock('react-native-reanimated', () => ({

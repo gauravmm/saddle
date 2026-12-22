@@ -7,9 +7,7 @@ import {
 
 import { AppAccessLock } from '../src/components/AppAccessLock';
 
-jest.mock('react-native-css-interop/jsx-runtime', () =>
-  jest.requireActual('react/jsx-runtime'),
-);
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   Modal: 'Modal',
   View: 'View',

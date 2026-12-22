@@ -6,7 +6,7 @@ import { agentTranscriptService, type NativeTranscriptTransport } from '../src/s
 import { NativeTranscriptCache } from '../test-support/mockTranscriptCache';
 import { transcriptTitleKey } from '../src/lib/transcriptTabTitles';
 
-jest.mock('react-native-css-interop/jsx-runtime', () => jest.requireActual('react/jsx-runtime'));
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 
 function makeHost(id: string, incarnation = 1) {
   const pane = { pane_id: 'pane', terminal_id: 'terminal', workspace_id: 'workspace', tab_id: 'tab',
