@@ -102,7 +102,6 @@ export interface SettingsSectionProps {
   backgroundMonitoringAvailable: boolean;
   persistentAlertDurationSeconds: number;
   biometricForKeys: boolean;
-  biometricOnResume: boolean;
   globalKeyCount: number;
   knownHostCount: number | null;
   appearance: AppearancePreference;
@@ -123,7 +122,6 @@ export interface SettingsSectionProps {
   onPersistentAlertDurationChange: (value: number) => void;
   onTestAgentNotification: () => void;
   onBiometricForKeysChange: (value: boolean) => void;
-  onBiometricOnResumeChange: (value: boolean) => void;
   onManageGlobalKeychain: () => void;
   onManageKnownHosts: () => void;
   onAppearanceChange: (value: AppearancePreference) => void;
@@ -368,7 +366,6 @@ export function SettingsSection(props: SettingsSectionProps) {
           divided
         />
         <SettingRow title={t('settings.biometricForKeys')} icon={Fingerprint} copy={t(Platform.OS === 'ios' ? 'settings.biometricForKeysCopyIos' : 'settings.biometricForKeysCopy')} value={props.biometricForKeys} onChange={props.onBiometricForKeysChange} divided />
-        <SettingRow title={t('settings.biometricOnResume')} icon={Fingerprint} copy={t(Platform.OS === 'ios' ? 'settings.biometricOnResumeCopyIos' : 'settings.biometricOnResumeCopy')} value={props.biometricOnResume} onChange={props.onBiometricOnResumeChange} divided />
         {(Platform.OS === 'android' || Platform.OS === 'ios') && <DeviceBackupSetting />}
       </CollapsibleSectionCard>
 

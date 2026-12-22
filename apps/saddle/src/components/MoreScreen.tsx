@@ -57,7 +57,6 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
           backgroundMonitoringAvailable={props.backgroundMonitoringAvailable}
           persistentAlertDurationSeconds={props.persistentAlertDurationSeconds}
           biometricForKeys={props.biometricForKeys}
-          biometricOnResume={props.biometricOnResume}
           globalKeyCount={props.globalKeyCount}
           knownHostCount={props.knownHostCount}
           appearance={props.appearance}
@@ -81,7 +80,6 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
           }
           onTestAgentNotification={props.onTestAgentNotification}
           onBiometricForKeysChange={props.onBiometricForKeysChange}
-          onBiometricOnResumeChange={props.onBiometricOnResumeChange}
           onManageGlobalKeychain={props.onManageGlobalKeychain}
           onManageKnownHosts={props.onManageKnownHosts}
           onAppearanceChange={props.onAppearanceChange}

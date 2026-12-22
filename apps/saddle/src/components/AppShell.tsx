@@ -94,7 +94,6 @@ export function AppShell({
     agentAlertLevel,
     persistentAlertDurationSeconds,
     biometricForKeys,
-    biometricOnResume,
     appearance,
     fullscreenApp,
     appBackgroundImageUri,
@@ -443,7 +442,7 @@ export function AppShell({
                     }
                   >
                     <WarmScreenReveal active={navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'}
-                      contentKey={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd' || immersiveTerminal) && !security.locked && !overlaysVisible
+                      contentKey={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd' || immersiveTerminal) && !overlaysVisible
                         ? JSON.stringify([herdHostFilterId, herdWorkspaceFilterIds]) : null}>
                       {deferRefresh => (
                         <AgentStatusAnimationProvider enabled={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd') && !overlaysVisible && !deferRefresh}>
@@ -495,7 +494,6 @@ export function AppShell({
                             persistentAlertDurationSeconds
                           }
                           biometricForKeys={biometricForKeys}
-                          biometricOnResume={biometricOnResume}
                           globalKeyCount={hosts.globalSshKeys.length}
                           knownHostCount={
                             hosts.knownHostsState.status === 'loaded'
@@ -571,11 +569,6 @@ export function AppShell({
                               security.updateBiometricForKeys(value),
                             );
                           }}
-                          onBiometricOnResumeChange={value => {
-                            ignoreExpectedCancellation(
-                              security.updateBiometricOnResume(value),
-                            );
-                          }}
                           onManageGlobalKeychain={openGlobalKeychain}
                           onManageKnownHosts={hosts.openKnownHosts}
                           onOpenLicenses={navigation.openLicenses}
@@ -648,9 +641,9 @@ export function AppShell({
                     <LiveSessionView
                       session={viewportSession}
                       client={activeSession ? liveClient : sessions.getClient(viewportSession.id) ?? null}
-                      visible={terminalVisible && Boolean(activeSession) && !security.locked}
-                      retainCanvas={navigation.state.tab === 'herd' && !!activeSession && !security.locked && !overlaysVisible}
-                      attentionVisible={terminalVisible && !overlaysVisible && !security.locked}
+                      visible={terminalVisible && Boolean(activeSession)}
+                      retainCanvas={navigation.state.tab === 'herd' && !!activeSession && !overlaysVisible}
+                      attentionVisible={terminalVisible && !overlaysVisible}
                       latencyMs={visibleLiveHostLatency(
                         viewportSession.connectionStatus,
                         activeTelemetry?.latencyMs ?? null,

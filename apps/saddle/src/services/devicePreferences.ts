@@ -81,7 +81,6 @@ export interface DevicePreferences {
   agentAlertLevel: AgentAlertLevel;
   persistentAlertDurationSeconds: number;
   biometricForKeys: boolean;
-  biometricOnResume: boolean;
   appearance: AppearancePreference;
   appFontSizePercent: number;
   fullscreenApp: boolean;
@@ -103,7 +102,6 @@ export const defaultDevicePreferences: DevicePreferences = {
   agentAlertLevel: 'persistent',
   persistentAlertDurationSeconds: 30,
   biometricForKeys: false,
-  biometricOnResume: false,
   appearance: 'system',
   appFontSizePercent: DEFAULT_APP_FONT_SIZE_PERCENT,
   fullscreenApp: false,
@@ -254,7 +252,6 @@ function parseDevicePreferences(
         defaultDevicePreferences.persistentAlertDurationSeconds,
       ),
       biometricForKeys: parsed.biometricForKeys === true,
-      biometricOnResume: parsed.biometricOnResume === true,
       appearance: isAppearancePreference(parsed.appearance)
         ? parsed.appearance
         : defaultDevicePreferences.appearance,

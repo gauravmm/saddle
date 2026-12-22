@@ -7,11 +7,7 @@ import type { RemoteFilesController } from '../hooks/useRemoteFilesController';
 import type { SessionRuntimeController } from '../hooks/useSessionRuntimeManager';
 import type { useApplicationSecurity } from '../hooks/useApplicationSecurity';
 import { isLiveHostSshConnected } from '../lib/liveHostLatency';
-import {
-  ignoreExpectedCancellation,
-  reportBackgroundFailure,
-} from '../services/backgroundOperations';
-import { AppAccessLock } from './AppAccessLock';
+import { reportBackgroundFailure } from '../services/backgroundOperations';
 import { AppBackground } from './AppBackground';
 import { DeleteHostConfirmationPopup } from './DeleteHostConfirmationPopup';
 import { FullScreenOverlay } from './FullScreenOverlay';
@@ -180,13 +176,6 @@ export function AppOverlays({
         onCancel={hosts.cancelDelete}
         onDelete={() => {
           reportBackgroundFailure(hosts.deleteConfirmed(), 'host-delete');
-        }}
-      />
-      <AppAccessLock
-        authenticating={security.authenticating}
-        visible={security.locked}
-        onRetry={() => {
-          ignoreExpectedCancellation(security.authenticateLockedApp());
         }}
       />
     </>

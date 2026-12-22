@@ -24,7 +24,6 @@ const settings: SettingsSectionProps = {
   onPersistentAlertDurationChange: ignore,
   onTestAgentNotification: ignore,
   onBiometricForKeysChange: ignore,
-  onBiometricOnResumeChange: ignore,
   onManageGlobalKeychain: ignore,
   onManageKnownHosts: ignore,
   onAppearanceChange: ignore,

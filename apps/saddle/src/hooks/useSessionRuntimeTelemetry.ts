@@ -143,10 +143,9 @@ export function useSessionRuntimeTelemetry({
   const setMonitoringState = useCallback((
     appActive: boolean,
     hostsVisible: boolean,
-    accessLocked: boolean,
   ) => {
     for (const runtime of runtimesRef.current.values()) {
-      runtime.client.setMonitoringState(appActive, hostsVisible, accessLocked);
+      runtime.client.setMonitoringState(appActive, hostsVisible);
     }
   }, [runtimesRef]);
 

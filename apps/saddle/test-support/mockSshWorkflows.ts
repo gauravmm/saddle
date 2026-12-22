@@ -10,7 +10,6 @@ export const workflowResult = jest.fn(
   (_operation: SshWorkflow): Promise<SshWorkflowResult> =>
     Promise.resolve(new SshWorkflowResult.Cancelled()),
 );
-export const setSshWorkflowLocked = jest.fn();
 export class SshWorkflow {
   static readonly instances: SshWorkflow[] = [];
   constructor(

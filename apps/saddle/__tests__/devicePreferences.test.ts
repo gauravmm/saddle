@@ -131,7 +131,6 @@ test('terminal preference defaults match the mobile renderer', () => {
   expect(defaultDevicePreferences.developerOptionsEnabled).toBe(false);
   expect(defaultDevicePreferences.language).toBe('system');
   expect(defaultDevicePreferences.biometricForKeys).toBe(false);
-  expect(defaultDevicePreferences.biometricOnResume).toBe(false);
   expect(defaultDevicePreferences.keepScreenOn).toBe(false);
   expect(defaultDevicePreferences.reopenTerminalOnLaunch).toBe(false);
   expect(defaultDevicePreferences.agentCommand).toBe('opencode');
@@ -173,7 +172,6 @@ test('migrates the old 11px mobile default to the usable 8px geometry', async ()
     agentAlertLevel: 'persistent',
     persistentAlertDurationSeconds: 30,
     biometricForKeys: false,
-    biometricOnResume: false,
     appearance: 'system',
     appFontSizePercent: 100,
     fullscreenApp: false,
@@ -253,12 +251,13 @@ test('loads biometric key protection only when explicitly enabled', async () => 
   await expect(loadDevicePreferences()).resolves.toMatchObject({ biometricForKeys: false });
 });
 
-test('loads biometric-on-resume protection only when explicitly enabled', async () => {
-  mockGetItem.mockResolvedValueOnce(JSON.stringify({ biometricOnResume: true }));
-  await expect(loadDevicePreferences()).resolves.toMatchObject({ biometricOnResume: true });
-
-  mockGetItem.mockResolvedValueOnce(JSON.stringify({ biometricOnResume: 'yes' }));
-  await expect(loadDevicePreferences()).resolves.toMatchObject({ biometricOnResume: false });
+test('ignores the removed biometric-on-resume preference on load and save', async () => {
+  mockGetItem.mockResolvedValueOnce(JSON.stringify({ biometricOnResume: true, biometricForKeys: true }));
+  const preferences = await loadDevicePreferences();
+  expect(preferences).not.toHaveProperty('biometricOnResume');
+  expect(preferences.biometricForKeys).toBe(true);
+  await saveDevicePreferences(preferences);
+  expect(JSON.parse(mockSetItem.mock.calls.at(-1)![1])).not.toHaveProperty('biometricOnResume');
 });
 
 test('loads a valid appearance preference and rejects invalid values', async () => {
