@@ -23,6 +23,7 @@
     "generate:license-notices": "npm run check:npm-license-notices && npm run check:cargo-license-notices && node tools/sync-bundled-license-notices.ts --write",
     "start": "npm --workspace apps/saddle run start",
     "doctor": "npm --workspace apps/saddle run doctor",
+    "gate": "node tools/governance-gate.cjs",
     "lint": "eslint . --max-warnings 0 --report-unused-disable-directives",
     "typecheck": "tsc --project apps/saddle/tsconfig.json --noEmit",
     "test": "jest --config apps/saddle/jest.config.js",

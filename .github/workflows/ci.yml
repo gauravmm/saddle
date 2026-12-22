@@ -5,27 +5,319 @@ on:
     branches: [main, feature/android-xr]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Each job provisions pinned toolchains first, then verifies through the
+# governance gate catalog (tools/governance/catalog.json). Verification steps
+# run only after every provisioning step succeeded, keep going after a failed
+# check, and finish by asserting that no tracked or untracked file changed.
+# tools/governance/governance-gate.test.cjs fails if a catalog check up to the
+# ci stage is not invoked below exactly once.
+
+env:
+  NODE_VERSION: 24.24.0
+
 jobs:
-  rust:
-    runs-on: ubuntu-latest
+  typescript:
+    name: TypeScript, Jest and native harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Report toolchain
+        id: provisioned
+        run: |
+          node --version
+          npm --version
+          c++ --version
+
+      # Verification
+      - name: Gate self-test
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check gate-selftest
+
+      - name: TypeScript type check and program membership
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check ts-typecheck
+
+      - name: ESLint
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check ts-lint
+
+      - name: WebView assets, native patches and app version
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check assets-patches-version
+
+      - name: Full Jest suite
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check jest-full
+
+      - name: C++ terminal callback cleanup harness
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check ffi-cpp
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  rust:
+    name: Rust workspace
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node runs the zero-dependency gate; no npm install is needed.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install the Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-      - run: cargo check --manifest-path rust/Cargo.toml --workspace
-      - run: cargo test --manifest-path rust/Cargo.toml -p herdr-protocol -p agent-transcript-core -p agent-transcript-view
 
-  typescript:
-    runs-on: ubuntu-latest
+      - name: Fetch locked Rust dependencies
+        id: provisioned
+        run: cargo fetch --locked --manifest-path rust/Cargo.toml
+
+      # Verification (offline: CARGO_NET_OFFLINE makes --locked behave as --frozen)
+      - name: Rust formatting
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: node tools/governance-gate.cjs --check rust-fmt
+
+      - name: Clippy
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: node tools/governance-gate.cjs --check rust-clippy
+
+      - name: Rust tests
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: node tools/governance-gate.cjs --check rust-test
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  licenses:
+    name: Third-party licence notices
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run check:tools
-      - run: npx jest --config apps/saddle/jest.config.js --runInBand apps/saddle/__tests__/terminalAssets.test.ts apps/saddle/__tests__/terminalAssetGeneration.test.ts apps/saddle/__tests__/hostsScreen.test.tsx apps/saddle/__tests__/sessionChatOpen.test.tsx
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Install the Rust toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: Install cargo-about
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-about@0.9.1
+          fallback: none
+
+      - name: Fetch locked Rust dependencies
+        id: provisioned
+        run: cargo fetch --locked --manifest-path rust/Cargo.toml
+
+      # Verification
+      - name: Licence notices
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: node tools/governance-gate.cjs --check licenses
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  kotlin-jvm:
+    name: Kotlin JVM unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # Gradle evaluates autolinking and the React Native plugin through Node.
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # compileSdk 37 / build-tools 37.0.0 come from apps/saddle/android/build.gradle;
+      # library modules default to AGP's build-tools 36.0.0.
+      - name: Install Android SDK packages
+        run: >-
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install
+          "platforms;android-37.0"
+          "build-tools;37.0.0"
+          "build-tools;36.0.0"
+          "ndk;27.1.12297006"
+          "cmake;3.22.1"
+
+      # Robolectric android-all jars for SDK 35, for Robolectric 4.18.1 (:app)
+      # and 4.16.1 (:expo-saddle-terminal-input). SHA-256 pinned.
+      - name: Fetch Robolectric runtime jars
+        env:
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.temp }}/robolectric
+        run: |
+          mkdir -p "$ROBOLECTRIC_DEPENDENCY_DIR"
+          cd "$ROBOLECTRIC_DEPENDENCY_DIR"
+          base=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
+          while read -r sha version; do
+            jar="android-all-instrumented-$version.jar"
+            curl --fail --silent --show-error --location --retry 3 --output "$jar" "$base/$version/$jar"
+            echo "$sha  $jar" | sha256sum --check --strict
+          done <<'EOF'
+          725bfeef52877008fda3ee2ab764577f50d4195ac8954ee54b937f1266bf48bb 15-robolectric-14663667-2-i7
+          06c4c8602d6db7486266a982bc55834ed6dfebd62a0b88daca204139ecf142cb 15-robolectric-13954326-i7
+          EOF
+
+      - name: Resolve Gradle dependencies
+        id: provisioned
+        working-directory: apps/saddle/android
+        run: >-
+          ./gradlew --no-daemon
+          --init-script "$GITHUB_WORKSPACE/tools/governance/gradle-prefetch.init.gradle"
+          saddlePrefetchDependencies
+
+      # Verification (Gradle --offline, Robolectric offline on every test worker JVM)
+      - name: Kotlin JVM unit tests
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        env:
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.temp }}/robolectric
+        run: node tools/governance-gate.cjs --check kotlin-jvm-test
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi
+
+  python:
+    name: Python QA tooling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Provisioning
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.12.16
+
+      # Node runs the gate and pyright.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install ruff and pyright
+        id: provisioned
+        run: |
+          python -m pip install --disable-pip-version-check ruff==0.17.5
+          npm install --global --no-fund --no-audit pyright@1.1.408
+          ruff --version
+          pyright --version
+
+      # Verification
+      - name: Ruff lint and format
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check python-lint
+
+      - name: Pyright and unittest
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check python-test-and-types
+
+      - name: Assert the working tree is unchanged
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: |
+          status="$(git status --porcelain)"
+          if [ -n "$status" ]; then
+            printf 'Verification changed the working tree:\n%s\n' "$status"
+            exit 1
+          fi

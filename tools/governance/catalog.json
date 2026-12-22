@@ -1,0 +1,145 @@
+{
+  "stages": ["commit", "push", "ci", "release"],
+  "checks": [
+    {
+      "id": "python-lint",
+      "stage": "commit",
+      "summary": "Ruff lint and format check over the Python QA tooling.",
+      "risk": "Syntax, lint, and formatting regressions in tools/*.py.",
+      "tools": ["ruff"],
+      "steps": [
+        { "argv": ["ruff", "check", "--no-fix", "tools/"] },
+        { "argv": ["ruff", "format", "--check", "tools/"] }
+      ]
+    },
+    {
+      "id": "gate-selftest",
+      "stage": "push",
+      "summary": "node --test self-test of the governance gate runner itself.",
+      "risk": "A gate runner that skips checks, accepts unknown IDs, hides missing tools, or stops after the first failure.",
+      "tools": ["node"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/governance-gate.test.cjs"] }
+      ]
+    },
+    {
+      "id": "ts-typecheck",
+      "stage": "push",
+      "summary": "tsc --noEmit for apps/saddle, tools and packages/webview-assets, then the tracked-TS program-membership check.",
+      "risk": "Broken type contracts and tracked .ts/.tsx files outside every TypeScript project.",
+      "tools": ["node", "npm", "node_modules"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "typecheck"] },
+        { "argv": ["npm", "run", "--silent", "check:tools"] },
+        { "argv": ["npm", "run", "--silent", "check:webview-assets"] },
+        { "argv": ["npm", "run", "--silent", "check:ts-membership"] }
+      ]
+    },
+    {
+      "id": "ts-lint",
+      "stage": "push",
+      "summary": "ESLint over the monorepo with --max-warnings 0 --report-unused-disable-directives.",
+      "risk": "Unsafe any, floating promises, empty catches, the architectural import matrix, and stale disable directives.",
+      "tools": ["node", "npm", "node_modules"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "lint"] }
+      ]
+    },
+    {
+      "id": "rust-fmt",
+      "stage": "push",
+      "summary": "cargo fmt --check across the Rust workspace.",
+      "risk": "Mechanical Rust formatting drift.",
+      "tools": ["cargo", "cargo-fmt"],
+      "steps": [
+        { "argv": ["cargo", "fmt", "--manifest-path", "rust/Cargo.toml", "--all", "--", "--check"] }
+      ]
+    },
+    {
+      "id": "assets-patches-version",
+      "stage": "push",
+      "summary": "Generated WebView assets are current, the native Markdown patch is applied, and the app version has one owner.",
+      "risk": "Stale WebView assets, an unpatched native Markdown dependency, and split marketing versions.",
+      "tools": ["node", "node_modules", "git"],
+      "steps": [
+        { "argv": ["node", "tools/sync-terminal-assets.ts", "--check"] },
+        { "argv": ["node", "tools/check-native-markdown-patch.cjs"] },
+        { "argv": ["node", "tools/check-app-version.cjs"] }
+      ]
+    },
+    {
+      "id": "rust-clippy",
+      "stage": "ci",
+      "summary": "cargo clippy over every workspace target with warnings denied.",
+      "risk": "Rust lint regressions across all four crates under the shared [workspace.lints.clippy] policy.",
+      "tools": ["cargo", "cargo-clippy"],
+      "steps": [
+        { "argv": ["cargo", "clippy", "--manifest-path", "rust/Cargo.toml", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"] }
+      ]
+    },
+    {
+      "id": "rust-test",
+      "stage": "ci",
+      "summary": "cargo test across the Rust workspace (nextest and JUnit inventories come in a later phase).",
+      "risk": "Rust behavioural regressions in saddle-ssh, herdr-protocol, agent-transcript-core and agent-transcript-view.",
+      "tools": ["cargo"],
+      "steps": [
+        { "argv": ["cargo", "test", "--manifest-path", "rust/Cargo.toml", "--workspace", "--locked"] }
+      ]
+    },
+    {
+      "id": "jest-full",
+      "stage": "ci",
+      "summary": "The full Jest suite in --ci mode.",
+      "risk": "TypeScript and React Native behavioural regressions.",
+      "tools": ["node", "npm", "node_modules"],
+      "steps": [
+        { "argv": ["npm", "test", "--silent", "--", "--ci"] }
+      ]
+    },
+    {
+      "id": "kotlin-jvm-test",
+      "stage": "ci",
+      "summary": "Offline, uncached Gradle JVM unit tests for :app and :expo-saddle-terminal-input.",
+      "risk": "Kotlin regressions in XREAL IMU, backup and credential vault, and the terminal IME and key encoder.",
+      "tools": ["java", "android-sdk", "node", "node_modules"],
+      "steps": [
+        {
+          "argv": ["./gradlew", "--no-daemon", "--offline", "--no-build-cache", "--rerun-tasks", ":app:testDebugUnitTest", ":expo-saddle-terminal-input:testDebugUnitTest"],
+          "cwd": "apps/saddle/android"
+        }
+      ]
+    },
+    {
+      "id": "ffi-cpp",
+      "stage": "ci",
+      "summary": "Compile and run the C++20 terminal callback cleanup harness against the tracked generated bindings.",
+      "risk": "RustBuffer leaks or double frees in native callback entry points.",
+      "tools": ["node", "npm", "node_modules", "c++"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "check:terminal-callback-cleanup"] }
+      ]
+    },
+    {
+      "id": "python-test-and-types",
+      "stage": "ci",
+      "summary": "pyright over tools/ and the isolated unittest runner.",
+      "risk": "Flow-ID validation, path confinement, HTML escaping, emulator-only refusal, and instrumentation parsing in tools/*.py.",
+      "tools": ["pyright", "python3"],
+      "steps": [
+        { "argv": ["pyright", "tools/"] },
+        { "argv": ["python3", "-I", "-B", "tools/tests/run.py"] }
+      ]
+    },
+    {
+      "id": "licenses",
+      "stage": "ci",
+      "summary": "npm and Cargo third-party licence notices match the bundled notices.",
+      "risk": "Missing or stale third-party attribution for AGPL-3.0 distribution.",
+      "tools": ["node", "npm", "node_modules", "cargo", "cargo-about"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "check:license-notices"] }
+      ]
+    }
+  ]
+}
