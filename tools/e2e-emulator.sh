@@ -4,6 +4,7 @@
 #   tools/e2e-emulator.sh list    print the serials of the running ones
 #   tools/e2e-emulator.sh stop    shut down the emulators this script started
 # SADDLE_E2E_SHARDS sets how many, memory permitting. Other running emulators are left alone.
+# SADDLE_E2E_SUITE=journeys boots one for recording the user journeys, without the container VM.
 set -euo pipefail
 
 if [[ -n "${SADDLE_E2E_HOST:-}" ]]; then exec "$(dirname "$0")/e2e-remote.sh" tools/e2e-emulator.sh "$@"; fi
@@ -18,8 +19,13 @@ fi
 IMAGE="system-images;android-36;google_apis;$ABI"
 IMAGE_DIR="system-images/android-36/google_apis/$ABI"
 DEVICE=medium_phone
-AVD_PREFIX=saddle-e2e-api36
-FIRST_PORT="${SADDLE_E2E_PORT:-5580}" # console port of the first; the serial is emulator-PORT
+suite="${SADDLE_E2E_SUITE:-keyboard}"
+if [[ "$suite" == journeys ]]; then
+  AVD_PREFIX=saddle-journeys-api36 port=5600
+else
+  AVD_PREFIX=saddle-e2e-api36 port=5580
+fi
+FIRST_PORT="${SADDLE_E2E_PORT:-$port}" # console port of the first; the serial is emulator-PORT
 CORES="${SADDLE_E2E_CORES:-$CORES}"
 GPU="${SADDLE_E2E_GPU:-$GPU}"
 MEMORY="${SADDLE_E2E_MEMORY:-3072}" # MB
@@ -33,7 +39,9 @@ adb="$ANDROID_HOME/platform-tools/adb"
 
 # Four on a Mac, three where agent-run caps each emulator, otherwise one.
 default_shards() {
-  if [[ "$system" == Darwin ]]; then
+  if [[ "$suite" == journeys ]]; then
+    echo 1
+  elif [[ "$system" == Darwin ]]; then
     echo 4
   elif [[ -x "$HOME/.local/bin/agent-run" ]] && (("$(nproc)" >= 12)); then
     echo 3
@@ -175,7 +183,7 @@ start_all() {
   prepare
   "$adb" start-server 2>/dev/null
   # Containers need a Linux VM on a Mac.
-  if [[ "$system" == Darwin ]]; then limactl start --tty=false docker >"$state/lima.log" 2>&1; fi
+  if [[ "$system" == Darwin && "$suite" == keyboard ]]; then limactl start --tty=false docker >"$state/lima.log" 2>&1; fi
   for ((shard = 0; shard < shards; shard++)); do
     (
       select_emulator $((FIRST_PORT + 2 * shard))
@@ -197,7 +205,7 @@ stop_all() {
     stop
   done
   if [[ "$system" == Darwin ]]; then
-    limactl stop docker >/dev/null 2>&1 || true
+    if [[ "$suite" == keyboard ]]; then limactl stop docker >/dev/null 2>&1 || true; fi
     "$adb" kill-server
   fi
 }

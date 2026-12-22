@@ -87,7 +87,7 @@ ______________________________________________________________________
 - **Key files & scripts:**
   - Native Android: `ExternalViewport.kt`, `ViewportPresentation.kt`, `XrealTracker.kt`, `XrealImu.kt`, `MainActivity.kt`, `SaddleDeviceModule.kt`
   - UI & Hooks: `TerminalScreen.tsx`, `TerminalRendererHost.tsx`, `SettingsScreen.tsx`, `src/hooks/usePresentationSize.ts`, `src/services/devicePreferences.ts`
-  - QA: `apps/saddle/index.journeys.js`, `apps/saddle/src/stories/JourneyApp.tsx`, `tools/{build-android-xr.sh, record-android-journeys.py, xr-journeys.json, xr_journey_report.py, test-android-xr-ui.py}`
+  - QA: `apps/saddle/index.journeys.js`, `apps/saddle/src/stories/JourneyApp.tsx`, `tools/{build-android-xr.sh, build-android-journeys.sh, record-android-journeys.py, xr-journeys.json, xr_journey_report.py, test-android-xr-ui.py}`
 
 ______________________________________________________________________
 

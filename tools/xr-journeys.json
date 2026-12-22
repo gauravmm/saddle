@@ -5,9 +5,10 @@
     "title": "Monitor hosts and open a session",
     "goal": "I want to see all my hosts and agents in one unified list, filter by host, and jump straight into a session.",
     "steps": [
-      {"action": "Unified M3 Tonal Feed", "fullHeight": true, "description": "Blocked sessions pin to the top, active sessions group by host with sparkbars and leading agent icons, and offline hosts sit at the bottom."},
-      {"action": "Filter by Orchard", "tap": "Orchard", "fullHeight": true, "description": "Tapping a host chip narrows the unified list to sessions on Orchard."},
-      {"action": "Open a session", "tap": "Open Publish release notes terminal on Orchard", "description": "The shell opens with the recent output for this project."}
+      {"action": "Unified M3 Tonal Feed", "fullHeight": true, "description": "The host rail sits above the list. Blocked sessions pin to the top, active sessions group by host with sparkbars and leading agent icons, and offline hosts sit at the bottom."},
+      {"action": "Select Orchard", "tap": "Open Orchard, Done", "fullHeight": true, "description": "The host rail narrows the list to Orchard and shows its spaces."},
+      {"action": "Choose the docs space", "tap": "docs, done", "fullHeight": true, "description": "Only sessions in docs remain. Run and Open act on this space."},
+      {"action": "Open a session", "tap": "Open Publish release notes terminal on Orchard, Done", "settle": 3000, "description": "The shell opens with the recent output for this project."}
     ]
   },
   {
@@ -39,19 +40,20 @@
     "steps": [
       {"action": "Return to Orchard", "description": "The session is disconnected. I can go back to Herd or reconnect."},
       {"action": "Tap Reconnect", "tap": "Reconnect", "description": "The first attempt times out. I can retry from this screen."},
-      {"action": "Try again", "tap": "Reconnect", "description": "Orchard comes back online and the shell shows my earlier commands."}
+      {"action": "Try again", "tap": "Reconnect", "settle": 3000, "description": "Orchard comes back online and the shell shows my earlier commands."}
     ]
   },
   {
     "id": "terminal",
     "nav": "Shell",
-    "title": "Find my working directory",
-    "goal": "Before running another command, I want to know which project directory is active.",
+    "title": "Run a command, then draft a longer one",
+    "goal": "I want to read recent output, type straight into the shell, and switch to an editor when a message needs more thought.",
     "steps": [
-      {"action": "Open the shell", "description": "The prompt sits below recent output. The shortcut row is within reach."},
-      {"action": "Enter pwd", "field": "Demo command", "text": "pwd", "description": "I can review the command before sending it."},
-      {"action": "Tap Run", "tap": "Run", "description": "The shell prints /home/dev/whip and clears the input."},
-      {"action": "Tap the up arrow", "tap": "Up arrow", "description": "The previous command returns to the editor so I can reuse it."}
+      {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. One button brings the keys back."},
+      {"action": "Show the keys", "tap": "Enable keyboard", "settle": 1600, "description": "The key row and the Android keyboard open together. The prompt stays above them."},
+      {"action": "Run pwd", "type": "pwd\n", "settle": 1200, "description": "Typing goes straight to the shell, which prints /home/dev/whip."},
+      {"action": "Switch to the composer", "tap": "Compose terminal input", "settle": 1600, "description": "The message field replaces direct typing. Nothing is sent until I press Send."},
+      {"action": "Draft a message", "field": "Message or command…", "text": "Run the viewport tests, then summarise any failures.", "description": "The draft can be reviewed and edited before it reaches the terminal."}
     ]
   },
   {

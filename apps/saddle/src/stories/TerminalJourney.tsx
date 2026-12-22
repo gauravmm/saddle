@@ -1,183 +1,256 @@
-import TerminalIcon from 'lucide-react-native/icons/square-terminal';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AnsiOutput } from '../components/AnsiOutput';
-import { ScreenHeader, StatusBadge } from '../components/app-ui';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Text } from '../components/ui/text';
-import { TERMINAL_TEXT_CONTROL_CLASS } from '../lib/terminalControls';
-import {
-  applyTerminalModifiers,
-  type TerminalModifierState,
-} from '../lib/terminalInput';
-import { terminalColors } from '../theme';
+import { StableStatusBar } from '../components/AppPlatformBindings';
+import { SessionScreen } from '../components/SessionScreen';
+import type { TerminalOutput } from '../lib/terminalBridge';
+import { TerminalComposerStore } from '../lib/terminalComposerStore';
+import { terminalRendererKey } from '../lib/terminalRenderer';
+import { defaultDevicePreferences } from '../services/devicePreferences';
+import type { HerdrClient } from '../services/HerdrClient';
+import type { TerminalSession } from '../terminalSessions';
+import { useTheme } from '../theme';
+import type { HerdrSnapshot } from '../types';
+
+const hostId = 'orchard';
+const workspaceId = 'whip';
+const directory = '/home/dev/whip';
+const ignore = () => undefined;
+const complete = () => Promise.resolve();
 
 const prompt =
-  '\u001b[38;5;114morchard\u001b[0m \u001b[38;5;111m~/whip\u001b[0m $';
+  '\u001b[38;5;114morchard\u001b[0m \u001b[38;5;111m~/whip\u001b[0m $ ';
+const responses: Record<string, readonly string[] | undefined> = {
+  pwd: [directory],
+  '': [],
+};
 const initialOutput = [
-  `${prompt} git status --short`,
+  `${prompt}git status --short`,
   ' M src/components/TerminalScreen.tsx',
-  `${prompt} npm run typecheck`,
+  ' M src/lib/terminalInputMode.ts',
+  `${prompt}npm run typecheck`,
+  '> saddle@0.1.0 typecheck',
+  '> tsc --noEmit',
   '\u001b[38;5;114m✓ TypeScript check passed\u001b[0m',
-].join('\n');
-const fixtureResponses: Record<string, string | undefined> = {
-  'git status --short': ' M src/components/TerminalScreen.tsx',
-  pwd: '/home/dev/whip',
-  ls: 'README.md  android  ios  src',
-  help: 'Try pwd, ls, git status --short, or clear.',
-  '': '',
-};
-const keys = [
-  { label: 'ESC', accessibilityLabel: 'Escape', value: '\u001b' },
-  { label: 'TAB', accessibilityLabel: 'Tab', value: '\t' },
-  { label: '↑', accessibilityLabel: 'Up arrow', value: '\u001b[A' },
-  { label: '←', accessibilityLabel: 'Left arrow', value: '\u001b[D' },
-  { label: '→', accessibilityLabel: 'Right arrow', value: '\u001b[C' },
-  { label: '↓', accessibilityLabel: 'Down arrow', value: '\u001b[B' },
-  { label: '/', accessibilityLabel: 'Slash', value: '/' },
-  { label: 'ENTER', accessibilityLabel: 'Enter', value: '\r' },
-] as const;
-const modifiers = ['Ctrl', 'Alt', 'Shift'] as const;
-type Modifier = (typeof modifiers)[number];
-const modifiersOff: Record<Modifier, TerminalModifierState> = {
-  Ctrl: 'off',
-  Alt: 'off',
-  Shift: 'off',
-};
+  prompt,
+].join('\r\n');
 
-export function Terminal({ showKeyBytes = false }: { showKeyBytes?: boolean }) {
-  const [output, setOutput] = useState(initialOutput);
-  const [command, setCommand] = useState('');
-  const [activeModifiers, setModifiers] = useState(modifiersOff);
-  const [inputBytes, setInputBytes] = useState('');
-  const runCommand = () => {
-    const input = command.trim();
-    setCommand('');
-    if (input === 'clear') setOutput('');
-    else {
-      const response = Object.hasOwn(fixtureResponses, input)
-        ? fixtureResponses[input]
-        : 'No demo response for this command. Try help.';
-      setOutput(current =>
-        [current, `${prompt} ${input}`, response].filter(Boolean).join('\n'),
-      );
+/** Echoes typed text and answers `pwd`, in place of a remote shell. */
+class FixtureShell {
+  private emit: ((frame: TerminalOutput) => void) | undefined;
+  private line = '';
+  private seq = 0;
+
+  open(emit: (frame: TerminalOutput) => void) {
+    this.emit = emit;
+    this.print(initialOutput);
+  }
+
+  close() {
+    this.emit = undefined;
+  }
+
+  get attached() {
+    return Boolean(this.emit);
+  }
+
+  input(data: string) {
+    if (data === '\r') {
+      const command = this.line.trim();
+      this.line = '';
+      const output = responses[command] ?? [`${command}: command not found`];
+      this.print(['', ...output, prompt].join('\r\n'));
+    } else if (data >= ' ') {
+      this.line += data;
+      this.print(data);
     }
-  };
-  const pressKey = (value: string) => {
-    const encoded = applyTerminalModifiers(
-      value,
-      activeModifiers.Ctrl,
-      activeModifiers.Alt,
-      activeModifiers.Shift,
-    );
-    setInputBytes(
-      Array.from(encoded, character =>
-        character.codePointAt(0)!.toString(16).padStart(2, '0'),
-      ).join(' '),
-    );
-    setModifiers({
-      Ctrl: activeModifiers.Ctrl === 'locked' ? 'locked' : 'off',
-      Alt: activeModifiers.Alt === 'locked' ? 'locked' : 'off',
-      Shift: activeModifiers.Shift === 'locked' ? 'locked' : 'off',
+  }
+
+  private print(bytes: string) {
+    this.emit?.({
+      type: 'terminal.frame',
+      seq: ++this.seq,
+      encoding: 'utf8',
+      width: 80,
+      height: 24,
+      full: false,
+      bytes,
     });
-    if (encoded === '\r') runCommand();
-    if (encoded === '\u001b') setCommand('');
-    if (encoded === '\u001b[A') {
-      const lastCommand = output
-        .split('\n')
-        .reverse()
-        .find(line => line.startsWith(`${prompt} `));
-      if (lastCommand) setCommand(lastCommand.slice(prompt.length + 1));
-    }
-    if (encoded.length === 1 && encoded >= ' ')
-      setCommand(current => current + encoded);
-  };
+  }
+}
 
+/** The parts of a connected host that an open terminal reads, without SSH. */
+function fixtureClient(): HerdrClient {
+  const shell = new FixtureShell();
+  const write = (data: string) => {
+    shell.input(data);
+    return Promise.resolve();
+  };
+  const native = {
+    runtimeId: 'fixture-orchard',
+    runtimeIncarnation: 1,
+    status: () => ({ state: 'connected', generation: 1 }),
+    setViewedAgent: ignore,
+    subscribeSshShellDirectory: () => ignore,
+    sshShellDirectory: ignore,
+    discoverGithubRepository: () =>
+      Promise.resolve({ status: 'not-github', repository: null }),
+    requestHerdrApi: complete,
+  };
+  return {
+    native,
+    activeNative: native,
+    terminal: {
+      localScrollback: true,
+      registerInputRenderer: ignore,
+      updateInputRenderer: ignore,
+      detachInputRenderer: ignore,
+      reserveInput: () => ({
+        prepare: complete,
+        checkActive: ignore,
+        finish: ignore,
+        bindSubmission: ignore,
+        write,
+        paste: (parts: string[], enter: boolean) =>
+          write(parts.join('')).then(() => (enter ? write('\r') : undefined)),
+      }),
+      openTerminal: (_id: string, onFrame: (frame: TerminalOutput) => void) => {
+        shell.open(onFrame);
+        return Promise.resolve({});
+      },
+      writeToTerminal: (_id: string, data: string) => write(data),
+      resizeTerminal: complete,
+      scrollTerminal: complete,
+      focusTerminal: ignore,
+      isTerminalBridgeRetained: () => shell.attached,
+      isTerminalBridgeOpening: () => false,
+      detachTerminal: () => shell.close(),
+      releaseTerminalRenderer: () => shell.close(),
+      closeTerminalBridge: () => shell.close(),
+      acknowledgeTerminalBatch: ignore,
+    },
+  } as unknown as HerdrClient;
+}
+
+function snapshotFor(labels: readonly string[]): HerdrSnapshot {
+  return {
+    server: { running: true },
+    focused_workspace_id: workspaceId,
+    focused_tab_id: 'tab-0',
+    focused_pane_id: 'pane-0',
+    agents: [],
+    layouts: [],
+    workspaces: [
+      {
+        workspace_id: workspaceId,
+        number: 1,
+        label: 'whip',
+        focused: true,
+        pane_count: labels.length,
+        tab_count: labels.length,
+        active_tab_id: 'tab-0',
+        agent_status: 'idle',
+      },
+    ],
+    tabs: labels.map((label, index) => ({
+      tab_id: `tab-${index}`,
+      workspace_id: workspaceId,
+      number: index + 1,
+      label,
+      focused: index === 0,
+      pane_count: 1,
+      agent_status: 'idle',
+    })),
+    panes: labels.map((_label, index) => ({
+      pane_id: `pane-${index}`,
+      terminal_id: `terminal-${index}`,
+      workspace_id: workspaceId,
+      tab_id: `tab-${index}`,
+      focused: index === 0,
+      cwd: directory,
+      agent_status: 'idle',
+      revision: 1,
+    })),
+  };
+}
+
+/** The app's session screen, attached to a fixture shell on Orchard. */
+export function Terminal({
+  tab = 'Shell',
+  onExit = ignore,
+}: {
+  tab?: string;
+  onExit?: () => void;
+}) {
+  const { top } = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  const [composerStore] = useState(() => new TerminalComposerStore());
+  const { client, snapshot, targets, terminalState } = useMemo(() => {
+    const session: TerminalSession = {
+      terminalId: 'terminal-0',
+      paneId: 'pane-0',
+      title: tab,
+      kind: 'herdr',
+      status: 'connected',
+      reconnectAttempt: 0,
+    };
+    const fixture = fixtureClient();
+    return {
+      client: fixture,
+      snapshot: snapshotFor([tab, 'Dev server']),
+      targets: [
+        {
+          key: terminalRendererKey(hostId, session.terminalId),
+          hostSessionId: hostId,
+          client: fixture,
+          session,
+        },
+      ],
+      terminalState: {
+        sessions: [session],
+        activeTerminalId: session.terminalId,
+      },
+    };
+  }, [tab]);
+
+  // Full-screen terminal is on by default: AppShell then hides the status bar
+  // and drops the top inset, which the recorder root has already applied.
   return (
-    <View className="flex-1 bg-background">
-      <ScreenHeader
-        title={showKeyBytes ? 'Keyboard toolbar' : 'Shell'}
-        subtitle="Orchard · Offline sandbox"
-        left={<TerminalIcon size={24} color={terminalColors.accent} />}
-        right={<StatusBadge status="idle" label="Demo" />}
+    <View className="flex-1" style={{ marginTop: -top }}>
+      <StableStatusBar hidden isDark={isDark} />
+      <SessionScreen
+        visible
+        hostId={hostId}
+        hostSessionId={hostId}
+        snapshot={snapshot}
+        client={client}
+        terminalState={terminalState}
+        terminalTargets={targets}
+        appBackgroundImageUri={null}
+        appBackgroundDimming={defaultDevicePreferences.appBackgroundDimming}
+        latencyMs={32}
+        latencyWarningActive={false}
+        terminalPreferences={defaultDevicePreferences.terminal}
+        terminalControlUsage={defaultDevicePreferences.terminalControlUsage}
+        terminalHistory={[]}
+        composerStore={composerStore}
+        onRefresh={complete}
+        onOpenPane={ignore}
+        onActivateTerminal={ignore}
+        onOpenSshShell={ignore}
+        onSelectSshShell={ignore}
+        onRenameSshShell={ignore}
+        onCloseTerminal={ignore}
+        onTerminalStatus={ignore}
+        onTerminalFontSizeChange={ignore}
+        onTerminalChatSelect={ignore}
+        onOpenFiles={ignore}
+        onTerminalControlUse={ignore}
+        onTerminalHistoryEntry={ignore}
+        onInteraction={ignore}
+        onExit={onExit}
       />
-      <AnsiOutput value={[output, prompt].filter(Boolean).join('\n')} />
-      <View className="gap-2 p-3">
-        {showKeyBytes && (
-          <Text
-            accessibilityLiveRegion="polite"
-            className="font-mono text-xs text-muted-foreground"
-          >
-            {inputBytes
-              ? `Hex bytes  ${inputBytes}`
-              : 'Press a key to inspect its encoded bytes.'}
-          </Text>
-        )}
-        <ScrollView
-          horizontal
-          keyboardShouldPersistTaps="always"
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2"
-        >
-          {modifiers.map(modifier => (
-            <Button
-              key={modifier}
-              accessibilityLabel={modifier}
-              accessibilityHint="Tap to arm for one key. Hold to lock."
-              accessibilityState={{
-                selected: activeModifiers[modifier] !== 'off',
-              }}
-              className={TERMINAL_TEXT_CONTROL_CLASS}
-              variant={
-                activeModifiers[modifier] === 'off' ? 'secondary' : 'default'
-              }
-              onPress={() =>
-                setModifiers(current => ({
-                  ...current,
-                  [modifier]: current[modifier] === 'off' ? 'armed' : 'off',
-                }))
-              }
-              onLongPress={() =>
-                setModifiers(current => ({ ...current, [modifier]: 'locked' }))
-              }
-            >
-              <Text>
-                {modifier}
-                {activeModifiers[modifier] === 'locked' ? ' ·' : ''}
-              </Text>
-            </Button>
-          ))}
-          {keys.map(key => (
-            <Button
-              key={key.label}
-              className={TERMINAL_TEXT_CONTROL_CLASS}
-              variant="secondary"
-              accessibilityLabel={key.accessibilityLabel}
-              onPress={() => pressKey(key.value)}
-            >
-              <Text>{key.label}</Text>
-            </Button>
-          ))}
-        </ScrollView>
-        <View className="flex-row items-center gap-2">
-          <Input
-            accessibilityLabel="Demo command"
-            placeholder="Try pwd or help"
-            className="flex-1 font-mono"
-            autoCapitalize="none"
-            autoCorrect={false}
-            value={command}
-            onChangeText={setCommand}
-            returnKeyType="go"
-            onSubmitEditing={runCommand}
-          />
-          <Button onPress={runCommand}>
-            <Text>Run</Text>
-          </Button>
-        </View>
-      </View>
     </View>
   );
 }
