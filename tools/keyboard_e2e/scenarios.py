@@ -228,6 +228,7 @@ class Returning(Scenario):
     def test_compose_keeps_the_draft_and_leaves_the_keyboard_alone(self) -> None:
         for name, (leave, come_back) in self.away_and_back().items():
             with self.subTest(route=name):
+                self.app.enter("hidden")  # the route before left the keyboard down
                 self.app.enter("compose")
                 self.phone.type("zq")
                 draft = self.app.typed_draft("zq")

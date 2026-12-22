@@ -1,17 +1,27 @@
 #!/usr/bin/env bash
-# Boot the headless emulators the end-to-end tests use, locally and in CI.
+# Boot the headless emulators the end-to-end tests use: here, in CI, or on SADDLE_E2E_HOST.
 #   tools/e2e-emulator.sh start   install the image if needed, boot, wait until usable, print the serials
 #   tools/e2e-emulator.sh list    print the serials of the running ones
 #   tools/e2e-emulator.sh stop    shut down the emulators this script started
 # SADDLE_E2E_SHARDS sets how many, memory permitting. Other running emulators are left alone.
 set -euo pipefail
 
-IMAGE="system-images;android-36;google_apis;x86_64"
-IMAGE_DIR="system-images/android-36/google_apis/x86_64"
+if [[ -n "${SADDLE_E2E_HOST:-}" ]]; then exec "$(dirname "$0")/e2e-remote.sh" tools/e2e-emulator.sh "$@"; fi
+
+# Linux renders in software, as CI must. An Apple Silicon Mac has a GPU and faster cores.
+system="$(uname -s)"
+if [[ "$system" == Darwin ]]; then
+  ABI=arm64-v8a CORES=4 GPU=host
+else
+  ABI=x86_64 CORES=2 GPU=swiftshader_indirect
+fi
+IMAGE="system-images;android-36;google_apis;$ABI"
+IMAGE_DIR="system-images/android-36/google_apis/$ABI"
 DEVICE=medium_phone
 AVD_PREFIX=saddle-e2e-api36
 FIRST_PORT="${SADDLE_E2E_PORT:-5580}" # console port of the first; the serial is emulator-PORT
-CORES="${SADDLE_E2E_CORES:-2}"
+CORES="${SADDLE_E2E_CORES:-$CORES}"
+GPU="${SADDLE_E2E_GPU:-$GPU}"
 MEMORY="${SADDLE_E2E_MEMORY:-3072}" # MB
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -21,16 +31,31 @@ export ANDROID_AVD_HOME="$state/avd"
 bin="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
 
-# At most three where agent-run caps each emulator, otherwise one.
+# Four on a Mac, three where agent-run caps each emulator, otherwise one.
 default_shards() {
-  if [[ -x "$HOME/.local/bin/agent-run" ]] && (("$(nproc)" >= 12)); then echo 3; else echo 1; fi
+  if [[ "$system" == Darwin ]]; then
+    echo 4
+  elif [[ -x "$HOME/.local/bin/agent-run" ]] && (("$(nproc)" >= 12)); then
+    echo 3
+  else
+    echo 1
+  fi
+}
+
+available_gb() {
+  if [[ "$system" == Darwin ]]; then
+    vm_stat | awk '/page size of/ {size = $8} /^Pages (free|inactive|speculative)/ {pages += $NF}
+      END {print int(pages * size / 1024 / 1024 / 1024)}'
+  else
+    awk '/^MemAvailable:/ {print int($2 / 1024 / 1024)}' /proc/meminfo
+  fi
 }
 
 # How many of the wanted emulators fit in memory: one grows to about 5 GB, and each one after the
 # first needs 6 GB still available when its turn comes.
 affordable_shards() {
   local wanted="$1" available count=1
-  available="$(awk '/^MemAvailable:/ {print int($2 / 1024 / 1024)}' /proc/meminfo)"
+  available="$(available_gb)"
   while ((count < wanted && available - 5 * count >= 6)); do count=$((count + 1)); done
   if ((count < wanted)); then
     echo "Starting $count of $wanted emulators: only $available GB of memory is available." >&2
@@ -45,37 +70,27 @@ select_emulator() {
   log="$state/emulator-$PORT.log"
 }
 
-running_ports() {
-  local dir words
-  for dir in /proc/[0-9]*; do
-    mapfile -d '' -t words 2>/dev/null <"$dir/cmdline" || continue
-    if [[ "${words[0]:-}" == "$ANDROID_HOME/emulator/qemu/"* &&
-      "${words[*]}" =~ \ -avd\ $AVD_PREFIX-([0-9]+)\ -port\  ]]; then
-      echo "${BASH_REMATCH[1]}"
-    fi
-  done | sort -n
+# Prints "PID PORT" for each emulator this script started, known by its exact arguments.
+running() {
+  ps -A -ww -o pid= -o args= | awk -v program="$ANDROID_HOME/emulator/qemu/" -v avd="$AVD_PREFIX-" '
+    index($2, program) == 1 && $3 == "-avd" && index($4, avd) == 1 && $5 == "-port" && $4 == avd $6 {print $1, $6}
+  ' | sort -n -k 2
 }
 
-# The qemu process is identified by its exact arguments: /proc/PID/exe is unreadable
-# for a process started through sg.
-is_ours() {
-  local words=()
-  mapfile -d '' -t words 2>/dev/null <"/proc/$1/cmdline" || return 1
-  [[ "${words[0]:-}" == "$ANDROID_HOME/emulator/qemu/"* && "${words[*]}" == *" -avd $AVD -port $PORT "* ]]
+running_ports() {
+  running | cut -d ' ' -f 2
 }
 
 find_emulator() {
-  local dir
-  for dir in /proc/[0-9]*; do
-    if is_ours "${dir#/proc/}"; then
-      echo "${dir#/proc/}"
-      return
-    fi
-  done
+  running | awk -v port="$PORT" '$2 == port {print $1}'
+}
+
+is_ours() {
+  [[ "$(find_emulator)" == "$1" ]]
 }
 
 listed() {
-  "$adb" devices | grep -q "^${SERIAL}[[:space:]]"
+  [[ "$("$adb" devices)" == *"$SERIAL"$'\t'* ]]
 }
 
 stop() {
@@ -93,7 +108,7 @@ stop() {
 
 prepare() {
   # A shell opened before `usermod -aG kvm` lacks the group even though the account has it.
-  if [[ ! -w /dev/kvm ]] && ! id -nG "$(id -un)" | tr ' ' '\n' | grep -qx kvm; then
+  if [[ "$system" == Linux && ! -w /dev/kvm && " $(id -nG "$(id -un)") " != *" kvm "* ]]; then
     echo "error: /dev/kvm is not writable. Add your account: sudo usermod -aG kvm $(id -un)" >&2
     exit 1
   fi
@@ -108,11 +123,12 @@ prepare() {
 }
 
 start() {
-  local launch=() group=()
+  # Never expand an empty array: the bash that macOS ships rejects it.
+  local launch=(nohup)
+  if [[ "$system" == Linux ]]; then launch=(setsid nohup); fi
   if [[ -x "$HOME/.local/bin/agent-run" ]]; then
-    launch=("$HOME/.local/bin/agent-run" --emulator)
+    launch+=("$HOME/.local/bin/agent-run" --emulator)
   fi
-  if [[ ! -w /dev/kvm ]]; then group=(sg kvm -c); fi
   if [[ -n "$(find_emulator)" ]]; then
     echo "error: already running; stop it first" >&2
     exit 1
@@ -129,12 +145,12 @@ start() {
   } >>"$ANDROID_AVD_HOME/$AVD.avd/config.ini"
   # -accel on fails instead of falling back to software emulation.
   local command=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -port "$PORT" -no-window -no-audio
-    -no-boot-anim -no-snapshot -wipe-data -no-metrics -gpu swiftshader_indirect -accel on
+    -no-boot-anim -no-snapshot -wipe-data -no-metrics -gpu "$GPU" -accel on
     -cores "$CORES" -memory "$MEMORY" -camera-back none -camera-front none)
-  if ((${#group[@]})); then
-    command=("${group[@]}" "exec $(printf '%q ' "${command[@]}")")
+  if [[ "$system" == Linux && ! -w /dev/kvm ]]; then
+    command=(sg kvm -c "exec $(printf '%q ' "${command[@]}")")
   fi
-  setsid nohup "${launch[@]}" "${command[@]}" >"$log" 2>&1 </dev/null &
+  "${launch[@]}" "${command[@]}" >"$log" 2>&1 </dev/null &
   local launcher=$!
   for _ in $(seq 1 300); do
     if [[ "$("$adb" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] &&
@@ -157,6 +173,9 @@ start_all() {
   local shards jobs=() job failed=0
   shards="$(affordable_shards "${SADDLE_E2E_SHARDS:-$(default_shards)}")"
   prepare
+  "$adb" start-server 2>/dev/null
+  # Containers need a Linux VM on a Mac.
+  if [[ "$system" == Darwin ]]; then limactl start --tty=false docker >"$state/lima.log" 2>&1; fi
   for ((shard = 0; shard < shards; shard++)); do
     (
       select_emulator $((FIRST_PORT + 2 * shard))
@@ -177,6 +196,10 @@ stop_all() {
     select_emulator "$port"
     stop
   done
+  if [[ "$system" == Darwin ]]; then
+    limactl stop docker >/dev/null 2>&1 || true
+    "$adb" kill-server
+  fi
 }
 
 case "${1:-}" in

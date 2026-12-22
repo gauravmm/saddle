@@ -3,12 +3,13 @@
 
 Needs the APKs from tools/build-android-e2e.sh, docker, and tools/e2e-emulator.sh start. The
 scenarios are split over the emulators that script has running. Only the E2E packages are
-installed or cleared.
+installed or cleared. With SADDLE_E2E_HOST set, all of it happens on that machine instead.
 """
 
 import argparse
 import os
 from pathlib import Path
+import platform
 import shutil
 import signal
 import subprocess
@@ -24,7 +25,8 @@ from keyboard_e2e.phone import Phone
 from keyboard_e2e.screen import Screen
 
 ROOT = Path(__file__).resolve().parent.parent
-APK = ROOT / "apps/saddle/android/app/build/outputs/apk/release/app-release.apk"
+ABI = "arm64-v8a" if platform.machine() in {"arm64", "aarch64"} else "x86_64"
+APK = ROOT / f"artifacts/saddle-e2e-{ABI}.apk"
 
 
 def default_adb() -> str:
@@ -88,6 +90,8 @@ def run_all(options: argparse.Namespace, serials: list[str]) -> bool:
 
 
 def main() -> int:
+    if os.environ.get("SADDLE_E2E_HOST"):
+        return subprocess.call([ROOT / "tools/e2e-remote.sh", "tools/run-keyboard-e2e.py", *sys.argv[1:]])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-k", action="append", dest="patterns", help="only scenarios whose name contains this")
     parser.add_argument("--adb", default=default_adb())
@@ -98,6 +102,7 @@ def main() -> int:
 
     # Leave through the context managers, so that the container goes too.
     signal.signal(signal.SIGTERM, signal.default_int_handler)
+    signal.signal(signal.SIGHUP, signal.default_int_handler)
     try:
         if options.shard:
             index, count, serial = options.shard.split("/")

@@ -48,4 +48,6 @@ fi
 ../../../tools/build-e2e-screen.sh
 ./gradlew --no-daemon :app:assembleRelease -Psaddle.e2e=true -Psaddle.xrPreview=true \
   -Psaddle.previewSigning=true -Psaddle.skipR8=true -PreactNativeArchitectures="$abi" "$@"
-echo "Built $(pwd)/app/build/outputs/apk/release/app-release.apk"
+output="$(realpath ../../../artifacts)/saddle-e2e-$abi.apk"
+cp app/build/outputs/apk/release/app-release.apk "$output"
+echo "Built $output"
