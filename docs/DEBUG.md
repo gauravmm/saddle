@@ -154,7 +154,7 @@ fd -t d 'openjdk-17' /nix/store --max-depth 1
 
 The full JDK path must be used. A partially realized `openjdk-headless` path may fail to start with a missing `libjli.so` until its complete Nix closure exists.
 
-Whip's maintained native build target is `arm64-v8a`. Use a physical ARM64 device or an ARM64 emulator image; do not silently fall back to a multi-architecture release build.
+Whip's maintained native build target is `arm64-v8a`. x86_64 is built only for the [keyboard end-to-end tests](README.build.md#terminal-keyboard-end-to-end-tests). Use a physical ARM64 device or an ARM64 emulator image; do not silently fall back to a multi-architecture release build.
 
 ## Relaunch deterministically
 

@@ -4,9 +4,19 @@ set -euo pipefail
 rust_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_dir="$(cd "$rust_dir/.." && pwd)"
 module_dir="$repo_dir/packages/react-native-saddle-ssh"
-target="aarch64-linux-android"
+# Release artifacts are arm64 only. x86_64 exists for emulator tests, and Gradle
+# accepts it only together with -Psaddle.e2e=true.
+abi="${SADDLE_ANDROID_ABI:-arm64-v8a}"
+case "$abi" in
+  arm64-v8a) target="aarch64-linux-android" ;;
+  x86_64) target="x86_64-linux-android" ;;
+  *)
+    echo "error: unsupported SADDLE_ANDROID_ABI: $abi" >&2
+    exit 1
+    ;;
+esac
 source_library="$rust_dir/target/$target/release/libwhip_ssh.a"
-destination_library="$module_dir/android/src/main/jniLibs/arm64-v8a/libwhip_ssh.a"
+destination_library="$module_dir/android/src/main/jniLibs/$abi/libwhip_ssh.a"
 
 if [[ ! -f "$repo_dir/node_modules/uniffi-bindgen-react-native/package.json" ]]; then
   echo "error: uniffi-bindgen-react-native is unavailable; install dependencies before building Android" >&2

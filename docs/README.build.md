@@ -11,6 +11,7 @@ Build and validate Whip from source. Run commands from the repository root unles
   - [App versions](#app-versions)
   - [Generated terminal assets](#generated-terminal-assets)
   - [Validation](#validation)
+  - [Terminal keyboard end-to-end tests](#terminal-keyboard-end-to-end-tests)
 
 ## Development
 
@@ -84,3 +85,18 @@ The check verifies both rendered HTML and copied dependencies, fonts, and licens
 Run the governance gate before opening a pull request; see [Checks](../README.md#checks) for the stages and commands.
 
 The native core is maintained in [`packages/react-native-saddle-ssh`](../packages/react-native-saddle-ssh) and [`rust/crates/saddle-ssh`](../rust/crates/saddle-ssh). Both mobile platforms link the same Rust/Russh library and expose the same WhipSsh TurboModule; there is no second SSH native fallback.
+
+### Terminal keyboard end-to-end tests
+
+These drive the real app with Android's on-screen keyboard against an SSH server in a container, and compare the bytes the shell receives. They need Linux with KVM, Docker, Python 3.12, and the tools listed under [Development](#development). CI runs the same commands on the same emulator image.
+
+```bash
+tools/build-android-e2e.sh      # installs beside other builds as io.github.gauravmm.saddle.e2e
+tools/e2e-emulator.sh start     # headless API 36 Google APIs emulators, from emulator-5580
+tools/run-keyboard-e2e.py       # add -k NAME to select scenarios
+tools/e2e-emulator.sh stop
+```
+
+Build before booting; both are heavy. The scenarios are split over `SADDLE_E2E_SHARDS` emulators, fewer if memory is short. `SADDLE_E2E_CORES` and `SADDLE_E2E_MEMORY` (MB) size each one, and `SADDLE_E2E_PORT` moves the first. If your account is in the `kvm` group but the current shell predates that, the script enters the group itself. Logs and screenshots of failures go to `artifacts/keyboard-e2e/`, one directory for each emulator.
+
+To run them on an Apple Silicon Mac instead, build with `SADDLE_ANDROID_ABI=arm64-v8a` and set `SADDLE_E2E_HOST` to its ssh name for the other three commands. The Mac needs `~/saddle-e2e/env.sh`, which puts the Android SDK, `docker`, `uv` and a Lima VM named `docker` on the `PATH`; [`tools/e2e-remote.sh`](../tools/e2e-remote.sh) copies the rest. Four emulators is the default there.

@@ -72,8 +72,8 @@
     {"kind": "jest", "file": "apps/saddle/__tests__/nativeAppSourceSnapshot.test.js", "name": "allows bindings, assets and compiler output to be regenerated", "guards": "Positive control: regenerated outputs do not count as source drift."},
     {"kind": "jest", "file": "apps/saddle/__tests__/diffColors.test.ts", "name": "preserves readable colors and paints a stable opaque diff surface", "guards": "Diff syntax colours stay readable on the diff surface."},
 
-    {"kind": "python", "id": "test_emulator.EmulatorGuardTest.test_arm64_emulator_is_accepted", "guards": "A9: positive control for the emulator guard."},
-    {"kind": "python", "id": "test_emulator.EmulatorGuardTest.test_non_arm64_primary_abi_is_refused_before_install", "guards": "A9: a non-arm64-v8a emulator is refused before APK install."},
+    {"kind": "python", "id": "test_emulator.EmulatorGuardTest.test_64_bit_emulators_are_accepted", "guards": "A9: positive control for the emulator guard."},
+    {"kind": "python", "id": "test_emulator.EmulatorGuardTest.test_32_bit_primary_abi_is_refused_before_install", "guards": "A9: an emulator that is neither arm64-v8a nor x86_64 is refused before APK install."},
     {"kind": "python", "id": "test_emulator.EmulatorGuardTest.test_non_emulator_serial_is_refused_without_adb", "guards": "A9: a non-emulator serial is refused without calling adb."},
     {"kind": "python", "id": "test_emulator.EmulatorGuardTest.test_physical_device_is_refused_before_install", "guards": "A9: QA tools never install onto a physical device."},
     {"kind": "python", "id": "test_instrumentation.CallerTest.test_recorder_does_not_pull_frames_after_a_skipped_test", "guards": "A9: a skipped instrumentation test produces no journey frames."},
