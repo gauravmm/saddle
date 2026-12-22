@@ -116,16 +116,16 @@ test('actions/checkout must set persist-credentials: false', () => {
 
 test('pull_request_target is rejected in every trigger form', () => {
   assert.match(failuresFor(mutate('  pull_request:\n', '  pull_request_target:\n')).join('\n'), /pull_request_target/);
-  const list = GOOD_WORKFLOW.replace(/on:\n(  .*\n)+?permissions/, 'on: [push, pull_request_target]\npermissions');
+  const list = GOOD_WORKFLOW.replace(/on:\n( {2}.*\n)+?permissions/, 'on: [push, pull_request_target]\npermissions');
   assert.match(failuresFor({'.github/workflows/ci.yml': list}).join('\n'), /pull_request_target/);
-  const scalar = GOOD_WORKFLOW.replace(/on:\n(  .*\n)+?permissions/, 'on: pull_request_target\npermissions');
+  const scalar = GOOD_WORKFLOW.replace(/on:\n( {2}.*\n)+?permissions/, 'on: pull_request_target\npermissions');
   assert.match(failuresFor({'.github/workflows/ci.yml': scalar}).join('\n'), /pull_request_target/);
 });
 
 test('the wrapper needs distributionSha256Sum and the pinned jar', () => {
   const properties = 'apps/saddle/android/gradle/wrapper/gradle-wrapper.properties';
   assert.match(failuresFor({[properties]: PROPERTIES.replace(/distributionSha256Sum=.*\n/, '')}).join('\n'), /lacks distributionSha256Sum/);
-  assert.match(failuresFor({[properties]: PROPERTIES.replace(/=b+/, '=short')}).join('\n'), /lacks distributionSha256Sum/);
+  assert.match(failuresFor({[properties]: PROPERTIES.replace(/[=]b+/, '=short')}).join('\n'), /lacks distributionSha256Sum/);
   const jar = 'apps/saddle/android/gradle/wrapper/gradle-wrapper.jar';
   assert.match(failuresFor({[jar]: Buffer.from('tampered')}).join('\n'), /gradle-wrapper\.jar sha256 .* differs from the pinned/);
   assert.match(failuresFor({[jar]: null}).join('\n'), /gradle-wrapper\.jar is missing/);

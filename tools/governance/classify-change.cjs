@@ -304,6 +304,7 @@ function classify({cwd, base, head, rules}) {
   return {baseSha, headSha, diffBase, files, infrastructure, weakening, decision};
 }
 
+// eslint-disable-next-line no-control-regex -- paths with control characters must be detected so they are quoted, not rendered.
 const showPath = path => (/[\u0000-\u001f`|\u007f]/.test(path) ? JSON.stringify(path) : `\`${path}\``);
 
 function summarize(result, enforce) {
