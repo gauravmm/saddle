@@ -109,7 +109,9 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
     remote = bool(os.environ.get("SADDLE_E2E_HOST")) and not args.report_only
-    if remote and (args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != TOOLS.parent / OUTPUT):
+    if remote and (
+        args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != TOOLS.parent / OUTPUT
+    ):
         parser.error("With SADDLE_E2E_HOST set, only --flow applies, from the repository root")
     if not remote and not args.report_only and not re.fullmatch(r"emulator-[0-9]+", args.serial or ""):
         parser.error("Select an emulator-NNNN serial")
