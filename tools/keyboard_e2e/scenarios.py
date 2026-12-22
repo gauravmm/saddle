@@ -202,6 +202,7 @@ class Expanding(Scenario):
         self.phone.type("zqv")
         self.app.typed_draft("zqv")
         self.phone.shell("input keyevent KEYCODE_DPAD_LEFT")
+        draft = ""
         steps = (("Collapse input composer", "k", "zqkv"), ("Expand input composer", "w", "zqkwv"))
         for next_label, letter, text in steps:
             with self.subTest(then=next_label):
