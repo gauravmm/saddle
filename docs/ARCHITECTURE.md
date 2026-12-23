@@ -198,6 +198,8 @@ The attention surface combines every live host. Host shortcuts scroll to their s
 
 ### Workspaces
 
+Tap a feed row to resume a terminal. The feed includes plain Herdr terminals alongside agents. Plain terminals stay out of agent notifications. The plus on a connected Herdr host opens that machine’s home directory. Browse folders, choose Shell or a known agent and start a new session in the displayed directory. The launcher saves the last choice per host and caches executable checks for seven days. Selecting a dimmed agent probes again. The path travels as the working directory of a new workspace. An agent replaces its initial shell in the same pane.
+
 Native workspace, tab, and pane navigation replaces the corresponding Herdr TUI chrome. `AppCore` owns and reconciles durable client selection; React may show a transient optimistic choice while an explicit focus operation changes server focus. Closing a tab takes effect immediately, while other destructive operations require confirmation.
 
 ### Terminal
@@ -227,7 +229,7 @@ Implemented:
 - structured Herdr snapshots and native management screens;
 - independent client-socket terminal controller per opened pane;
 - persistent Hosts, Herd, Terminal, and More navigation adapted to Android and iOS conventions;
-- a combined host feed with workspace actions in each host’s launcher and tab and pane navigation inside the session,
+- a combined host feed with a remote folder launcher on each host and tab and pane navigation inside the session,
 - multiple mounted, switchable terminal sessions per host with Rust-owned bounded reconnect and same-host restoration using the last native geometry;
 - Rust-owned Codex Chat sessions from exact Herdr session identity and remote rollout JSONL, with incremental parsing, durable opaque checkpoints, typed normalized projections, source-generation guards, and reconnect-safe live following;
 - Rust-owned snapshot/event reconciliation with in-flight event replay, generation-guarded stale-response rejection, monotonic projections, and coalesced repair syncs;

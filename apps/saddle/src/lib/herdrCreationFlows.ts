@@ -1,53 +1,36 @@
-import type {
-  HostRuntimeConnection,
-  RuntimeTabCreationResult,
-  RuntimeTabLaunch,
-  RuntimeTabLaunchFailure,
-} from 'react-native-saddle-ssh';
+import type { HostRuntimeConnection, RuntimeAgentKind } from 'react-native-saddle-ssh';
 
-export type TabCreationResult = RuntimeTabCreationResult;
-export type TabLaunchIntent = RuntimeTabLaunch;
-
-export class CommandLaunchPartialFailure extends Error {
-  constructor(
-    readonly created: TabCreationResult,
-    readonly launchType: 'agent' | 'command',
-    cause: unknown,
-  ) {
-    const detail = cause instanceof Error ? cause.message : String(cause);
-    const action = launchType === 'agent' ? 'agent launch' : 'command input';
-    super(`Tab ${created.tab.label || created.tab.tab_id} was created, but ${action} failed: ${detail}`);
-    this.name = 'CommandLaunchPartialFailure';
-  }
-}
-
-/** Open the authoritative pane even when launch failed after tab.create. */
-export async function launchTabAndOpenCreatedTab(
-  runtime: Pick<HostRuntimeConnection, 'createTabWithLaunch'>,
-  workspaceId: string,
-  tabName: string,
-  launch: TabLaunchIntent,
-  open: (created: TabCreationResult) => void,
-): Promise<TabCreationResult> {
+// workspace.create already starts a shell. Target that exact pane, then read
+// its replacement terminal identity before opening it on the handset.
+export async function launchFolder(
+  runtime: Pick<HostRuntimeConnection, 'requestHerdrApi' | 'status'>,
+  cwd: string,
+  choice: RuntimeAgentKind | 'shell',
+) {
+  const generation = runtime.status().generation;
+  const created = await runtime.requestHerdrApi({
+    method: 'workspace.create',
+    params: { label: cwd.split('/').pop() || '/', cwd, focus: true },
+  });
+  if (created.type !== 'workspace_created') throw new Error('Could not create the space');
+  const paneId = created.root_pane.pane_id;
+  const checkConnection = () => {
+    if (runtime.status().generation !== generation) throw new Error('Connection changed');
+  };
   try {
-    const created = await runtime.createTabWithLaunch(workspaceId, tabName, launch);
-    open(created);
-    return created;
+    checkConnection();
+    if (choice === 'shell') return created.root_pane;
+    const started = await runtime.requestHerdrApi({
+      method: 'agent.start',
+      params: { pane_id: paneId, kind: choice },
+    });
+    if (started.type !== 'agent_started') throw new Error('Agent start was not confirmed');
+    checkConnection();
+    const result = await runtime.requestHerdrApi({ method: 'pane.get', params: { pane_id: paneId } });
+    if (result.type !== 'pane_info') throw new Error('Could not find the new terminal');
+    checkConnection();
+    return result.pane;
   } catch (error) {
-    const failure = error as RuntimeTabLaunchFailure;
-    if (
-      failure.code === 'TAB_LAUNCH_FAILED'
-      && failure.created
-      && failure.launchType
-    ) {
-      const partial = new CommandLaunchPartialFailure(
-        failure.created,
-        failure.launchType,
-        error,
-      );
-      open(partial.created);
-      throw partial;
-    }
-    throw error;
+    throw new Error(`Created “${created.workspace.label}”. Check the session in the feed. ${String(error)}`);
   }
 }

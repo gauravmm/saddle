@@ -14,7 +14,7 @@ import type { useApplicationSecurity } from '../hooks/useApplicationSecurity';
 import type { useLiveHostTelemetry } from '../hooks/useLiveHostTelemetry';
 import type { useTerminalHistory } from '../hooks/useTerminalHistory';
 import type { useTerminalSessions } from '../hooks/useTerminalSessions';
-import type { HerdHostQueue } from '../herdQueue';
+import { shellRows, type HerdHostQueue } from '../herdQueue';
 import { PRIORITY_CHAT_VIEWPORT_CAPACITY } from '../lib/chatViewportState';
 import { terminalRendererKey, type ChatAttentionTarget, type TerminalRenderTarget } from '../lib/terminalRenderer';
 import type { PaneInfo } from '../types';
@@ -217,7 +217,11 @@ export function AppShell({
           lastActivityMs: Math.max(state?.lastEventAtMs ?? 0, state?.lastSyncedAtMs ?? 0),
         };
       });
-      const agents = herdProjection.agents.map(item => ({
+      const shells = herdQueues.flatMap(host => {
+        const session = presentationSessions.find(item => item.id === host.id);
+        return session ? shellRows(host, session.snapshot.panes) : [];
+      });
+      const agents = [...herdProjection.agents, ...shells].map(item => ({
         ...item,
         terminalStatus: terminalStatuses.get(item.hostId)?.get(item.agent.terminal_id),
       }));
@@ -236,13 +240,13 @@ export function AppShell({
     return (
       <HerdScreen
         getClient={getClient}
+        getLauncherRemote={id => getClient(id)?.activeNative ?? undefined}
         queues={herdQueues}
         agents={agents}
         savedHosts={hosts.hosts}
         connectingHostIds={sessions.connectingHostIds}
         telemetry={telemetry.state}
         agentCommand={agentCommand}
-        commandHistory={history.entries}
         onConnectSavedHost={host => {
           sessions
             .connectSavedHost(host)
@@ -257,8 +261,6 @@ export function AppShell({
         }
         onOpenSettings={() => navigation.selectTab('more')}
         onCreateWorkspace={sessions.createWorkspace}
-        onRenameWorkspace={sessions.renameWorkspace}
-        onCloseWorkspace={sessions.closeWorkspace}
         onCloseTab={sessions.closeTab}
         onRestartAgent={sessions.restartAgent}
         onCopyAgent={sessions.copyAgent}
@@ -282,14 +284,6 @@ export function AppShell({
         onOpenFiles={(sessionId, agent) =>
           openAgentFiles(sessionId, agent.pane_id)
         }
-        onLaunchTab={async (...args) => {
-          await sessions.launchTab(...args);
-          const launch = args[3];
-          if (launch.type === 'command') {
-            history.record(launch.command);
-          }
-        }}
-        onOpenSpace={sessions.openWorkspace}
         onStartServer={sessions.startServer}
         onCheckHerdr={sessions.checkHerdr}
         onInstallHerdr={sessions.installHerdr}

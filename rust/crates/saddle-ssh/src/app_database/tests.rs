@@ -57,6 +57,24 @@ fn initialization_failure_reaches_storage_operations_and_bootstrap_can_retry() {
 }
 
 #[test]
+fn launcher_cache_is_local_and_keeps_hosts_separate() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    let mut database = store(&path);
+    let key = "whip.launcher.v1.choice.laptop";
+    let choice = entry(key, Some("pi"));
+    assert!(database.write(vec![choice.clone()], true).is_err());
+    database.write(Vec::new(), true).unwrap();
+    database.write(vec![choice.clone()], false).unwrap();
+    drop(database);
+    let other = "whip.launcher.v1.choice.desktop";
+    assert_eq!(
+        store(&path).read(vec![key.into(), other.into()]).unwrap(),
+        vec![choice, entry(other, None)]
+    );
+}
+
+#[test]
 fn the_terminal_input_mode_survives_a_reopen_but_is_never_imported() {
     const INPUT: &str = "whip.terminal.input.v1";
     let mode = entry(

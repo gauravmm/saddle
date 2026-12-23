@@ -1,17 +1,12 @@
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import BookOpen from 'lucide-react-native/icons/book-open';
 import Copy from 'lucide-react-native/icons/copy';
 import Globe2 from 'lucide-react-native/icons/globe';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
-import History from 'lucide-react-native/icons/rotate-ccw-clock';
-import Layers3 from 'lucide-react-native/icons/layers';
-import Play from 'lucide-react-native/icons/play';
 import Plus from 'lucide-react-native/icons/plus';
 import Pin from 'lucide-react-native/icons/pin';
 import Search from 'lucide-react-native/icons/search';
 import SettingsIcon from 'lucide-react-native/icons/settings';
 import Sparkles from 'lucide-react-native/icons/sparkles';
-import SquareTerminal from 'lucide-react-native/icons/square-terminal';
 import TerminalIcon from 'lucide-react-native/icons/terminal';
 import X from 'lucide-react-native/icons/x';
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +14,6 @@ import {
   ActivityIndicator,
   AppState,
   FlatList,
-  Modal,
   PanResponder,
   Platform,
   Pressable,
@@ -29,7 +23,6 @@ import {
   View,
   type FlatListInstance,
   type ListRenderItemInfo,
-  type TextInputInstance,
 } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -67,26 +60,21 @@ import {
 import { chatAgentForPane, paneDisplayStatus } from '@/src/lib/agentChatSession';
 import { DEFAULT_SPRING_CONFIG } from '@/src/lib/motion';
 import { runWithInFlightGuard } from '@/src/lib/inFlightSubmission';
-import { terminalFontFamily } from '@/src/lib/terminalFonts';
-import { cn } from '@/src/lib/utils';
-import { APP_FROSTED_GLASS_SURFACE_PROPS, appGlassBackgroundClassName } from '@/src/lib/appGlass';
 import { colorWithAlpha, radii, sessionTabStatusColor, statusColor, useTheme } from '@/src/theme';
-import type { AgentInfo, HostProfile, WorkspaceInfo } from '@/src/types';
-import type { TabLaunchIntent } from '@/src/lib/herdrCreationFlows';
-import { reportBackgroundFailure } from '../services/backgroundOperations';
+import type { AgentInfo, HostProfile } from '@/src/types';
 import { herdDirectories, herdStatus } from '../lib/herdDirectories';
+import { SessionLauncher } from './SessionLauncher';
+import type { LauncherChoice, LauncherRemote } from '../services/sessionLauncher';
 import { MachineIcon } from './MachineIcon';
 import { hapticPress } from './app-ui';
 import { AgentActionsPopup } from './AgentActionsPopup';
 import { AgentTypeIcon } from './AgentTypeIcon';
 import { AppAlertPopup, type AppAlertContent } from './AppAlertPopup';
 import { ConfirmationPopup } from './ConfirmationPopup';
-import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import {
   ResourceEditorField,
   ResourceEditorSheet,
 } from './ResourceEditorSheet';
-import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Input } from './ui/input';
 import { Text } from './ui/text';
@@ -94,7 +82,6 @@ import type { AgentControlView } from 'react-native-saddle-ssh';
 import type { RuntimeHerdrSetup } from 'react-native-saddle-ssh';
 import type { HerdrInstallProgress } from '../hooks/useHerdrInstallation';
 import { HerdHostSetup } from './HerdHostSetup';
-import { RailAction, RailItemButton } from './RailItemButton';
 
 const HERD_AGENT_LABEL_SEPARATOR = ' · ';
 const SEARCH_BAR_SLOT_HEIGHT = 60;
@@ -136,29 +123,12 @@ interface Props {
   queues: HerdHostQueue[];
   agents: HerdQueueAgent[];
   agentCommand: string;
-  commandHistory: readonly string[];
-  onCreateWorkspace: (
-    hostId: string,
-    name: string,
-    cwd: string,
-  ) => Promise<WorkspaceInfo>;
-  onRenameWorkspace: (
-    hostId: string,
-    workspaceId: string,
-    name: string,
-  ) => Promise<void>;
-  onCloseWorkspace: (hostId: string, workspaceId: string) => Promise<void>;
+  getLauncherRemote?: (id: string) => LauncherRemote | undefined;
+  onCreateWorkspace: (hostId: string, cwd: string, choice: LauncherChoice) => Promise<void>;
   onCloseTab: (hostId: string, tabId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
   onOpenTerminal: (hostId: string, agent: AgentInfo) => void;
   onOpenFiles: (hostId: string, agent: AgentInfo) => void;
-  onLaunchTab: (
-    hostId: string,
-    workspaceId: string,
-    tabName: string,
-    launch: TabLaunchIntent,
-  ) => Promise<void>;
-  onOpenSpace: (hostId: string, workspaceId: string) => Promise<void>;
   onStartServer: (hostId: string) => Promise<void>;
   onCheckHerdr: (hostId: string) => Promise<RuntimeHerdrSetup>;
   onInstallHerdr: (hostId: string) => Promise<void>;
@@ -187,16 +157,12 @@ const HerdScreenContent = memo(function HerdContent({
   queues,
   agents,
   agentCommand,
-  commandHistory,
+  getLauncherRemote,
   onCreateWorkspace,
-  onRenameWorkspace,
-  onCloseWorkspace,
   onCloseTab,
   onRefresh,
   onOpenTerminal,
   onOpenFiles,
-  onLaunchTab,
-  onOpenSpace,
   onStartServer,
   onCheckHerdr,
   onInstallHerdr,
@@ -212,7 +178,6 @@ const HerdScreenContent = memo(function HerdContent({
   onOpenSettings,
 }: Props) {
   const { colors } = useTheme();
-  const appGlassEnabled = useAppGlassEnabled();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const singleQueue = queues.length === 1 ? queues[0] : undefined;
@@ -237,11 +202,6 @@ const HerdScreenContent = memo(function HerdContent({
   const scrollOffsetRef = useRef(SEARCH_BAR_SLOT_HEIGHT);
   const snapFoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [workspaceEditorMode, setWorkspaceEditorMode] = useState<
-    'create' | 'rename' | null
-  >(null);
-  const [workspaceName, setWorkspaceName] = useState('');
-  const [workspaceCwd, setWorkspaceCwd] = useState('');
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const [appAlert, setAppAlert] = useState<AppAlertContent | null>(null);
   const [closeTarget, setCloseTarget] = useState<HerdQueueAgent | null>(null);
@@ -257,18 +217,15 @@ const HerdScreenContent = memo(function HerdContent({
   const [copyTarget, setCopyTarget] = useState<HerdQueueAgent | null>(null);
   const [copyNameDraft, setCopyNameDraft] = useState('');
   const agentActionInFlight = useRef(false);
-  const [commandRunnerHostId, setCommandRunnerHostId] = useState<string | null>(null);
-  const [targetWorkspaceId, setTargetWorkspaceId] = useState<string | null>(null);
-  const [pickingWorkspace, setPickingWorkspace] = useState(false);
+  const [launcherHostId, setLauncherHostId] = useState<string | null>(null);
   const onlineIds = useMemo(() => new Set(queues.filter(queue => queue.connected).map(queue => queue.id)), [queues]);
-  const targetQueue = queues.find(queue => queue.id === commandRunnerHostId && queue.connected);
-  const targetWorkspace = targetQueue?.workspaces.find(space => space.workspace_id === targetWorkspaceId);
-  const canLaunch = targetQueue?.running && !!targetWorkspace;
+  const targetQueue = queues.find(queue => queue.id === launcherHostId && queue.connected && queue.running);
+  useEffect(() => {
+    if (!targetQueue) {
+      setLauncherHostId(null);
+    }
+  }, [targetQueue]);
 
-  const [tabNameDraft, setTabNameDraft] = useState('');
-  const [commandDraft, setCommandDraft] = useState('');
-  const commandInputRef = useRef<TextInputInstance | null>(null);
-  const workspaceCwdInputRef = useRef<TextInputInstance | null>(null);
   const workspaceActionInFlight = useRef(false);
 
   useEffect(
@@ -331,63 +288,28 @@ const HerdScreenContent = memo(function HerdContent({
     }
   }, [onRefresh, pullRefreshing]);
 
-  const runWorkspaceAction = useCallback(async (
-    action: () => Promise<void>,
-  ): Promise<boolean> => {
-    try {
-      return await runWithInFlightGuard(workspaceActionInFlight, async () => {
-        setWorkspaceBusy(true);
-        try {
-          await action();
-        } finally {
-          setWorkspaceBusy(false);
-        }
-      });
-    } catch (error) {
-      showHerdrError(error);
-      return false;
-    }
-  }, [showHerdrError]);
-
-  const openCommandRunnerForHost = useCallback((queue: HerdHostQueue) => {
+  const openLauncher = useCallback((queue: HerdHostQueue) => {
     if (!queue.connected) return;
     if (!queue.running || (!queue.herdrEnabled && queue.workspaces.length === 0)) {
       onOpenSshShell(queue.id);
       return;
     }
-    setCommandRunnerHostId(queue.id);
-    setTabNameDraft('');
-    setCommandDraft(agentCommand.trim());
-    const space = queue.workspaces.find(item => item.focused) ?? queue.workspaces[0];
-    setTargetWorkspaceId(space?.workspace_id ?? null);
-    setPickingWorkspace(!space);
-  }, [agentCommand, onOpenSshShell]);
+    setLauncherHostId(queue.id);
+  }, [onOpenSshShell]);
 
-  const closeCommandRunner = () => {
-    if (workspaceBusy) return;
-    setCommandRunnerHostId(null);
-  };
-
-  const runCommand = async () => {
-    const tabName = tabNameDraft.trim();
-    const command = commandDraft.trim();
-    if (!canLaunch || !targetQueue || !targetWorkspace || !command) return;
-    const launch: TabLaunchIntent = {
-      type: 'command',
-      command,
-    };
-    const succeeded = await runWorkspaceAction(() =>
-      onLaunchTab(
-        targetQueue.id,
-        targetWorkspace.workspace_id,
-        tabName,
-        launch,
-      ),
-    );
-    if (!succeeded) return;
-    setTabNameDraft('');
-    setCommandDraft('');
-    setCommandRunnerHostId(null);
+  const startSession = async (path: string, choice: LauncherChoice) => {
+    if (!targetQueue) return;
+    await runWithInFlightGuard(workspaceActionInFlight, async () => {
+      setWorkspaceBusy(true);
+      try {
+        await onCreateWorkspace(targetQueue.id, path, choice);
+      } catch (error) {
+        showHerdrError(error);
+      } finally {
+        setWorkspaceBusy(false);
+        setLauncherHostId(current => current === targetQueue.id ? null : current);
+      }
+    });
   };
 
   const closeTab = useCallback(
@@ -463,49 +385,6 @@ const HerdScreenContent = memo(function HerdContent({
     },
     [onRestartAgent, runAgentAction],
   );
-
-  const openNewWorkspace = () => {
-    setWorkspaceName('');
-    setWorkspaceCwd('');
-    setWorkspaceEditorMode('create');
-  };
-
-  const openRenameWorkspace = (workspace: WorkspaceInfo) => {
-    setTargetWorkspaceId(workspace.workspace_id);
-    setWorkspaceName(workspace.label);
-    setWorkspaceCwd('');
-    setWorkspaceEditorMode('rename');
-  };
-
-  const saveWorkspace = async () => {
-    if (!targetQueue?.running) return;
-    const hostId = targetQueue.id;
-    const succeeded = await runWorkspaceAction(async () => {
-      if (workspaceEditorMode === 'create') {
-        await onCreateWorkspace(hostId, workspaceName, workspaceCwd);
-      } else if (targetWorkspace) {
-        await onRenameWorkspace(hostId, targetWorkspace.workspace_id, workspaceName);
-      }
-    });
-    if (succeeded) {
-      setWorkspaceEditorMode(null);
-      setCommandRunnerHostId(null);
-    }
-  };
-
-  const closeWorkspace = async (workspace: WorkspaceInfo) => {
-    if (!targetQueue?.running || workspaceBusy) return;
-    const succeeded = await runWorkspaceAction(() =>
-      onCloseWorkspace(targetQueue.id, workspace.workspace_id),
-    );
-    if (succeeded) setCommandRunnerHostId(null);
-  };
-
-  const openSpace = () => {
-    if (!canLaunch || !targetQueue || !targetWorkspace) return;
-    closeCommandRunner();
-    onOpenSpace(targetQueue.id, targetWorkspace.workspace_id).catch(showHerdrError);
-  };
 
   const listedHostIds = useMemo(() => new Set(queues.map(queue => queue.profileId ?? queue.id)), [queues]);
 
@@ -709,7 +588,7 @@ const HerdScreenContent = memo(function HerdContent({
               accessibilityLabel={queue.connected ? `New session on ${queue.label}` : t('hosts.edit', { host: queue.label })}
               accessibilityHint={queue.connected && edit ? t('hosts.editHint') : undefined}
               hitSlop={{ top: 8, bottom: 8 }}
-              onPress={queue.connected ? hapticPress(() => openCommandRunnerForHost(queue)) : edit}
+              onPress={queue.connected ? hapticPress(() => openLauncher(queue)) : edit}
               onLongPress={edit}
             >
               <View className="min-w-0 flex-1 flex-row items-center gap-2">
@@ -838,7 +717,7 @@ const HerdScreenContent = memo(function HerdContent({
       onEditHost,
       onOpenFiles,
       onOpenTerminal,
-      openCommandRunnerForHost,
+      openLauncher,
       toggleGroup,
       viewableKeys,
     ],
@@ -1078,255 +957,17 @@ const HerdScreenContent = memo(function HerdContent({
         }
       />
 
-      <Modal
-        animationType="fade"
-        onRequestClose={closeCommandRunner}
-        statusBarTranslucent
-        transparent
-        visible={!!targetQueue && !workspaceEditorMode}
-      >
-        <KeyboardAvoidingView
-          behavior="padding" automaticOffset
-          className="flex-1 justify-end bg-black/50"
-        >
-          <Pressable
-            accessibilityLabel={t('herd.closeTabLauncher')}
-            className="flex-1"
-            onPress={closeCommandRunner}
-          />
-          <GlassSurface
-            {...APP_FROSTED_GLASS_SURFACE_PROPS}
-            className="rounded-t-3xl px-4 pt-3"
-            fallbackClassName="bg-background"
-            style={commandSheetStyle(bottom)}
-          >
-            <View className="mb-3 flex-row items-center">
-              <View className={cn('size-10 items-center justify-center rounded-full', appGlassEnabled ? 'bg-muted/40' : 'bg-muted')}>
-                <Icon as={pickingWorkspace ? Layers3 : Play} size={18} />
-              </View>
-              <View className="min-w-0 flex-1 px-3">
-                <Text className="text-[17px] font-bold">
-                  {t(pickingWorkspace ? 'herd.chooseSpace' : 'herd.runCommand')}
-                </Text>
-                <Text className="text-[11px] text-muted-foreground">
-                  {t(pickingWorkspace ? 'rail.actionsHint' : 'herd.runCommandCopy')}
-                </Text>
-              </View>
-              <Button
-                accessibilityLabel={t('herd.closeTabLauncher')}
-                className="size-10 rounded-full px-0"
-                disabled={workspaceBusy}
-                variant="ghost"
-                onPress={closeCommandRunner}
-              >
-                <Icon as={X} size={19} />
-              </Button>
-            </View>
-
-            {pickingWorkspace ? (
-              <ScrollView className="max-h-72" keyboardShouldPersistTaps="handled">
-                {targetQueue?.workspaces.map(space => (
-                  <RailItemButton
-                    key={space.workspace_id}
-                    label={space.label}
-                    accessibilityLabel={space.label}
-                    accessibilityState={{ selected: space.workspace_id === targetWorkspaceId }}
-                    disabled={workspaceBusy || !targetQueue.running}
-                    variant="ghost"
-                    className="h-12 justify-start"
-                    actions={[
-                      { id: RailAction.Rename, accessibilityLabel: t('rail.rename'), onPress: () => openRenameWorkspace(space) },
-                      { id: RailAction.Close, accessibilityLabel: t('rail.closeWorkspace', { workspace: space.label }), onPress: () => closeWorkspace(space) },
-                    ]}
-                    onPress={() => {
-                      setTargetWorkspaceId(space.workspace_id);
-                      setPickingWorkspace(false);
-                    }}
-                  >
-                    <Text numberOfLines={1}>{space.label}</Text>
-                  </RailItemButton>
-                ))}
-                <Button variant="ghost" disabled={workspaceBusy || !targetQueue?.running} onPress={openNewWorkspace}>
-                  <Icon as={Plus} size={16} />
-                  <Text>{t('rail.newWorkspace')}</Text>
-                </Button>
-              </ScrollView>
-            ) : (
-              <>
-                <View className="mb-2 flex-row gap-2">
-                  <Button
-                    accessibilityLabel={t('rail.space')}
-                    className="min-w-0 flex-1 justify-start"
-                    disabled={workspaceBusy}
-                    variant="ghost"
-                    onPress={() => setPickingWorkspace(true)}
-                  >
-                    <Icon as={Layers3} size={16} />
-                    <Text className="shrink" numberOfLines={1}>{targetWorkspace?.label ?? t('rail.space')}</Text>
-                    <Icon as={ChevronRight} size={16} />
-                  </Button>
-                  <Button
-                    testID="herd-open-space"
-                    accessibilityLabel={t('herd.openSpace')}
-                    disabled={!canLaunch || workspaceBusy}
-                    variant="ghost"
-                    onPress={hapticPress(openSpace)}
-                  >
-                    <Icon as={SquareTerminal} size={16} />
-                    <Text>{t('herd.open')}</Text>
-                  </Button>
-                </View>
-                <View
-                  collapsable={false}
-                  className={cn('relative z-10 gap-2', appGlassBackgroundClassName(appGlassEnabled))}
-                >
-                  <Input
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    autoFocus={Platform.OS !== 'android'}
-                    accessibilityLabel={t('herd.tabName')}
-                    className="h-12 font-mono text-[14px]"
-                    editable={!workspaceBusy}
-                    placeholder={t('herd.tabNamePlaceholder')}
-                    placeholderTextColor={colors.textTertiary}
-                    returnKeyType="next"
-                    value={tabNameDraft}
-                    onChangeText={setTabNameDraft}
-                    onSubmitEditing={() => commandInputRef.current?.focus()}
-                  />
-                  <View className="flex-row items-center gap-2">
-                    <Input
-                      ref={commandInputRef}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      className="h-12 min-w-0 flex-1 font-mono text-[14px]"
-                      editable={!workspaceBusy}
-                      placeholder={t('herd.commandPlaceholder')}
-                      placeholderTextColor={colors.textTertiary}
-                      returnKeyType="go"
-                      value={commandDraft}
-                      onChangeText={setCommandDraft}
-                      onSubmitEditing={() => {
-                        reportBackgroundFailure(runCommand(), 'workspace-command');
-                      }}
-                    />
-                    <Button
-                      accessibilityLabel={t('herd.runCommand')}
-                      className="size-12 rounded-full px-0"
-                      disabled={!canLaunch || workspaceBusy || !commandDraft.trim()}
-                      onPress={hapticPress(runCommand)}
-                    >
-                      <Icon as={Play} size={18} />
-                    </Button>
-                  </View>
-                </View>
-
-                <View className="mb-1 mt-4 flex-row items-center gap-2 px-1">
-                  <Icon as={History} size={15} color={colors.textSecondary} />
-                  <Text className="text-[12px] font-semibold text-muted-foreground">
-                    {t('herd.commandHistory')}
-                  </Text>
-                </View>
-                {commandHistory.length === 0 ? (
-                  <View className="h-20 items-center justify-center px-6">
-                    <Text className="text-center text-[13px] text-muted-foreground">
-                      {t('herd.commandHistoryEmpty')}
-                    </Text>
-                  </View>
-                ) : (
-                  <ScrollView
-                    className="max-h-52"
-                    keyboardShouldPersistTaps="always"
-                    showsVerticalScrollIndicator={false}
-                  >
-                    {commandHistory.map((entry, index) => (
-                      <Button
-                        key={entry}
-                        accessibilityLabel={t('herd.useCommandHistory', {
-                          command: entry,
-                        })}
-                        className={
-                          index > 0
-                            ? 'min-h-11 justify-start rounded-none border-t border-border px-2.5 py-2'
-                            : 'min-h-11 justify-start rounded-none px-2.5 py-2'
-                        }
-                        disabled={workspaceBusy}
-                        size="content"
-                        variant="ghost"
-                        onPress={hapticPress(() => {
-                          setCommandDraft(entry);
-                        })}
-                      >
-                        <Text
-                          className="min-w-0 flex-1 text-left font-mono text-[13px] leading-[18px]"
-                          numberOfLines={1}
-                          style={{ fontFamily: terminalFontFamily }}
-                        >
-                          {entry}
-                        </Text>
-                      </Button>
-                    ))}
-                  </ScrollView>
-                )}
-              </>
-            )}
-          </GlassSurface>
-        </KeyboardAvoidingView>
-      </Modal>
-      <ResourceEditorSheet
-        busy={workspaceBusy}
-        context={targetQueue?.label}
-        icon={Layers3}
-        onClose={() => { setWorkspaceEditorMode(null); closeCommandRunner(); }}
-        onSave={saveWorkspace}
-        title={
-          workspaceEditorMode === 'rename'
-            ? t('herd.renameSpace')
-            : t('rail.newWorkspace')
-        }
-        visible={workspaceEditorMode !== null && !!targetQueue}
-      >
-        <ResourceEditorField label={t('herd.labelOptional')}>
-          <Input
-            accessibilityLabel={t('herd.labelOptional')}
-            autoFocus
-            autoCorrect={false}
-            editable={!workspaceBusy}
-            returnKeyType={workspaceEditorMode === 'create' ? 'next' : 'done'}
-            selectTextOnFocus={workspaceEditorMode === 'rename'}
-            value={workspaceName}
-            onChangeText={setWorkspaceName}
-            onSubmitEditing={
-              workspaceEditorMode === 'create'
-                ? () => workspaceCwdInputRef.current?.focus()
-                : () => {
-                    reportBackgroundFailure(saveWorkspace(), 'workspace-save');
-                  }
-            }
-            placeholder={t('herd.labelOptional')}
-            placeholderTextColor={colors.textTertiary}
-          />
-        </ResourceEditorField>
-        {workspaceEditorMode === 'create' ? (
-          <ResourceEditorField label={t('herd.workingDirectoryOptional')}>
-            <Input
-              ref={workspaceCwdInputRef}
-              accessibilityLabel={t('herd.workingDirectoryOptional')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!workspaceBusy}
-              returnKeyType="done"
-              value={workspaceCwd}
-              onChangeText={setWorkspaceCwd}
-              onSubmitEditing={() => {
-                reportBackgroundFailure(saveWorkspace(), 'workspace-save');
-              }}
-              placeholder="~"
-              placeholderTextColor={colors.textTertiary}
-            />
-          </ResourceEditorField>
-        ) : null}
-      </ResourceEditorSheet>
+      {targetQueue && (
+        <SessionLauncher
+          key={targetQueue.id}
+          host={targetQueue}
+          remote={getLauncherRemote?.(targetQueue.id)}
+          preferred={agentCommand.trim().split(/\s+/)[0]}
+          busy={workspaceBusy}
+          onClose={() => setLauncherHostId(null)}
+          onCreate={startSession}
+        />
+      )}
       <AppAlertPopup
         message={appAlert?.message}
         title={appAlert?.title || ''}
@@ -1480,12 +1121,6 @@ function LastSeen({ timestamp, status }: {
       {lastSeen}
     </Text>
   );
-}
-
-function commandSheetStyle(bottomInset: number) {
-  return {
-    paddingBottom: Math.max(16, bottomInset),
-  };
 }
 
 function groupedLozengeRadius(position: 'only' | 'first' | 'middle' | 'last') {

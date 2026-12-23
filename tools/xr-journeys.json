@@ -37,16 +37,20 @@
   },
   {
     "id": "launcher",
-    "nav": "Spaces",
-    "title": "Choose a space without filtering the feed",
-    "goal": "I want to open a shell from one host and return to all its windows.",
+    "nav": "New session",
+    "title": "Start a session in a remote folder",
+    "goal": "Choose a folder and an agent on the host where I tapped plus.",
     "steps": [
-      {"action": "Review one connected host", "start": "New session on Cherusci", "scrollToStart": true, "description": "The feed shows both directories with no extra filter bar."},
-      {"action": "Open the host launcher", "tap": "New session on Cherusci", "description": "Tapping anywhere on the connected host strip opens the command editor with the focused space selected."},
-      {"action": "Choose a destination", "tap": "Space", "description": "Workspace choices stay inside the launcher."},
-      {"action": "Select docs", "tap": "docs", "description": "The editor targets docs and keeps the draft command."},
-      {"action": "Open the space", "tap": "Open space", "settle": 3000, "description": "The shell opens without submitting the draft."},
-      {"action": "Return to the feed", "tap": "Back to herd", "description": "Both directories remain visible after leaving the shell."}
+      {"action": "Choose a host", "start": "New session on Cherusci", "scrollToStart": true, "description": "The host strip determines where the session will run."},
+      {"action": "Browse remote folders", "tap": "New session on Cherusci", "description": "The launcher opens at the remote home directory."},
+      {"action": "Check available agents", "tap": "Choose agent, Codex", "description": "Dimmed agents remain selectable. Choosing one checks availability again."},
+      {"action": "Select Claude Code", "tap": "Claude Code", "description": "Saddle remembers the choice for Cherusci."},
+      {"action": "Visit projects", "tap": "projects", "description": "The action starts Claude Code in the current folder."},
+      {"action": "Choose docs", "tap": "docs", "description": "The full remote path stays visible, even in a folder with no children."},
+      {"action": "Change the agent", "tap": "Choose agent, Claude Code", "description": "The check marks the current choice."},
+      {"action": "Select Shell", "tap": "Shell", "description": "Changing the agent keeps the selected folder."},
+      {"action": "Start the shell", "tap": "Start Shell here", "settle": 3000, "description": "The new shell opens in the docs folder on Cherusci."},
+      {"action": "Return to the feed", "tap": "Back to herd", "description": "Existing sessions open directly from their feed rows."}
     ]
   },
   {

@@ -84,6 +84,7 @@ import { ChatCacheSetting } from './ChatCacheSetting';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { GlassButton, GlassIconBadge } from './GlassControls';
 import { CollapsibleSectionCard } from './CollapsibleSectionCard';
+import { agentKinds, agentNames } from '../services/sessionLauncher';
 import { SettingsChoiceRow } from './SettingsChoiceRow';
 import { DetailsInfoButton, DetailsTitle, SettingsDetailsProvider } from './SettingsDetails';
 import { Button } from './ui/button';
@@ -282,6 +283,7 @@ export function SettingsSection(props: SettingsSectionProps) {
   const { expanded: notificationsExpanded, toggleExpanded: toggleNotifications } = useSectionExpansion('notifications');
   const { expanded: securityExpanded, toggleExpanded: toggleSecurity } = useSectionExpansion('security');
   const { expanded: appearanceExpanded, toggleExpanded: toggleAppearance } = useSectionExpansion('appearance');
+  const preferredAgent = agentKinds.find(kind => kind === props.agentCommand.trim().split(/\s+/)[0]);
   const { expanded: herdExpanded, toggleExpanded: toggleHerd } = useSectionExpansion('herd');
   const { expanded: terminalExpanded, toggleExpanded: toggleTerminal } = useSectionExpansion('terminal');
   const { expanded: developerExpanded, toggleExpanded: toggleDeveloper } = useSectionExpansion('developer');
@@ -551,7 +553,7 @@ export function SettingsSection(props: SettingsSectionProps) {
 
       <CollapsibleSectionCard
         title={t('settings.herd')}
-        description={props.agentCommand.trim().split(/\s+/)[0] || 'opencode'}
+        description={preferredAgent ? agentNames[preferredAgent] : t('launcher.shell')}
         icon={Bot}
         expanded={herdExpanded}
         onToggle={toggleHerd}>
@@ -560,14 +562,17 @@ export function SettingsSection(props: SettingsSectionProps) {
             title={t('settings.agentCommand')}
             copy={t('settings.agentCommandCopy')}
           />
-          <Input
-            className="mt-3 font-mono"
-            value={props.agentCommand}
-            onChangeText={props.onAgentCommandChange}
-            placeholder="opencode"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
+          <View className="mt-3 overflow-hidden rounded-xl border border-border">
+            {(['shell', ...agentKinds] as const).map((kind, index) => (
+              <SettingsChoiceRow
+                key={kind}
+                label={kind === 'shell' ? t('launcher.shell') : agentNames[kind]}
+                selected={kind === (preferredAgent ?? 'shell')}
+                divided={index > 0}
+                onSelect={() => props.onAgentCommandChange(kind)}
+              />
+            ))}
+          </View>
         </View>
         <ChatCacheSetting />
       </CollapsibleSectionCard>

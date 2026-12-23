@@ -13,9 +13,9 @@ import type { TerminalSession } from '../terminalSessions';
 import { useTheme } from '../theme';
 import type { HerdrSnapshot } from '../types';
 
-const hostId = 'orchard';
+
 const workspaceId = 'whip';
-const directory = '/home/dev/whip';
+
 // A blinking cursor would differ between two recordings.
 const terminalPreferences = {
   ...defaultDevicePreferences.terminal,
@@ -24,10 +24,12 @@ const terminalPreferences = {
 const ignore = () => undefined;
 const complete = () => Promise.resolve();
 
-const prompt =
-  '\u001b[38;5;114morchard\u001b[0m \u001b[38;5;111m~/whip\u001b[0m $ ';
+function fixturePrompt(host: string, cwd: string) {
+  return `\u001b[38;5;114m${host}\u001b[0m \u001b[38;5;111m${cwd.replace('/home/dev', '~')}\u001b[0m $ `;
+}
+const prompt = fixturePrompt('orchard', '/home/dev/whip');
 const responses: Record<string, readonly string[] | undefined> = {
-  pwd: [directory],
+
   '': [],
 };
 const initialOutput = [
@@ -43,13 +45,14 @@ const initialOutput = [
 
 /** Echoes typed text and answers `pwd`, in place of a remote shell. */
 class FixtureShell {
+  constructor(private readonly host: string, private readonly cwd: string, private readonly clean: boolean) {}
   private emit: ((frame: TerminalOutput) => void) | undefined;
   private line = '';
   private seq = 0;
 
   open(emit: (frame: TerminalOutput) => void) {
     this.emit = emit;
-    this.print(initialOutput);
+    this.print(this.clean ? fixturePrompt(this.host, this.cwd) : initialOutput);
   }
 
   close() {
@@ -64,8 +67,8 @@ class FixtureShell {
     if (data === '\r') {
       const command = this.line.trim();
       this.line = '';
-      const output = responses[command] ?? [`${command}: command not found`];
-      this.print(['', ...output, prompt].join('\r\n'));
+      const output = command === 'pwd' ? [this.cwd] : responses[command] ?? [`${command}: command not found`];
+      this.print(['', ...output, fixturePrompt(this.host, this.cwd)].join('\r\n'));
     } else if (data >= ' ') {
       this.line += data;
       this.print(data);
@@ -86,14 +89,14 @@ class FixtureShell {
 }
 
 /** The parts of a connected host that an open terminal reads, without SSH. */
-function fixtureClient(): HerdrClient {
-  const shell = new FixtureShell();
+function fixtureClient(host: string, cwd: string, clean: boolean): HerdrClient {
+  const shell = new FixtureShell(host, cwd, clean);
   const write = (data: string) => {
     shell.input(data);
     return Promise.resolve();
   };
   const native = {
-    runtimeId: 'fixture-orchard',
+    runtimeId: 'fixture-' + host,
     runtimeIncarnation: 1,
     status: () => ({ state: 'connected', generation: 1 }),
     setViewedAgent: ignore,
@@ -138,7 +141,7 @@ function fixtureClient(): HerdrClient {
   } as unknown as HerdrClient;
 }
 
-function snapshotFor(labels: readonly string[]): HerdrSnapshot {
+function snapshotFor(labels: readonly string[], cwd: string): HerdrSnapshot {
   return {
     server: { running: true },
     focused_workspace_id: workspaceId,
@@ -150,7 +153,7 @@ function snapshotFor(labels: readonly string[]): HerdrSnapshot {
       {
         workspace_id: workspaceId,
         number: 1,
-        label: 'whip',
+        label: cwd.split('/').pop() || '/',
         focused: true,
         pane_count: labels.length,
         tab_count: labels.length,
@@ -173,7 +176,7 @@ function snapshotFor(labels: readonly string[]): HerdrSnapshot {
       workspace_id: workspaceId,
       tab_id: `tab-${index}`,
       focused: index === 0,
-      cwd: directory,
+      cwd,
       agent_status: 'idle',
       revision: 1,
     })),
@@ -183,9 +186,13 @@ function snapshotFor(labels: readonly string[]): HerdrSnapshot {
 /** The app's session screen, attached to a fixture shell on Orchard. */
 export function Terminal({
   tab = 'Shell',
+  hostId = 'orchard',
+  cwd,
   onExit = ignore,
 }: {
   tab?: string;
+  hostId?: string;
+  cwd?: string;
   onExit?: () => void;
 }) {
   const { top } = useSafeAreaInsets();
@@ -200,10 +207,11 @@ export function Terminal({
       status: 'connected',
       reconnectAttempt: 0,
     };
-    const fixture = fixtureClient();
+    const directory = cwd ?? '/home/dev/whip';
+    const fixture = fixtureClient(hostId, directory, !!cwd);
     return {
       client: fixture,
-      snapshot: snapshotFor([tab, 'Dev server']),
+      snapshot: snapshotFor([tab, 'Dev server'], directory),
       targets: [
         {
           key: terminalRendererKey(hostId, session.terminalId),
@@ -217,7 +225,7 @@ export function Terminal({
         activeTerminalId: session.terminalId,
       },
     };
-  }, [tab]);
+  }, [cwd, hostId, tab]);
 
   // Full-screen terminal is on by default: AppShell then hides the status bar
   // and drops the top inset, which the recorder root has already applied.

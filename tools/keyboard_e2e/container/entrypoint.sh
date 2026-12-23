@@ -4,7 +4,8 @@ set -eu
 printf 'saddle:%s\n' "${SADDLE_E2E_PASSWORD:?}" | chpasswd
 unset SADDLE_E2E_PASSWORD
 ssh-keygen -q -t ed25519 -N '' -f /etc/ssh/ssh_host_ed25519_key
-mkdir -p /home/saddle/.config/herdr-core
+mkdir -p /home/saddle/.config/herdr-core "/home/saddle/test projects/docs"
+ln -s /usr/local/bin/recorder /usr/local/bin/pi
 printf 'shell = ["/usr/local/bin/recorder"]\n' > /home/saddle/.config/herdr-core/config.toml
 chown -R saddle /home/saddle/.config
 exec /usr/sbin/sshd -D -e -p 2222 \

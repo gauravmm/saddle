@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { ConnectionScreen } from '../components/ConnectionScreen';
+import type { LauncherRemote } from '../services/sessionLauncher';
 import { HerdScreen } from '../components/HerdScreen';
 import {
   compareAgentStatusPriority,
@@ -39,6 +40,23 @@ function profile(name: string): HostProfile {
     updatedAt: '2026-10-01',
   };
 }
+
+const demoFolders: Record<string, string[]> = {
+  '/': ['home', 'opt', 'var'],
+  '/home': ['dev'],
+  '/home/dev': ['Downloads', 'projects', 'scratch'],
+  '/home/dev/projects': ['api-server', 'docs', 'whip-xr'],
+  '/home/dev/projects/whip-xr': ['apps', 'packages', 'rust', 'tools'],
+};
+const demoRemote: LauncherRemote = {
+  execute: () => Promise.resolve('saddle-agent:codex\nsaddle-agent:claude\nsaddle-agent:pi\nsaddle-probe-complete'),
+  listDirectory: (path = '/home/dev') => Promise.resolve({
+    path,
+    entries: (demoFolders[path] ?? []).map(name => ({
+      name, kind: 'directory', path: (path === '/' ? '' : path) + '/' + name,
+    })),
+  }),
+};
 
 const initialHosts = [
   'Cherusci',
@@ -152,7 +170,7 @@ export function MainJourneys({ singleHost = false, initialSettings = false }: { 
   const [connectedIds, setConnectedIds] = useState<string[]>(singleHost ? ['cherusci'] : ['cherusci', 'orchard']);
   const [lastSeen] = useState(() => Date.now() - 67 * 60_000);
   const [page, setPage] = useState<'feed' | 'settings' | 'add'>(initialSettings ? 'settings' : 'feed');
-  const [terminalTab, setTerminalTab] = useState<string | null>(null);
+  const [terminalTab, setTerminalTab] = useState<{ tab: string; hostId: string; cwd: string } | null>(null);
 
   const connect = (host: HostProfile) => {
     setConnectedIds(prev => (prev.includes(host.id) ? prev : [...prev, host.id]));
@@ -181,7 +199,7 @@ export function MainJourneys({ singleHost = false, initialSettings = false }: { 
     );
   }
   if (terminalTab)
-    return <Terminal tab={terminalTab} onExit={() => setTerminalTab(null)} />;
+    return <Terminal {...terminalTab} onExit={() => setTerminalTab(null)} />;
 
   const queues = hosts
     .filter(host => connectedIds.includes(host.id))
@@ -211,36 +229,30 @@ export function MainJourneys({ singleHost = false, initialSettings = false }: { 
         agents={agents}
         savedHosts={hosts}
         telemetry={demoTelemetry}
-        agentCommand="npm run typecheck"
-        commandHistory={['git status --short', 'npm test -- viewport']}
+        agentCommand="codex"
+        getLauncherRemote={() => demoRemote}
         onConnectSavedHost={connect}
         onOpenBrowser={ignore}
         onOpenSettings={() => setPage('settings')}
-        onCreateWorkspace={unavailable}
-        onRenameWorkspace={complete}
-        onCloseWorkspace={complete}
+        onCreateWorkspace={(hostId, cwd) => {
+          setTerminalTab({ tab: cwd.split('/').pop() || 'Shell', hostId, cwd });
+          return complete();
+        }}
         onCloseTab={complete}
         onRefresh={complete}
         onOpenTerminal={(hostId, agent) =>
-          setTerminalTab(
-            queues
-              .find(queue => queue.id === hostId)
-              ?.tabs.find(tab => tab.tab_id === agent.tab_id)?.label ?? 'Shell',
-          )
+          setTerminalTab({
+            hostId, cwd: agent.cwd ?? '/home/dev',
+            tab: queues.find(queue => queue.id === hostId)?.tabs.find(tab => tab.tab_id === agent.tab_id)?.label ?? 'Shell',
+          })
         }
         onOpenFiles={ignore}
-        onLaunchTab={complete}
-        onOpenSpace={(hostId, workspaceId) => {
-          const queue = queues.find(item => item.id === hostId);
-          setTerminalTab(queue?.tabs.find(tab => tab.workspace_id === workspaceId)?.label ?? 'Shell');
-          return complete();
-        }}
         onStartServer={complete}
         onCheckHerdr={unavailable}
         onInstallHerdr={complete}
         onOpenHerdrInstallation={ignore}
         herdrInstallations={{}}
-        onOpenSshShell={() => setTerminalTab('Shell')}
+        onOpenSshShell={hostId => setTerminalTab({ hostId, cwd: '/home/dev', tab: 'Shell' })}
       />
     </View>
   );

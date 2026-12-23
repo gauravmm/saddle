@@ -485,13 +485,17 @@ test('Herd uses the latest host event or sync and refreshes each machine accordi
   const presentationSessions = ['ready', 'disconnected', 'reconnecting'].map((connectionStatus, i) => ({
     ...initial.sessions.activeSession!,
     id: `session-${i}`, connectionStatus,
+    snapshot: { panes: i === 0 ? [{ pane_id: 'p1', terminal_id: 't1', tab_id: 'tab', workspace_id: 'space' }] : [] },
     host: { id: `profile-${i}`, name: 'Host', host: 'host', username: 'user' },
     hostState: { lastEventAtMs: 100 + i, lastSyncedAtMs: 101 },
   }));
   const refresh = jest.fn();
   const connectSavedHost = jest.fn();
   const herdView = () => ({
-    hosts: presentationSessions.map(session => ({ id: session.id, connected: session.connectionStatus === 'ready' })),
+    hosts: presentationSessions.map(session => ({
+      id: session.id, connected: session.connectionStatus === 'ready',
+      agents: [], workspaces: [], tabs: [{ tab_id: 'tab', label: 'Shell' }],
+    })),
     agents: [],
   });
   const props = {
@@ -503,6 +507,7 @@ test('Herd uses the latest host event or sync and refreshes each machine accordi
   act(() => { renderer = create(<AppShell {...props} />); });
   try {
     const herd = renderer.root.findByType('HerdScreen' as never).props;
+    expect(herd.agents).toMatchObject([{ hostId: 'session-0', tabLabel: 'Shell', agent: { pane_id: 'p1' } }]);
     expect(herd.queues).toMatchObject([
       { connected: true, lastActivityMs: 101 },
       { connected: false, lastActivityMs: 101, profileId: 'profile-1' },

@@ -106,6 +106,7 @@ jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () =>
   },
   RuntimeDiagnosticOutcome: { Succeeded: 0, Failed: 1, Started: 2 },
   HerdrControlRequest: {
+    AgentStart: { new: jest.fn(inner => ({ tag: 'AgentStart', inner })) },
     PaneGet: { new: jest.fn(inner => ({ tag: 'PaneGet', inner })) },
     WorkspaceFocus: {
       new: jest.fn(inner => ({ tag: 'WorkspaceFocus', inner })),
@@ -371,6 +372,30 @@ describe('native HostRuntime adapter', () => {
         'compact',
       )).rejects.toMatchObject({
         name: 'HostRuntimeError', message: detail, nativeTag: 'GitFailure',
+      });
+    } finally {
+      runtime.detach();
+    }
+  });
+
+  it('sends the agent kind and exact new pane through the native control adapter', async () => {
+    const controlRequest = jest.fn().mockResolvedValue({
+      tag: 'AgentStarted', inner: { agent: { paneId: 'p1', agentStatus: 0 }, argv: ['codex'] },
+    });
+    mockGenerated.createHostRuntime.mockReturnValueOnce({
+      runtimeId: () => 'launch', runtimeIncarnation: () => 1n, controlRequest,
+    });
+    const runtime = createHostRuntime({
+      runtimeId: 'launch',
+      ssh: { host: 'host.test', port: 22, username: 'me', authMode: 'password', secret: 'secret' },
+      jumpHosts: [], sessionName: 'main', herdrCommand: 'herdr',
+    });
+    try {
+      await expect(runtime.requestHerdrApi({
+        method: 'agent.start', params: { pane_id: 'p1', kind: 'codex' },
+      })).resolves.toMatchObject({ type: 'agent_started', argv: ['codex'] });
+      expect(controlRequest).toHaveBeenCalledWith({
+        tag: 'AgentStart', inner: { paneId: 'p1', name: 'codex', args: [], kind: mockGenerated.HerdrAgentKind.Codex },
       });
     } finally {
       runtime.detach();

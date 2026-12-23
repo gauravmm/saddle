@@ -1,3 +1,4 @@
+import type { LauncherChoice } from '../services/sessionLauncher';
 import { sessionPersistence } from '../services/sessionPersistence';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
@@ -43,7 +44,6 @@ import {
 } from '../liveHostSessions';
 import type { TerminalRenderTarget } from '../lib/terminalRenderer';
 import type { ChatAttentionEvent } from '../lib/chatViewportState';
-import type { TabLaunchIntent } from '../lib/herdrCreationFlows';
 import type { HerdrClient } from '../services/HerdrClient';
 import type { StartupStorageSnapshot } from '../services/startupStorage';
 import type { AgentAlertLevel } from '../services/devicePreferences';
@@ -106,30 +106,13 @@ export interface SessionRuntimeController {
   openAgentTerminal: (sessionId: string, agent: AgentInfo) => void;
   openSshShell: (sessionId: string, title?: string) => void;
   closeTerminal: (sessionId: string, terminalId: string) => void;
-  openWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
-  createWorkspace: (
-    sessionId: string,
-    name: string,
-    cwd: string,
-  ) => Promise<HerdrSnapshot['workspaces'][number]>;
-  renameWorkspace: (
-    sessionId: string,
-    workspaceId: string,
-    name: string,
-  ) => Promise<void>;
-  closeWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
+  createWorkspace: (sessionId: string, cwd: string, choice: LauncherChoice) => Promise<void>;
   closeTab: (sessionId: string, tabId: string) => Promise<void>;
   restartAgent: (sessionId: string, terminalId: string) => Promise<void>;
   copyAgent: (
     sessionId: string,
     terminalId: string,
     label?: string,
-  ) => Promise<void>;
-  launchTab: (
-    sessionId: string,
-    workspaceId: string,
-    tabName: string,
-    launch: TabLaunchIntent,
   ) => Promise<void>;
   startServer: (sessionId: string) => Promise<void>;
   checkHerdr: (sessionId: string) => Promise<RuntimeHerdrSetup>;
@@ -313,14 +296,10 @@ export function useSessionRuntimeManager({
       openAgentTerminal: terminal.openAgentTerminal,
       openSshShell: terminal.openSshShell,
       closeTerminal: terminal.closeTerminal,
-      openWorkspace: terminal.openWorkspace,
       createWorkspace: terminal.createWorkspace,
-      renameWorkspace: terminal.renameWorkspace,
-      closeWorkspace: terminal.closeWorkspace,
       closeTab: terminal.closeTab,
       restartAgent: terminal.restartAgent,
       copyAgent: terminal.copyAgent,
-      launchTab: terminal.launchTab,
       startServer: terminal.startServer,
       checkHerdr: herdrInstallation.checkHerdr,
       installHerdr: herdrInstallation.installHerdr,

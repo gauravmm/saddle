@@ -1025,6 +1025,7 @@ export type RuntimeHerdrRequest =
     }
   | { method: 'pane.send_text'; params: { pane_id: string; text: string } }
   | { method: 'pane.send_keys'; params: { pane_id: string; keys: string[] } }
+  | { method: 'agent.start'; params: { pane_id: string; kind: RuntimeAgentKind } }
   | { method: 'agent.focus'; params: { target: string } }
   | { method: 'agent.prompt'; params: { target: string; text: string } };
 
@@ -2014,6 +2015,13 @@ function controlRequest(request: RuntimeHerdrRequest): HerdrControlRequest {
       return HerdrControlRequest.PaneSendKeys.new({
         paneId: text('pane_id'),
         keys: stringArray(params.keys),
+      });
+    case 'agent.start':
+      return HerdrControlRequest.AgentStart.new({
+        paneId: request.params.pane_id,
+        name: request.params.kind,
+        kind: runtimeAgentKind(request.params.kind),
+        args: [],
       });
     case 'agent.focus':
       return HerdrControlRequest.AgentFocus.new({ target: text('target') });

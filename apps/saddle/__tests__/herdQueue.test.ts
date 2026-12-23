@@ -1,5 +1,6 @@
 import {
   orderByAgentStatusPriority,
+  shellRows,
   tabAgentStateChangeSequence,
 } from '../src/herdQueue';
 import type { AgentInfo, TabInfo } from '../src/types';
@@ -40,4 +41,23 @@ test('uses the newest matching agent state change for an aggregate tab', () => {
     { ...base, pane_id: 'pane-2', state_change_seq: 379 },
     { ...base, pane_id: 'pane-3', agent_status: 'blocked', state_change_seq: 500 },
   ])).toBe(379);
+});
+
+test('plain terminals are reachable once without duplicating agents or mutating the host agent list', () => {
+  const shell = {
+    tab_id: 'tab', terminal_id: 't1', pane_id: 'pane', workspace_id: 'space',
+    agent_status: 'idle', focused: true, revision: 1,
+  } satisfies AgentInfo;
+  const agent = { ...shell, terminal_id: 'agent', pane_id: 'other', agent: 'codex' };
+  const host = {
+    id: 'machine', address: 'server', label: 'Machine', connected: true,
+    running: true, refreshing: false, agents: [agent], workspaces: [],
+    tabs: [{ ...shell, number: 1, label: 'Project', pane_count: 2 }],
+  };
+  const result = shellRows(host, [
+    agent, shell, { ...shell, pane_id: 'second-view' },
+    { ...shell, pane_id: 'missing', terminal_id: 'orphan', tab_id: 'gone' },
+  ]);
+  expect(result).toEqual([expect.objectContaining({ hostId: 'machine', tabLabel: 'Project', agent: shell })]);
+  expect(host.agents).toEqual([agent]);
 });

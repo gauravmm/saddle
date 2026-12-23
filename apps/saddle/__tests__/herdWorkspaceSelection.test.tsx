@@ -21,6 +21,17 @@ import type { HerdrClient } from '../src/services/HerdrClient';
 import { appQueryClient } from '../src/services/appQueryClient';
 import { discoverRemoteGitRepository, gitStatusQueryOptions, gitSummaryQueryOptions, loadRemoteGitStatus, remoteConnectionRequest } from '../src/services/remoteGitQueries';
 
+const mockStorage = new Map<string, string>();
+jest.mock('../src/services/appStorage', () => ({
+  appStorage: {
+    multiGet: async (keys: string[]) => keys.map(key => [key, mockStorage.get(key) ?? null]),
+    setItem: async (key: string, value: string) => { mockStorage.set(key, value); },
+  },
+}));
+jest.mock('lucide-react-native/icons/arrow-up', () => 'ArrowUp');
+jest.mock('lucide-react-native/icons/chevron-down', () => 'ChevronDown');
+jest.mock('lucide-react-native/icons/check', () => 'Check');
+jest.mock('lucide-react-native/icons/folder', () => 'Folder');
 jest.mock('react-native-saddle-ssh', () =>
   require('./mockSaddleSsh').createMockWhipSshModule(),
 );
@@ -240,16 +251,11 @@ function props(overrides: Record<string, unknown> = {}) {
     queues: [queue([workspace('space-a', true), workspace('space-b')])],
     agents: [],
     agentCommand: 'codex',
-    commandHistory: [],
     onCreateWorkspace: jest.fn(),
-    onRenameWorkspace: jest.fn(),
-    onCloseWorkspace: jest.fn(),
     onCloseTab: jest.fn(),
     onRefresh: jest.fn(),
     onOpenTerminal: jest.fn(),
     onOpenFiles: jest.fn(),
-    onLaunchTab: jest.fn(),
-    onOpenSpace: jest.fn(),
     onStartServer: jest.fn(),
     onCheckHerdr: jest.fn().mockResolvedValue({ installed: true, installCommand: '' }),
     onInstallHerdr: jest.fn(),
@@ -279,26 +285,37 @@ function rowStatusLabels(root: ReactTestInstance): string[] {
     .map(node => node.props.children);
 }
 
-describe('Herd workspace selection intent', () => {
+describe('Herd feed and new sessions', () => {
   let renderer: ReactTestRenderer;
 
   afterEach(() => {
     act(() => renderer?.unmount());
     agentTranscriptService.reset();
+    mockStorage.clear();
   });
 
   function openLauncher() {
     act(() => { renderer.root.findByProps({ testID: 'herd-new-session' }).props.onPress(); });
   }
 
-  function chooseDestination() {
-    act(() => { renderer.root.findByProps({ accessibilityLabel: 'rail.space' }).props.onPress(); });
+  function remoteHost() {
+    return {
+      execute: jest.fn().mockResolvedValue('saddle-agent:codex\nsaddle-probe-complete'),
+      listDirectory: jest.fn(async (directory?: string) => {
+        const path = directory ?? '/home/dev';
+        return {
+          path,
+          entries: [
+            { name: 'src', kind: 'directory', path: path + '/src' },
+            { name: 'README', kind: 'file', path: path + '/README' },
+          ],
+        };
+      }),
+    };
   }
 
-  function workspaceAction(label: string, id: 'close' | 'rename') {
-    const space = renderer.root.findByProps({ accessibilityLabel: label });
-    return space.props.actions.find((action: { id: string }) => action.id === id).onPress;
-  }
+  const button = (accessibilityLabel: string) => renderer.root.findByProps({ accessibilityLabel });
+  const choice = () => renderer.root.findByProps({ testID: 'launcher-agent' }).props.accessibilityValue.text;
 
   test('the connected host strip opens the launcher on tap and edits the saved profile on hold', () => {
     const host = { id: 'profile', name: 'Host 1' };
@@ -312,78 +329,80 @@ describe('Herd workspace selection intent', () => {
     expect(strip.findByProps({ children: host.name })).toBeDefined();
     act(() => { strip.props.onLongPress(); });
     expect(onEditHost).toHaveBeenCalledWith(host);
-    const launcher = renderer.root.find(node =>
-      String(node.type) === 'Modal' && node.findAllByProps({ accessibilityLabel: 'herd.openSpace' }).length > 0,
-    );
-    expect(launcher.props.visible).toBe(false);
+    expect(renderer.root.findAllByProps({ testID: 'launcher-agent' })).toHaveLength(0);
     openLauncher();
-    expect(launcher.props.visible).toBe(true);
-    expect(onEditHost).toHaveBeenCalledTimes(1);
+    expect(choice()).toBe('launcher.shell');
   });
 
-  test('workspace actions stay inside the host launcher even for a single host', async () => {
-    const screenProps = props();
+  test('the host opens remote folders directly and changing agents preserves the directory', async () => {
+    const remote = remoteHost();
+    const screenProps = props({ getLauncherRemote: () => remote });
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    const launcher = renderer.root.find(node =>
-      String(node.type) === 'Modal' && node.findAllByProps({ accessibilityLabel: 'herd.openSpace' }).length > 0,
-    );
-    expect(launcher.props.visible).toBe(false);
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.openSpace' })).toHaveLength(1);
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'space-a' })).toHaveLength(0);
-    openLauncher();
-    // Opening an existing space through the launcher must leave the keyboard down.
-    expect(launcher.findByProps({ accessibilityLabel: 'herd.tabName' }).props.autoFocus).toBe(false);
-    chooseDestination();
-    await act(async () => workspaceAction('space-b', 'close')());
-    expect(screenProps.onCloseWorkspace).toHaveBeenCalledWith('host-1', 'space-b');
+    await act(async () => { openLauncher(); });
+    expect(choice()).toBe('Codex');
+    expect(renderer.root.findAllByProps({ children: 'space-a' })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.openSpace' })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'README' })).toHaveLength(0);
+    await act(async () => button('src').props.onPress());
+    expect(remote.listDirectory).toHaveBeenLastCalledWith('/home/dev/src');
+    await act(async () => button('launcher.up').props.onPress());
+    expect(remote.listDirectory).toHaveBeenLastCalledWith('/home/dev');
+    await act(async () => button('src').props.onPress());
+    act(() => { button('launcher.choose').props.onPress(); });
+    await act(async () => button('Claude Code').props.onPress());
+    expect(remote.execute).toHaveBeenCalledTimes(2);
+    expect(choice()).toBe('Claude Code');
+    await act(async () => button('launcher.startHere').props.onPress());
+    expect(screenProps.onCreateWorkspace).toHaveBeenCalledWith('host-1', '/home/dev/src', 'claude');
+    await act(async () => { openLauncher(); });
+    expect(choice()).toBe('Claude Code');
+    expect(remote.execute).toHaveBeenCalledTimes(2);
   });
 
-  test('a pending workspace close blocks a second submission and reports a failure', async () => {
-    const screenProps = props();
-    let fail!: (error: Error) => void;
-    screenProps.onCloseWorkspace.mockReturnValue(new Promise<void>((_, reject) => { fail = reject; }));
+  test('an unreadable directory prevents launch until retry, even when probing agents fails', async () => {
+    const remote = remoteHost();
+    remote.execute.mockRejectedValue(new Error('no login shell'));
+    remote.listDirectory.mockRejectedValueOnce(new Error('offline'));
+    const screenProps = props({ getLauncherRemote: () => remote });
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    openLauncher();
-    chooseDestination();
-    const close = workspaceAction('space-a', 'close');
-    act(() => { void close(); void close(); });
-    expect(screenProps.onCloseWorkspace).toHaveBeenCalledTimes(1);
-    expect(renderer.root.findByProps({ accessibilityLabel: 'space-b' }).props.disabled).toBe(true);
-    await act(async () => { fail(new Error('Close failed')); });
-    expect(findHost(renderer.root, 'AppAlertPopup').props.message).toContain('Close failed');
-    expect(renderer.root.findByProps({ accessibilityLabel: 'space-b' }).props.disabled).toBe(false);
+    await act(async () => { openLauncher(); });
+    expect(button('launcher.startHere').props.disabled).toBe(true);
+    const retry = renderer.root.find(node => String(node.type) === 'Button' &&
+      node.findAllByProps({ children: 'launcher.retry' }).length > 0);
+    await act(async () => retry.props.onPress());
+    expect(choice()).toBe('launcher.shell');
+    expect(button('launcher.startHere').props.disabled).toBe(false);
+    const start = button('launcher.startHere').props.onPress;
+    await act(async () => { await Promise.all([start(), start()]); });
+    expect(screenProps.onCreateWorkspace).toHaveBeenCalledTimes(1);
+    expect(screenProps.onCreateWorkspace).toHaveBeenCalledWith('host-1', '/home/dev', 'shell');
   });
 
-  test('the host menu creates a workspace with the entered directory', async () => {
-    const screenProps = props();
+  test('disconnecting the chosen machine dismisses the launcher without switching hosts', async () => {
+    const remote = remoteHost();
+    const screenProps = props({ getLauncherRemote: () => remote });
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    openLauncher();
-    chooseDestination();
-    const newSpace = renderer.root.find(node =>
-      String(node.type) === 'Button' && node.findAllByProps({ children: 'rail.newWorkspace' }).length > 0,
-    );
-    act(() => { newSpace.props.onPress(); });
-    act(() => {
-      renderer.root.findByProps({ accessibilityLabel: 'herd.labelOptional' }).props.onChangeText('build');
-      renderer.root.findByProps({ accessibilityLabel: 'herd.workingDirectoryOptional' }).props.onChangeText('/project');
-    });
-    await act(async () => renderer.root.findByProps({ title: 'rail.newWorkspace' }).props.onSave());
-    expect(screenProps.onCreateWorkspace).toHaveBeenCalledWith('host-1', 'build', '/project');
-    expect(renderer.root.findByProps({ title: 'rail.newWorkspace' }).props.visible).toBe(false);
+    await act(async () => { openLauncher(); });
+    act(() => renderer.update(<HerdScreen {...screenProps} queues={[{ ...queue([]), id: 'other' }]} />));
+    expect(renderer.root.findAllByProps({ testID: 'launcher-agent' })).toHaveLength(0);
+    expect(screenProps.onCreateWorkspace).not.toHaveBeenCalled();
   });
 
-  test('rename targets the chosen space even when a different space is focused', async () => {
-    const screenProps = props();
+  test('a saved agent outlives the per-machine detection results', async () => {
+    const remote = remoteHost();
+    const screenProps = props({ getLauncherRemote: () => remote });
+    const stale = Date.now() - 8 * 24 * 60 * 60 * 1000;
+    mockStorage.set('whip.launcher.v1.choice.host-1', 'pi');
+    mockStorage.set('whip.launcher.v1.agents.host-1', JSON.stringify({ agents: ['pi'], time: stale }));
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    openLauncher();
-    chooseDestination();
-    act(() => { workspaceAction('space-b', 'rename')(); });
-    const label = renderer.root.findByProps({ accessibilityLabel: 'herd.labelOptional' });
-    expect(label.props.value).toBe('space-b');
-    act(() => { label.props.onChangeText('renamed'); });
-    await act(async () => renderer.root.findByProps({ title: 'herd.renameSpace' }).props.onSave());
-    expect(screenProps.onRenameWorkspace).toHaveBeenCalledWith('host-1', 'space-b', 'renamed');
-    expect(screenProps.onLaunchTab).not.toHaveBeenCalled();
+    await act(async () => { openLauncher(); });
+    expect(choice()).toBe('Pi');
+    expect(remote.execute).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByProps({ children: 'launcher.missing' })).toBeDefined();
+    act(() => renderer.update(<HerdScreen {...screenProps} queues={[{ ...screenProps.queues[0], id: 'other' }]} />));
+    await act(async () => { openLauncher(); });
+    expect(choice()).toBe('Codex');
+    expect(remote.execute).toHaveBeenCalledTimes(2);
   });
 
   test('an offline feed cannot open a launcher', () => {
@@ -1175,74 +1194,4 @@ describe('Herd workspace selection intent', () => {
       }
     },
   );
-
-  test('a disappearing destination cannot redirect a command to another host', async () => {
-    const screenProps = props();
-    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    openLauncher();
-    act(() => renderer.update(<HerdScreen {...screenProps} queues={[{ ...screenProps.queues[0], id: 'other' }]} />));
-    const submit = renderer.root.findByProps({ accessibilityLabel: 'herd.runCommand' });
-    expect(submit.props.disabled).toBe(true);
-    await act(async () => submit.props.onPress());
-    expect(screenProps.onLaunchTab).not.toHaveBeenCalled();
-  });
-
-  test('Run submits the configured command to the focused workspace', async () => {
-    const onLaunchTab = jest.fn().mockResolvedValue(undefined);
-    act(() => {
-      renderer = create(<HerdScreen {...props({
-        onLaunchTab,
-        queues: [queue([workspace('space-b'), workspace('space-a', true)])],
-      })} />);
-    });
-
-    openLauncher();
-    const commandInput = renderer.root.find(
-      node =>
-        String(node.type) === 'Input' &&
-        node.props.placeholder === 'herd.commandPlaceholder',
-    );
-    expect(commandInput.props.value).toBe('codex');
-    expect(
-      renderer.root.findAll(
-        node =>
-          String(node.type) === 'Button' &&
-          ['claude', 'codex', 'opencode'].includes(
-            node.props.accessibilityLabel,
-          ),
-      ),
-    ).toHaveLength(0);
-
-    const submitButton = renderer.root.find(
-      node =>
-        String(node.type) === 'Button' &&
-        node.props.accessibilityLabel === 'herd.runCommand' &&
-        node.props.className.includes('size-12'),
-    );
-    await act(async () => submitButton.props.onPress());
-
-    expect(onLaunchTab).toHaveBeenCalledWith('host-1', 'space-a', '', {
-      type: 'command',
-      command: 'codex',
-    });
-  });
-
-  test('Open forwards the selected workspace intent', async () => {
-    const onOpenSpace = jest.fn().mockResolvedValue(undefined);
-    act(() => {
-      renderer = create(<HerdScreen {...props({ onOpenSpace })} />);
-    });
-
-    openLauncher();
-    chooseDestination();
-    act(() => { renderer.root.findByProps({ accessibilityLabel: 'space-b' }).props.onPress(); });
-    const openButton = renderer.root.find(
-      node =>
-        String(node.type) === 'Button' &&
-        node.props.accessibilityLabel === 'herd.openSpace',
-    );
-    await act(async () => openButton.props.onPress());
-
-    expect(onOpenSpace).toHaveBeenCalledWith('host-1', 'space-b');
-  });
 });

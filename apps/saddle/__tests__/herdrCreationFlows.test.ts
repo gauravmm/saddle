@@ -1,74 +1,49 @@
-import {
-  CommandLaunchPartialFailure,
-  launchTabAndOpenCreatedTab,
-  type TabCreationResult,
-} from '../src/lib/herdrCreationFlows';
+import { launchFolder } from '../src/lib/herdrCreationFlows';
 import { runWithInFlightGuard } from '../src/lib/inFlightSubmission';
 
-jest.mock('react-native-saddle-ssh', () => ({
-  __esModule: true,
-  createHostRuntime: jest.fn(),
-}));
-
-const created = {
-  type: 'tab_created',
-  tab: {
-    tab_id: 'tab-new',
-    workspace_id: 'workspace-new',
-    number: 1,
-    label: 'Checks',
-    focused: true,
-    pane_count: 1,
-    agent_status: 'idle',
-  },
-  root_pane: {
-    pane_id: 'pane-new',
-    terminal_id: 'terminal-new',
-    workspace_id: 'workspace-new',
-    tab_id: 'tab-new',
-    focused: true,
-    agent_status: 'idle',
-    revision: 0,
-  },
-} as TabCreationResult;
-
-test('semantic tab launch opens the returned pane without requesting a snapshot', async () => {
-  const client = {
-    createTabWithLaunch: jest.fn(async () => created),
-    snapshot: jest.fn(),
+function remote() {
+  return {
+    status: jest.fn().mockReturnValue({ generation: 1 }),
+    requestHerdrApi: jest.fn().mockResolvedValueOnce({
+      type: 'workspace_created', workspace: { label: 'docs' }, root_pane: { pane_id: 'p1', terminal_id: 'shell' },
+    }),
   };
-  const open = jest.fn();
+}
 
-  await expect(launchTabAndOpenCreatedTab(
-    client,
-    'workspace-new',
-    'Checks',
-    { type: 'command', command: 'npm test' },
-    open,
-  )).resolves.toBe(created);
-
-  expect(open).toHaveBeenCalledWith(created);
-  expect(client.snapshot).not.toHaveBeenCalled();
+test('a shell uses the pane created with the folder and never starts another process', async () => {
+  const runtime = remote();
+  await expect(launchFolder(runtime, '/', 'shell')).resolves.toMatchObject({ terminal_id: 'shell' });
+  expect(runtime.requestHerdrApi).toHaveBeenCalledTimes(1);
+  expect(runtime.requestHerdrApi).toHaveBeenCalledWith({
+    method: 'workspace.create', params: { label: '/', cwd: '/', focus: true },
+  });
 });
 
-test('partial launch failure still opens the created pane and remains an error', async () => {
-  const failure = Object.assign(new Error('input failed'), {
-    code: 'TAB_LAUNCH_FAILED' as const,
-    created,
-    launchType: 'command' as const,
-  });
-  const client = { createTabWithLaunch: jest.fn(async () => { throw failure; }) };
-  const open = jest.fn();
+test('a typed agent launch targets the new pane and opens its replacement terminal', async () => {
+  const runtime = remote();
+  const cwd = "/work/Dev's $(test)/docs";
+  const pane = { pane_id: 'p1', terminal_id: 'replacement' };
+  runtime.requestHerdrApi.mockResolvedValueOnce({ type: 'agent_started' }).mockResolvedValueOnce({ type: 'pane_info', pane });
+  await expect(launchFolder(runtime, cwd, 'codex')).resolves.toBe(pane);
+  expect(runtime.requestHerdrApi.mock.calls).toEqual([
+    [{ method: 'workspace.create', params: { label: 'docs', cwd, focus: true } }],
+    [{ method: 'agent.start', params: { pane_id: 'p1', kind: 'codex' } }],
+    [{ method: 'pane.get', params: { pane_id: 'p1' } }],
+  ]);
+});
 
-  await expect(launchTabAndOpenCreatedTab(
-    client,
-    'workspace-new',
-    'Checks',
-    { type: 'command', command: 'npm test' },
-    open,
-  )).rejects.toBeInstanceOf(CommandLaunchPartialFailure);
+test.each(['shell', 'pi'] as const)('reconnecting during creation stops a stale %s launch', async choice => {
+  const runtime = remote();
+  runtime.status.mockReturnValueOnce({ generation: 0 });
+  await expect(launchFolder(runtime, '/docs', choice)).rejects.toThrow('Connection changed');
+  expect(runtime.requestHerdrApi).toHaveBeenCalledTimes(1);
+});
 
-  expect(open).toHaveBeenCalledWith(created);
+test('an agent failure identifies the created space and never retries creation', async () => {
+  const runtime = remote();
+  runtime.requestHerdrApi.mockRejectedValueOnce(new Error('missing executable'));
+  await expect(launchFolder(runtime, '/docs', 'pi')).rejects.toThrow(/Created “docs”.*missing executable/);
+  expect(runtime.requestHerdrApi).toHaveBeenCalledTimes(2);
 });
 
 test('a synchronous in-flight guard rejects duplicate save presses', async () => {

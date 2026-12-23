@@ -49,7 +49,7 @@ def main() -> int:
     tty.setraw(0)
     # Bracketed paste on, as readline has it.
     os.write(1, b"\x1b[?2004hSADDLE-E2E-READY\r\n$ ")
-    append({"event": "open"})
+    append({"event": "open", "cwd": os.getcwd(), "program": os.path.basename(sys.argv[0])})
     try:
         while data := os.read(0, 65536):
             append({"event": "input", "hex": data.hex()})

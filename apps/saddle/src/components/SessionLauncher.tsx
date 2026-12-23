@@ -1,0 +1,200 @@
+import ArrowUp from 'lucide-react-native/icons/arrow-up';
+import Check from 'lucide-react-native/icons/check';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Folder from 'lucide-react-native/icons/folder';
+import SquareTerminal from 'lucide-react-native/icons/square-terminal';
+import X from 'lucide-react-native/icons/x';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { RuntimeAgentKind, RuntimeRemoteDirectoryListing } from 'react-native-saddle-ssh';
+
+import type { HerdHostQueue } from '../herdQueue';
+import { parentRemotePath, sortRemoteEntries } from '../lib/remoteFiles';
+import { agentKinds, agentNames, detectAgents, launcherCache, type LauncherChoice, type LauncherRemote } from '../services/sessionLauncher';
+import { AgentTypeIcon } from './AgentTypeIcon';
+import { Button } from './ui/button';
+import { Icon } from './ui/icon';
+import { Text } from './ui/text';
+
+interface Props {
+  host: HerdHostQueue;
+  remote?: LauncherRemote;
+  preferred: string;
+  busy: boolean;
+  onClose: () => void;
+  onCreate: (path: string, choice: LauncherChoice) => void;
+}
+
+function useAgentChoice(id: string, remote: LauncherRemote | undefined, preferred: string) {
+  const cache = useMemo(() => launcherCache(id), [id]);
+  const [choice, setChoice] = useState<LauncherChoice>();
+  const [available, setAvailable] = useState<RuntimeAgentKind[]>();
+  const [checking, setChecking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const revision = useRef<symbol | undefined>(undefined);
+  const [savedChoice, setSavedChoice] = useState<LauncherChoice>();
+
+  const refresh = useCallback(async () => {
+    if (!remote) return;
+    const request = Symbol();
+    revision.current = request;
+    setChecking(true);
+    setFailed(false);
+    try {
+      const agents = await detectAgents(remote);
+      if (request !== revision.current) return;
+      setAvailable(agents);
+      cache.save(agents);
+    } catch {
+      if (request === revision.current) setFailed(true);
+    } finally {
+      if (request === revision.current) setChecking(false);
+    }
+  }, [cache, remote]);
+
+  useEffect(() => {
+    if (!remote) return;
+    const request = Symbol();
+    revision.current = request;
+    void cache.read().then(saved => {
+      if (request !== revision.current) return;
+      setSavedChoice(saved.choice);
+      setAvailable(saved.detected);
+      if (!saved.detected) void refresh();
+    }, () => {
+      if (request === revision.current) void refresh();
+    });
+    return () => { revision.current = undefined; };
+  }, [cache, remote, refresh]);
+
+  const selected = choice ?? savedChoice ?? available?.find(kind => kind === preferred) ?? 'shell';
+  function select(next: LauncherChoice) {
+    setChoice(next);
+    cache.select(next);
+    if (next !== 'shell' && !available?.includes(next) && !checking) void refresh();
+  }
+  return { selected, select, available, checking, failed };
+}
+
+function ChoiceIcon({ value }: { value: LauncherChoice }) {
+  return value === 'shell' ? <Icon as={SquareTerminal} size={18} /> : <AgentTypeIcon agent={value} />;
+}
+
+export function SessionLauncher({ host, remote, preferred, busy, onClose, onCreate }: Props) {
+  const { t } = useTranslation();
+  const { bottom } = useSafeAreaInsets();
+  const [expanded, setExpanded] = useState(false);
+  const { selected, select, available, checking, failed } = useAgentChoice(host.profileId ?? host.id, remote, preferred);
+  const name = (value: LauncherChoice) => value === 'shell' ? t('launcher.shell') : agentNames[value];
+  const missing = (value: LauncherChoice) => value !== 'shell' && available && !available.includes(value);
+  const back = () => {
+    if (busy) return;
+    if (expanded) setExpanded(false);
+    else onClose();
+  };
+  return (
+    <Modal animationType="fade" onRequestClose={back} transparent statusBarTranslucent visible>
+      <View className="flex-1 justify-end bg-black/50">
+        <Pressable accessibilityLabel={t('herd.closeTabLauncher')} className="flex-1" disabled={busy} onPress={onClose} />
+        <View className="w-full max-w-xl self-center rounded-t-3xl bg-background px-4 pt-3"
+          style={{ paddingBottom: Math.max(16, bottom), height: '85%', maxHeight: 720 }}>
+          <View className="mb-3 flex-row items-center">
+            <View className="min-w-0 flex-1 px-2">
+              <Text className="text-xl font-semibold">{t('launcher.title')}</Text>
+              <Text className="text-sm text-muted-foreground" numberOfLines={1}>{host.label}</Text>
+            </View>
+            {busy && <ActivityIndicator />}
+            <Button variant="ghost" size="icon" className="size-12 rounded-full" accessibilityLabel={t('herd.closeTabLauncher')} disabled={busy} onPress={onClose}>
+              <Icon as={X} size={20} />
+            </Button>
+          </View>
+          <Button accessibilityLabel={t('launcher.choose')} accessibilityState={{ expanded }}
+            accessibilityValue={{ text: name(selected) }} testID="launcher-agent"
+            className="h-14 justify-start rounded-xl" variant="outline" disabled={busy} onPress={() => setExpanded(!expanded)}>
+            <Text className="mr-2 text-muted-foreground">{t('herd.agent')}</Text>
+            <ChoiceIcon value={selected} />
+            <Text className="flex-1 font-semibold">{name(selected)}</Text>
+            {checking ? <ActivityIndicator /> : missing(selected) && <Text className="text-xs text-muted-foreground">{t('launcher.missing')}</Text>}
+            <Icon as={ChevronDown} size={18} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
+          </Button>
+          {failed && <Text className="px-3 py-2 text-sm text-muted-foreground">{t('launcher.checkFailed')}</Text>}
+          {expanded && <ScrollView className="mt-1 rounded-xl border border-border bg-card py-1">
+            {(['shell', ...agentKinds] as const).map(value => (
+              <Button key={value} accessibilityLabel={name(value)} accessibilityState={{ selected: selected === value }}
+                accessibilityHint={missing(value) ? t('launcher.checkAgain') : undefined}
+                variant="ghost" className="h-12 justify-start gap-3" onPress={() => { select(value); setExpanded(false); }}>
+                <ChoiceIcon value={value} />
+                <Text className={missing(value) ? 'flex-1 text-muted-foreground' : 'flex-1'}>{name(value)}</Text>
+                {missing(value) && <Text className="text-xs text-muted-foreground">{t('launcher.missing')}</Text>}
+                {selected === value && <Icon as={Check} size={18} />}
+              </Button>
+            ))}
+          </ScrollView>}
+          <View className="mt-3 flex-1" style={{ display: expanded ? 'none' : 'flex' }}>
+            <FolderBrowser remote={remote} busy={busy} action={t('launcher.startHere', { agent: name(selected) })}
+              onCreate={path => onCreate(path, selected)} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function FolderBrowser({ remote, busy, action, onCreate }: {
+  remote?: LauncherRemote;
+  busy: boolean;
+  action: string;
+  onCreate: (path: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [listing, setListing] = useState<RuntimeRemoteDirectoryListing>();
+  const [path, setPath] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let current = true;
+    setFailed(!remote);
+    setListing(undefined);
+    if (remote) void remote.listDirectory(path).then(result => {
+      if (!current) return;
+      const folders = result.entries.filter(entry => entry.kind === 'directory' && entry.name !== '.' && entry.name !== '..');
+      setListing({ path: result.path, entries: sortRemoteEntries(folders) });
+    }, () => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [remote, path, attempt]);
+  const directory = listing?.path ?? path;
+  return (
+    <>
+      <View className="mb-2 flex-row items-center rounded-xl bg-muted">
+        <Button accessibilityLabel={t('launcher.up')} variant="ghost" size="icon" className="size-12"
+          disabled={busy || !directory || directory === '/'} onPress={() => directory && setPath(parentRemotePath(directory))}>
+          <Icon as={ArrowUp} size={18} />
+        </Button>
+        <Text numberOfLines={2} ellipsizeMode="middle" className="min-w-0 flex-1 pr-3 font-mono text-sm">{directory || '~'}</Text>
+      </View>
+      {failed ? (
+        <View className="flex-1 items-center gap-2 py-5">
+          <Text accessibilityRole="alert">{t('launcher.readFailed')}</Text>
+          <Button variant="outline" onPress={() => setAttempt(value => value + 1)}><Text>{t('launcher.retry')}</Text></Button>
+        </View>
+      ) : !listing ? <ActivityIndicator className="flex-1" /> : (
+        <FlatList key={listing.path} data={listing.entries} className="flex-1" keyExtractor={entry => entry.path}
+          ListEmptyComponent={<Text className="py-6 text-center text-muted-foreground">{t('launcher.empty')}</Text>}
+          renderItem={({ item }) => (
+            <Button variant="ghost" className="h-12 justify-start px-3" disabled={busy} accessibilityLabel={item.name} onPress={() => setPath(item.path)}>
+              <Icon as={Folder} size={18} />
+              <Text numberOfLines={1} className="flex-1">{item.name}</Text>
+              <Icon as={ChevronRight} size={16} />
+            </Button>
+          )} />
+      )}
+      <Button className="mt-3 h-12 rounded-full" disabled={!listing || busy} accessibilityLabel={action}
+        onPress={() => listing && onCreate(listing.path)}>
+        <Text>{action}</Text>
+      </Button>
+    </>
+  );
+}

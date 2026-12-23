@@ -498,3 +498,33 @@ class HardwareKeys(Scenario):
             keyboard.type("ls\n")
             self.backend.expect("t1", mark, b"ls\r")
         self.app.expect_mode("keys")
+
+
+class WorkspaceLauncher(Scenario):
+    """Use the recorder as a local Pi stand-in and verify the actual process directory."""
+
+    def test_launch_in_selected_remote_folder(self) -> None:
+        self.app.to_herd()
+        self.phone.tap(self.phone.by_id("herd-new-session"))
+        self.phone.tap(self.phone.by_label("test projects"))
+        self.phone.tap(self.phone.by_label("docs"))
+        self.phone.tap(self.phone.by_id("launcher-agent"))
+        self.phone.tap(self.phone.by_label("Pi"))
+        mark = self.backend.mark()
+        self.phone.tap(self.phone.by_label("Start Pi here"))
+        self.phone.by_id("terminal-surface")
+
+        def started() -> bool:
+            for event in self.backend.events()[mark.line :]:
+                if event["event"] == "open" and event["program"] == "pi":
+                    self.assertEqual(event["cwd"], "/home/saddle/test projects/docs")
+                    self.backend.sessions["pi"] = event["session"]
+                    return True
+            return False
+
+        wait_until("the agent started in the selected directory", started, 15)
+        self.app.enter("keys")
+        self.phone.type("hello")
+        self.backend.expect("pi", mark, b"hello")
+        self.assertEqual(self.backend.received("t1", mark), b"")
+        self.assertEqual(self.backend.received("t2", mark), b"")

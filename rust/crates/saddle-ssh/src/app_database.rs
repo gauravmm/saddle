@@ -393,6 +393,7 @@ fn drop_retired_tailcat_fields(entry: &mut AppStorageEntry) {
 
 fn validate_entry(entry: &AppStorageEntry, importing: bool) -> Result<(), AppStorageError> {
     let allowed = legacy_app_key(&entry.key)
+        || (!importing && entry.key.starts_with("whip.launcher.v1."))
         || (!importing
             && matches!(
                 entry.key.as_str(),

@@ -60,7 +60,6 @@ function setup(
   client: HerdrClient,
   openPane = jest.fn(),
   terminals: AppTerminalEntryProjection[] = [],
-  openWorkspace = jest.fn(),
 ) {
   const state: AppCoreProjection = {
     revision: 1,
@@ -81,8 +80,6 @@ function setup(
     getState: () => state,
     appCore: {
       view: jest.fn(() => state),
-      selectWorkspaceView: jest.fn(() => state),
-      openWorkspace,
     },
     commitAppCore: jest.fn(),
     runtimesRef: { current: new Map([[profile.id, { client, profile }]]) },
@@ -114,7 +111,8 @@ function setup(
 
 function nativeRuntime() {
   const runtime = {
-    status: () => ({ state: 'connected' }),
+    status: () => ({ state: 'connected', generation: 1 }),
+    requestHerdrApi: jest.fn(),
     agentPreferencesJson: jest.fn(() => '{"agents":[]}'),
     restoreAgentPreferences: jest.fn(),
     setMonitoringState: jest.fn(),
@@ -216,34 +214,16 @@ test('renderer targets follow the displayed tab status and fall back to the pane
   })]);
 });
 
-test('opening a workspace displays the native-selected pane before SSH attaches', async () => {
+test('starting a shell opens the newly created pane on the selected host', async () => {
   const client = new HerdrClient();
-  const pane = {
-    pane_id: 'native-pane',
-    terminal_id: 'native-terminal',
-    workspace_id: 'workspace',
-    tab_id: 'native-tab',
-  };
-  const openWorkspace = jest.fn().mockResolvedValue(pane);
+  const runtime = nativeRuntime();
+  await client.connect(profile);
+  const pane = { pane_id: 'native-pane', terminal_id: 'native-terminal' };
+  runtime.requestHerdrApi.mockResolvedValue({ type: 'workspace_created', root_pane: pane });
   const openPane = jest.fn();
-  setup(client, openPane, [], openWorkspace);
-  await act(async () => {
-    await lifecycle.openWorkspace(profile.id, 'workspace');
-  });
-  expect(openWorkspace).toHaveBeenCalledWith(profile.id, 'workspace');
+  setup(client, openPane);
+  await act(async () => { await lifecycle.createWorkspace(profile.id, '/docs', 'shell'); });
   expect(openPane).toHaveBeenCalledWith(profile.id, pane);
-});
-
-test('an empty native workspace shows the localized error without opening a terminal', async () => {
-  const client = new HerdrClient();
-  const openPane = jest.fn();
-  setup(client, openPane, [], jest.fn().mockResolvedValue(undefined));
-  await act(async () => {
-    await expect(
-      lifecycle.openWorkspace(profile.id, 'workspace'),
-    ).rejects.toThrow('session.emptyWorkspace');
-  });
-  expect(openPane).not.toHaveBeenCalled();
 });
 
 test('detaching during preference restoration does not publish or save a stale runtime', async () => {

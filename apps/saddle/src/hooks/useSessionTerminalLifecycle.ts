@@ -1,18 +1,15 @@
+import type { LauncherChoice } from '../services/sessionLauncher';
 import { bestEffortCleanup } from '../services/backgroundOperations';
 import { browserRegistry } from '../browser/registry';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { HostRuntimeConnection } from 'react-native-saddle-ssh';
+import type { HostRuntimeConnection, RuntimeTabCreationResult } from 'react-native-saddle-ssh';
 import type { TFunction } from 'i18next';
 
 import type { AppNavigationController } from './useAppNavigation';
 import type { useTerminalSessions } from './useTerminalSessions';
 import type { SessionRuntimeStore } from './sessionRuntimeTypes';
 import { findLiveHostSession, sessionSnapshot } from '../liveHostSessions';
-import {
-  launchTabAndOpenCreatedTab,
-  type TabCreationResult,
-  type TabLaunchIntent,
-} from '../lib/herdrCreationFlows';
+import { launchFolder } from '../lib/herdrCreationFlows';
 import {
   terminalRendererKey,
   type TerminalRenderTarget,
@@ -106,11 +103,11 @@ export function useSessionTerminalLifecycle({
   const copyAgent = useCallback(
     async (sessionId: string, terminalId: string, label?: string) => {
       const { runtime, hostId } = await prepareAgentPreferences(sessionId);
-      let created: TabCreationResult;
+      let created: RuntimeTabCreationResult;
       try {
         created = await runtime.copyAgent(terminalId, label);
       } catch (error) {
-        const partial = error as { created?: TabCreationResult };
+        const partial = error as { created?: RuntimeTabCreationResult };
         if (partial.created) {
           terminals.openPane(sessionId, partial.created.root_pane);
           select(sessionId);
@@ -163,7 +160,7 @@ export function useSessionTerminalLifecycle({
         sessionSnapshot(session).panes.find(
           item => item.pane_id === agent.pane_id,
         );
-      if (pane) openPaneTerminal(sessionId, pane, true);
+      if (pane) openPaneTerminal(sessionId, pane, !!agent.agent);
     },
     [openPaneTerminal, getState],
   );
@@ -187,60 +184,16 @@ export function useSessionTerminalLifecycle({
     [runtimesRef, terminals],
   );
 
-  const selectWorkspace = useCallback(
-    (sessionId: string, workspaceId: string) => {
-      commitAppCore(appCore.selectWorkspaceView(sessionId, workspaceId));
-    },
-    [appCore, commitAppCore],
-  );
-
-  const openWorkspace = useCallback(
-    async (sessionId: string, workspaceId: string) => {
-      selectWorkspace(sessionId, workspaceId);
-      const pane = await appCore.openWorkspace(sessionId, workspaceId);
-      if (!pane) throw new Error(t('session.emptyWorkspace'));
+  const createWorkspace = useCallback(
+    async (sessionId: string, cwd: string, choice: LauncherChoice) => {
+      const runtime = requireRuntime(sessionId).client.native;
+      const pane = await launchFolder(runtime, cwd, choice);
+      if (requireRuntime(sessionId).client.activeNative !== runtime) throw new Error(t('app.hostSessionUnavailable'));
       navigation.selectPane(null);
       terminals.openPane(sessionId, pane);
       select(sessionId);
     },
-    [appCore, navigation, select, selectWorkspace, terminals, t],
-  );
-
-  const createWorkspace = useCallback(
-    async (sessionId: string, name: string, cwd: string) => {
-      const created = await requireRuntime(
-        sessionId,
-      ).client.native.requestHerdrApi({
-        method: 'workspace.create',
-        params: {
-          label: name.trim() || null,
-          cwd: cwd.trim() || null,
-          focus: true,
-        },
-      });
-      if (created.type !== 'workspace_created') {
-        throw new Error(`Unexpected workspace.create result: ${created.type}`);
-      }
-      return created.workspace;
-    },
-    [requireRuntime],
-  );
-
-  const renameWorkspace = useCallback(
-    async (sessionId: string, workspaceId: string, name: string) => {
-      await requireRuntime(sessionId).client.native.renameWorkspace(
-        workspaceId,
-        name,
-      );
-    },
-    [requireRuntime],
-  );
-
-  const closeWorkspace = useCallback(
-    async (sessionId: string, workspaceId: string) => {
-      await requireRuntime(sessionId).client.native.closeWorkspace(workspaceId);
-    },
-    [requireRuntime],
+    [navigation, requireRuntime, select, terminals, t],
   );
 
   const closeTab = useCallback(
@@ -248,31 +201,6 @@ export function useSessionTerminalLifecycle({
       await requireRuntime(sessionId).client.native.closeTab(tabId);
     },
     [requireRuntime],
-  );
-
-  const launchTab = useCallback(
-    async (
-      sessionId: string,
-      workspaceId: string,
-      tabName: string,
-      launch: TabLaunchIntent,
-    ) => {
-      const { runtime, hostId } = await prepareAgentPreferences(sessionId);
-      await launchTabAndOpenCreatedTab(
-        runtime,
-        workspaceId,
-        tabName,
-        launch,
-        (created: TabCreationResult) => {
-          navigation.selectPane(null);
-          terminals.openPane(sessionId, created.root_pane);
-          select(sessionId);
-        },
-      );
-      publishControls();
-      await preferencesStorage.current.save(hostId, runtime);
-    },
-    [navigation, prepareAgentPreferences, publishControls, select, terminals],
   );
 
   const startServer = useCallback(
@@ -321,12 +249,8 @@ export function useSessionTerminalLifecycle({
       openAgentTerminal,
       openSshShell,
       closeTerminal,
-      openWorkspace,
       createWorkspace,
-      renameWorkspace,
-      closeWorkspace,
       closeTab,
-      launchTab,
       restartAgent,
       copyAgent,
       startServer,
@@ -335,16 +259,12 @@ export function useSessionTerminalLifecycle({
       activatePaneTerminal,
       closeTab,
       closeTerminal,
-      closeWorkspace,
       createWorkspace,
-      launchTab,
       restartAgent,
       copyAgent,
       openAgentTerminal,
       openPaneTerminal,
       openSshShell,
-      openWorkspace,
-      renameWorkspace,
       startServer,
       terminalTargets,
     ],

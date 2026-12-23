@@ -53,8 +53,12 @@ class App:
     def open_terminal(self) -> None:
         """Herd to the terminals; also the way back after a cold start."""
         self.expect_herd()
-        self.phone.tap(self.phone.by_id("herd-new-session"))
-        self.phone.tap(self.phone.by_label("Open space"))
+        row = self.phone.wait_for(
+            "existing terminal in the feed",
+            lambda node: node.label.startswith("Open ") and " terminal on " in node.label,
+            CONNECT_TIMEOUT,
+        )
+        self.phone.tap(row)
         self.phone.by_id("terminal-surface")
 
     def open_tab(self, terminal: str) -> None:
