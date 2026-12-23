@@ -9,8 +9,8 @@ const scrollTo = jest.fn();
 let renderer: ReactTestRenderer;
 
 function Harness() {
-  const bindings = useHorizontalScrollBounds();
-  return <ScrollView {...bindings} horizontal />;
+  const { canScrollRight, ...bindings } = useHorizontalScrollBounds();
+  return <ScrollView {...bindings} horizontal testID={canScrollRight ? 'overflow' : 'end'} />;
 }
 
 function layout(width: number) {
@@ -74,4 +74,17 @@ test('growing the row after a correction does not restore the obsolete terminal 
   content(1400);
   layout(500);
   expect(scrollTo).not.toHaveBeenCalled();
+});
+
+test('the overflow cue follows the remaining scroll range', () => {
+  const cue = () => renderer.root.findByType(ScrollView).props.testID;
+  layout(300);
+  content(500);
+  expect(cue()).toBe('overflow');
+  scroll(200);
+  expect(cue()).toBe('end');
+  scroll(80);
+  expect(cue()).toBe('overflow');
+  layout(510);
+  expect(cue()).toBe('end');
 });

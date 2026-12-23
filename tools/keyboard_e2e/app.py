@@ -30,8 +30,7 @@ class App:
         phone.launch()
         phone.tap(phone.by_label("Settings", CONNECT_TIMEOUT))
         phone.tap(phone.by_label("Add host", CONNECT_TIMEOUT))
-        # The machine icon picker pushes these fields down. Dismiss each
-        # keyboard before targeting the next field, even on the same row.
+        # Dismiss the keyboard before targeting the next field, even on the same row.
         phone.fill("SSH host or IP", "127.0.0.1")
         self._close_form_keyboard()
         phone.fill("Port", str(port), clear=len("22"))

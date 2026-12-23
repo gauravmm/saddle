@@ -300,6 +300,27 @@ describe('Herd workspace selection intent', () => {
     return space.props.actions.find((action: { id: string }) => action.id === id).onPress;
   }
 
+  test('the connected host strip opens the launcher on tap and edits the saved profile on hold', () => {
+    const host = { id: 'profile', name: 'Host 1' };
+    const onEditHost = jest.fn();
+    const screenProps = props({
+      queues: [{ ...queue([workspace('space', true)]), profileId: host.id }],
+      savedHosts: [host], onEditHost,
+    });
+    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
+    const strip = renderer.root.findByProps({ testID: 'herd-new-session' });
+    expect(strip.findByProps({ children: host.name })).toBeDefined();
+    act(() => { strip.props.onLongPress(); });
+    expect(onEditHost).toHaveBeenCalledWith(host);
+    const launcher = renderer.root.find(node =>
+      String(node.type) === 'Modal' && node.findAllByProps({ accessibilityLabel: 'herd.openSpace' }).length > 0,
+    );
+    expect(launcher.props.visible).toBe(false);
+    openLauncher();
+    expect(launcher.props.visible).toBe(true);
+    expect(onEditHost).toHaveBeenCalledTimes(1);
+  });
+
   test('workspace actions stay inside the host launcher even for a single host', async () => {
     const screenProps = props();
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
@@ -408,12 +429,18 @@ describe('Herd workspace selection intent', () => {
     const onConnectSavedHost = jest.fn();
     const cached = { ...queue([]), connected: false, running: false };
     const host = { id: cached.id, name: cached.label, lastConnectedAt: 'invalid' };
-    const screenProps = props({ queues: [cached], onConnectSavedHost,
+    const onEditHost = jest.fn();
+    const screenProps = props({ queues: [cached], onConnectSavedHost, onEditHost,
       savedHosts: [host, { id: 'other', name: 'Other', lastConnectedAt: new Date().toISOString() }] });
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
     expect(screenProps.onCheckHerdr).not.toHaveBeenCalled();
     const connect = renderer.root.findAllByProps({ accessibilityLabel: 'hosts.connectTo' });
     expect(connect).toHaveLength(2);
+    act(() => { renderer.root.findByProps({ accessibilityLabel: 'hosts.edit' }).props.onLongPress(); });
+    expect(onEditHost).toHaveBeenCalledWith(host);
+    act(() => { connect[1].props.onLongPress(); });
+    expect(onEditHost).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'other' }));
+    expect(onConnectSavedHost).not.toHaveBeenCalled();
     expect(renderer.root.findByProps({ children: 'Last seen <1m ago' })).toBeDefined();
     act(() => { connect[0].props.onPress(); });
     expect(onConnectSavedHost).toHaveBeenCalledWith(host);
@@ -431,6 +458,7 @@ describe('Herd workspace selection intent', () => {
     });
     const orchardChip = renderer.root.find(
       node =>
+        node.props.accessibilityState?.selected !== undefined &&
         String(node.type) === 'Pressable' &&
         node.props.accessibilityRole === 'button' &&
         node.findAll(child => String(child.type) === 'Text' && child.props.children === 'Orchard').length > 0,

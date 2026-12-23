@@ -11,6 +11,7 @@ export function useSectionExpansion(
     | 'appearance'
     | 'herd'
     | 'downloads'
+    | 'xr'
     | 'terminal'
     | 'developer',
   defaultExpanded = false,

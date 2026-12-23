@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DeviceEventEmitter, NativeModules, PixelRatio, Platform } from 'react-native';
 
-type Size = { width: number; height: number; tracking?: boolean };
+type Size = { width: number; height: number; tracking?: boolean; calibrated?: boolean };
 
 // Size the native WebView in physical display pixels. Only the handset preview
 // gets a transform, which Android excludes when drawing the source directly.
@@ -19,6 +19,7 @@ export function usePresentationSize() {
         width: pixels.width / density,
         height: pixels.height * (pixels.tracking ? 2 : 1) / density,
         tracking: pixels.tracking,
+        calibrated: pixels.calibrated,
       });
     };
     const subscription = DeviceEventEmitter.addListener('whipPresentationSize', update);

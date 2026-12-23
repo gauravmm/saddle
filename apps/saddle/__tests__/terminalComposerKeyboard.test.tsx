@@ -1129,7 +1129,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-let mockXrSize: { width: number; height: number; tracking?: boolean } | null = null;
+let mockXrSize: { width: number; height: number; tracking?: boolean; calibrated?: boolean } | null = null;
 jest.mock('../src/hooks/usePresentationSize', () => ({ usePresentationSize: () => mockXrSize }));
 
 test('motion mode crops the shell only and offers bottom calibration', () => {
@@ -1139,7 +1139,13 @@ test('motion mode crops the shell only and offers bottom calibration', () => {
   try {
     mount();
     expect(ui('TerminalRendererHost').parent!.props.nativeID).toBe('whip-panning-viewport');
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Set bottom here' }).length).toBeGreaterThan(0);
+    const keyLabels = () => byTestID('terminal-key-row')[0]
+      .findAll(node => String(node.type) === 'Button').map(node => node.props.accessibilityLabel);
+    expect(keyLabels()[0]).toBe('Set bottom here');
+    mockXrSize = { ...mockXrSize, calibrated: true };
+    act(() => renderer.update(<TerminalScreen {...props} visible />));
+    expect(keyLabels().length).toBeGreaterThan(1);
+    expect(keyLabels().at(-1)).toBe('Set bottom here');
     act(() => renderer.update(<TerminalScreen {...props} chatViewEnabled />));
     expect(renderer.root.findAllByProps({ nativeID: 'whip-panning-viewport' })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ nativeID: 'whip-external-viewport' })).toHaveLength(1);
@@ -1971,6 +1977,26 @@ describe('input modes', () => {
     expect(labels()).toEqual(['terminal.enableKeyboard', 'terminal.closeCompose']);
     await pressMode('hide');
     expect(labels()).toEqual(['terminal.compose']);
+  });
+
+  test('the draft dot stays on the mode button until the unsent text is cleared', async () => {
+    mount({}, 'keys');
+    const modeButton = () => byTestID('terminal-input-switch')[0];
+    const marker = () => byTestID('terminal-draft-marker');
+    const originalSize = modeButton().props.className;
+    expect(marker()).toHaveLength(0);
+    await enter('compose');
+    act(() => { ui('MessageComposer').props.onChangeText('unsent'); });
+    await enter('keys');
+    expect(marker()).toHaveLength(1);
+    expect(modeButton().props.className).toBe(originalSize);
+    expect(modeButton().props.accessibilityValue.text).toContain('terminal.unsentDraft');
+    await pressMode('hide');
+    expect(marker()).toHaveLength(1);
+    await enter('compose');
+    act(() => { ui('MessageComposer').props.onChangeText(''); });
+    await enter('keys');
+    expect(marker()).toHaveLength(0);
   });
 
   test('show reopens the last open mode and hiding keeps the draft', async () => {

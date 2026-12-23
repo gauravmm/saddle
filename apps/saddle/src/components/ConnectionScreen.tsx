@@ -30,7 +30,7 @@ import { pickPrivateKeyFile } from '@/src/services/privateKeyFilePicker';
 import type { UnknownHostKeyChallenge } from '@/src/services/knownHosts';
 import { appGlassControlStyle, useTheme } from '@/src/theme';
 import type { ConnectionProfile, GlobalSshKeyMaterial, HostProfile } from '@/src/types';
-import { hapticPress, IconButton, ScreenHeader, WhipMark } from './app-ui';
+import { hapticPress, IconButton, ScreenHeader } from './app-ui';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { GlassButton } from './GlassControls';
 import { Button } from './ui/button';
@@ -81,6 +81,8 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
     createConnectionCredentialState,
   );
   const [keyInspection, setKeyInspection] = useState<KeyInspection>({ state: 'idle' });
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [keyActionsOpen, setKeyActionsOpen] = useState(false);
   const [globalKeys, setGlobalKeys] = useState<GlobalSshKeyMaterial[] | null>(null);
   const [generatingKey, setGeneratingKey] = useState(false);
@@ -276,14 +278,8 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
         onLayout={revealFocusedField}
         onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
         scrollEventThrottle={16}><View className="p-4 pb-11">
-        <View className="mb-[30px] flex-row items-center gap-3.5"><WhipMark size={48} /><View className="flex-1"><Text className="text-lg font-semibold leading-6">{t('connection.title')}</Text><Text className="mt-0.5 text-[13px] leading-[19px] text-muted-foreground">{t('connection.intro')}</Text></View></View>
-
         <GlassSurface className={cn(HOST_DETAIL_CARD_CLASS_NAME, 'p-4')}>
-        <Text className="mb-3 px-1 text-sm font-semibold text-muted-foreground">{t('connection.hostIdentity')}</Text>
-        <Field label={t('connection.displayName')} value={profile.name} placeholder={hostNamePlaceholder} onChangeText={value => update('name', value)} />
-        <MachineIconPicker value={profile.machineIcon} onChange={value => update('machineIcon', value)} />
-
-        <Text className="mb-3 mt-3.5 px-1 text-sm font-semibold text-muted-foreground">{t('connection.sshDestination')}</Text>
+        <Text className="mb-3 px-1 text-sm font-semibold text-muted-foreground">{t('connection.sshDestination')}</Text>
         <View className="flex-row gap-2.5">
           <Field
             label={hostFieldLabel}
@@ -299,12 +295,6 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
           <Field label={t('connection.port')} value={profile.port} onChangeText={value => update('port', value)} keyboardType="number-pad" className="w-[88px]" />
         </View>
         <Field label={t('connection.sshUser')} value={profile.username} error={usernameError} placeholder="kosumi" onChangeText={value => update('username', value)} autoCapitalize="none" />
-        <JumpHostSelect
-          hosts={jumpHosts}
-          selectedHostId={profile.jumpHostId}
-          onSelect={jumpHostId => update('jumpHostId', jumpHostId)}
-        />
-
         <View
           className={cn('mb-4 flex-row rounded-full p-1', appGlassEnabled ? 'border' : 'bg-muted')}
           style={appGlassEnabled ? appGlassControlStyle(false, colors) : undefined}>
@@ -359,23 +349,9 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
           dispatchCredentials({ type: 'credential-changed', changes: { passphrase: value } });
         }} secureTextEntry /> : null}
 
-        <Switch
-          className="mb-3.5 mt-0.5 min-h-[82px] gap-4 border-t border-border"
-          accessibilityLabel={t('connection.agentForwarding')}
-          checked={Boolean(profile.forwardAgent)}
-          disabled={profile.authMode !== 'key'}
-          onCheckedChange={value => update('forwardAgent', value)}
-        >
-          <View className="flex-1">
-            <Text className="text-[15px] font-semibold leading-5">{t('connection.agentForwarding')}</Text>
-            <Text className="mt-0.5 text-xs leading-[17px] text-muted-foreground">
-              {profile.authMode === 'key'
-                ? t('connection.agentForwardingCopy')
-                : t('connection.agentForwardingKeyRequired')}
-            </Text>
-          </View>
-        </Switch>
-
+        {!profile.secret && (
+          <Text className="mb-2 text-xs leading-[17px] text-muted-foreground">{t('connection.credentialsNeeded')}</Text>
+        )}
         {connectedHost ? <GlassButton
           accessibilityLabel={t('publicKeys.install')}
           className="mb-3.5 rounded-full"
@@ -405,11 +381,65 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
                 </Text>
               </View>
             </Switch>
-            {herdrEnabled ? <View className="mt-4">
-              <View className="flex-row gap-2.5"><Field label={t('connection.command')} value={profile.herdrCommand} onChangeText={value => update('herdrCommand', value)} className="flex-1" autoCapitalize="none" /><Field label={t('connection.session')} value={profile.sessionName} placeholder="default" onChangeText={value => update('sessionName', value)} className="w-[118px]" autoCapitalize="none" /></View>
-              <Field className="mt-2.5" label={t('connection.socket')} value={profile.herdrSocketPath || ''} placeholder="auto" onChangeText={value => update('herdrSocketPath', value)} autoCapitalize="none" />
-            </View> : null}
+
           </View>
+          <Button
+            variant="ghost"
+            size="content"
+            accessibilityLabel={t('connection.advanced')}
+            accessibilityState={{ expanded: advancedOpen }}
+            className="min-h-12 justify-between rounded-none border-t border-border px-4"
+            onPress={hapticPress(() => setAdvancedOpen(open => !open))}>
+            <Text>{t('connection.advanced')}</Text>
+            <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{jumpHosts.find(host => host.id === profile.jumpHostId)?.name}</Text>
+            <Icon as={ChevronLeft} size={16} style={{ transform: [{ rotate: advancedOpen ? '90deg' : '-90deg' }] }} />
+          </Button>
+          {advancedOpen && (
+            <View className="px-4 pb-2">
+              <JumpHostSelect
+                hosts={jumpHosts}
+                selectedHostId={profile.jumpHostId}
+                onSelect={jumpHostId => update('jumpHostId', jumpHostId)}
+              />
+              <Switch
+                className="mb-3.5 mt-0.5 min-h-[82px] gap-4 border-t border-border"
+                accessibilityLabel={t('connection.agentForwarding')}
+                checked={Boolean(profile.forwardAgent)}
+                disabled={profile.authMode !== 'key'}
+                onCheckedChange={value => update('forwardAgent', value)}
+              >
+                <View className="flex-1">
+                  <Text className="text-[15px] font-semibold leading-5">{t('connection.agentForwarding')}</Text>
+                  <Text className="mt-0.5 text-xs leading-[17px] text-muted-foreground">
+                    {profile.authMode === 'key'
+                      ? t('connection.agentForwardingCopy')
+                      : t('connection.agentForwardingKeyRequired')}
+                  </Text>
+                </View>
+              </Switch>
+              {herdrEnabled ? <View className="mt-4">
+                <View className="flex-row gap-2.5"><Field label={t('connection.command')} value={profile.herdrCommand} onChangeText={value => update('herdrCommand', value)} className="flex-1" autoCapitalize="none" /><Field label={t('connection.session')} value={profile.sessionName} placeholder="default" onChangeText={value => update('sessionName', value)} className="w-[118px]" autoCapitalize="none" /></View>
+                <Field className="mt-2.5" label={t('connection.socket')} value={profile.herdrSocketPath || ''} placeholder="auto" onChangeText={value => update('herdrSocketPath', value)} autoCapitalize="none" />
+              </View> : null}
+            </View>
+          )}
+          <Button
+            variant="ghost"
+            size="content"
+            accessibilityLabel={t('settings.appearance')}
+            accessibilityState={{ expanded: appearanceOpen }}
+            className="min-h-12 justify-between rounded-none border-t border-border px-4"
+            onPress={hapticPress(() => setAppearanceOpen(open => !open))}>
+            <Text>{t('settings.appearance')}</Text>
+            <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{profile.name || profile.host}</Text>
+            <Icon as={ChevronLeft} size={16} style={{ transform: [{ rotate: appearanceOpen ? '90deg' : '-90deg' }] }} />
+          </Button>
+          {appearanceOpen && (
+            <View className="px-4 pb-2">
+              <Field label={t('connection.displayName')} value={profile.name} placeholder={hostNamePlaceholder} onChangeText={value => update('name', value)} />
+              <MachineIconPicker value={profile.machineIcon} onChange={value => update('machineIcon', value)} />
+            </View>
+          )}
         </GlassSurface>
         {error ? <Text className="my-2.5 text-[13px] leading-[18px] text-destructive">{error}</Text> : null}
         {!canSave ? <Text accessibilityLiveRegion="polite" className="mt-4 text-xs leading-5 text-muted-foreground">

@@ -5,6 +5,10 @@ import { defaultDevicePreferences } from '../src/services/devicePreferences';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+let mockDisplayConnected = false;
+jest.mock('../src/hooks/usePresentationSize', () => ({
+  usePresentationSize: () => mockDisplayConnected ? { width: 800, height: 600 } : null,
+}));
 jest.mock('../src/i18n', () => ({ deviceLanguage: () => 'en' }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('react-native-reanimated', () => ({
@@ -14,7 +18,7 @@ jest.mock('react-native-reanimated', () => ({
 }));
 jest.mock('react-native', () => ({
   View: 'View', Image: 'Image', Pressable: 'Pressable', Modal: 'Modal', ScrollView: 'ScrollView',
-  NativeModules: {}, Platform: { OS: 'android', select: () => undefined }, StyleSheet: { create: (styles: object) => styles },
+  NativeModules: { WhipDevice: { motionState: async () => null } }, Platform: { OS: 'android', select: () => undefined }, StyleSheet: { create: (styles: object) => styles },
   useColorScheme: () => 'light',
 }));
 jest.mock('@react-native-community/slider', () => 'Slider');
@@ -75,6 +79,27 @@ function settingsProps(resume = jest.fn(async () => {})): SettingsSectionProps {
     onTerminalPreferencesChange: jest.fn(),
   };
 }
+
+test('phone settings lead with summaries and a connected display promotes the XR controls', async () => {
+  const props = settingsProps();
+  let renderer!: ReactTestRenderer;
+  const screen = <SettingsSection {...props} alertsEnabled={false} />;
+  await act(async () => { renderer = create(screen); });
+  try {
+    const sections = () => renderer.root.findAllByType('Section' as never).map(node => node.props);
+    expect(sections().map(section => section.title).slice(0, 2)).toEqual(['settings.notifications', 'settings.terminal']);
+    expect(sections().every(section => section.description && !section.expanded)).toBe(true);
+    expect(sections()[0].description).toBe('settings.off');
+    expect(sections()[1].description).toContain(`${props.terminalPreferences.fontSize}px`);
+    mockDisplayConnected = true;
+    await act(async () => { renderer.update(<SettingsSection {...props} />); });
+    expect(sections()[0]).toMatchObject({ title: 'Saddle XR', expanded: true });
+    expect(sections()[0].description).toContain('Display connected');
+  } finally {
+    mockDisplayConnected = false;
+    act(() => renderer.unmount());
+  }
+});
 
 test('settings give the title and switch one target and keep help separate even when disabled', async () => {
   const props = settingsProps();

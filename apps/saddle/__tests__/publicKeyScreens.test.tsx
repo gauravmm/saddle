@@ -158,6 +158,8 @@ test('host validation identifies every missing field and clears as the user fixe
   expect(messages()).not.toContain('connection.sshUserRequired');
   expect(messages().some(message => typeof message === 'string' && message.startsWith('connection.saveRequirements'))).toBe(false);
   expect(input('connection.hostOrIp').props.accessibilityHint).toBeUndefined();
+  expect(messages()).toContain('connection.credentialsNeeded');
+  expect(button(view, 'common.connect').props.disabled).toBe(true);
   expect(button(view, 'connection.saveHost').props.disabled).toBe(false);
   await act(async () => { button(view, 'connection.saveHost').props.onPress(); });
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ host: 'server.example.com', username: 'alice', secret: '' }));
@@ -170,6 +172,8 @@ test('credential edits preserve profile edits queued before the next render', as
   await act(async () => {
     view = create(<ConnectionScreen {...route} initialProfile={host} connecting={false} error={null} onCancel={jest.fn()} onSave={onSave} onConnect={jest.fn()} />);
   });
+  expect(view.root.findAllByProps({ accessibilityLabel: 'machineIcon.cloud' })).toHaveLength(0);
+  act(() => { button(view, 'settings.appearance').props.onPress(); });
   const inputs = view.root.findAllByType('Input' as never);
   act(() => {
     view.root.findByProps({ accessibilityLabel: 'machineIcon.cloud' }).props.onPress();
@@ -222,6 +226,8 @@ test('Herdr defaults on, collapses when disabled, and retains its configuration'
   const toggle = () => view.root.findByProps({ accessibilityLabel: 'connection.herdrEnabled' });
   expect(toggle().props.checked).toBe(true);
   const inputs = () => view.root.findAllByType('Input' as never);
+  expect(inputs().some(input => input.props.value === host.herdrCommand)).toBe(false);
+  act(() => { button(view, 'connection.advanced').props.onPress(); });
   expect(inputs().some(input => input.props.value === host.herdrCommand)).toBe(true);
   await act(async () => { toggle().props.onCheckedChange(false); });
   expect(inputs().some(input => input.props.value === host.herdrCommand)).toBe(false);
@@ -246,9 +252,22 @@ test.each([
   await act(async () => { view.unmount(); });
 });
 
+test('a saved host can request deletion without opening advanced or appearance options', async () => {
+  const onDelete = jest.fn();
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(<ConnectionScreen {...route} initialProfile={host} connecting={false} error={null}
+      onCancel={jest.fn()} onDelete={onDelete} onSave={jest.fn()} onConnect={jest.fn()} />);
+  });
+  act(() => { button(view, 'connection.deleteHost').props.onPress(); });
+  expect(onDelete).toHaveBeenCalledTimes(1);
+  act(() => view.unmount());
+});
+
 test('installation opens a sheet over the editor and preserves unsaved edits when closed', async () => {
   let view!: ReactTestRenderer;
   await act(async () => { view = create(<ConnectionScreen {...route} initialProfile={host} connecting={false} error={null} onCancel={jest.fn()} onSave={jest.fn()} onConnect={jest.fn()} />); });
+  act(() => { button(view, 'settings.appearance').props.onPress(); });
   await act(async () => { view.root.findAllByType('Input' as never).find(node => node.props.value === host.name)!.props.onChangeText('Unsaved name'); });
   await act(async () => { button(view, 'publicKeys.install').props.onPress(); });
   expect(view.root.findAllByType(InstallPublicKeySheet)).toHaveLength(1);

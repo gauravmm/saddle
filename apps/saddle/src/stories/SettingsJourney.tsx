@@ -12,7 +12,6 @@ import { defaultDevicePreferences } from '../services/devicePreferences';
 const ignore = () => undefined;
 const ignoreAsync = () => Promise.resolve();
 
-// Fresh emulator preferences leave all production section cards expanded.
 const settings: SettingsSectionProps = {
   ...defaultDevicePreferences,
   terminalPreferences: defaultDevicePreferences.terminal,
@@ -60,8 +59,7 @@ export default function SettingsJourney(props: ComponentProps<typeof SettingsHea
         showsVerticalScrollIndicator={false}
       >
         <SettingsHeader {...props} />
-        {/* Allow scrolling without activating controls during long captures. */}
-        <View pointerEvents="none" style={{ marginRight: settled ? 0 : 8 }}>
+        <View style={{ marginRight: settled ? 0 : 8 }}>
           <SettingsSection {...settings} />
         </View>
       </ScrollView>

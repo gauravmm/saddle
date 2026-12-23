@@ -47,7 +47,8 @@ export function XrPresentation({
   const { colors } = useTheme();
   const [layout, setLayout] = useState(initialLayout);
   const [pitch, setPitch] = useState(simulateTilt ? -12 : 0);
-  const [bottomAngle, setBottomAngle] = useState(0);
+  const [savedAngle, setSavedAngle] = useState<number | null>(null);
+  const bottomAngle = savedAngle ?? 0;
   const [sensitivity, setSensitivity] = useState(100);
   const [viewportHeight, setViewportHeight] = useState(0);
   const effectivePitch = Math.max(0, pitch - bottomAngle - pitchDeadZone);
@@ -161,7 +162,7 @@ export function XrPresentation({
             maximumValue={maxPitch}
             step={1}
             value={bottomAngle}
-            onValueChange={setBottomAngle}
+            onValueChange={setSavedAngle}
             minimumTrackTintColor={colors.primary}
           />
           <View className="flex-row justify-between">
@@ -181,7 +182,7 @@ export function XrPresentation({
             <Button
               className="flex-1"
               variant="secondary"
-              onPress={() => setBottomAngle(pitch)}
+              onPress={() => setSavedAngle(pitch)}
             >
               <ScanLine size={18} color={colors.text} />
               <Text>Set bottom here</Text>
@@ -202,7 +203,7 @@ export function XrPresentation({
           >
             {layout === 'phone'
               ? 'Switch to Glasses to see pitch panning.'
-              : `Bottom angle ${bottomAngle}° · ${Math.round(travel * 100)}% of vertical travel`}
+              : `${savedAngle === null ? 'Bottom angle' : 'Saved bottom angle'} ${bottomAngle}° · ${Math.round(travel * 100)}% of vertical travel`}
           </Text>
         </View>
       </ScrollView>

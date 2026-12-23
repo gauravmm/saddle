@@ -58,6 +58,7 @@ export function SectionCardHeader({
     <Button
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ expanded }}
+      accessibilityValue={description ? { text: description } : undefined}
       onPress={hapticPress(onToggle)}
       size="content"
       variant="ghost"

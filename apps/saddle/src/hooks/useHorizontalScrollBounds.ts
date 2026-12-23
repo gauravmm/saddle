@@ -1,15 +1,17 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 
 /** Keep a shrinking horizontal row within its content without losing valid scroll positions. */
 export function useHorizontalScrollBounds() {
   const ref = useRef<ScrollViewInstance>(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
   const bounds = useRef({ viewportWidth: 0, contentWidth: 0, offset: 0 });
 
   const clampOffset = useCallback(() => {
     const { viewportWidth, contentWidth, offset } = bounds.current;
     if (viewportWidth <= 0) return;
     const next = Math.max(0, Math.min(offset, contentWidth - viewportWidth));
+    setCanScrollRight(contentWidth - viewportWidth - next > 1);
     if (next === offset) return;
     bounds.current.offset = next;
     ref.current?.scrollTo({ x: next, y: 0, animated: false });
@@ -26,8 +28,10 @@ export function useHorizontalScrollBounds() {
   }, [clampOffset]);
 
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentWidth, viewportWidth } = bounds.current;
     bounds.current.offset = event.nativeEvent.contentOffset.x;
+    setCanScrollRight(contentWidth - viewportWidth - bounds.current.offset > 1);
   }, []);
 
-  return { ref, onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 16 };
+  return { canScrollRight, ref, onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 16 };
 }

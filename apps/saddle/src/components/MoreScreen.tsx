@@ -64,10 +64,6 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
     <SettingsDetailsProvider>
       <ScrollView className="flex-1">
         <SettingsHeader onBack={props.onBack} onNewHost={props.onNewHost} />
-        <AboutSection onOpenLicenses={props.onOpenLicenses} />
-        <View className="px-4 py-2">
-          <DownloadsSetting />
-        </View>
         <SettingsSection
           alertsEnabled={props.alertsEnabled}
           agentAlertLevel={props.agentAlertLevel}
@@ -115,6 +111,10 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
           onDeleteTerminalHistory={props.onDeleteTerminalHistory}
           onTerminalPreferencesChange={props.onTerminalPreferencesChange}
         />
+        <AboutSection onOpenLicenses={props.onOpenLicenses} />
+        <View className="px-4 py-2">
+          <DownloadsSetting />
+        </View>
         {props.developerOptionsEnabled ? <AppLogsSection /> : null}
       </ScrollView>
     </SettingsDetailsProvider>

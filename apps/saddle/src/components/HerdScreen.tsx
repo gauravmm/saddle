@@ -696,38 +696,44 @@ const HerdScreenContent = memo(function HerdContent({
         const samples = telemetry?.get(queue.id);
         const latency = samples?.latencyMs ?? null;
         const pending = queue.pending ?? (host && connectingHostIds?.has(host.id) ? 'connecting' : undefined);
+        const edit = host && onEditHost ? hapticPress(() => onEditHost(host)) : undefined;
         return (
           <View
-            className="-mx-4 mt-3.5 mb-1.5 flex-row items-center justify-between px-5"
+            className="-mx-4 mt-3.5 mb-1.5 flex-row items-center"
             style={{ backgroundColor: queue.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30') }}
           >
-            <View className="min-w-0 flex-1 flex-row items-center gap-2">
-              <MachineIcon value={host?.machineIcon} />
-              <Text className="shrink text-[14px] font-semibold" numberOfLines={1} accessibilityRole="header">
-                {queue.label}
-              </Text>
-            </View>
-            {queue.connected ? (
-              <View className="flex-row items-center gap-2">
-                {latency !== null && (
-                  <Text className="font-mono text-[11px] text-muted-foreground">
-                    {latency}ms
-                  </Text>
-                )}
-                <LatencySparkline samples={samples?.latencyHistory ?? []} fallbackLatencyMs={latency} />
-                <Pressable
-                  testID="herd-new-session"
-                  accessibilityLabel={`New session on ${queue.label}`}
-                  accessibilityRole="button"
-                  className="size-7 items-center justify-center rounded-full"
-                  hitSlop={10}
-                  onPress={hapticPress(() => openCommandRunnerForHost(queue))}
-                >
-                  <Icon as={Plus} size={15} color={colors.textSecondary} />
-                </Pressable>
+            <Pressable
+              className="min-w-0 flex-1 flex-row items-center justify-between px-5"
+              testID={queue.connected ? 'herd-new-session' : undefined}
+              accessibilityRole="button"
+              accessibilityLabel={queue.connected ? `New session on ${queue.label}` : t('hosts.edit', { host: queue.label })}
+              accessibilityHint={queue.connected && edit ? t('hosts.editHint') : undefined}
+              hitSlop={{ top: 8, bottom: 8 }}
+              onPress={queue.connected ? hapticPress(() => openCommandRunnerForHost(queue)) : edit}
+              onLongPress={edit}
+            >
+              <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                <MachineIcon value={host?.machineIcon} />
+                <Text className="shrink text-[14px] font-semibold" numberOfLines={1} accessibilityRole="header">
+                  {queue.label}
+                </Text>
               </View>
-            ) : (
-              <View className="min-h-[34.25px] flex-row items-center gap-2">
+              {queue.connected ? (
+                <View className="flex-row items-center gap-2">
+                  {latency !== null && (
+                    <Text className="font-mono text-[11px] text-muted-foreground">
+                      {latency}ms
+                    </Text>
+                  )}
+                  <LatencySparkline samples={samples?.latencyHistory ?? []} fallbackLatencyMs={latency} />
+                  <View className="size-7 items-center justify-center">
+                    <Icon as={Plus} size={15} color={colors.textSecondary} />
+                  </View>
+                </View>
+              ) : null}
+            </Pressable>
+            {!queue.connected && (
+              <View className="min-h-[34.25px] flex-row items-center gap-2 pr-5">
                 <LastSeen
                   status={pending ?? 'disconnected'}
                   timestamp={Math.max(queue.lastActivityMs ?? 0, samples?.lastSuccessMs ?? 0, Date.parse(host?.lastConnectedAt ?? '') || 0)}
@@ -753,6 +759,7 @@ const HerdScreenContent = memo(function HerdContent({
         return (
           <Pressable
             accessibilityLabel={t('hosts.connectTo', { host: item.host.name })}
+            accessibilityHint={onEditHost ? t('hosts.editHint') : undefined}
             disabled={item.connecting}
             accessibilityRole="button"
             className="relative flex-row items-center overflow-hidden px-3.5 py-2.5"

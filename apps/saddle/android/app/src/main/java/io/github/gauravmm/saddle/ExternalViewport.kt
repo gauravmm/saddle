@@ -8,6 +8,7 @@ import android.view.Display
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowManager
+import android.widget.Toast
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.uimanager.util.ReactFindViewUtil
 
@@ -60,9 +61,18 @@ internal class ExternalViewport(private val activity: Activity) :
   }
 
   fun setBottom(angle: Int?) {
-    val degrees = angle ?: tracker.pitchDegrees()?.roundToInt() ?: return
+    val degrees = angle ?: if (streaming) tracker.pitchDegrees()?.roundToInt() else null
+    if (degrees == null) {
+      Toast.makeText(activity, "No tracking signal. Try again when tracking resumes.", Toast.LENGTH_SHORT).show()
+      return
+    }
+    val firstCalibration = !preferences.contains("bottomAngle")
     bottomAngle = degrees.coerceIn(-90, 90)
     preferences.edit().putInt("bottomAngle", bottomAngle).apply()
+    if (firstCalibration) publishSize()
+    if (angle == null) {
+      Toast.makeText(activity, "Bottom angle saved at $bottomAngle°", Toast.LENGTH_SHORT).show()
+    }
   }
 
   private val mounted = ReactFindViewUtil.OnMultipleViewsFoundListener { _, _ -> dirty = true }
@@ -75,6 +85,7 @@ internal class ExternalViewport(private val activity: Activity) :
       putInt("width", it.width)
       putInt("height", it.height)
       putBoolean("tracking", streaming)
+      putBoolean("calibrated", preferences.contains("bottomAngle"))
     }
   }
 

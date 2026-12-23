@@ -617,7 +617,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const [controlOrder, setControlOrder] = useState(() =>
       orderTerminalControls(controlUsage),
     );
-    const controlScroll = useHorizontalScrollBounds();
+    const { canScrollRight, ...controlScroll } = useHorizontalScrollBounds();
     const scrollThumb = alternateScreen
       ? null
       : terminalScrollThumb(scrollPosition);
@@ -1749,27 +1749,48 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       );
     };
 
+    const hasDraft = !sendsEnter(composer);
     const renderModeButton = (
       event: ModeButton,
       ModeIcon: LucideIcon,
       accessibilityLabel: string,
       disabled = false,
-    ) => (
-      <TerminalControlButton
-        testID={`terminal-input-${event}`}
-        accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ disabled }}
-        className={TERMINAL_ICON_CONTROL_CLASS}
-        disabled={disabled}
-        variant="secondary"
-        onPress={press => pressModeButton(event, press)}
-      >
-        {/* A new mode replaces the icon, and touches aimed at a removed view are lost. */}
-        <View pointerEvents="none" className={TERMINAL_ICON_BOX_CLASS}>
-          <ModeIcon size={TERMINAL_ICON_SIZE} color={appColors.text} />
-        </View>
-      </TerminalControlButton>
-    );
+    ) => {
+      const switching = event === 'switch';
+      const currentMode = switching ? t(composeOpen ? 'terminal.draftMode' : 'terminal.keysMode') : '';
+      const marked = hasDraft && (event === 'show' || (switching && !composeOpen));
+      const value = [currentMode, marked && t('terminal.unsentDraft')].filter(Boolean).join(', ');
+      return (
+        <TerminalControlButton
+          testID={`terminal-input-${event}`}
+          accessibilityLabel={accessibilityLabel}
+          accessibilityValue={value ? { text: value } : undefined}
+          accessibilityState={{ disabled }}
+          className={cn(TERMINAL_ICON_CONTROL_CLASS, switching && 'w-[84px]')}
+          disabled={disabled}
+          variant="secondary"
+          onPress={press => pressModeButton(event, press)}
+        >
+          {/* Keep the same touch target as the icon and label change. */}
+          <View pointerEvents="none" className="flex-row items-center">
+            {switching && (
+              <Text className="w-12 text-center text-xs font-semibold text-primary" numberOfLines={1} adjustsFontSizeToFit>
+                {currentMode}
+              </Text>
+            )}
+            <View className={TERMINAL_ICON_BOX_CLASS}>
+              <ModeIcon size={TERMINAL_ICON_SIZE} color={appColors.text} />
+              {marked && (
+                <View
+                  testID="terminal-draft-marker"
+                  className="absolute -right-1 -top-1 size-2.5 rounded-full border border-background bg-primary"
+                />
+              )}
+            </View>
+          </View>
+        </TerminalControlButton>
+      );
+    };
     const renderModeButtons = () => {
       if (!activeTarget) return null;
       if (inputMode === 'hidden') {
@@ -1787,6 +1808,14 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         </>
       );
     };
+
+    const calibrationKey = xr?.tracking && (
+      <TerminalKey
+        label="Set bottom"
+        accessibilityLabel="Set bottom here"
+        onPress={() => (NativeModules.WhipDevice as { setMotionBottom(angle: number | null): void }).setMotionBottom(null)}
+      />
+    );
 
     const composerInputProps = {
       testID: 'terminal-compose-input',
@@ -2307,26 +2336,26 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             <View className="flex-row items-center gap-[5px] pl-1.5">{renderModeButtons()}</View>
             {inputMode === 'hidden' && sessionControls}
             {(inputMode !== 'hidden' || chatViewEnabled || xr?.tracking) && (
-              <ScrollView
-                {...controlScroll}
-                testID={inputMode === 'keys' ? 'terminal-key-row' : undefined}
-                horizontal
-                keyboardShouldPersistTaps="always"
-                showsHorizontalScrollIndicator={false}
-                className="flex-1"
-                contentContainerClassName="items-center gap-[5px] px-[5px]"
-              >
-                {xr?.tracking && (
-                  <TerminalKey
-                    label="Set bottom"
-                    accessibilityLabel="Set bottom here"
-                    onPress={() => (NativeModules.WhipDevice as { setMotionBottom(angle: number | null): void }).setMotionBottom(null)}
-                  />
-                )}
-                {controlOrder
-                  .filter(control => terminalControlIsVisible(control, inputMode, chatViewEnabled))
-                  .map(renderTerminalControl)}
-              </ScrollView>
+              <View className="ml-1 flex-1 flex-row items-center border-l border-border">
+                <ScrollView
+                  {...controlScroll}
+                  testID={inputMode === 'keys' ? 'terminal-key-row' : undefined}
+                  horizontal
+                  keyboardShouldPersistTaps="always"
+                  showsHorizontalScrollIndicator={false}
+                  className="flex-1"
+                  contentContainerClassName="items-center gap-[5px] px-[5px]"
+                >
+                  {!xr?.calibrated && calibrationKey}
+                  {controlOrder
+                    .filter(control => terminalControlIsVisible(control, inputMode, chatViewEnabled))
+                    .map(renderTerminalControl)}
+                  {xr?.calibrated && calibrationKey}
+                </ScrollView>
+                <Text accessible={false} pointerEvents="none" className="w-3.5 text-center text-xl text-muted-foreground">
+                  {canScrollRight ? '›' : ''}
+                </Text>
+              </View>
             )}
           </View>
         </Animated.View>

@@ -42,7 +42,7 @@
     "goal": "I want to open a shell from one host and return to all its windows.",
     "steps": [
       {"action": "Review one connected host", "start": "New session on Cherusci", "scrollToStart": true, "description": "The feed shows both directories with no extra filter bar."},
-      {"action": "Open the host launcher", "tap": "New session on Cherusci", "description": "The + button opens the command editor with the focused space selected."},
+      {"action": "Open the host launcher", "tap": "New session on Cherusci", "description": "Tapping anywhere on the connected host strip opens the command editor with the focused space selected."},
       {"action": "Choose a destination", "tap": "Space", "description": "Workspace choices stay inside the launcher."},
       {"action": "Select docs", "tap": "docs", "description": "The editor targets docs and keeps the draft command."},
       {"action": "Open the space", "tap": "Open space", "settle": 3000, "description": "The shell opens without submitting the draft."},
@@ -58,8 +58,9 @@
       {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. One button brings the keys back."},
       {"action": "Show the keys", "tap": "Enable keyboard", "settle": 1600, "description": "The key row and the Android keyboard open together. The prompt stays above them."},
       {"action": "Run pwd", "type": "pwd\n", "settle": 1200, "description": "Typing goes straight to the shell, which prints /home/dev/whip."},
-      {"action": "Switch to the composer", "tap": "Compose terminal input", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
-      {"action": "Draft a message", "field": "Message or command…", "text": "Run the viewport tests, then summarise any failures.", "description": "The up arrow sends the draft. I can review and edit it first."}
+      {"action": "Switch to the composer", "tap": "Compose terminal input, Keys", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
+      {"action": "Draft a message", "field": "Message or command…", "text": "Run the viewport tests, then summarise any failures.", "description": "The up arrow sends the draft. I can review and edit it first."},
+      {"action": "Keep a draft while typing", "tap": "Enable keyboard, Draft", "settle": 1600, "description": "Keys sends input to the shell. The dot on the bubble shows that this pane still has an unsent draft."}
     ]
   },
   {
@@ -100,7 +101,8 @@
     "title": "Settings",
     "goal": "Browse the settings available on Android in one continuous view.",
     "steps": [
-      {"action": "Settings overview", "start": "Settings", "fullHeight": true, "settle": 1800, "description": "The expanded settings sections use sample preferences. Scroll the image to see all controls."}
+      {"action": "Settings overview", "start": "Settings", "fullHeight": true, "settle": 1800, "description": "Each section shows its current preferences. Notifications and Terminal come first on the phone."},
+      {"action": "Check notifications", "tap": "Notifications, Persistent", "fullHeight": true, "settle": 1000, "description": "Expand Notifications to check alert preferences, test a notification or open system settings."}
     ]
   }
 ]

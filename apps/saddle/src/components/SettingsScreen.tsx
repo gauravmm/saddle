@@ -45,6 +45,7 @@ import {
   type TerminalDoubleTapAction,
 } from '@/src/lib/terminalDoubleTap';
 import { deviceLanguage } from '@/src/i18n';
+import { usePresentationSize } from '../hooks/usePresentationSize';
 import { useSectionExpansion } from '@/src/hooks/useSectionExpansion';
 import { terminalFontFamily } from '@/src/lib/terminalFonts';
 import {
@@ -205,22 +206,27 @@ const motionLabels: Record<string, string> = {
   stopped: 'Tracking off',
 };
 
-function XrSettings({ device }: { device: MotionDevice }) {
-  const [expanded, setExpanded] = useState(true);
+function XrSettings({ device, connected, fontSize, onFontSizeChange }: {
+  device: MotionDevice;
+  connected: boolean;
+  fontSize: number;
+  onFontSizeChange: (value: number) => void;
+}) {
+  const { t } = useTranslation();
+  const { expanded, toggleExpanded } = useSectionExpansion('xr', connected);
   const [state, setState] = useState<MotionState | null>(null);
   useEffect(() => {
-    if (!expanded) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     const read = async () => {
       const next = await device.motionState().catch(() => null);
       if (!alive) return;
       setState(next);
-      if (!next || next.enabled) timer = setTimeout(() => { void read(); }, next?.status === 'streaming' ? 250 : 1000);
+      if (expanded && (!next || next.enabled)) timer = setTimeout(() => { void read(); }, next?.status === 'streaming' ? 250 : 1000);
     };
     void read();
     return () => { alive = false; clearTimeout(timer); };
-  }, [device, expanded, state?.enabled]);
+  }, [device, expanded, connected, state?.enabled]);
 
   const configure = (enabled: boolean, sensitivity: number, requestPermission = false) => {
     device.configureMotion(enabled, sensitivity, requestPermission);
@@ -228,9 +234,25 @@ function XrSettings({ device }: { device: MotionDevice }) {
   };
   const tracking = state?.status === 'streaming';
   return (
-    <CollapsibleSectionCard title="Saddle XR" icon={Monitor} expanded={expanded} onToggle={() => setExpanded(!expanded)}>
+    <CollapsibleSectionCard
+      title="Saddle XR"
+      icon={Monitor}
+      description={`${connected ? 'Display connected' : 'No display'} · ${fontSize}px${state?.enabled ? ' · Tracking on' : ''}`}
+      expanded={expanded}
+      onToggle={toggleExpanded}>
+      <SliderRow
+        title={t('settings.fontSize')}
+        icon={CaseSensitive}
+        value={fontSize}
+        minimumValue={8}
+        maximumValue={24}
+        step={1}
+        formatValue={value => `${value}px`}
+        onChange={onFontSizeChange}
+        fontPreview
+      />
       {state && <>
-        <SettingRow title="Head tracking" copy="Use the Air 2 Pro motion sensor to pan a double-height shell. Look up for earlier lines and down for the prompt."
+        <SettingRow divided title="Head tracking" copy="Use the Air 2 Pro motion sensor to pan a double-height shell. Look up for earlier lines and down for the prompt."
           value={state.enabled} onChange={enabled => configure(enabled, state.sensitivity, enabled)} />
         {state.enabled && <>
           <ActionRow title={tracking ? 'Set bottom here' : motionLabels[state.status] ?? 'Head tracking'}
@@ -255,13 +277,14 @@ function XrSettings({ device }: { device: MotionDevice }) {
 }
 
 export function SettingsSection(props: SettingsSectionProps) {
+  const displayConnected = usePresentationSize() !== null;
   const supportsLocalAlerts = Platform.OS === 'android' || Platform.OS === 'ios';
-  const { expanded: notificationsExpanded, toggleExpanded: toggleNotifications } = useSectionExpansion('notifications', true);
-  const { expanded: securityExpanded, toggleExpanded: toggleSecurity } = useSectionExpansion('security', true);
-  const { expanded: appearanceExpanded, toggleExpanded: toggleAppearance } = useSectionExpansion('appearance', true);
-  const { expanded: herdExpanded, toggleExpanded: toggleHerd } = useSectionExpansion('herd', true);
-  const { expanded: terminalExpanded, toggleExpanded: toggleTerminal } = useSectionExpansion('terminal', true);
-  const { expanded: developerExpanded, toggleExpanded: toggleDeveloper } = useSectionExpansion('developer', true);
+  const { expanded: notificationsExpanded, toggleExpanded: toggleNotifications } = useSectionExpansion('notifications');
+  const { expanded: securityExpanded, toggleExpanded: toggleSecurity } = useSectionExpansion('security');
+  const { expanded: appearanceExpanded, toggleExpanded: toggleAppearance } = useSectionExpansion('appearance');
+  const { expanded: herdExpanded, toggleExpanded: toggleHerd } = useSectionExpansion('herd');
+  const { expanded: terminalExpanded, toggleExpanded: toggleTerminal } = useSectionExpansion('terminal');
+  const { expanded: developerExpanded, toggleExpanded: toggleDeveloper } = useSectionExpansion('developer');
   const [doubleTapExpanded, setDoubleTapExpanded] = useState(false);
   const [volumeKeyEditor, setVolumeKeyEditor] = useState<TerminalVolumeKey | null>(null);
   const [historyManagerOpen, setHistoryManagerOpen] = useState(false);
@@ -290,12 +313,22 @@ export function SettingsSection(props: SettingsSectionProps) {
     }
   };
 
+  const xrSettings = Platform.OS === 'android' && motionDevice?.motionState && (
+    <XrSettings
+      device={motionDevice}
+      connected={displayConnected}
+      fontSize={props.terminalPreferences.xrFontSize ?? 8}
+      onFontSizeChange={xrFontSize => props.onTerminalPreferencesChange({ ...props.terminalPreferences, xrFontSize })}
+    />
+  );
+
   return (
     <View className="px-4 py-5">
       <View className="gap-3">
-      {Platform.OS === 'android' && motionDevice?.motionState && <XrSettings device={motionDevice} />}
+      {displayConnected && xrSettings}
       <CollapsibleSectionCard
         title={t('settings.notifications')}
+        description={props.alertsEnabled ? t(agentAlertLevelLabelKeys[props.agentAlertLevel]) : t('settings.off')}
         icon={BellRing}
         expanded={notificationsExpanded}
         onToggle={toggleNotifications}>
@@ -345,111 +378,8 @@ export function SettingsSection(props: SettingsSectionProps) {
       </CollapsibleSectionCard>
 
       <CollapsibleSectionCard
-        title={t('settings.security')}
-        icon={ShieldCheck}
-        expanded={securityExpanded}
-        onToggle={toggleSecurity}>
-        <ActionRow
-          title={t('settings.globalKeychain')}
-          copy={t('settings.globalKeychainCopy', { count: props.globalKeyCount })}
-          icon={KeyRound}
-          onPress={props.onManageGlobalKeychain}
-        />
-        <ActionRow
-          title={t('settings.knownHosts')}
-          copy={props.knownHostCount === null
-            ? t('settings.knownHostsUnavailable')
-            : t('settings.knownHostsCopy', { count: props.knownHostCount })}
-          icon={Server}
-          onPress={props.onManageKnownHosts}
-          divided
-        />
-        <SettingRow title={t('settings.biometricForKeys')} icon={Fingerprint} copy={t(Platform.OS === 'ios' ? 'settings.biometricForKeysCopyIos' : 'settings.biometricForKeysCopy')} value={props.biometricForKeys} onChange={props.onBiometricForKeysChange} divided />
-        {(Platform.OS === 'android' || Platform.OS === 'ios') && <DeviceBackupSetting />}
-      </CollapsibleSectionCard>
-
-      <CollapsibleSectionCard
-        title={t('settings.appearance')}
-        icon={Palette}
-        expanded={appearanceExpanded}
-        onToggle={toggleAppearance}>
-        <AppearanceRow value={props.appearance} onChange={props.onAppearanceChange} />
-        <SliderRow
-          title={t('settings.appFontSize')}
-          icon={CaseSensitive}
-          value={props.appFontSizePercent}
-          minimumValue={MIN_APP_FONT_SIZE_PERCENT}
-          maximumValue={MAX_APP_FONT_SIZE_PERCENT}
-          step={APP_FONT_SIZE_STEP_PERCENT}
-          formatValue={value => `${value}%`}
-          onChange={props.onAppFontSizePercentChange}
-          divided
-        />
-          <SettingRow
-            title={t('settings.fullscreenApp')}
-            copy={t('settings.fullscreenAppCopy')}
-            value={props.fullscreenApp}
-            onChange={props.onFullscreenAppChange}
-            divided
-          />
-        <View className="border-t border-border">
-          <BackgroundImageRow
-            busy={appBackground.busy}
-            uri={props.appBackgroundImageUri}
-            dimming={props.appBackgroundDimming}
-            variant="app"
-            onChoose={appBackground.choose}
-            onRemove={appBackground.remove}
-          />
-          <SliderRow
-            title={t('settings.backgroundDimming')}
-            value={props.appBackgroundDimming}
-            minimumValue={0}
-            maximumValue={100}
-            step={5}
-            formatValue={value => `${value}%`}
-            disabled={!props.appBackgroundImageUri}
-            onChange={props.onAppBackgroundDimmingChange}
-            divided
-          />
-          <SettingRow
-            title={t('settings.glass')}
-            copy={props.appBackgroundImageUri
-              ? t('settings.glassCopy')
-              : t('settings.glassRequiresImage')}
-            value={props.appGlassEnabled}
-            disabled={!props.appBackgroundImageUri}
-            onChange={props.onAppGlassEnabledChange}
-            divided
-          />
-        </View>
-        <LanguageRow value={props.language} onChange={props.onLanguageChange} />
-      </CollapsibleSectionCard>
-
-      <CollapsibleSectionCard
-        title={t('settings.herd')}
-        icon={Bot}
-        expanded={herdExpanded}
-        onToggle={toggleHerd}>
-        <View className="p-3.5">
-          <DetailsTitle
-            title={t('settings.agentCommand')}
-            copy={t('settings.agentCommandCopy')}
-          />
-          <Input
-            className="mt-3 font-mono"
-            value={props.agentCommand}
-            onChangeText={props.onAgentCommandChange}
-            placeholder="opencode"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
-        <ChatCacheSetting />
-      </CollapsibleSectionCard>
-
-      <CollapsibleSectionCard
         title={t('settings.terminal')}
+        description={`${props.terminalPreferences.fontSize}px · ${t('settings.lines', { count: props.terminalPreferences.scrollback })}`}
         icon={SquareTerminal}
         expanded={terminalExpanded}
         onToggle={toggleTerminal}>
@@ -511,20 +441,6 @@ export function SettingsSection(props: SettingsSectionProps) {
           fontPreview
           divided
         />
-        {Platform.OS === 'android' && (
-          <SliderRow
-            title={`XR · ${t('settings.fontSize')}`}
-            icon={CaseSensitive}
-            value={props.terminalPreferences.xrFontSize ?? 8}
-            minimumValue={8}
-            maximumValue={24}
-            step={1}
-            formatValue={value => `${value}px`}
-            onChange={xrFontSize => props.onTerminalPreferencesChange({ ...props.terminalPreferences, xrFontSize })}
-            fontPreview
-            divided
-          />
-        )}
         <ValueRow title={t('settings.scrollback')} value={t('settings.lines', { count: props.terminalPreferences.scrollback })} onDecrease={() => props.onTerminalPreferencesChange({ ...props.terminalPreferences, scrollback: Math.max(1000, props.terminalPreferences.scrollback - 1000) })} onIncrease={() => props.onTerminalPreferencesChange({ ...props.terminalPreferences, scrollback: Math.min(20000, props.terminalPreferences.scrollback + 1000) })} divided />
         <XtermCacheCapacityRow value={props.terminalPreferences.xtermCacheCapacity} onChange={value => props.onTerminalPreferencesChange({ ...props.terminalPreferences, xtermCacheCapacity: value })} />
         <SettingRow title={t('settings.blinkingCursor')} copy={t('settings.blinkingCursorCopy')} value={props.terminalPreferences.cursorBlink} onChange={value => props.onTerminalPreferencesChange({ ...props.terminalPreferences, cursorBlink: value })} divided />
@@ -550,7 +466,116 @@ export function SettingsSection(props: SettingsSectionProps) {
       </CollapsibleSectionCard>
 
       <CollapsibleSectionCard
+        title={t('settings.security')}
+        description={t('settings.securitySummary', { state: t(props.biometricForKeys ? 'settings.on' : 'settings.off') })}
+        icon={ShieldCheck}
+        expanded={securityExpanded}
+        onToggle={toggleSecurity}>
+        <ActionRow
+          title={t('settings.globalKeychain')}
+          copy={t('settings.globalKeychainCopy', { count: props.globalKeyCount })}
+          icon={KeyRound}
+          onPress={props.onManageGlobalKeychain}
+        />
+        <ActionRow
+          title={t('settings.knownHosts')}
+          copy={props.knownHostCount === null
+            ? t('settings.knownHostsUnavailable')
+            : t('settings.knownHostsCopy', { count: props.knownHostCount })}
+          icon={Server}
+          onPress={props.onManageKnownHosts}
+          divided
+        />
+        <SettingRow title={t('settings.biometricForKeys')} icon={Fingerprint} copy={t(Platform.OS === 'ios' ? 'settings.biometricForKeysCopyIos' : 'settings.biometricForKeysCopy')} value={props.biometricForKeys} onChange={props.onBiometricForKeysChange} divided />
+        {(Platform.OS === 'android' || Platform.OS === 'ios') && <DeviceBackupSetting />}
+      </CollapsibleSectionCard>
+
+      <CollapsibleSectionCard
+        title={t('settings.appearance')}
+        description={`${t(`settings.${props.appearance}`)} · ${props.appFontSizePercent}%`}
+        icon={Palette}
+        expanded={appearanceExpanded}
+        onToggle={toggleAppearance}>
+        <AppearanceRow value={props.appearance} onChange={props.onAppearanceChange} />
+        <SliderRow
+          title={t('settings.appFontSize')}
+          icon={CaseSensitive}
+          value={props.appFontSizePercent}
+          minimumValue={MIN_APP_FONT_SIZE_PERCENT}
+          maximumValue={MAX_APP_FONT_SIZE_PERCENT}
+          step={APP_FONT_SIZE_STEP_PERCENT}
+          formatValue={value => `${value}%`}
+          onChange={props.onAppFontSizePercentChange}
+          divided
+        />
+          <SettingRow
+            title={t('settings.fullscreenApp')}
+            copy={t('settings.fullscreenAppCopy')}
+            value={props.fullscreenApp}
+            onChange={props.onFullscreenAppChange}
+            divided
+          />
+        <View className="border-t border-border">
+          <BackgroundImageRow
+            busy={appBackground.busy}
+            uri={props.appBackgroundImageUri}
+            dimming={props.appBackgroundDimming}
+            variant="app"
+            onChoose={appBackground.choose}
+            onRemove={appBackground.remove}
+          />
+          <SliderRow
+            title={t('settings.backgroundDimming')}
+            value={props.appBackgroundDimming}
+            minimumValue={0}
+            maximumValue={100}
+            step={5}
+            formatValue={value => `${value}%`}
+            disabled={!props.appBackgroundImageUri}
+            onChange={props.onAppBackgroundDimmingChange}
+            divided
+          />
+          <SettingRow
+            title={t('settings.glass')}
+            copy={props.appBackgroundImageUri
+              ? t('settings.glassCopy')
+              : t('settings.glassRequiresImage')}
+            value={props.appGlassEnabled}
+            disabled={!props.appBackgroundImageUri}
+            onChange={props.onAppGlassEnabledChange}
+            divided
+          />
+        </View>
+        <LanguageRow value={props.language} onChange={props.onLanguageChange} />
+      </CollapsibleSectionCard>
+
+      <CollapsibleSectionCard
+        title={t('settings.herd')}
+        description={props.agentCommand.trim().split(/\s+/)[0] || 'opencode'}
+        icon={Bot}
+        expanded={herdExpanded}
+        onToggle={toggleHerd}>
+        <View className="p-3.5">
+          <DetailsTitle
+            title={t('settings.agentCommand')}
+            copy={t('settings.agentCommandCopy')}
+          />
+          <Input
+            className="mt-3 font-mono"
+            value={props.agentCommand}
+            onChangeText={props.onAgentCommandChange}
+            placeholder="opencode"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
+        <ChatCacheSetting />
+      </CollapsibleSectionCard>
+
+      {!displayConnected && xrSettings}
+      <CollapsibleSectionCard
         title={t('settings.developer')}
+        description={t(props.developerOptionsEnabled ? 'settings.on' : 'settings.off')}
         icon={Code2}
         expanded={developerExpanded}
         onToggle={toggleDeveloper}>
