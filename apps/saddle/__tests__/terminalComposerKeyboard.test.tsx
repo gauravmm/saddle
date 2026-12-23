@@ -725,6 +725,28 @@ test.each([false, true])('composer reports message acceptance in terminal and ch
   expect(props.composerStore.snapshot(target.key).text).toBe('');
 });
 
+test('only the empty composer offers Enter and a stale Send cannot submit a second keystroke', async () => {
+  mount();
+  await enter('compose');
+  const actions = () => ui('MessageComposer').props.actions;
+  expect(actions()).toMatchObject({ sendIcon: 'CornerDownLeft', sendLabel: 'terminal.sendEnter' });
+  await act(async () => { actions().onSend(); });
+  expect(terminalHandle.input).toHaveBeenCalledWith('\r');
+  act(() => { ui('MessageComposer').props.onChangeText('go'); });
+  expect(actions()).toMatchObject({ sendIcon: 'ArrowUp', sendLabel: 'terminal.sendBufferedInput' });
+  const send = actions().onSend;
+  await act(async () => {
+    expect(send()).toBe(true);
+    expect(send()).toBe(false);
+  });
+  expect(terminalHandle.input).toHaveBeenCalledTimes(1);
+  expect(actions().sendLabel).toBe('terminal.sendEnter');
+  act(() => { actions().onExpand(); });
+  expect(button('sendEnter').findByType('CornerDownLeft' as never)).toBeTruthy();
+  act(() => { ui('MessageComposer').props.onChangeText(' '); });
+  expect(button('sendBufferedInput').findByType('ArrowUp' as never)).toBeTruthy();
+});
+
 test('batched native edits submit the latest text and keep the next draft', async () => {
   mount();
   await enter('compose');
@@ -1066,6 +1088,7 @@ test('the expanded composer handles image paste and waits for its upload', async
   expect(button('sendBufferedInput').props.disabled).toBe(true);
   await act(async () => upload.resolve());
   expect(button('sendBufferedInput').props.disabled).toBe(false);
+  expect(ui('MessageComposer').props.actions.sendIcon).toBe('ArrowUp');
   expect(ui('Image').props.source).toEqual({ uri: 'file:///photo.png' });
 });
 

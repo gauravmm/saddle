@@ -40,7 +40,6 @@ import Minimize2 from 'lucide-react-native/icons/minimize-2';
 import Option from 'lucide-react-native/icons/option';
 import Paperclip from 'lucide-react-native/icons/paperclip';
 import Search from 'lucide-react-native/icons/search';
-import Send from 'lucide-react-native/icons/send';
 import SquareTerminal from 'lucide-react-native/icons/square-terminal';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import Undo2 from 'lucide-react-native/icons/undo-2';
@@ -135,6 +134,7 @@ import {
 import type {
   ComposeAttachment,
   QueuedComposerMessage,
+  TerminalComposerSnapshot,
   TerminalComposerStore,
 } from '../lib/terminalComposerStore';
 import { terminalSerializedTranscript } from '../lib/terminalTranscript';
@@ -258,6 +258,10 @@ type TerminalKeyDefinition = readonly [
   input: string,
   face: 'text' | 'symbol',
 ];
+
+function sendsEnter(draft: TerminalComposerSnapshot) {
+  return !draft.text.length && !draft.attachments.length && !draft.imagePastes.size;
+}
 
 const ENTER_INPUT = '\r';
 const TERMINAL_FIT_DEFER_MS = 40;
@@ -583,6 +587,9 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     } | null>(null);
     const composerInputKey = JSON.stringify([activeTarget?.key, composer.restoration, composeVisit]);
     const imagePastePending = composer.imagePastes.size > 0;
+    const enterOnly = sendsEnter(composer);
+    const SendIcon = enterOnly ? CornerDownLeft : ArrowUp;
+    const sendLabel = t(enterOnly ? 'terminal.sendEnter' : 'terminal.sendBufferedInput');
     const [historyOpen, setHistoryOpen] = useState(false);
     const dispatchInput = useCallback((event: TerminalInputEvent) => {
       composerStore.inputMode.dispatch(event, keyboardPinned);
@@ -1349,13 +1356,16 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
 
     const submitCompose = (): boolean => {
       const target = activeTargetRef.current;
-      if (!target || composerStore.snapshot(target.key).imagePastes.size) return false;
+      if (!target) return false;
+      const draft = composerStore.snapshot(target.key);
+      if (draft.imagePastes.size) return false;
       onInteraction?.(target);
-      const submitted = composerStore.submitDraft(target.key);
-      if (!submitted) {
-        reportBackgroundFailure(sendInput(ENTER_INPUT), TERMINAL_INPUT_CONTEXT);
+      if (sendsEnter(draft)) {
+        // A stale Send tap after a submission must never accept a remote prompt.
+        if (enterOnly) reportBackgroundFailure(sendInput(ENTER_INPUT), TERMINAL_INPUT_CONTEXT);
         return false;
       }
+      if (!composerStore.submitDraft(target.key)) return false;
       // Clear the text prop retained by Fabric after paste as well as
       // the native value; clear() alone lets a later layout restore that prop.
       replaceComposeText(target.key, '');
@@ -1863,14 +1873,14 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           </View>
           <Button
             testID="terminal-compose-send"
-            accessibilityLabel={t('terminal.sendBufferedInput')}
+            accessibilityLabel={sendLabel}
             className="h-10 flex-row gap-2 rounded-full bg-white px-4"
             disabled={imagePastePending}
             onPress={hapticSend(submitCompose)}
           >
-            <Send size={16} color={colors.ink} />
+            <SendIcon size={16} color={colors.ink} />
             <Text className="font-mono text-[11px] font-bold text-terminal-ink">
-              SEND
+              {enterOnly ? 'ENTER' : 'SEND'}
             </Text>
           </Button>
         </View>
@@ -2255,7 +2265,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                     onSend: submitCompose,
                     sendDisabled: imagePastePending,
                     sendColor: appColors.onPrimary,
-                    sendLabel: t('terminal.sendBufferedInput'),
+                    sendIcon: SendIcon,
+                    sendLabel,
                     sendTestID: 'terminal-compose-send',
                   }}
                   beforeInput={composerAccessories}

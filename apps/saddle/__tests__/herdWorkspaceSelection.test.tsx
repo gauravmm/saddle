@@ -127,7 +127,8 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: jest.fn(() => ({ bottom: 0 })),
 }));
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, values?: { count?: number; duration?: string }) => key === 'hosts.lastSeen'
+  useTranslation: () => ({ t: (key: string, values?: { count?: number; duration?: string; host?: string; tab?: string }) =>
+    key === 'herd.confirmCloseTab' ? `${values?.tab} on ${values?.host}` : key === 'hosts.lastSeen'
     ? `Last seen ${values?.duration} ago` : key === 'herd.gitChanges'
     ? `${values?.count} changed` : key === 'herd.gitClean' ? 'clean' : key }),
 }));
@@ -727,93 +728,95 @@ describe('Herd workspace selection intent', () => {
     },
   );
 
-  function findAgentTray() {
-    return renderer.root.find(
-      node => typeof node.props.accessibilityElementsHidden === 'boolean',
-    );
+  function swipeRow() {
+    return renderer.root.find(node => String(node.type) === 'AnimatedView' && node.props.onPanResponderGrant);
   }
 
-  test('a short swipe restores the row and a deliberate swipe closes after its animation', async () => {
-    const onCloseTab = jest.fn().mockResolvedValue(undefined);
-    act(() => {
-      renderer = create(<HerdScreen {...agentTray({ onCloseTab })} />);
-    });
-    const row = renderer.root.find(
-      node =>
-        String(node.type) === 'AnimatedView' && node.props.onPanResponderGrant,
-    );
-    expect(findAgentTray().props.style.width).toBe(0);
-    expect(findAgentTray().props.style.opacity).toBe(0);
-    expect(
-      row.props.onMoveShouldSetPanResponderCapture(null, { dx: -10, dy: 2 }),
-    ).toBe(true);
-    expect(
-      row.props.onMoveShouldSetPanResponderCapture(null, { dx: 40, dy: 2 }),
-    ).toBe(false);
-    const container = row.parent!;
-    act(() => {
-      container.props.onLayout({
-        nativeEvent: { layout: { width: 350, height: 100 } },
-      });
-    });
+  function swipe(dx: number, vx = 0) {
+    const row = swipeRow();
     act(() => {
       row.props.onPanResponderGrant();
-      row.props.onPanResponderMove(null, { dx: -40 });
+      row.props.onPanResponderMove(null, { dx });
+      row.props.onPanResponderRelease(null, { dx, vx });
     });
-    expect(findAgentTray().props.style.width).toBe(40);
-    expect(findAgentTray().props.style.opacity).toBe(1);
-    act(() => {
-      row.props.onPanResponderRelease(null, { dx: -40, vx: 0 });
-    });
-    expect(findAgentTray().props.style.width).toBe(0);
-    expect(onCloseTab).not.toHaveBeenCalled();
-    act(() => {
-      row.props.onPanResponderGrant();
-      row.props.onPanResponderMove(null, { dx: -200 });
-    });
-    expect(findAgentTray().props.style.width).toBe(144);
-    act(() => {
-      row.props.onPanResponderRelease(null, { dx: -100, vx: 0 });
-    });
-    expect(onCloseTab).not.toHaveBeenCalled();
-    const completed = jest
-      .requireMock('react-native-reanimated')
-      .withTiming.mock.calls.at(-1)[2];
-    await act(async () => {
-      completed(true);
-    });
-    expect(onCloseTab).toHaveBeenCalledTimes(1);
-    expect(onCloseTab).toHaveBeenCalledWith('host-1', 'tab-1');
+  }
+
+  function closeButton() {
+    return renderer.root.findAllByProps({ accessibilityLabel: 'session.closeTab' })[0];
+  }
+
+  function closePrompt() {
+    return renderer.root.findAllByProps({ confirmLabel: 'common.close' })[0];
+  }
+
+  test('a fling or full swipe only reveals Close until an idle tab is explicitly closed', async () => {
+    const tray = agentTray();
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
+    swipe(-40);
+    expect(closeButton()).toBeUndefined();
+    swipe(-24, -0.8);
+    expect(closeButton()).toBeTruthy();
+    expect(closeButton().parent!.parent!.props.accessibilityElementsHidden).toBe(false);
+    expect(closeButton().parent!.findByProps({ children: 'common.close' })).toBeTruthy();
+    swipe(80);
+    expect(closeButton()).toBeUndefined();
+    swipe(-500);
+    expect(tray.onCloseTab).not.toHaveBeenCalled();
+    await act(async () => { closeButton().props.onPress(); });
+    expect(closePrompt()).toBeUndefined();
+    expect(tray.onCloseTab).toHaveBeenCalledTimes(1);
+    expect(tray.onCloseTab).toHaveBeenCalledWith('host-1', 'tab-1');
   });
 
-  test('an interrupted close animation restores the row without closing the tab', async () => {
-    const onCloseTab = jest.fn();
-    act(() => {
-      renderer = create(<HerdScreen {...agentTray({ onCloseTab })} />);
-    });
-    const row = renderer.root.find(
-      node =>
-        String(node.type) === 'AnimatedView' && node.props.onPanResponderGrant,
-    );
-    act(() => {
-      row.parent!.props.onLayout({
-        nativeEvent: { layout: { width: 350, height: 100 } },
-      });
-      row.props.onPanResponderGrant();
-      row.props.onPanResponderRelease(null, { dx: -100, vx: 0 });
-    });
-    const completed = jest
-      .requireMock('react-native-reanimated')
-      .withTiming.mock.calls.at(-1)[2];
-    await act(async () => {
-      completed(false);
-    });
-    expect(onCloseTab).not.toHaveBeenCalled();
-    expect(findAgentTray().props.style.width).toBe(0);
-    expect(row.parent!.parent!.props.style.height).toBeUndefined();
-    expect(
-      row.props.onMoveShouldSetPanResponderCapture(null, { dx: -30, dy: 1 }),
-    ).toBe(true);
+  test('an interrupted gesture or a tap on a revealed row dismisses Close', () => {
+    const tray = agentTray();
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
+    swipe(-100);
+    act(() => { swipeRow().props.onPanResponderTerminate(); });
+    expect(closeButton()).toBeUndefined();
+    swipe(-100);
+    act(() => { swipeRow().findByProps({ accessibilityRole: 'button' }).props.onPress(); });
+    expect(closeButton()).toBeUndefined();
+    expect(tray.onOpenTerminal).not.toHaveBeenCalled();
+    expect(tray.onCloseTab).not.toHaveBeenCalled();
+  });
+
+  test.each(['working', 'blocked'] as const)('closing a %s tab needs confirmation by touch or accessibility', async status => {
+    const tray = agentTray();
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
+    swipe(-100);
+    const item = tray.agents[0];
+    const agents = [{ ...item, agent: { ...item.agent, agent_status: status } }];
+    act(() => renderer.update(<HerdScreen {...tray} agents={agents} />));
+    act(() => { closeButton().props.onPress(); });
+    expect(closePrompt().props.title).toBe('tab-1 on Host 1');
+    act(() => { closePrompt().props.onCancel(); });
+    expect(closePrompt()).toBeUndefined();
+    expect(closeButton()).toBeUndefined();
+    const row = swipeRow().findByProps({ accessibilityRole: 'button' });
+    act(() => { row.props.onAccessibilityAction({ nativeEvent: { actionName: 'close-tab' } }); });
+    expect(tray.onCloseTab).not.toHaveBeenCalled();
+    await act(async () => closePrompt().props.onConfirm());
+    expect(tray.onCloseTab).toHaveBeenCalledTimes(1);
+    expect(tray.onCloseTab).toHaveBeenCalledWith('host-1', 'tab-1');
+  });
+
+  test('a busy sibling pane protects its tab and disconnect cancels the request', () => {
+    const tray = agentTray();
+    const item = tray.agents[0];
+    const agents = [item, { ...item, agent: {
+      ...item.agent, terminal_id: 'other', pane_id: 'other', agent_status: 'blocked' as const,
+    } }];
+    act(() => { renderer = create(<HerdScreen {...tray} agents={agents} />); });
+    const idle = renderer.root.find(node => node.props.onAccessibilityAction && node.props.accessibilityLabel.endsWith('Idle'));
+    act(() => { idle.props.onAccessibilityAction({ nativeEvent: { actionName: 'close-tab' } }); });
+    expect(closePrompt().props.visible).toBe(true);
+    const queues = tray.queues.map(host => ({ ...host, connected: false }));
+    act(() => renderer.update(<HerdScreen {...tray} agents={agents} queues={queues} />));
+    expect(closePrompt()).toBeUndefined();
+    act(() => renderer.update(<HerdScreen {...tray} agents={agents} />));
+    expect(closePrompt()).toBeUndefined();
+    expect(tray.onCloseTab).not.toHaveBeenCalled();
   });
 
   test('directories collapse independently and surface delegated work on the main window', () => {

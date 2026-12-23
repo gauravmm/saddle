@@ -158,6 +158,7 @@ jest.mock('../src/services/volumeKeys', () => ({
   },
 }));
 jest.mock('../src/theme', () => ({
+  terminalColors: jest.requireActual('../src/theme').terminalColors,
   useTheme: () => ({ colors: {} }),
   sessionTabGlassStyle: () => ({}),
   sessionTabStatusColor: () => '',
@@ -474,6 +475,11 @@ test('edge exit reuses rail navigation and retains the terminal across visibilit
   expect(gesture().props.enabled).toBe(true);
   expect(gesture().props.onExit).toBe(host.props.onExit);
   const back = renderer.root.findByProps({ accessibilityLabel: 'session.backToHerd' });
+  expect(back.parent!.props.className).toContain('bg-terminal-surface');
+  expect(back.findByType('ChevronLeft' as never).props.color).toBe('#E8EAED');
+  const shells = renderer.root.findByProps({ accessibilityLabel: 'session.shells' });
+  expect(shells.parent).toBe(back.parent);
+  expect(shells.findByType('PanelsTopLeft' as never).props.color).toBe('#E8EAED');
   act(() => { back.props.onPress(); });
   expect(host.props.onExit).toHaveBeenCalledTimes(1);
 

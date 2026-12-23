@@ -88,6 +88,15 @@ class JourneyRecorder {
           }
           when {
             step.has("start") -> find(step.getString("start"))
+            step.has("swipeLeft") -> {
+              val bounds = Rect()
+              find(step.getString("swipeLeft")).getBoundsInScreen(bounds)
+              val y = bounds.centerY()
+              val swipe = instrumentation.uiAutomation.executeShellCommand(
+                "input swipe ${bounds.centerX() + bounds.width() / 4} $y ${bounds.left + bounds.width() / 4} $y 220"
+              )
+              android.os.ParcelFileDescriptor.AutoCloseInputStream(swipe).use { it.readBytes() }
+            }
             step.has("tap") -> tap(find(step.getString("tap")))
             step.has("type") -> instrumentation.sendStringSync(step.getString("type"))
             step.has("field") -> {
@@ -100,6 +109,7 @@ class JourneyRecorder {
             i == 0 && steps.length() > 1 -> find(steps.getJSONObject(1).let { it.optString("tap", it.optString("field")) })
           }
           SystemClock.sleep(step.optLong("settle", 850))
+          if (step.has("expect")) find(step.getString("expect"))
           if (step.optBoolean("hideKeyboard")) {
             instrumentation.runOnMainSync {
               activity.getSystemService(InputMethodManager::class.java)

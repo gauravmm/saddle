@@ -84,7 +84,7 @@ import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { GlassButton, GlassIconBadge } from './GlassControls';
 import { CollapsibleSectionCard } from './CollapsibleSectionCard';
 import { SettingsChoiceRow } from './SettingsChoiceRow';
-import { DetailsTitle, SettingsDetailsProvider } from './SettingsDetails';
+import { DetailsInfoButton, DetailsTitle, SettingsDetailsProvider } from './SettingsDetails';
 import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Input } from './ui/input';
@@ -1163,15 +1163,23 @@ function BackgroundImageRow({ busy, uri, dimming, variant, onChoose, onRemove }:
 }
 
 function SettingRow({ title, icon, copy, value, onChange, onDetailsPress, divided = false, disabled = false }: { title: string; icon?: LucideIcon; copy: string; value: boolean; onChange: (value: boolean) => void; onDetailsPress?: () => void; divided?: boolean; disabled?: boolean }) {
-  const label = (
-    <View className="min-w-0 flex-1 flex-row items-center gap-5 pr-[18px]">
-      {icon ? <SettingIcon icon={icon} /> : null}
-      <View className="min-w-0 flex-1">
-        <DetailsTitle title={title} copy={copy} onDetailsPress={onDetailsPress} />
+  return (
+    <View className={cn('justify-center', divided && 'border-t border-border')}>
+      <Switch
+        accessibilityLabel={title}
+        checked={value}
+        disabled={disabled}
+        onCheckedChange={onChange}
+        className="min-h-16 gap-5 px-3.5 py-2 active:bg-accent"
+      >
+        {icon ? <SettingIcon icon={icon} /> : null}
+        <Text className="min-w-0 flex-1 pr-10 text-[15px] font-semibold leading-5">{title}</Text>
+      </Switch>
+      <View className="absolute right-[62px]">
+        <DetailsInfoButton fullSize title={title} copy={copy} onDetailsPress={onDetailsPress} />
       </View>
     </View>
   );
-  return <View className={divided ? 'min-h-16 flex-row items-center border-t border-border px-3.5 py-2' : 'min-h-16 flex-row items-center px-3.5 py-2'}>{label}<Switch accessibilityLabel={title} checked={value} disabled={disabled} onCheckedChange={onChange} /></View>;
 }
 
 function DeviceBackupSetting() {

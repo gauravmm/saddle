@@ -68,7 +68,7 @@ export function DetailsTitle({ title, copy, titleClassName = 'text-[15px] font-s
   );
 }
 
-function DetailsInfoButton({ title, copy, onDetailsPress }: { title: string; copy: string; onDetailsPress?: () => void }) {
+export function DetailsInfoButton({ title, copy, onDetailsPress, fullSize }: { fullSize?: boolean; title: string; copy: string; onDetailsPress?: () => void }) {
   const { showDetails } = useContext(SettingsDetailsContext);
   const buttonRef = useRef<ViewInstance>(null);
   const { t } = useTranslation();
@@ -78,8 +78,10 @@ function DetailsInfoButton({ title, copy, onDetailsPress }: { title: string; cop
       accessibilityHint={copy}
       accessibilityLabel={t('settings.details', { name: title })}
       accessibilityRole="button"
-      className="ml-1 size-8 items-center justify-center rounded-full active:bg-muted"
-      hitSlop={8}
+      className={fullSize
+        ? 'size-12 items-center justify-center rounded-full active:bg-muted'
+        : 'ml-1 size-8 items-center justify-center rounded-full active:bg-muted'}
+      hitSlop={fullSize ? 0 : 8}
       onPress={event => {
         event.stopPropagation();
         if (onDetailsPress) {

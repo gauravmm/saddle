@@ -6,7 +6,7 @@ import { browserRegistry } from './registry';
 import { Button } from '../components/ui/button';
 import { hapticPress } from '../components/app-ui';
 import { cn } from '../lib/utils';
-import { useTheme } from '../theme';
+import { terminalColors } from '../theme';
 
 export function OpenBrowserButton({
   runtimeId,
@@ -18,7 +18,6 @@ export function OpenBrowserButton({
   disabled?: boolean;
 }) {
   useSyncExternalStore(browserRegistry.subscribe, browserRegistry.getSnapshot);
-  const { colors } = useTheme();
   const { t } = useTranslation();
   const entry = browserRegistry.forPane(runtimeId, paneId);
   const hadBrowser = useRef(false);
@@ -31,7 +30,7 @@ export function OpenBrowserButton({
       variant="ghost"
       size="content"
       className={cn(
-        'rounded-none px-0 py-0',
+        'rounded-full px-0 py-0 active:bg-terminal-raised dark:active:bg-terminal-raised',
         Platform.OS === 'ios' ? 'w-14' : 'w-11',
       )}
       style={{ height: 44 }}
@@ -39,8 +38,8 @@ export function OpenBrowserButton({
         entry && !disabled && browserRegistry.open(entry.identity.sessionId),
       )}
     >
-      <View className="size-9 items-center justify-center rounded-full bg-primary/10">
-        <Globe2 size={Platform.OS === 'ios' ? 21 : 18} color={colors.primary} />
+      <View className="size-9 items-center justify-center rounded-full bg-terminal-accent/10">
+        <Globe2 size={Platform.OS === 'ios' ? 21 : 18} color={terminalColors.accent} />
       </View>
     </Button>
   );

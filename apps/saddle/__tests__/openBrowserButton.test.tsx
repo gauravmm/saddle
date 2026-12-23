@@ -16,9 +16,6 @@ jest.mock('../src/components/app-ui', () => ({
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: () => 'Open browser' }),
 }));
-jest.mock('../src/theme', () => ({
-  useTheme: () => ({ colors: { primary: 'blue' } }),
-}));
 jest.mock('lucide-react-native/icons/earth', () => ('Globe2'));
 
 test('Open Browser appears only for its own pane and closes with its session', async () => {
@@ -57,6 +54,7 @@ test('Open Browser appears only for its own pane and closes with its session', a
   ).toMatchObject({
     restored: true,
   });
+  expect(view.root.findByType('Globe2' as never).props.color).toBe('#A8C7FA');
   const button = view.root.findByProps({ accessibilityLabel: 'Open browser' });
   await act(async () => {
     button.props.onPress();

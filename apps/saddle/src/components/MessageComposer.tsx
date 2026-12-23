@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import type { LucideIcon } from 'lucide-react-native';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import Maximize2 from 'lucide-react-native/icons/maximize-2';
 import Plus from 'lucide-react-native/icons/plus';
@@ -131,6 +132,7 @@ interface MessageComposerProps extends ComposerInputProps {
     onAttach: () => void;
     onExpand: () => void;
     onSend: () => boolean;
+    sendIcon?: LucideIcon;
     sendLabel: string;
     sendTestID?: string;
     sendClassName?: string;
@@ -171,6 +173,7 @@ export function MessageComposer({
   const [focused, setFocused] = useState(false);
   const hasDraft = inputProps.initialValue.length > 0;
   const expanded = focused || hasDraft;
+  const SendIcon = actions.sendIcon ?? ArrowUp;
   const actionColor = glass ? colors.text : actions.actionColor;
   // iOS Fabric emits content-size changes during layout. Give wrapped text
   // intrinsic height so that typing another line can trigger that layout.
@@ -244,7 +247,7 @@ export function MessageComposer({
             onPress={hapticSend(actions.onSend)}
           >
             <View className={cn('size-9 items-center justify-center rounded-full bg-primary', actions.sendClassName)}>
-              <ArrowUp size={22} color={actions.sendColor} />
+              <SendIcon size={22} color={actions.sendColor} />
             </View>
           </Button>
         </View>}

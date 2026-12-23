@@ -14,7 +14,7 @@ jest.mock('react-native-reanimated', () => ({
 }));
 jest.mock('react-native', () => ({
   View: 'View', Image: 'Image', Pressable: 'Pressable', Modal: 'Modal', ScrollView: 'ScrollView',
-  NativeModules: {}, Platform: { OS: 'android' }, StyleSheet: { create: (styles: object) => styles },
+  NativeModules: {}, Platform: { OS: 'android', select: () => undefined }, StyleSheet: { create: (styles: object) => styles },
   useColorScheme: () => 'light',
 }));
 jest.mock('@react-native-community/slider', () => 'Slider');
@@ -31,7 +31,7 @@ jest.mock('../src/components/ChatCacheSetting', () => ({ ChatCacheSetting: 'Chat
 jest.mock('../src/components/DeviceBackupDetails', () => ({ DeviceBackupDetails: 'DeviceBackupDetails' }));
 jest.mock('../src/components/SettingsChoiceRow', () => ({ SettingsChoiceRow: 'SettingsChoiceRow' }));
 jest.mock('../src/components/ui/button', () => ({ Button: 'Button' }));
-jest.mock('../src/components/ui/switch', () => ({ Switch: 'Switch' }));
+jest.mock('@rn-primitives/switch', () => ({ Root: 'SwitchRoot', Thumb: 'SwitchThumb' }));
 jest.mock('../src/components/ui/input', () => ({ Input: 'Input' }));
 jest.mock('../src/components/ui/icon', () => ({ Icon: 'Icon' }));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
@@ -44,10 +44,8 @@ for (const icon of [
 ]) jest.doMock(`lucide-react-native/icons/${icon}`, () => icon);
 const { SettingsSection } = jest.requireActual<typeof import('../src/components/SettingsScreen')>('../src/components/SettingsScreen');
 
-test('Android can explicitly resume monitoring only when eligible, and iOS omits the action', async () => {
-  const os = Platform.OS;
-  const resume = jest.fn(async () => {});
-  const props: SettingsSectionProps = {
+function settingsProps(resume = jest.fn(async () => {})): SettingsSectionProps {
+  return {
     ...defaultDevicePreferences,
     terminalPreferences: defaultDevicePreferences.terminal,
     terminalHistory: [],
@@ -76,6 +74,35 @@ test('Android can explicitly resume monitoring only when eligible, and iOS omits
     onDeleteTerminalHistory: jest.fn(),
     onTerminalPreferencesChange: jest.fn(),
   };
+}
+
+test('settings give the title and switch one target and keep help separate even when disabled', async () => {
+  const props = settingsProps();
+  let renderer!: ReactTestRenderer;
+  await act(async () => { renderer = create(<SettingsSection {...props} alertsEnabled={false} appBackgroundImageUri={null} />); });
+  try {
+    const toggle = (label: string) => renderer.root.find(node =>
+      String(node.type) === 'SwitchRoot' && node.props.accessibilityLabel === label);
+    const alerts = toggle('settings.agentNotifications');
+    expect(alerts.findByProps({ children: 'settings.agentNotifications' })).toBeTruthy();
+    expect(alerts.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
+    expect(alerts.findByType('SwitchThumb' as never).props.className).toContain('bg-muted-foreground');
+    const help = renderer.root.findByProps({ accessibilityHint: 'settings.agentNotificationsCopy' });
+    act(() => { help.props.onPress({ stopPropagation: jest.fn() }); });
+    expect(props.onAlertsChange).not.toHaveBeenCalled();
+    act(() => { alerts.props.onCheckedChange(true); });
+    expect(props.onAlertsChange).toHaveBeenCalledWith(true);
+    expect(toggle('settings.glass').props.disabled).toBe(true);
+    expect(renderer.root.findByProps({ accessibilityHint: 'settings.glassRequiresImage' }).props.disabled).toBeFalsy();
+  } finally {
+    act(() => renderer.unmount());
+  }
+});
+
+test('Android can explicitly resume monitoring only when eligible, and iOS omits the action', async () => {
+  const os = Platform.OS;
+  const resume = jest.fn(async () => {});
+  const props = settingsProps(resume);
   let renderer!: ReactTestRenderer;
   const buttons = () => renderer.root.findAll(node => String(node.type) === 'Button' &&
     node.findAllByProps({ children: 'settings.startForegroundService' }).length > 0);

@@ -222,6 +222,12 @@ class Typing(Scenario):
         self.assertTrue(kind & NO_SUGGESTIONS, f"input type {kind:#x} allows suggestions")
         self.assertFalse(kind & AUTO_CORRECT, f"input type {kind:#x} asks for autocorrect")
 
+    def test_compose_empty_sends_only_enter(self) -> None:
+        self.app.enter("compose")
+        mark = self.backend.mark()
+        self.phone.tap(self.phone.by_label("Send Enter"))
+        self.backend.expect("t1", mark, b"\r", settle=True)
+
     def test_compose_corrects_and_sends_one_line(self) -> None:
         self.app.enter("compose")
         mark = self.backend.mark()
@@ -229,7 +235,7 @@ class Typing(Scenario):
         draft = self.app.typed_draft("quick brown")
         self.assertEqual(self.backend.received("t1", mark), b"", "text reached the shell before Send")
         with self.phone.transitions(settle=True):
-            self.phone.tap(self.phone.by_id("terminal-compose-send"))
+            self.phone.tap(self.phone.by_label("Send to terminal"))
         self.backend.expect("t1", mark, submitted(draft), settle=True)
         self.app.expect_mode("compose")
 

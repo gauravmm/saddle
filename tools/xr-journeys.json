@@ -18,7 +18,10 @@
     "goal": "I remember part of a task name and want to find it immediately from the search bar.",
     "steps": [
       {"action": "Reveal search", "start": "Settings", "scrollToStart": true, "fullHeight": true, "description": "Scroll to the top of the feed to reveal the search field."},
-      {"action": "Enter viewport", "field": "Search tabs or paths", "text": "viewport", "description": "Matching tasks filter live across hosts and spaces."}
+      {"action": "Enter viewport", "field": "Search tabs or paths", "text": "viewport", "description": "Matching tasks filter live across hosts and spaces."},
+      {"action": "Swipe the blocked task left", "swipeLeft": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "description": "Swiping reveals Close. The tab remains open."},
+      {"action": "Review the close request", "tap": "Close Check keyboard & XR viewport tab", "description": "The prompt names the tab and host and warns that closing the tab ends all its panes."},
+      {"action": "Keep the tab", "tap": "Cancel", "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "description": "The blocked task remains in the search results."}
     ]
   },
   {
@@ -38,7 +41,7 @@
     "title": "Choose a space without filtering the feed",
     "goal": "I want to open a shell from one host and return to all its windows.",
     "steps": [
-      {"action": "Review one connected host", "start": "New session on Cherusci", "description": "The feed shows both directories with no extra filter bar."},
+      {"action": "Review one connected host", "start": "New session on Cherusci", "scrollToStart": true, "description": "The feed shows both directories with no extra filter bar."},
       {"action": "Open the host launcher", "tap": "New session on Cherusci", "description": "The + button opens the command editor with the focused space selected."},
       {"action": "Choose a destination", "tap": "Space", "description": "Workspace choices stay inside the launcher."},
       {"action": "Select docs", "tap": "docs", "description": "The editor targets docs and keeps the draft command."},
@@ -55,8 +58,8 @@
       {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. One button brings the keys back."},
       {"action": "Show the keys", "tap": "Enable keyboard", "settle": 1600, "description": "The key row and the Android keyboard open together. The prompt stays above them."},
       {"action": "Run pwd", "type": "pwd\n", "settle": 1200, "description": "Typing goes straight to the shell, which prints /home/dev/whip."},
-      {"action": "Switch to the composer", "tap": "Compose terminal input", "settle": 1600, "description": "The message field replaces direct typing. Nothing is sent until I press Send."},
-      {"action": "Draft a message", "field": "Message or command…", "text": "Run the viewport tests, then summarise any failures.", "description": "The draft can be reviewed and edited before it reaches the terminal."}
+      {"action": "Switch to the composer", "tap": "Compose terminal input", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
+      {"action": "Draft a message", "field": "Message or command…", "text": "Run the viewport tests, then summarise any failures.", "description": "The up arrow sends the draft. I can review and edit it first."}
     ]
   },
   {

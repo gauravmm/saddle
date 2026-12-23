@@ -50,7 +50,8 @@ export function ConfirmationPopup({
       visible={visible}>
       <View className="flex-1 items-center justify-center px-5">
         <Pressable
-          accessibilityLabel={t('common.cancel')}
+          accessible={false}
+          importantForAccessibility="no"
           className="absolute inset-0 bg-black/55"
           disabled={busy}
           onPress={cancel}

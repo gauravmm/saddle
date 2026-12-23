@@ -33,14 +33,10 @@ import {
 } from 'react-native';
 import Animated, {
   cancelAnimation,
-  Easing,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
-  withDelay,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
@@ -63,10 +59,10 @@ import { useCommittedCallbacks } from '@/src/hooks/useCommittedCallbacks';
 import { ANIMATION_VIEWABILITY_CONFIG, useViewableKeys } from '@/src/hooks/useViewableKeys';
 import { AnimationVisibilityProvider } from '@/src/lib/animationVisibility';
 import {
-  HERD_TAB_MAX_DRAG,
+  HERD_TAB_ACTION_WIDTH,
   herdTabSwipeOffset,
   shouldClaimHerdTabSwipe,
-  shouldCloseHerdTabSwipe,
+  shouldRevealHerdTabAction,
 } from '@/src/lib/herdTabSwipeActions';
 import { chatAgentForPane, paneDisplayStatus } from '@/src/lib/agentChatSession';
 import { DEFAULT_SPRING_CONFIG } from '@/src/lib/motion';
@@ -100,7 +96,6 @@ import type { HerdrInstallProgress } from '../hooks/useHerdrInstallation';
 import { HerdHostSetup } from './HerdHostSetup';
 import { RailAction, RailItemButton } from './RailItemButton';
 
-const HERD_AGENT_ROW_MIN_HEIGHT = 64;
 const HERD_AGENT_LABEL_SEPARATOR = ' · ';
 const SEARCH_BAR_SLOT_HEIGHT = 60;
 
@@ -249,6 +244,8 @@ const HerdScreenContent = memo(function HerdContent({
   const [workspaceCwd, setWorkspaceCwd] = useState('');
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const [appAlert, setAppAlert] = useState<AppAlertContent | null>(null);
+  const [closeTarget, setCloseTarget] = useState<HerdQueueAgent | null>(null);
+  const closeInFlight = useRef(false);
   const [closingTabKey, setClosingTabKey] = useState<string | null>(null);
   const [agentActionKey, setAgentActionKey] = useState<string | null>(null);
   const [restartTarget, setRestartTarget] = useState<HerdQueueAgent | null>(
@@ -394,21 +391,42 @@ const HerdScreenContent = memo(function HerdContent({
   };
 
   const closeTab = useCallback(
-    async (item: HerdQueueAgent): Promise<boolean> => {
-      const key = `${item.hostId}:${item.agent.tab_id}`;
-      setClosingTabKey(key);
-      try {
-        await onCloseTab(item.hostId, item.agent.tab_id);
-        return true;
-      } catch (error) {
-        showHerdrError(error);
-        return false;
-      } finally {
-        setClosingTabKey(null);
-      }
+    async (item: HerdQueueAgent) => {
+      if (!onlineIds.has(item.hostId) || agentActionKey) return;
+      await runWithInFlightGuard(closeInFlight, async () => {
+        setClosingTabKey(herdTabKey(item));
+        try {
+          await onCloseTab(item.hostId, item.agent.tab_id);
+        } catch (error) {
+          showHerdrError(error);
+        } finally {
+          setClosingTabKey(null);
+        }
+      });
     },
-    [onCloseTab, showHerdrError],
+    [agentActionKey, onlineIds, onCloseTab, showHerdrError],
   );
+
+  const { requestClose } = useCommittedCallbacks({
+    requestClose: (item: HerdQueueAgent) => {
+      // Search can hide a busy sibling pane, but Close ends the whole tab.
+      const active = agents.some(other => {
+        if (herdTabKey(other) !== herdTabKey(item)) return false;
+        const status = herdStatus(other);
+        return status === 'working' || status === 'blocked';
+      });
+      if (active) setCloseTarget(item);
+      else void closeTab(item);
+    },
+  });
+
+  const pendingClose = closeTarget && onlineIds.has(closeTarget.hostId)
+    ? agents.find(item => herdAgentKey(item) === herdAgentKey(closeTarget) &&
+        herdTabKey(item) === herdTabKey(closeTarget) && !item.coreHierarchy?.delegated)
+    : null;
+  useEffect(() => {
+    if (closeTarget && !pendingClose) setCloseTarget(null);
+  }, [closeTarget, pendingClose]);
 
   const runAgentAction = useCallback(
     async (item: HerdQueueAgent, action: () => Promise<void>) => {
@@ -495,7 +513,7 @@ const HerdScreenContent = memo(function HerdContent({
     () =>
       agents.filter(
         item =>
-          closingTabKey !== `${item.hostId}:${item.agent.tab_id}` &&
+          closingTabKey !== herdTabKey(item) &&
           !(item.coreHierarchy?.delegated && item.coreHierarchy.parentTerminalId) &&
           (!normalizedSearch ||
             [item.tabLabel, item.workspaceLabel, item.hostLabel, item.agent.cwd, item.agent.foreground_cwd,
@@ -789,12 +807,9 @@ const HerdScreenContent = memo(function HerdContent({
             onOpenTerminal={onOpenTerminal}
             onOpenFiles={onOpenFiles}
             readOnly={!onlineIds.has(item.item.hostId)}
-            closing={
-              closingTabKey === `${item.item.hostId}:${item.item.agent.tab_id}`
-            }
-            onCloseTab={closeTab}
+            onCloseTab={requestClose}
             busy={agentActionKey === herdAgentKey(item.item)}
-            actionPending={agentActionKey !== null}
+            actionPending={agentActionKey !== null || closingTabKey !== null}
             onActions={setAgentMenuTarget}
           />
         </AnimationVisibilityProvider>
@@ -802,7 +817,7 @@ const HerdScreenContent = memo(function HerdContent({
     },
     [
       agentActionKey,
-      closeTab,
+      requestClose,
       closingTabKey,
       normalizedSearch,
       savedHosts,
@@ -1382,6 +1397,19 @@ const HerdScreenContent = memo(function HerdContent({
           />
         </ResourceEditorField>
       </ResourceEditorSheet>
+      {pendingClose && (
+        <ConfirmationPopup
+          visible
+          title={t('herd.confirmCloseTab', { tab: pendingClose.tabLabel, host: pendingClose.hostLabel })}
+          copy={t('herd.closeActiveTabCopy')}
+          confirmLabel={t('common.close')}
+          onCancel={() => setCloseTarget(null)}
+          onConfirm={() => {
+            setCloseTarget(null);
+            void closeTab(pendingClose);
+          }}
+        />
+      )}
       <ConfirmationPopup
         visible={restartTarget !== null && onlineIds.has(restartTarget.hostId)}
         title={t('herd.restartAgent')}
@@ -1728,7 +1756,6 @@ const AgentRow = memo(
     item,
     position,
     preference,
-    closing,
     readOnly,
     onCloseTab,
     onOpenTerminal,
@@ -1741,9 +1768,8 @@ const AgentRow = memo(
     item: HerdQueueAgent;
     position: GroupPos;
     preference?: AgentControlView;
-    closing: boolean;
     readOnly: boolean;
-    onCloseTab: (item: HerdQueueAgent) => Promise<boolean>;
+    onCloseTab: (item: HerdQueueAgent) => void;
     onOpenTerminal: (hostId: string, agent: AgentInfo) => void;
     onOpenFiles: (hostId: string, agent: AgentInfo) => void;
     onActions: (item: HerdQueueAgent) => void;
@@ -1762,13 +1788,9 @@ const AgentRow = memo(
     const rowLabel = herdAgentLabel(item);
     const conversationTitle = useTranscriptTitle(item.hostId, agent);
     const translateX = useSharedValue(0);
-    const rowHeight = useSharedValue<number | undefined>(undefined);
-    const restingHeightRef = useRef(HERD_AGENT_ROW_MIN_HEIGHT);
-    const rowWidthRef = useRef(0);
-    const committingRef = useRef(false);
+    const [revealed, setRevealed] = useState(false);
     const delegated = item.coreHierarchy?.delegated ?? false;
-    const gestureDisabledRef = useRef(readOnly || closing || actionPending || delegated);
-    gestureDisabledRef.current = readOnly || closing || actionPending || delegated;
+    const gestureDisabled = readOnly || actionPending || delegated;
     const agentLabel =
       agent.agent_session?.agent.trim() || agent.agent?.trim();
     const hasChatSession = Boolean(
@@ -1801,118 +1823,64 @@ const AgentRow = memo(
       isBlocked ? colorWithAlpha(colors.blocked, '33') : colors.divider,
     );
 
-    const rowStyle = useAnimatedStyle(() => ({ height: rowHeight.value }));
     const contentStyle = useAnimatedStyle(() => ({
       transform: [{ translateX: translateX.value }],
     }));
-    const actionRevealStyle = useAnimatedStyle(() => ({
+    const revealStyle = useAnimatedStyle(() => ({
       width: Math.max(0, -translateX.value),
-      opacity: translateX.value < 0 ? 1 : 0,
     }));
+    const settle = useCallback((open: boolean) => {
+      setRevealed(open);
+      translateX.value = withSpring(open ? -HERD_TAB_ACTION_WIDTH : 0, DEFAULT_SPRING_CONFIG);
+    }, [translateX]);
 
-    useEffect(
-      () => () => {
-        cancelAnimation(translateX);
-        cancelAnimation(rowHeight);
+    useEffect(() => {
+      if (gestureDisabled) settle(false);
+    }, [gestureDisabled, settle]);
+
+    const panResponder = useMemo(() => PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+        !gestureDisabled && shouldClaimHerdTabSwipe(gesture.dx, gesture.dy, revealed),
+      onPanResponderGrant: () => cancelAnimation(translateX),
+      onPanResponderMove: (_event, gesture) => {
+        translateX.value = herdTabSwipeOffset(gesture.dx, revealed);
       },
-      [rowHeight, translateX],
-    );
+      onPanResponderRelease: (_event, gesture) => {
+        settle(shouldRevealHerdTabAction(gesture.dx, gesture.vx, revealed));
+      },
+      onPanResponderTerminate: () => settle(false),
+      onPanResponderTerminationRequest: () => false,
+    }), [gestureDisabled, revealed, settle, translateX]);
 
-    const restore = () => {
-      translateX.value = withSpring(0, DEFAULT_SPRING_CONFIG);
+    const requestClose = () => {
+      settle(false);
+      if (!gestureDisabled) onCloseTab(item);
     };
-
-    const finishClose = async (finished: boolean) => {
-      if (finished && (await onCloseTab(item))) return;
-      committingRef.current = false;
-      rowHeight.value = undefined;
-      restore();
-    };
-
-    const commitClose = hapticPress(() => {
-      if (gestureDisabledRef.current || committingRef.current) return;
-      committingRef.current = true;
-      translateX.value = withTiming(
-        -Math.max(rowWidthRef.current, HERD_TAB_MAX_DRAG),
-        {
-          duration: 180,
-          easing: Easing.out(Easing.cubic),
-        },
-      );
-      rowHeight.value = restingHeightRef.current;
-      rowHeight.value = withDelay(
-        50,
-        withTiming(
-          0,
-          {
-            duration: 150,
-            easing: Easing.inOut(Easing.quad),
-          },
-          finished => {
-            scheduleOnRN(finishClose, Boolean(finished));
-          },
-        ),
-      );
-    });
-
-    const panResponder = useRef(
-      PanResponder.create({
-        onMoveShouldSetPanResponderCapture: (_event, gesture) =>
-          !gestureDisabledRef.current &&
-          !committingRef.current &&
-          shouldClaimHerdTabSwipe(gesture.dx, gesture.dy),
-        onPanResponderGrant: () => {
-          cancelAnimation(translateX);
-          cancelAnimation(rowHeight);
-        },
-        onPanResponderMove: (_event, gesture) => {
-          translateX.value = herdTabSwipeOffset(gesture.dx);
-        },
-        onPanResponderRelease: (_event, gesture) => {
-          if (shouldCloseHerdTabSwipe(gesture.dx, gesture.vx)) commitClose();
-          else restore();
-        },
-        onPanResponderTerminate: () => {
-          if (!committingRef.current) restore();
-        },
-        onPanResponderTerminationRequest: () => false,
-      }),
-    ).current;
+    const closeLabel = t('session.closeTab', { tab: item.tabLabel });
 
     return (
-      <Animated.View
-        className="overflow-hidden"
-        style={[
-          radiusStyle,
-          rowStyle,
-        ]}
-      >
-        <View
-          className="relative overflow-hidden"
-          style={radiusStyle}
-          onLayout={event => {
-            const { height, width } = event.nativeEvent.layout;
-            rowWidthRef.current = width;
-            if (!committingRef.current) {
-              restingHeightRef.current = Math.max(
-                HERD_AGENT_ROW_MIN_HEIGHT,
-                height,
-              );
-            }
-          }}
-        >
+        <View className="relative overflow-hidden" style={radiusStyle}>
           <Animated.View
             className="absolute inset-y-0 right-0 overflow-hidden bg-destructive"
-            style={actionRevealStyle}
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
+            style={revealStyle}
+            accessibilityElementsHidden={!revealed}
+            importantForAccessibility={revealed ? 'yes' : 'no-hide-descendants'}
           >
             <View
-              className="absolute inset-y-0 right-0 items-end justify-center pr-7"
-              style={{ width: HERD_TAB_MAX_DRAG }}
+              className="absolute inset-y-0 right-0 items-center justify-center"
+              style={{ width: HERD_TAB_ACTION_WIDTH }}
             >
-              <Icon as={X} className="text-destructive-foreground" size={20} />
+              <Text accessible={false} className="text-sm font-semibold text-destructive-foreground">
+                {t('common.close')}
+              </Text>
+              {revealed && !gestureDisabled && (
+                <Pressable
+                  className="absolute inset-0"
+                  accessibilityRole="button"
+                  accessibilityLabel={closeLabel}
+                  onPress={hapticPress(requestClose)}
+                />
+              )}
             </View>
           </Animated.View>
           <Animated.View
@@ -1953,9 +1921,9 @@ const AgentRow = memo(
                         name: 'open-files',
                         label: t('terminal.openFiles'),
                       },
-                      ...(!delegated ? [{
+                      ...(!gestureDisabled && !revealed ? [{
                         name: 'close-tab',
-                        label: t('session.closeTab', { tab: item.tabLabel }),
+                        label: closeLabel,
                       }] : []),
                     ]
               }
@@ -1969,18 +1937,17 @@ const AgentRow = memo(
               }
               accessibilityRole="button"
               className="min-h-[62px] w-full flex-row items-center gap-2.5 px-3.5 py-2.5"
-              disabled={closing}
               onAccessibilityAction={event => {
-                if (readOnly || closing || actionPending) return;
+                if (readOnly || actionPending) return;
                 if (event.nativeEvent.actionName === 'agent-actions') {
                   onActions(item);
                 } else if (event.nativeEvent.actionName === 'open-files') {
                   onOpenFiles(item.hostId, agent);
                 } else if (event.nativeEvent.actionName === 'close-tab' && !delegated) {
-                  commitClose();
+                  requestClose();
                 }
               }}
-              onPress={hapticPress(() => onOpenTerminal(item.hostId, agent))}
+              onPress={hapticPress(() => revealed ? settle(false) : onOpenTerminal(item.hostId, agent))}
               onLongPress={
                 readOnly || actionPending
                   ? undefined
@@ -2052,7 +2019,6 @@ const AgentRow = memo(
             </Pressable>
           </Animated.View>
         </View>
-      </Animated.View>
     );
   },
   (previous, next) =>
@@ -2065,7 +2031,6 @@ const AgentRow = memo(
     previous.item.corePinned === next.item.corePinned &&
     previous.item.coreHierarchy === next.item.coreHierarchy &&
     previous.position === next.position &&
-    previous.closing === next.closing &&
     previous.readOnly === next.readOnly &&
     previous.busy === next.busy &&
     previous.actionPending === next.actionPending &&
@@ -2074,6 +2039,10 @@ const AgentRow = memo(
     previous.onOpenFiles === next.onOpenFiles &&
     previous.onActions === next.onActions,
 );
+
+function herdTabKey(item: HerdQueueAgent): string {
+  return `${item.hostId}:${item.agent.tab_id}`;
+}
 
 function herdAgentKey(item: HerdQueueAgent): string {
   return `${item.hostId}:${item.agent.terminal_id}`;

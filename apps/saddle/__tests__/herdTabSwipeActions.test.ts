@@ -1,32 +1,32 @@
 import {
-  HERD_TAB_CLOSE_DISTANCE,
-  HERD_TAB_MAX_DRAG,
+  HERD_TAB_ACTION_WIDTH,
   herdTabSwipeOffset,
   shouldClaimHerdTabSwipe,
-  shouldCloseHerdTabSwipe,
+  shouldRevealHerdTabAction,
 } from '../src/lib/herdTabSwipeActions';
 
 describe('Herd tab swipe actions', () => {
-  it('claims only deliberate leftward horizontal movement', () => {
-    expect(shouldClaimHerdTabSwipe(-20, 2)).toBe(true);
-    expect(shouldClaimHerdTabSwipe(20, 2)).toBe(false);
-    expect(shouldClaimHerdTabSwipe(-20, 19)).toBe(false);
-    expect(shouldClaimHerdTabSwipe(-8, 0)).toBe(false);
+  it('leaves vertical gestures and the closed row’s right swipe alone', () => {
+    expect(shouldClaimHerdTabSwipe(-20, 2, false)).toBe(true);
+    expect(shouldClaimHerdTabSwipe(20, 2, false)).toBe(false);
+    expect(shouldClaimHerdTabSwipe(20, 2, true)).toBe(true);
+    expect(shouldClaimHerdTabSwipe(-20, 19, true)).toBe(false);
+    expect(shouldClaimHerdTabSwipe(-8, 0, false)).toBe(false);
   });
 
-  it('follows leftward movement within a bounded reveal', () => {
-    expect(herdTabSwipeOffset(-40)).toBe(-40);
-    expect(herdTabSwipeOffset(-300)).toBe(-HERD_TAB_MAX_DRAG);
-    expect(herdTabSwipeOffset(40)).toBe(0);
+  it('bounds the drag from either resting position', () => {
+    expect(herdTabSwipeOffset(-40, false)).toBe(-40);
+    expect(herdTabSwipeOffset(-300, false)).toBe(-HERD_TAB_ACTION_WIDTH);
+    expect(herdTabSwipeOffset(40, true)).toBe(40 - HERD_TAB_ACTION_WIDTH);
+    expect(herdTabSwipeOffset(300, true)).toBe(0);
   });
 
-  it('closes after enough distance or a deliberate left fling', () => {
-    expect(shouldCloseHerdTabSwipe(-HERD_TAB_CLOSE_DISTANCE, 0)).toBe(true);
-    expect(shouldCloseHerdTabSwipe(-HERD_TAB_CLOSE_DISTANCE + 1, 0)).toBe(
-      false,
-    );
-    expect(shouldCloseHerdTabSwipe(-30, -0.8)).toBe(true);
-    expect(shouldCloseHerdTabSwipe(-20, -0.8)).toBe(false);
-    expect(shouldCloseHerdTabSwipe(20, -0.8)).toBe(false);
+  it('reveals and hides on a half drag or a deliberate fling', () => {
+    expect(shouldRevealHerdTabAction(-HERD_TAB_ACTION_WIDTH / 2, 0, false)).toBe(true);
+    expect(shouldRevealHerdTabAction(-40, 0, false)).toBe(false);
+    expect(shouldRevealHerdTabAction(-24, -0.8, false)).toBe(true);
+    expect(shouldRevealHerdTabAction(-20, -0.8, false)).toBe(false);
+    expect(shouldRevealHerdTabAction(24, 0.8, true)).toBe(false);
+    expect(shouldRevealHerdTabAction(20, 0, true)).toBe(true);
   });
 });

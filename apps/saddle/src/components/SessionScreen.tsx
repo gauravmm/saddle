@@ -126,6 +126,7 @@ import type { TerminalPreferences } from '../services/devicePreferences';
 import { addTerminalVolumeKeyListener } from '../services/volumeKeys';
 import {
   sessionTabGlassStyle,
+  terminalColors,
   statusColor,
   useTheme,
 } from '../theme';
@@ -1929,22 +1930,22 @@ function SessionContent({
             targets={terminalTargets}
             compact
             sessionControls={
-              <>
+              <View className="ml-1 flex-row items-center rounded-full bg-terminal-surface">
                 <Button
                   accessibilityLabel={t('session.backToHerd')}
                   variant="ghost"
-                  className="size-11 rounded-full p-0"
+                  className="size-11 rounded-full p-0 active:bg-terminal-raised dark:active:bg-terminal-raised"
                   onPress={hapticPress(onExit)}
                 >
-                  <ChevronLeft size={21} color={colors.text} />
+                  <ChevronLeft size={21} color={terminalColors.text} />
                 </Button>
                 <Button
                   accessibilityLabel={t('session.shells')}
                   variant="ghost"
-                  className="size-11 rounded-full p-0"
+                  className="size-11 rounded-full p-0 active:bg-terminal-raised dark:active:bg-terminal-raised"
                   onPress={hapticPress(() => setShellMenuOpen(true))}
                 >
-                  <PanelsTopLeft size={18} color={colors.text} />
+                  <PanelsTopLeft size={18} color={terminalColors.text} />
                 </Button>
                 {browserRuntimeIdRef.current && (
                   <OpenBrowserButton
@@ -1953,7 +1954,7 @@ function SessionContent({
                     paneId={activePane?.pane_id}
                   />
                 )}
-              </>
+              </View>
             }
             latencyMs={latencyMs}
             latencyWarningActive={latencyWarningActive}

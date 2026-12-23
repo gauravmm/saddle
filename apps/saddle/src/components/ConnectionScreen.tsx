@@ -359,7 +359,13 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
           dispatchCredentials({ type: 'credential-changed', changes: { passphrase: value } });
         }} secureTextEntry /> : null}
 
-        <View className="mb-3.5 mt-0.5 min-h-[82px] flex-row items-center gap-4 border-t border-border">
+        <Switch
+          className="mb-3.5 mt-0.5 min-h-[82px] gap-4 border-t border-border"
+          accessibilityLabel={t('connection.agentForwarding')}
+          checked={Boolean(profile.forwardAgent)}
+          disabled={profile.authMode !== 'key'}
+          onCheckedChange={value => update('forwardAgent', value)}
+        >
           <View className="flex-1">
             <Text className="text-[15px] font-semibold leading-5">{t('connection.agentForwarding')}</Text>
             <Text className="mt-0.5 text-xs leading-[17px] text-muted-foreground">
@@ -368,12 +374,7 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
                 : t('connection.agentForwardingKeyRequired')}
             </Text>
           </View>
-          <Switch
-            checked={Boolean(profile.forwardAgent)}
-            disabled={profile.authMode !== 'key'}
-            onCheckedChange={value => update('forwardAgent', value)}
-          />
-        </View>
+        </Switch>
 
         {connectedHost ? <GlassButton
           accessibilityLabel={t('publicKeys.install')}
@@ -390,7 +391,12 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
         </GlassSurface>
         <GlassSurface className={cn(HOST_DETAIL_CARD_CLASS_NAME, 'mt-4 overflow-hidden')}>
           <View className="p-4">
-            <View className="flex-row items-center gap-3">
+            <Switch
+              className="gap-3"
+              accessibilityLabel={t('connection.herdrEnabled')}
+              checked={herdrEnabled}
+              onCheckedChange={value => update('herdrEnabled', value)}
+            >
               <Icon as={SquareTerminal} size={20} className="text-primary" accessible={false} />
               <View className="min-w-0 flex-1">
                 <Text accessibilityRole="header" className="font-semibold">{t('connection.herdr')}</Text>
@@ -398,12 +404,7 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
                   {t(herdrEnabled ? 'connection.herdrCopy' : 'connection.sshOnlyCopy')}
                 </Text>
               </View>
-              <Switch
-                accessibilityLabel={t('connection.herdrEnabled')}
-                checked={herdrEnabled}
-                onCheckedChange={value => update('herdrEnabled', value)}
-              />
-            </View>
+            </Switch>
             {herdrEnabled ? <View className="mt-4">
               <View className="flex-row gap-2.5"><Field label={t('connection.command')} value={profile.herdrCommand} onChangeText={value => update('herdrCommand', value)} className="flex-1" autoCapitalize="none" /><Field label={t('connection.session')} value={profile.sessionName} placeholder="default" onChangeText={value => update('sessionName', value)} className="w-[118px]" autoCapitalize="none" /></View>
               <Field className="mt-2.5" label={t('connection.socket')} value={profile.herdrSocketPath || ''} placeholder="auto" onChangeText={value => update('herdrSocketPath', value)} autoCapitalize="none" />
