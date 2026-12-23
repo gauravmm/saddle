@@ -111,10 +111,21 @@
       ]
     },
     {
-      "id": "dead-code",
+      "id": "dead-code-static",
       "stage": "push",
       "summary": "Knip checks app source reachability from the shipping app entry point.",
       "risk": "Obsolete screens and helpers can survive through test-only imports.",
+      "tools": ["node", "npm", "node_modules"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-e2e.test.cjs"] },
+        { "argv": ["npm", "run", "--silent", "check:dead-code:static"] }
+      ]
+    },
+    {
+      "id": "dead-code",
+      "stage": "ci",
+      "summary": "Check shipping imports and require all declared flows and screens in a complete Android E2E run.",
+      "risk": "Reachable features may lose all user-path coverage while unit tests and the gallery still exercise them.",
       "tools": ["node", "npm", "node_modules"],
       "steps": [
         { "argv": ["npm", "run", "--silent", "check:dead-code"] }

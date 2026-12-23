@@ -1,0 +1,18 @@
+{
+  "Connect and trust a host": ["tap:Settings", "tap:Add host", "tap:Connect", "tap:Trust host", "tap:Back to herd", "see:herd-new-session", "see:terminal-surface"],
+  "Launch Pi in a remote folder": ["tap:herd-new-session", "tap:test projects", "tap:docs", "tap:launcher-agent", "tap:Pi", "tap:Start Pi here", "verified:process-directory", "verified:bytes:pi"],
+  "Return to the feed and reopen a terminal": ["see:terminal-surface", "back", "see:herd-new-session", "see:terminal-surface"],
+  "Cycle all input modes": ["tap:terminal-mode-toggle", "mode:keys", "tap:terminal-mode-toggle", "mode:compose", "tap:terminal-mode-toggle", "mode:hidden"],
+  "Direct typing reaches SSH": ["mode:keys", "type:keys", "verified:bytes:t1"],
+  "Delete beyond the local buffer": ["mode:keys", "type:keys", "delete:73", "type:keys", "verified:bytes:t1"],
+  "Send a composed message": ["mode:compose", "type:compose", "tap:terminal-compose-send", "verified:bytes:t1"],
+  "Continue typing across expansion and collapse": ["mode:compose", "type:compose", "tap:terminal-compose-expand", "type:compose", "tap:terminal-compose-expand", "type:compose", "tap:terminal-compose-send", "verified:bytes:t1"],
+  "Recover a draft after restart": ["mode:compose", "type:compose", "kill", "launch", "mode:compose", "verified:draft", "tap:terminal-compose-send", "verified:bytes:t1"],
+  "Resume direct typing after restart": ["mode:keys", "kill", "launch", "mode:keys", "type:keys", "verified:bytes:t1"],
+  "Switch the active shell": ["tap:Shells", "tap:Open t2 tab", "verified:tab:t2", "type:keys", "verified:bytes:t2"],
+  "Keep separate drafts per shell": ["mode:compose", "type:compose", "verified:tab:t2", "verified:separate-draft", "verified:tab:t1", "verified:draft", "tap:terminal-compose-send", "verified:bytes:t1"],
+  "Find the external browser action": ["tap:Open browser", "tap:Open browser menu", "see:Open in browser ↗"],
+  "Return from browser to shell": ["tap:Close browser", "see:herd-new-session", "see:terminal-surface"],
+  "Browse remote files": ["tap:Open remote files", "see:Open parent directory", "tap:Close remote files", "see:terminal-surface"],
+  "Open Codex Chat and return to the terminal": ["tap:Open Codex Chat view", "see:agent-chat-root", "tap:Open Terminal view", "see:terminal-surface"]
+}

@@ -52,6 +52,6 @@ status=0
 ssh "$terminal" "$host" ". ~/saddle-e2e/env.sh && cd \"\$E2E_ROOT/${remote#saddle-e2e/}\" && $command" || status=$?
 if [[ "$1" == *.py ]]; then
   mkdir -p "$results"
-  rsync -a "${fetch[@]}" "$host:$remote/$results/" "$results/" || true
+  rsync -a "${fetch[@]}" "$host:$remote/$results/" "$results/" || status=1
 fi
 exit "$status"

@@ -55,7 +55,7 @@ The [feature map](docs/feature-map.md) points to the implementation of each work
 
 Run `npm run gate -- --stage commit` for a quick check or `npm run gate -- --stage push` before sharing changes. Each stage includes the earlier checks. Run `npm run gate -- --list` to see what runs locally, in CI and before a release.
 
-Use `npm run check:dead-code` to find unreachable app files and `npm run coverage:ui` to see which branches the tests exercise. The [UI testing guide](docs/README.build.md#finding-unused-ui-and-test-gaps) explains how to compare these results with the controls seen on Android.
+After a full Android run, `npm run check:dead-code` checks for unreachable app files, missing user flows and unobserved screens. Use `npm run check:dead-code:static` for the import check alone. The [UI testing guide](docs/README.build.md#finding-unused-ui-and-test-gaps) explains how to investigate gaps and combine scenarios.
 
 The [keyboard tests](docs/README.build.md#terminal-keyboard-end-to-end-tests) check what reaches a real SSH server. The [Android journey recorder](docs/e2e-remote-host.md#record-the-user-journeys) produces the screenshots above from sample sessions.
 

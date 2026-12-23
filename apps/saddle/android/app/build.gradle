@@ -26,7 +26,7 @@ if (recordJourneys && !(findProperty('saddle.xrPreview') ?: 'false').toBoolean()
     throw new GradleException("Journey recording requires the local XR preview build")
 }
 // End-to-end tests install beside every other Saddle build and may add the
-// x86_64 emulator ABI. The flag changes packaging only; the app code is the same.
+// x86_64 emulator ABI. Only the E2E bundle records JSX execution.
 def e2eBuild = (findProperty('saddle.e2e') ?: 'false').toBoolean()
 if (e2eBuild && (recordJourneys || !(findProperty('saddle.xrPreview') ?: 'false').toBoolean())) {
     throw new GradleException("End-to-end builds require the local XR preview build and exclude journey recording")
@@ -35,6 +35,11 @@ if (!e2eBuild && (findProperty('reactNativeArchitectures') ?: '').split(',').any
     throw new GradleException("x86_64 is packaged only for end-to-end tests (-Psaddle.e2e=true)")
 }
 react {
+    if (e2eBuild) {
+        nodeExecutableAndArgs = ["env", "SADDLE_E2E_COVERAGE=1", "node"]
+    } else if (System.getenv("SADDLE_E2E_COVERAGE") == "1") {
+        throw new GradleException("E2E coverage requires the separate E2E APK")
+    }
     entryFile = recordJourneys ? file("${projectRoot}/index.journeys.js") : file(nodeOutput(["-e", "require('expo/scripts/resolveAppEntry')", projectRoot, "android", "absolute"]))
     reactNativeDir = reactNativeDirectory
     hermesCommand = new File(nodeOutput(["--print", "require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })"])).getParentFile().getAbsolutePath() + "/hermesc/%OS-BIN%/hermesc"
@@ -213,6 +218,8 @@ android {
 // Keep the offline recorder and normal bundles separate across incremental builds.
 tasks.matching { it.name.startsWith('createBundle') && it.name.endsWith('JsAndAssets') }.configureEach {
     inputs.property('recordJourneys', recordJourneys)
+    inputs.property('e2eCoverage', e2eBuild)
+    if (e2eBuild) inputs.file("${workspaceRoot}/tools/governance/e2e-jsx.cjs")
 }
 
 def syncTerminalAssets = tasks.register('syncTerminalAssets', Exec) {

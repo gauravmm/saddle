@@ -59,6 +59,7 @@ class Backend:
         self.container = ""
         self.port = 0
         self.sessions: dict[str, int] = {}
+        self.trace: list[str] = []
 
     def __enter__(self) -> "Backend":
         self.container = docker(
@@ -147,3 +148,4 @@ class Backend:
         actual = self.received(terminal, since)
         if actual != expected:
             raise AssertionError(f"{terminal} received {actual!r}, expected exactly {expected!r}")
+        self.trace.append(f"verified:bytes:{terminal}")

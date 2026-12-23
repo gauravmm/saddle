@@ -40,8 +40,7 @@ class Scenario(unittest.TestCase):
 
     def run(self, result: unittest.TestResult | None = None) -> unittest.TestResult | None:
         before = len(result.failures) + len(result.errors) if result else 0
-        self.phone.visible_controls.clear()
-        self.phone.tapped_controls.clear()
+        self.phone.begin_trace()
         outcome = super().run(result)
         # Include setup. Many app buttons have only an accessibility label.
         coverage = {
@@ -49,7 +48,8 @@ class Scenario(unittest.TestCase):
             for kind, controls in (("visible", self.phone.visible_controls), ("tapped", self.phone.tapped_controls))
         }
         (self.output / f"{self.id().rpartition('scenarios.')[2]}.ui.json").write_text(
-            json.dumps(coverage, indent=2) + "\n"
+            json.dumps({**coverage, "trace": self.phone.trace, "rendered": self.phone.rendered_files()}, indent=2)
+            + "\n"
         )
         if result and len(result.failures) + len(result.errors) > before:
             # A failed scenario leaves an unknown state, so the next one starts from a fresh install.
@@ -166,6 +166,7 @@ class Back(Scenario):
         self.app.expect_mode("compose")
 
     def test_hidden_leaves_the_terminal(self) -> None:
+        self.phone.by_id("terminal-surface")
         with self.phone.transitions():
             self.phone.back_gesture()
             self.app.expect_herd()
@@ -348,6 +349,7 @@ class Returning(Scenario):
         self.app.open_tab("t2")
         self.app.enter("compose")
         self.phone.wait_for("an empty bubble", lambda node: node.id == "terminal-compose-input" and node.text != draft)
+        self.phone.trace.append("verified:separate-draft")
         self.app.expect_mode("compose")
         self.app.enter("hidden")
         self.phone.expect_keyboard(False)
@@ -495,8 +497,30 @@ class WorkspaceLauncher(Scenario):
             return False
 
         wait_until("the agent started in the selected directory", started, 15)
+        self.phone.trace.append("verified:process-directory")
         self.app.enter("keys")
         self.phone.type("hello")
         self.backend.expect("pi", mark, b"hello")
         self.assertEqual(self.backend.received("t1", mark), b"")
         self.assertEqual(self.backend.received("t2", mark), b"")
+
+
+class Browser(Scenario):
+    """Manual browsing is a temporary session. Do not navigate off the dummy emulator."""
+
+    def test_preview_menu_close_and_return_to_terminal(self) -> None:
+        self.app.to_herd()
+        self.phone.tap(self.phone.by_label("Open browser"))
+        self.phone.tap(self.phone.by_label("Open browser menu"))
+        self.phone.by_label("Open in browser ↗")
+        retired = {"Bookmark current page", "Open bookmarks", "Open browsing history", "Open downloads"}
+        self.assertFalse(retired.intersection(node.label for node in self.phone.nodes() if node.visible))
+        self.phone.tap(self.phone.by_label("Close browser"))
+        self.app.open_terminal()
+
+        # Remote files still belong to the SSH session after closing a web preview.
+        self.app.enter("compose")
+        self.phone.tap(self.phone.by_label("Open remote files"))
+        self.phone.by_label("Open parent directory")
+        self.phone.tap(self.phone.by_label("Close remote files"))
+        self.phone.by_id("terminal-surface")

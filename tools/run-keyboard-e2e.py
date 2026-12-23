@@ -7,6 +7,8 @@ installed or cleared. With SADDLE_E2E_HOST set, all of it happens on that machin
 """
 
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import platform
@@ -58,11 +60,54 @@ def run_shard(options: argparse.Namespace, serial: str, suite: unittest.TestSuit
     device.install(options.apk)
     with Backend() as backend, Screen(device) as screen:
         phone = Phone(device, screen)
+        backend.trace = phone.trace
         scenarios.Scenario.phone = phone
         scenarios.Scenario.backend = backend
         scenarios.Scenario.app = App(phone, backend)
         scenarios.Scenario.output = output
-        return unittest.TextTestRunner(verbosity=2, durations=0).run(suite).wasSuccessful()
+        expected = suite.countTestCases()
+        result = unittest.TextTestRunner(verbosity=2, durations=0).run(suite)
+        return (
+            result.wasSuccessful()
+            and not result.skipped
+            and not result.expectedFailures
+            and result.testsRun == expected
+        )
+
+
+def digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def harness_inputs() -> dict[str, str]:
+    tools = ROOT / "tools"
+    paths = [Path(__file__).resolve(), tools / "android_emulator.py", *sorted((tools / "keyboard_e2e").rglob("*"))]
+    return {
+        str(p.relative_to(ROOT)): digest(p)
+        for p in paths
+        if p.is_file() and (p.name == "Dockerfile" or p.suffix in {".sh", ".java", ".xml", ".py"})
+    }
+
+
+def save_run(output: Path, apk: Path, inputs: dict[str, str], apk_hash: str) -> None:
+    reports = sorted(output.glob("shard-*/*.ui.json"))
+    expected = sorted(
+        test.id().split("scenarios.")[-1] + ".ui.json"
+        for test in select(None, 0, 1)
+        if isinstance(test, unittest.TestCase)
+    )
+    if sorted(p.name for p in reports) != expected or inputs != harness_inputs() or digest(apk) != apk_hash:
+        raise EmulatorError("Incomplete coverage or changed E2E harness. Repeat the full run.")
+    manifest = {
+        "suite": "saddle-android-e2e-v1",
+        "apk": apk.name,
+        "sha256": apk_hash,
+        "count": len(expected),
+        "inputs": inputs,
+        "scenarios": {str(p.relative_to(output)): digest(p) for p in reports},
+    }
+    (output / "run.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 def run_all(options: argparse.Namespace, serials: list[str]) -> bool:
@@ -91,6 +136,7 @@ def run_all(options: argparse.Namespace, serials: list[str]) -> bool:
 
 def main() -> int:
     if os.environ.get("SADDLE_E2E_HOST"):
+        (ROOT / "artifacts/keyboard-e2e/run.json").unlink(missing_ok=True)
         return subprocess.call([ROOT / "tools/e2e-remote.sh", "tools/run-keyboard-e2e.py", *sys.argv[1:]])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-k", action="append", dest="patterns", help="only scenarios whose name contains this")
@@ -109,6 +155,8 @@ def main() -> int:
             suite = select(options.patterns, int(index), int(count))
             passed = run_shard(options, serial, suite, options.output / f"shard-{int(index) + 1}")
         else:
+            (options.output / "run.json").unlink(missing_ok=True)
+            inputs = harness_inputs()
             total = select(options.patterns, 0, 1).countTestCases()
             if not total:
                 parser.error("no scenario matches")
@@ -118,7 +166,10 @@ def main() -> int:
                 parser.error("no emulator is running; run tools/e2e-emulator.sh start")
             shutil.rmtree(options.output, ignore_errors=True)
             build_image()
+            apk_hash = digest(Path(options.apk))
             passed = run_all(options, serials[:total])
+            if passed and not options.patterns:
+                save_run(options.output, Path(options.apk), inputs, apk_hash)
     except (BackendError, EmulatorError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

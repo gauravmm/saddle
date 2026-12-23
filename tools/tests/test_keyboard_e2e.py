@@ -75,6 +75,23 @@ class ScreenTest(unittest.TestCase):
         self.assertEqual(phone.visible_controls, {("visible", "Button"), ("", "Shells")})
         self.assertFalse(phone.tapped_controls)
 
+    def test_trace_is_scoped_to_one_scenario_and_the_installed_app(self) -> None:
+        device, screen = Mock(), Mock()
+        phone = Phone(device, screen)
+        phone.trace.append("tap:previous")
+        device.run.side_effect = [
+            "1797910064.870002",
+            f"package:{APP}.screen uid:5555\npackage:{APP} uid:10367\n",
+            "SaddleE2E App.tsx\nSaddleE2E App.tsx\nother log\nSaddleE2E src/SessionScreen.tsx\n",
+        ]
+        phone.begin_trace()
+        screen.nodes.return_value = [Node("feed", "private", "", (0, 0, 20, 20), False, False, False)]
+        phone.by_id("feed")
+        self.assertEqual(phone.trace, ["see:feed"])
+        self.assertEqual(phone.rendered_files(), ["App.tsx", "src/SessionScreen.tsx"])
+        self.assertIn("--uid=10367", device.run.call_args.args[1])
+        self.assertIn("-T 1797910064.870", device.run.call_args.args[1])
+
     def test_keyboard_state(self) -> None:
         keyboard = parse_keyboard(f"  inputType=0x80001 imeOptions=0x6\n  packageName={APP} x\n  mInputShown=true\n")
         self.assertTrue(keyboard.shown)

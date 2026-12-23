@@ -73,6 +73,7 @@ class App:
             return surface and not any(node.label == label for node in nodes)
 
         wait_until(f"{terminal} is the open tab", opened, UI_TIMEOUT)
+        self.phone.trace.append(f"verified:tab:{terminal}")
 
     def to_herd(self) -> None:
         self.phone.tap(self.phone.by_label("Back to herd"))
@@ -101,6 +102,7 @@ class App:
             return seen[0] == mode
 
         wait_until(f"the input mode is {mode}", reached, UI_TIMEOUT, lambda: f"it is {seen[0]}")
+        self.phone.trace.append(f"mode:{mode}")
 
     def cycle(self) -> None:
         self.phone.tap(self.phone.by_id(TOGGLE))
@@ -149,3 +151,4 @@ class App:
         self.phone.wait_for(
             f"the draft {text!r}", lambda node: node.id == "terminal-compose-input" and node.text == text
         )
+        self.phone.trace.append("verified:draft")

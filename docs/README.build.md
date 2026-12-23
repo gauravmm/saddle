@@ -89,11 +89,17 @@ The native core is maintained in [`packages/react-native-saddle-ssh`](../package
 
 ### Finding unused UI and test gaps
 
-1. Run `npm run check:dead-code` to find source files outside the import graph of the shipping app. Knip excludes test roots and Android journey fixtures. The push gate blocks new orphan files. Check native registration, asset generators and dynamic imports before removing a file.
-2. Run `npm run coverage:ui` and open `artifacts/coverage/ui/index.html`. Sort by uncovered lines or branches, then click a file to see missed paths. The report includes unimported app TypeScript files and excludes journey fixtures. CI saves the HTML and `coverage-summary.json` as `jest-ui-coverage`.
-3. Compare gaps with the [Android screenshots](e2e-remote-host.md#compare-with-the-accepted-frames) and the keyboard tests below. Expand **Visible controls** beneath a screenshot to see the accessibility labels and test IDs captured across the page. Each PNG has a matching `*.ui.json` file. For example, the settings journey renders the real settings controls even when Jest never mounts them. Add a test for an important missing interaction before deciding to retire it.
+Run the [full Android suite](#terminal-keyboard-end-to-end-tests), then run `npm run check:dead-code`. CI runs this check after the emulator tests. The local push gate runs the checker’s self-tests and `npm run check:dead-code:static` without needing an emulator.
 
-Each Android keyboard scenario writes a `*.ui.json` file in `artifacts/keyboard-e2e/shard-*/`. CI saves them as `keyboard-ui-coverage`. The files pair test IDs with accessibility labels for controls visible to the emulator and those tapped through the test driver, including setup. Controls without either identifier, gestures and states between samples can be missed. These runs measure scripted interactions only. They collect no production usage data.
+- **Unreachable files.** Knip starts at the shipping app entry point. Review native registrations, generated assets and dynamic imports before deleting anything.
+- **Missing flows.** Every entry in [the flow inventory](../tools/governance/e2e-flows.json) requires its actions and results in order within a single passing Android scenario. Other actions can occur between steps. Add an entry when introducing a user path, including a meaningful result such as the expected bytes arriving at the SSH server. The inventory defines the scope of the guarantee.
+- **Unobserved UI.** The E2E APK records the first execution of JSX per file per JavaScript runtime. The checker requires a hit for each production `*Screen.tsx` and `*View.tsx` under `apps/saddle/src`. Other unobserved TSX files are review candidates. A hidden modal can execute JSX. A re-export may have no JSX. Confirm visibility and interaction through the flow rules. No production usage data is collected.
+
+Open `artifacts/coverage/e2e/report.json` or download the CI artifact `keyboard-ui-coverage`. For a missing flow, inspect the closest scenario and the next missing step. Each scenario lists all flows it covers and those it covers exclusively. Before combining tests, preserve separate assertions about timing, failures and isolation even if their paths overlap. Per-scenario traces and sampled visible and tapped controls are in `artifacts/keyboard-e2e/shard-*/*.ui.json`.
+
+Use `npm run check:e2e-coverage` to evaluate just the Android evidence. Exit 1 indicates gaps. Exit 2 indicates invalid or absent evidence. A failed, skipped, filtered or stale run cannot satisfy the check. The runner fingerprints the app, APK, harness and individual reports. A flow rule change alone can be checked against a matching run.
+
+For branch-level detail, `npm run coverage:ui` writes Jest coverage to `artifacts/coverage/ui/index.html`. The [gallery](e2e-remote-host.md#compare-with-the-accepted-frames) records simulated journeys for visual review. Neither source satisfies Android E2E requirements.
 
 ### Terminal keyboard end-to-end tests
 

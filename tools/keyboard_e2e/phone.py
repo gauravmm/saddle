@@ -85,7 +85,24 @@ class Phone:
         self.screen = screen
         self.visible_controls: set[tuple[str, str]] = set()
         self.tapped_controls: set[tuple[str, str]] = set()
+        self.trace: list[str] = []
         self._keys: dict[int, dict[str, tuple[int, int]]] = {}
+
+    def begin_trace(self) -> None:
+        self.visible_controls.clear()
+        self.tapped_controls.clear()
+        self.trace.clear()
+        self._start = self._now()
+
+    def rendered_files(self) -> list[str]:
+        # A process restart can change PID during the test. Filter by the
+        # installed E2E package UID and never retain general application logs.
+        packages = self.shell(f"cmd package list packages -U {PACKAGE}")
+        uid = re.search(rf"^package:{re.escape(PACKAGE)}\s+uid:(\d+)\b", packages, re.MULTILINE)
+        if not uid:
+            raise EmulatorError("No installed E2E package UID")
+        log = self.shell(f"logcat -d --uid={uid[1]} -v raw -T {self._start} -s ReactNativeJS:I")
+        return sorted(set(re.findall(r"^SaddleE2E ([\w./-]+\.tsx)$", log, re.MULTILINE)))
 
     def shell(self, command: str, timeout: int = 60) -> str:
         return self.device.run("shell", command, timeout=timeout)
@@ -109,6 +126,8 @@ class Phone:
             return bool(found)
 
         wait_until(f"{what} is on screen", look, timeout, lambda: f"on screen: {describe(seen)}")
+        if found[0].id or found[0].label:
+            self.trace.append("see:" + (found[0].id or found[0].label))
         return found[0]
 
     def by_id(self, test_id: str, timeout: float = UI_TIMEOUT) -> Node:
@@ -138,6 +157,7 @@ class Phone:
         self.tap_at(*node.center)
         if node.id or node.label:
             self.tapped_controls.add((node.id, node.label))
+            self.trace.append("tap:" + (node.id or node.label))
 
     def _keyboard_will_cover(self, node: Node) -> bool:
         """A slow keyboard can be on its way before anything has moved. Then this is not where to tap."""
@@ -179,6 +199,7 @@ class Phone:
 
     def launch(self) -> None:
         self.shell(f"am start -W -n {ACTIVITY}")
+        self.trace.append("launch")
 
     def home(self) -> None:
         self.shell("input keyevent KEYCODE_HOME")
@@ -193,6 +214,7 @@ class Phone:
         # Android hears of the death a little later, and drops a launch that arrives before that.
         activity = f"dumpsys activity activities | grep 'Hist .*{PACKAGE}/' || true"
         wait_until("Android removes the dead activity", lambda: not self.shell(activity).strip(), KEYBOARD_TIMEOUT)
+        self.trace.append("kill")
 
     def pid(self) -> str:
         return self.shell(f"pidof {PACKAGE} || true").strip()
@@ -202,10 +224,12 @@ class Phone:
 
     def back_key(self) -> None:
         self.shell("input keyevent KEYCODE_BACK")
+        self.trace.append("back")
 
     def back_gesture(self) -> None:
         width, height = self.size()
         self.shell(f"input swipe 2 {height // 3} {width // 2} {height // 3} 150")
+        self.trace.append("back")
 
     def size(self) -> tuple[int, int]:
         match = re.findall(r"size: (\d+)x(\d+)", self.shell("wm size"))[-1]
@@ -248,6 +272,10 @@ class Phone:
         names = {" ": "Space", "\n": "Enter"}
         keys = self.keys()
         self.shell("; ".join("input tap {} {}".format(*keys[names.get(char, char)]) for char in text))
+        for node in self.nodes():
+            if node.id in {"terminal-input-keys", "terminal-input-compose"}:
+                self.trace.append("type:" + node.id.removeprefix("terminal-input-"))
+                break
 
     def backspace(self, count: int) -> None:
         """Use the IME's own delete key, including when the editor reports no text."""
@@ -256,6 +284,7 @@ class Phone:
         # Keep adb commands short while sending consecutive taps without a delay.
         for start in range(0, count, 32):
             self.shell("; ".join([f"input tap {x} {y}"] * min(32, count - start)))
+        self.trace.append(f"delete:{count}")
 
     def dismiss_keyboard(self) -> None:
         """The system's own dismiss control under the keyboard: the app gets no Back from it."""

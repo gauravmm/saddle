@@ -45,9 +45,12 @@ if [[ ! -f "$key" ]]; then
       -keysize 3072 -validity 10000 -dname "CN=Whip XR local preview"
   )
 fi
+checker=../../../tools/governance/check-e2e.cjs
+source_hash=$(node "$checker" --inputs)
 ../../../tools/build-e2e-screen.sh
 ./gradlew --no-daemon :app:assembleRelease -Psaddle.e2e=true -Psaddle.xrPreview=true \
   -Psaddle.previewSigning=true -Psaddle.skipR8=true -PreactNativeArchitectures="$abi" "$@"
 output="$(realpath ../../../artifacts)/saddle-e2e-$abi.apk"
 cp app/build/outputs/apk/release/app-release.apk "$output"
+node "$checker" --stamp "$output" "$source_hash"
 echo "Built $output"
