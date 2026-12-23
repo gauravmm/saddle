@@ -340,6 +340,7 @@ def main() -> None:
         flows = validate_flows(flows)
     except ValueError as error:
         parser.error(f"{FLOWS.name}: {error}")
+    parser.add_argument("--ios-like", type=Path, help="Build a reviewed gallery with a third iOS design recording")
     parser.add_argument("--combined", action="store_true", help="Combine Android and iOS captures in a single report")
     parser.add_argument(
         "--design-review",
@@ -359,8 +360,8 @@ def main() -> None:
     parser.add_argument("--flow", choices=[item["id"] for item in flows], action="append")
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
-    if args.combined or args.design_review:
-        if len(sys.argv) != 2:
+    if args.combined or args.design_review or args.ios_like:
+        if len(sys.argv) != (3 if args.ios_like else 2):
             parser.error("Offline gallery regeneration takes no other options")
         try:
             xr_journey_report.write_combined(
@@ -368,7 +369,8 @@ def main() -> None:
                 name_frames(flows),
                 ios_journeys.OUTPUT,
                 ios_journeys.ios_flows(),
-                require_review=args.design_review,
+                require_review=args.design_review or args.ios_like is not None,
+                ios_like=args.ios_like,
             )
         except (OSError, ValueError) as error:
             parser.exit(1, f"{error}\n")

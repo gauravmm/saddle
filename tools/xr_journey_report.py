@@ -98,10 +98,10 @@ def platform_report(output_dir: Path, flows: list[dict[str, Any]], platform: str
     """Write index.html with the ordered steps and their full-resolution PNGs embedded."""
     validate_flows(flows)
     root = output_root(output_dir)
-    if platform not in ("android", "ios"):
-        raise ValueError("Expected android or ios")
-    prefix = "ios-" if platform == "ios" else ""
-    device = "iOS Simulator" if platform == "ios" else "Android emulator"
+    if platform not in ("android", "ios", "ios-like"):
+        raise ValueError("Invalid gallery platform")
+    prefix = "" if platform == "android" else f"{platform}-"
+    device = "Android emulator" if platform == "android" else "iOS Simulator"
     links: list[str] = []
     sections: list[str] = []
     count = 0
@@ -161,28 +161,36 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]], platform: str = 
     write_confined(output_root(output_dir), "index.html", ".html", page.encode())
 
 
-def write_combined(
+def write_combined(  # noqa: PLR0913 - two recordings with flows and optional review and design comparison
     android: Path,
     flows: list[dict[str, Any]],
     ios: Path,
     ios_flows: list[dict[str, Any]],
     *,
     require_review: bool = False,
+    ios_like: Path | None = None,
 ) -> None:
-    """Embed both recordings in one offline page with independent frame and review scopes."""
-    if output_root(android) == output_root(ios):
+    """Embed the recordings in one offline page with independent frame and review scopes."""
+    roots = [output_root(path) for path in (android, ios, ios_like) if path is not None]
+    if len(set(roots)) != len(roots):
         raise ValueError("Each platform requires its own recording directory")
     switch = """
     <div class="switch" role="group" aria-label="Platform">
       <button aria-controls="android" aria-pressed="true">Android</button>
       <button aria-controls="ios" aria-pressed="false">iOS</button>
-    </div>"""
+    """
+    if ios_like is not None:
+        switch += '<button aria-controls="ios-like" aria-pressed="false">ios-like</button>'
+    switch += "</div>"
     android_page = platform_report(android, flows, "android")
     if require_review and '<section id="review"' not in android_page:
         raise ValueError(
             "The Android capture does not match the reviewed frames. Check the recording and review first."
         )
-    page = HEAD + switch + android_page + platform_report(ios, ios_flows, "ios") + VIEWER
+    page = HEAD + switch + android_page + platform_report(ios, ios_flows, "ios")
+    if ios_like is not None:
+        page += platform_report(ios_like, ios_flows, "ios-like")
+    page += VIEWER
     write_confined(output_root(android), "index.html", ".html", page.encode())
 
 
@@ -201,7 +209,7 @@ header{padding:1rem 0 0}
 .switch{display:flex;gap:.25rem;position:sticky;top:0;z-index:2;background:#f4f7fb;padding:.45rem 0}
 .switch~.platform nav{top:3.45rem}
 .switch~.platform :is(section,#findings article,#categories){scroll-margin-top:8.25rem}
-.switch button{min-width:7rem;background:white}
+.switch button{min-width:min(7rem,27vw);background:white}
 .switch [aria-pressed=true]{background:var(--blue);color:white}
 .platform[hidden]{display:none}
 small{color:var(--blue);font-size:.74rem;font-weight:750;text-transform:uppercase;letter-spacing:.12em}
