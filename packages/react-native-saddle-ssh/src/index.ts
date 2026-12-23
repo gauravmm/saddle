@@ -1,7 +1,3 @@
-import type { ChatRowsOwner } from './chatRows';
-import { decodeChatCapabilities, type ChatCapabilities, type PaneChatCapability } from './chatCapabilities';
-import { transcriptKinds, type RuntimeAgentKind } from './transcriptKinds';
-export { NativeTranscriptCache, type NativeTranscriptCacheBinding, type NativeTranscriptCacheSnapshot } from './transcriptCache';
 import { type AuthMode, fromNativeHostAuthMode, toNativeHostAuthMode } from './hostAuthMode';
 export type { TerminalInputPermitLike } from './generated-entry';
 import {
@@ -9,23 +5,6 @@ import {
   AppConnectionStatus,
   AppCore as RustAppCore,
   SessionRestoreError as RustSessionRestoreError,
-  type ChatSearchIndexLike,
-  AgentDiagnosticSeverity,
-  AgentMessageRole,
-  AgentNoticeLevel,
-  AgentInteractionKind,
-  AgentToolStatus,
-  type AgentQuestion,
-  AgentContextAccuracy,
-  AgentTranscriptKind,
-  AgentChatOpenResult_Tags,
-  AgentChatStartResult_Tags,
-  AgentChatUnavailableReason,
-  AgentTranscriptDelta_Tags,
-  AgentTranscriptPart_Tags,
-  AgentTranscriptStatus,
-  AgentTurnStatus,
-  AgentTurnOutcome,
   HerdrControlRequest,
   HerdrControlResult_Tags,
   HerdrAgentSessionKind,
@@ -83,12 +62,6 @@ import {
   RuntimeDiagnosticOutcome as NativeRuntimeDiagnosticOutcome,
   createHostRuntime as createHostRuntimeRust,
   getHostRuntime as getHostRuntimeRust,
-  readSavedAgentTranscript as readSavedAgentTranscriptRust,
-  listSavedAgentTranscripts as listSavedAgentTranscriptsRust,
-  deleteAgentTranscriptsForHost as deleteAgentTranscriptsForHostRust,
-  clearAgentTranscriptCache as clearAgentTranscriptCacheRust,
-  agentTranscriptCacheSize as agentTranscriptCacheSizeRust,
-  setAgentTranscriptEventSink,
   setHerdrTerminalEventSink,
   setHostRuntimeEventSink,
   setTerminalDeliveryEventSink,
@@ -133,21 +106,10 @@ import {
   type RemoteDirectoryListing as NativeRemoteDirectoryListing,
   type TransferProgress as NativeTransferProgress,
   type TransferResult as NativeTransferResult,
-  type AgentTranscriptEvent,
-  type AgentChatBinding,
-  type AgentTranscriptDelta,
-  type AgentTranscriptMessage,
-  type AgentTranscriptState,
-  type AgentTranscriptTurn,
   type AppCoreLike,
   type AppCoreView as NativeAppCoreView,
 } from './generated-entry';
-import {
-  NativeAgentInteractionKind,
-  type NativeAgentInteractionPrompt,
-} from './agentInteraction';
 import { NATIVE_GIT_DIFF_ROW_KIND, runtimeGitReview } from './gitDiff';
-export { prepareChatDiff } from './chatDiff';
 export {
   appDataMigrationComplete,
   importLegacyAppData,
@@ -160,10 +122,6 @@ export {
 
 export {
   createSecureId,
-  highlightCode,
-  convertRichTextHtml,
-  type RichTextHtml,
-  renderMarkdownSvg,
   HerdrAgentKind,
   type AgentControlView,
 } from './generated-entry';
@@ -210,22 +168,10 @@ const runtimeHandlers = new Map<
   (event: RuntimeLifecycleEvent) => void
 >();
 const runtimeAttachments = new Map<string, NativeHostRuntime>();
-const agentTranscriptHandlers = new Map<
-  string,
-  Map<string, (event: AgentTranscriptEvent) => boolean>
->();
-const agentTranscriptRetentionVersions = new Map<string, number>();
 const runtimeSshShellHandlers = new Map<
   string,
   Map<string, RuntimeSshShellHandler>
 >();
-
-function transcriptRoutingKey(
-  runtimeId: string,
-  runtimeIncarnation: number,
-): string {
-  return `${runtimeId}\n${runtimeIncarnation}`;
-}
 
 function runtimeConnectionState(
   state: HostConnectionState,
@@ -287,207 +233,6 @@ function runtimeTerminalResizeOutcome(
   }
 }
 
-export type NativeAgentFileDiff = {
-  file: string;
-  patch?: string;
-  before?: string;
-  after?: string;
-  additions: number;
-  deletions: number;
-};
-
-export type NativeAgentToolDiagnostic = {
-  file: string;
-  line?: number;
-  column?: number;
-  message: string;
-  severity: 'error' | 'warning' | 'info' | 'hint';
-};
-
-export type NativeAgentQuestion = AgentQuestion;
-
-export type NativeAgentTokenUsage = {
-  input?: number;
-  output?: number;
-  reasoning?: number;
-  cacheRead?: number;
-  cacheWrite?: number;
-  total?: number;
-};
-
-export type NativeAgentContextUsage = {
-  sessionId: string;
-  source: RuntimeAgentKind;
-  model?: string;
-  usedTokens: number;
-  contextWindow?: number;
-  compactionThreshold?: number;
-  usedPercent?: number;
-  accuracy: 'native' | 'estimated';
-  observedAt?: number;
-  stale: boolean;
-};
-
-export type NativeAgentTranscriptDetails = {
-  model?: string;
-  reasoningEffort?: string;
-  provider?: string;
-  usage?: NativeAgentTokenUsage;
-  contextWindow?: { used: number; capacity: number };
-  outcome?: 'completed' | 'interrupted' | 'failed';
-};
-
-export type NativeAgentToolState = {
-  viewedImages?: { label: string; source?: string }[];
-  status: 'pending' | 'running' | 'completed' | 'error';
-  input: Record<string, string | number | boolean>;
-  inputJson?: string;
-  output?: string;
-  error?: string;
-  title?: string;
-  startedAt?: number;
-  completedAt?: number;
-  exitCode?: number;
-  durationMs?: number;
-  files: NativeAgentFileDiff[];
-  diagnostics: NativeAgentToolDiagnostic[];
-  loaded: string[];
-  questions?: NativeAgentQuestion[];
-};
-
-export { NativeAgentInteractionKind, type NativeAgentInteractionPrompt } from './agentInteraction';
-
-export type NativeAgentTranscriptPart =
-  | { type: 'text'; id: string; text: string; timestamp?: number; voiceRequest?: string }
-  | { type: 'image'; id: string; source: string; timestamp?: number }
-  | { type: 'attachment'; id: string; name: string; mimeType?: string; source?: string; timestamp?: number }
-  | { type: 'reasoning'; id: string; text: string; timestamp?: number }
-  | { type: 'plan'; id: string; text: string; timestamp?: number }
-  | {
-      type: 'notice';
-      id: string;
-      level: 'info' | 'warning' | 'error';
-      text: string;
-      summary?: string;
-      timestamp?: number;
-      questions?: NativeAgentQuestion[];
-    }
-  | {
-      type: 'tool';
-      id: string;
-      callId: string;
-      tool: string;
-      timestamp?: number;
-      state: NativeAgentToolState;
-    };
-
-export type NativeAgentTranscriptState = {
-  sessionId: string;
-  agent: RuntimeAgentKind;
-  revision: number;
-  status: 'loading' | 'live' | 'stale' | 'unavailable' | 'error' | 'closed';
-  info?: {
-    id: string;
-    title?: string;
-    directory?: string;
-    createdAt?: number;
-    updatedAt?: number;
-    contextUsage?: NativeAgentContextUsage;
-  };
-  messages: Array<{
-    id: string;
-    role: 'user' | 'assistant';
-    parentId?: string;
-    createdAt?: number;
-    completedAt?: number;
-    error?: string;
-    parts: NativeAgentTranscriptPart[];
-    diffs: NativeAgentFileDiff[];
-    details?: NativeAgentTranscriptDetails;
-  }>;
-  turns: Array<{
-    id: string;
-    userMessageId?: string;
-    assistantMessageIds: string[];
-    messageIds?: string[];
-    status: 'idle' | 'working' | 'interrupted' | 'error';
-    startedAt?: number;
-    completedAt?: number;
-    diffs: NativeAgentFileDiff[];
-    details?: NativeAgentTranscriptDetails;
-  }>;
-  error?: string;
-};
-
-export type NativeAgentTranscriptMessage =
-  NativeAgentTranscriptState['messages'][number];
-export type NativeAgentTranscriptTurn =
-  NativeAgentTranscriptState['turns'][number];
-export type NativeAgentTranscriptInfo = NonNullable<
-  NativeAgentTranscriptState['info']
->;
-
-export type NativeAgentTranscriptDelta =
-  | { type: 'reset'; state: NativeAgentTranscriptState }
-  | { type: 'info-changed'; info?: NativeAgentTranscriptInfo }
-  | {
-      type: 'message-upserted';
-      index: number;
-      message: NativeAgentTranscriptMessage;
-    }
-  | { type: 'message-removed'; index: number; messageId: string }
-  | { type: 'messages-truncated'; length: number }
-  | { type: 'turn-upserted'; index: number; turn: NativeAgentTranscriptTurn }
-  | { type: 'turns-truncated'; length: number }
-  | {
-      type: 'status-changed';
-      status: NativeAgentTranscriptState['status'];
-      error?: string;
-    };
-
-export type NativeAgentTranscriptUpdate = {
-  runtimeIncarnation: number;
-  key: string;
-  baseRevision?: number;
-  revision: number;
-  deltas: NativeAgentTranscriptDelta[];
-
-};
-
-export type NativeAgentTranscriptRetention = {
-  namespace: string;
-  runtimeIncarnation: number;
-  revision: number;
-  retainedKeys: string[];
-};
-
-export type NativeAgentChatBinding = {
-  runtimeIncarnation: number;
-  bindingToken: string;
-  bindingGeneration: number;
-  terminalId: string;
-  paneId: string;
-  agent: RuntimeAgentKind;
-  sessionId: string;
-  transcriptKey: string;
-  state: NativeAgentTranscriptState;
-};
-
-export type NativeAgentChatOpenResult =
-  | { type: 'bound'; binding: NativeAgentChatBinding }
-  | {
-      type: 'no-chat';
-      terminalId: string;
-      reason:
-        | 'host-state-unavailable'
-        | 'terminal-not-found'
-        | 'unsupported-pane';
-    };
-
-export type NativeAgentChatStartResult =
-  | { type: 'started'; state: NativeAgentTranscriptState }
-  | { type: 'stale-binding' };
-
 export type RuntimeSshConfig = {
   tailcatAddress?: string;
   tailcatPrivateKey?: string;
@@ -519,7 +264,7 @@ export type RuntimeConnectionState =
   | 'disconnecting'
   | 'failed';
 
-export type { RuntimeAgentKind } from './transcriptKinds';
+export type RuntimeAgentKind = 'claude' | 'codex' | 'opencode' | 'agy' | 'pi';
 
 export type RuntimeTabLaunch =
   | { type: 'shell' }
@@ -578,7 +323,6 @@ export type RuntimeLifecycleEvent =
       type: 'host-state';
       state: RuntimeHostState;
       agentStatusTransitions: RuntimeAgentStatusTransition[];
-      transcriptRetention?: NativeAgentTranscriptRetention;
     }
   | { type: 'latency-measured'; measurement: RuntimeHostLatencyMeasurement }
   | { type: 'event-stream-closed'; reason: string }
@@ -880,7 +624,6 @@ export type WhipTabInfo = {
 };
 
 export type WhipPaneInfo = {
-  chat?: PaneChatCapability;
   pane_id: string;
   terminal_id: string;
   workspace_id: string;
@@ -903,7 +646,6 @@ export type WhipPaneInfo = {
 };
 
 export type WhipAgentInfo = {
-  chat?: PaneChatCapability;
   pane_id: string;
   terminal_id: string;
   workspace_id: string;
@@ -1056,7 +798,6 @@ export type RuntimeHerdrResult =
   | { type: 'ok' };
 
 export type RuntimeHostState = {
-  chatCapabilities?: ChatCapabilities;
   revision: number;
   connectionGeneration: number;
   syncGeneration: number;
@@ -1097,7 +838,6 @@ export type AppTerminalEntryProjection = {
   paneId: string;
   title: string;
   kind: 'herdr' | 'ssh';
-  chatSelected?: boolean;
   status: 'connecting' | 'connected' | 'disconnected' | 'error';
   error?: string;
   reconnectAttempt: number;
@@ -1158,9 +898,6 @@ export type HerdProjection = {
 };
 
 function herdProjection(value: NativeHerdView): HerdProjection {
-  const capabilities = new Map(value.hosts.map(host => [host.id,
-    new Map(decodeChatCapabilities(host.chatCapabilitiesJson).panes.map(chat => [chat.paneId, chat])),
-  ]));
   return {
     revision: Number(value.revision),
     hosts: value.hosts.map(host => ({
@@ -1171,14 +908,14 @@ function herdProjection(value: NativeHerdView): HerdProjection {
       running: host.running,
       refreshing: host.refreshing,
       agentStatus: agentStatus(host.agentStatus),
-      agents: host.agents.map(item => ({ ...agent(item), chat: capabilities.get(host.id)?.get(item.paneId) })),
+      agents: host.agents.map(agent),
       workspaces: host.workspaces.map(workspace),
       tabs: host.tabs.map(tab),
     })),
     agents: value.agents.map(item => ({
       hostId: item.hostId,
       hostLabel: item.hostLabel,
-      agent: { ...agent(item.agent), chat: capabilities.get(item.hostId)?.get(item.agent.paneId) },
+      agent: agent(item.agent),
       workspaceLabel: item.workspaceLabel,
       tabLabel: item.tabLabel,
       primaryLabel: item.primaryLabel,
@@ -1500,399 +1237,8 @@ function runtimeAgentKind(kind: RuntimeAgentKind): HerdrAgentKind {
   }
 }
 
-function nativeNumber(value: bigint | undefined): number | undefined {
-  return value === undefined ? undefined : Number(value);
-}
-
 function nativeRequiredNumber(value: number | bigint): number {
   return typeof value === 'number' ? value : Number(value);
-}
-
-function nativeAgentStatus(
-  value: AgentTranscriptStatus,
-): NativeAgentTranscriptState['status'] {
-  switch (value) {
-    case AgentTranscriptStatus.Loading:
-      return 'loading';
-    case AgentTranscriptStatus.Live:
-      return 'live';
-    case AgentTranscriptStatus.Stale:
-      return 'stale';
-    case AgentTranscriptStatus.Unavailable:
-      return 'unavailable';
-    case AgentTranscriptStatus.Error:
-      return 'error';
-    case AgentTranscriptStatus.Closed:
-      return 'closed';
-  }
-}
-
-function nativeToolStatus(
-  value: AgentToolStatus,
-): 'pending' | 'running' | 'completed' | 'error' {
-  switch (value) {
-    case AgentToolStatus.Pending:
-      return 'pending';
-    case AgentToolStatus.Running:
-      return 'running';
-    case AgentToolStatus.Completed:
-      return 'completed';
-    case AgentToolStatus.Error:
-      return 'error';
-  }
-}
-
-function nativeDiagnosticSeverity(
-  value: AgentDiagnosticSeverity,
-): NativeAgentToolDiagnostic['severity'] {
-  switch (value) {
-    case AgentDiagnosticSeverity.Error:
-      return 'error';
-    case AgentDiagnosticSeverity.Warning:
-      return 'warning';
-    case AgentDiagnosticSeverity.Info:
-      return 'info';
-    case AgentDiagnosticSeverity.Hint:
-      return 'hint';
-  }
-}
-
-function nativeAgentPart(
-  part: AgentTranscriptState['messages'][number]['parts'][number],
-): NativeAgentTranscriptPart {
-  switch (part.tag) {
-    case AgentTranscriptPart_Tags.Attachment: {
-      const { id, name, mimeType, source, timestampMs } = part.inner;
-      return { type: 'attachment', id, name, mimeType, source, timestamp: nativeNumber(timestampMs) };
-    }
-    case AgentTranscriptPart_Tags.Image: {
-      const inner = part.inner;
-      return { type: 'image', id: inner.id, source: inner.source, timestamp: nativeNumber(inner.timestampMs) };
-    }
-    case AgentTranscriptPart_Tags.Text: {
-      const inner = part.inner as {
-        id: string;
-        text: string;
-        timestampMs?: bigint;
-      };
-      return {
-        type: 'text',
-        id: inner.id,
-        text: inner.text,
-        timestamp: nativeNumber(inner.timestampMs),
-      };
-    }
-    case AgentTranscriptPart_Tags.Reasoning: {
-      const inner = part.inner as {
-        id: string;
-        text: string;
-        timestampMs?: bigint;
-      };
-      return {
-        type: 'reasoning',
-        id: inner.id,
-        text: inner.text,
-        timestamp: nativeNumber(inner.timestampMs),
-      };
-    }
-    case AgentTranscriptPart_Tags.Plan: {
-      const inner = part.inner as {
-        id: string;
-        text: string;
-        timestampMs?: bigint;
-      };
-      return {
-        type: 'plan',
-        id: inner.id,
-        text: inner.text,
-        timestamp: nativeNumber(inner.timestampMs),
-      };
-    }
-    case AgentTranscriptPart_Tags.Notice: {
-      const inner = part.inner;
-      return {
-        type: 'notice',
-        id: inner.id,
-        text: inner.text,
-        summary: inner.summary,
-        timestamp: nativeNumber(inner.timestampMs),
-        questions: inner.questions,
-        level:
-          inner.level === AgentNoticeLevel.Warning
-            ? 'warning'
-            : inner.level === AgentNoticeLevel.Error
-            ? 'error'
-            : 'info',
-      };
-    }
-    case AgentTranscriptPart_Tags.Tool: {
-      const inner = part.inner;
-      const input: Record<string, string | number | boolean> = {};
-      for (const field of inner.state.input)
-        input[field.key] = field.value.inner.value;
-      return {
-        type: 'tool',
-        id: inner.id,
-        callId: inner.callId,
-        tool: inner.tool,
-        timestamp: nativeNumber(inner.timestampMs),
-        state: {
-          viewedImages: inner.state.viewedImages,
-          status: nativeToolStatus(inner.state.status),
-          input,
-          inputJson: inner.state.inputJson,
-          output: inner.state.output,
-          error: inner.state.error,
-          title: inner.state.title,
-          startedAt: nativeNumber(inner.state.startedAtMs),
-          completedAt: nativeNumber(inner.state.completedAtMs),
-          durationMs: nativeNumber(inner.state.durationMs),
-          exitCode:
-            inner.state.exitCode === undefined
-              ? undefined
-              : Number(inner.state.exitCode),
-          files: inner.state.files.map(file => ({ ...file })),
-          diagnostics: inner.state.diagnostics.map(diagnostic => ({
-            file: diagnostic.file,
-            line: diagnostic.line,
-            column: diagnostic.column,
-            message: diagnostic.message,
-            severity: nativeDiagnosticSeverity(diagnostic.severity),
-          })),
-          loaded: [...inner.state.loaded],
-          questions: inner.state.questions,
-        },
-      };
-    }
-  }
-}
-
-function nativeAgentInfo(
-  value: NonNullable<AgentTranscriptState['info']>,
-): NativeAgentTranscriptInfo {
-  return {
-    id: value.id,
-    title: value.title,
-    directory: value.directory,
-    createdAt: nativeNumber(value.createdAtMs),
-    updatedAt: nativeNumber(value.updatedAtMs),
-    contextUsage: value.contextUsage && {
-      sessionId: value.contextUsage.sessionId,
-      source: CHAT_AGENT_FROM_NATIVE[value.contextUsage.source],
-      model: value.contextUsage.model,
-      usedTokens: Number(value.contextUsage.usedTokens),
-      contextWindow: nativeNumber(value.contextUsage.contextWindow),
-      compactionThreshold: nativeNumber(value.contextUsage.compactionThreshold),
-      usedPercent: value.contextUsage.usedPercent,
-      accuracy: value.contextUsage.accuracy === AgentContextAccuracy.Native ? 'native' : 'estimated',
-      observedAt: nativeNumber(value.contextUsage.observedAtMs),
-      stale: value.contextUsage.stale,
-    },
-  };
-}
-
-function nativeAgentMessage(
-  message: AgentTranscriptMessage,
-): NativeAgentTranscriptMessage {
-  return {
-    id: message.id,
-    role: message.role === AgentMessageRole.Assistant ? 'assistant' : 'user',
-    parentId: message.parentId,
-    createdAt: nativeNumber(message.createdAtMs),
-    completedAt: nativeNumber(message.completedAtMs),
-    error: message.error,
-    parts: message.parts.map(nativeAgentPart),
-    diffs: message.diffs.map(file => ({ ...file })),
-    details: nativeAgentDetails(message.details),
-  };
-}
-
-function nativeAgentTurn(turn: AgentTranscriptTurn): NativeAgentTranscriptTurn {
-  return {
-    id: turn.id,
-    userMessageId: turn.userMessageId,
-    assistantMessageIds: [...turn.assistantMessageIds],
-    messageIds: [...turn.messageIds],
-    status:
-      turn.status === AgentTurnStatus.Working
-        ? 'working'
-        : turn.status === AgentTurnStatus.Interrupted
-        ? 'interrupted'
-        : turn.status === AgentTurnStatus.Error
-        ? 'error'
-        : 'idle',
-    startedAt: nativeNumber(turn.startedAtMs),
-    completedAt: nativeNumber(turn.completedAtMs),
-    diffs: turn.diffs.map(file => ({ ...file })),
-    details: nativeAgentDetails(turn.details),
-  };
-}
-
-function nativeAgentDetails(
-  details: AgentTranscriptMessage['details'],
-): NativeAgentTranscriptDetails | undefined {
-  if (!details) return undefined;
-  const usage = details.usage;
-  return {
-    model: details.model,
-    reasoningEffort: details.reasoningEffort,
-    contextWindow: details.contextWindow && { used: Number(details.contextWindow.used), capacity: Number(details.contextWindow.capacity) },
-    provider: details.provider,
-    outcome: details.outcome === undefined ? undefined
-      : details.outcome === AgentTurnOutcome.Completed ? 'completed'
-      : details.outcome === AgentTurnOutcome.Interrupted ? 'interrupted' : 'failed',
-    usage: usage ? {
-      input: nativeNumber(usage.input),
-      output: nativeNumber(usage.output),
-      reasoning: nativeNumber(usage.reasoning),
-      cacheRead: nativeNumber(usage.cacheRead),
-      cacheWrite: nativeNumber(usage.cacheWrite),
-      total: nativeNumber(usage.total),
-    } : undefined,
-  };
-}
-
-const CHAT_AGENT_FROM_NATIVE: Record<AgentTranscriptKind, NativeAgentTranscriptState['agent']> = {
-  [AgentTranscriptKind.Claude]: 'claude',
-  [AgentTranscriptKind.Codex]: 'codex',
-  [AgentTranscriptKind.OpenCode]: 'opencode',
-  [AgentTranscriptKind.Agy]: 'agy',
-  [AgentTranscriptKind.Pi]: 'pi',
-};
-
-function nativeAgentTranscript(
-  value: AgentTranscriptState,
-): NativeAgentTranscriptState {
-  return {
-    sessionId: value.sessionId,
-    agent: CHAT_AGENT_FROM_NATIVE[value.agent],
-    revision: Number(value.revision),
-    status: nativeAgentStatus(value.status),
-    info: value.info ? nativeAgentInfo(value.info) : undefined,
-    messages: value.messages.map(nativeAgentMessage),
-    turns: value.turns.map(nativeAgentTurn),
-    error: value.error,
-  };
-}
-
-/** Restore an offline conversation directly from the Rust database. */
-export async function readSavedAgentTranscript(
-  namespace: string,
-  kind: RuntimeAgentKind,
-  sessionId: string,
-): Promise<NativeAgentTranscriptState | undefined> {
-  const state = await readSavedAgentTranscriptRust(namespace, transcriptKinds[kind], sessionId);
-  return state ? nativeAgentTranscript(state) : undefined;
-}
-
-export type SavedAgentTranscript = {
-  key: string;
-  namespace: string;
-  agent: RuntimeAgentKind;
-  sessionId: string;
-  updatedAt: number;
-  cacheBytes: number;
-};
-
-export async function listSavedAgentTranscripts(): Promise<SavedAgentTranscript[]> {
-  return (await listSavedAgentTranscriptsRust()).map(saved => ({
-    ...saved,
-    agent: CHAT_AGENT_FROM_NATIVE[saved.agent],
-    updatedAt: Number(saved.updatedAt),
-    cacheBytes: Number(saved.cacheBytes),
-  }));
-}
-
-export const deleteAgentTranscriptsForHost = deleteAgentTranscriptsForHostRust;
-export const clearAgentTranscriptCache = clearAgentTranscriptCacheRust;
-
-export async function getAgentTranscriptCacheSize(): Promise<number> {
-  return Number(await agentTranscriptCacheSizeRust());
-}
-
-function nativeAgentChatBinding(
-  value: AgentChatBinding,
-): NativeAgentChatBinding {
-  return {
-    runtimeIncarnation: Number(value.runtimeIncarnation),
-    bindingToken: value.bindingToken,
-    bindingGeneration: Number(value.bindingGeneration),
-    terminalId: value.terminalId,
-    paneId: value.paneId,
-    agent: CHAT_AGENT_FROM_NATIVE[value.agent],
-    sessionId: value.sessionId,
-    transcriptKey: value.transcriptKey,
-    state: nativeAgentTranscript(value.state),
-  };
-}
-
-function nativeAgentChatUnavailableReason(
-  value: AgentChatUnavailableReason,
-): Extract<NativeAgentChatOpenResult, { type: 'no-chat' }>['reason'] {
-  switch (value) {
-    case AgentChatUnavailableReason.HostStateUnavailable:
-      return 'host-state-unavailable';
-    case AgentChatUnavailableReason.TerminalNotFound:
-      return 'terminal-not-found';
-    case AgentChatUnavailableReason.UnsupportedPane:
-      return 'unsupported-pane';
-  }
-  throw new Error(`Unknown native agent Chat unavailable reason: ${value}`);
-}
-
-function nativeAgentDelta(
-  delta: AgentTranscriptDelta,
-): NativeAgentTranscriptDelta {
-  switch (delta.tag) {
-    case AgentTranscriptDelta_Tags.Reset:
-      return { type: 'reset', state: nativeAgentTranscript(delta.inner.state) };
-    case AgentTranscriptDelta_Tags.InfoChanged:
-      return {
-        type: 'info-changed',
-        info: delta.inner.info ? nativeAgentInfo(delta.inner.info) : undefined,
-      };
-    case AgentTranscriptDelta_Tags.MessageUpserted:
-      return {
-        type: 'message-upserted',
-        index: delta.inner.index,
-        message: nativeAgentMessage(delta.inner.message),
-      };
-    case AgentTranscriptDelta_Tags.MessageRemoved:
-      return {
-        type: 'message-removed',
-        index: delta.inner.index,
-        messageId: delta.inner.messageId,
-      };
-    case AgentTranscriptDelta_Tags.MessagesTruncated:
-      return { type: 'messages-truncated', length: delta.inner.length };
-    case AgentTranscriptDelta_Tags.TurnUpserted:
-      return {
-        type: 'turn-upserted',
-        index: delta.inner.index,
-        turn: nativeAgentTurn(delta.inner.turn),
-      };
-    case AgentTranscriptDelta_Tags.TurnsTruncated:
-      return { type: 'turns-truncated', length: delta.inner.length };
-    case AgentTranscriptDelta_Tags.StatusChanged:
-      return {
-        type: 'status-changed',
-        status: nativeAgentStatus(delta.inner.status),
-        error: delta.inner.error,
-      };
-  }
-}
-
-function nativeAgentUpdate(
-  event: AgentTranscriptEvent,
-): NativeAgentTranscriptUpdate {
-  return {
-    runtimeIncarnation: Number(event.runtimeIncarnation),
-    key: event.key,
-    baseRevision: Number(event.baseRevision),
-    revision: Number(event.update.revision),
-    deltas: event.update.deltas.map(nativeAgentDelta),
-
-  };
 }
 
 function splitDirection(value: unknown): HerdrSplitDirection {
@@ -2400,12 +1746,8 @@ function hostFreshness(value: HostFreshness): RuntimeHostState['freshness'] {
 }
 
 function runtimeHostState(value: HostStateSnapshot): RuntimeHostState {
-  const chatCapabilities = decodeChatCapabilities(value.chatCapabilitiesJson);
   const hostSnapshot = value.snapshot ? snapshot(value.snapshot) : undefined;
-  const byPane = new Map(chatCapabilities.panes.map(chat => [chat.paneId, chat]));
-  if (hostSnapshot) for (const projectedPane of hostSnapshot.panes) projectedPane.chat = byPane.get(projectedPane.pane_id);
   return {
-    chatCapabilities,
     revision: Number(value.revision),
     connectionGeneration: Number(value.connectionGeneration),
     syncGeneration: Number(value.syncGeneration),
@@ -2493,7 +1835,6 @@ function appCoreProjection(value: NativeAppCoreView): AppCoreProjection {
           paneId: terminal.paneId,
           title: terminal.title,
           kind: terminal.kind === TerminalKind.Ssh ? 'ssh' : 'herdr',
-          chatSelected: terminal.chatSelected,
           status:
             terminal.state === TerminalUiState.Connecting
               ? 'connecting'
@@ -2715,30 +2056,9 @@ const hostRuntimeEventSink = {
         });
         break;
       case HostRuntimeEvent_Tags.HostStateChanged: {
-        const retention = inner.transcriptRetention;
-        if (retention) {
-          const route = transcriptRoutingKey(
-            inner.runtimeId, Number(retention.runtimeIncarnation),
-          );
-          const revision = Number(retention.revision);
-          if (revision > (agentTranscriptRetentionVersions.get(route) ?? -1)) {
-            agentTranscriptRetentionVersions.set(route, revision);
-            const handlers = agentTranscriptHandlers.get(route);
-            const retained = new Set(retention.retainedKeys);
-            for (const key of handlers?.keys() ?? []) {
-              if (!retained.has(key)) handlers?.delete(key);
-            }
-          }
-        }
         handler({
           type: 'host-state',
           state: runtimeHostState(inner.state),
-          transcriptRetention: retention ? {
-            namespace: retention.namespace,
-            runtimeIncarnation: Number(retention.runtimeIncarnation),
-            revision: Number(retention.revision),
-            retainedKeys: retention.retainedKeys,
-          } : undefined,
           agentStatusTransitions: inner.agentStatusTransitions.map(
             transition => ({
               paneId: transition.paneId,
@@ -2792,25 +2112,9 @@ const hostRuntimeEventSink = {
   },
 };
 
-const agentTranscriptEventSink = {
-  event(event: AgentTranscriptEvent): void {
-    const handlers = agentTranscriptHandlers.get(
-      transcriptRoutingKey(event.runtimeId, Number(event.runtimeIncarnation)),
-    );
-    const handler = handlers?.get(event.key);
-    const accepted = handler?.(event);
-    const closed = event.update.deltas.some(
-      delta =>
-        delta.tag === AgentTranscriptDelta_Tags.StatusChanged &&
-        delta.inner.status === AgentTranscriptStatus.Closed,
-    );
-    if (accepted && closed && handlers?.get(event.key) === handler) handlers?.delete(event.key);
-  },
-};
 
 setHerdrTerminalEventSink(herdrTerminalEventSink);
 setHostRuntimeEventSink(hostRuntimeEventSink);
-setAgentTranscriptEventSink(agentTranscriptEventSink);
 
 export class NativeHostRuntime {
   /** Typed native handle for the Rust application connection coordinator. */
@@ -2825,11 +2129,6 @@ export class NativeHostRuntime {
   matchesSshConfig(config: RuntimeSshConfig): boolean {
     return this.runtime.matchesSshConfig(runtimeSshConfig(config));
   }
-  private readonly transcriptRoute: string;
-  private readonly agentChatRoutes = new Map<
-    string,
-    { bindingToken: string; transcriptKey: string }
-  >();
 
   constructor(
     private readonly runtime: HostRuntimeLike,
@@ -2840,10 +2139,6 @@ export class NativeHostRuntime {
       typeof runtime.runtimeIncarnation === 'function'
         ? Number(runtime.runtimeIncarnation())
         : 0;
-    this.transcriptRoute = transcriptRoutingKey(
-      this.runtimeId,
-      this.runtimeIncarnation,
-    );
     const previous = runtimeAttachments.get(this.runtimeId);
     if (previous?.runtimeIncarnation === this.runtimeIncarnation) previous.detach();
     runtimeAttachments.set(this.runtimeId, this);
@@ -2994,11 +2289,6 @@ export class NativeHostRuntime {
   /** Release UI callbacks only. The process registry continues to own SSH. */
   detach(): void {
     const current = runtimeAttachments.get(this.runtimeId);
-    if (current === this || current?.runtimeIncarnation !== this.runtimeIncarnation) {
-      agentTranscriptHandlers.delete(this.transcriptRoute);
-      agentTranscriptRetentionVersions.delete(this.transcriptRoute);
-    }
-    this.agentChatRoutes.clear();
     if (current !== this) return;
     for (const delivery of terminalDeliveries.get(this.runtimeId)?.values() ?? []) delivery.detach();
     runtimeAttachments.delete(this.runtimeId);
@@ -3068,155 +2358,6 @@ export class NativeHostRuntime {
     return runtimeHostState(await this.runtime.refreshState());
   }
 
-  openAgentChat(
-    terminalId: string,
-    handler?: (event: NativeAgentTranscriptUpdate) => void,
-  ): NativeAgentChatOpenResult {
-    const result = this.runtime.openAgentChat(terminalId);
-    if (result.tag === AgentChatOpenResult_Tags.NoChat) {
-      this.forgetAgentChatRoute(terminalId);
-      return {
-        type: 'no-chat',
-        terminalId: result.inner.terminalId,
-        reason: nativeAgentChatUnavailableReason(result.inner.reason),
-      };
-    }
-    const binding = nativeAgentChatBinding(result.inner.binding);
-    this.routeAgentChat(terminalId, binding, handler);
-    return { type: 'bound', binding };
-  }
-
-  currentAgentChat(
-    terminalId: string,
-    handler?: (event: NativeAgentTranscriptUpdate) => void,
-  ): NativeAgentChatBinding | undefined {
-    const current = this.runtime.currentAgentChat(terminalId);
-    if (!current) {
-      this.forgetAgentChatRoute(terminalId);
-      return undefined;
-    }
-    const binding = nativeAgentChatBinding(current);
-    this.routeAgentChat(terminalId, binding, handler);
-    return binding;
-  }
-
-  preloadAgentChat(
-    terminalId: string,
-    handler?: (event: NativeAgentTranscriptUpdate) => void,
-  ): NativeAgentChatBinding | undefined {
-    const current = this.runtime.preloadAgentChat(terminalId);
-    if (!current) return undefined;
-    const binding = nativeAgentChatBinding(current);
-    this.routeAgentChat(terminalId, binding, handler);
-    return binding;
-  }
-
-  agentChatBindingIsCurrent(
-    terminalId: string,
-    bindingToken: string,
-    revision: number,
-  ): boolean {
-    return this.runtime.agentChatBindingIsCurrent(
-      terminalId,
-      bindingToken,
-      BigInt(revision),
-    );
-  }
-
-  hasAgentChatRoute(terminalId: string, bindingToken: string): boolean {
-    const route = this.agentChatRoutes.get(terminalId);
-    return route?.bindingToken === bindingToken &&
-      agentTranscriptHandlers.get(this.transcriptRoute)?.has(route.transcriptKey) === true;
-  }
-
-  private routeAgentChat(
-    terminalId: string,
-    binding: NativeAgentChatBinding,
-    handler?: (event: NativeAgentTranscriptUpdate) => void,
-  ): void {
-    this.forgetAgentChatRoute(terminalId, binding.transcriptKey);
-    this.agentChatRoutes.set(terminalId, {
-      bindingToken: binding.bindingToken,
-      transcriptKey: binding.transcriptKey,
-    });
-    if (handler) {
-      let handlers = agentTranscriptHandlers.get(this.transcriptRoute);
-      if (!handlers) {
-        handlers = new Map();
-        agentTranscriptHandlers.set(this.transcriptRoute, handlers);
-      }
-      handlers.set(binding.transcriptKey, event => {
-        if (!this.runtime.acceptsAgentTranscriptEvent(event.key, event.operationEpoch)) return false;
-        handler(nativeAgentUpdate(event));
-        return true;
-      });
-    }
-  }
-
-  async startAgentChat(
-    bindingToken: string,
-  ): Promise<NativeAgentChatStartResult> {
-    const result = await this.runtime.startAgentChat(bindingToken);
-    if (result.tag === AgentChatStartResult_Tags.StaleBinding) {
-      return { type: 'stale-binding' };
-    }
-    return {
-      type: 'started',
-      state: nativeAgentTranscript(result.inner.state),
-    };
-  }
-
-  agentTranscript(key: string): NativeAgentTranscriptState {
-    return nativeAgentTranscript(this.runtime.agentTranscript(key));
-  }
-
-  agentTranscriptSearch(key: string): ChatSearchIndexLike {
-    return this.runtime.agentTranscriptSearch(key);
-  }
-
-  async agentTranscriptPage(key: string, cursor?: string): Promise<{
-    cursor: string; older?: string; state: NativeAgentTranscriptState; rows: ChatRowsOwner;
-  } | undefined> {
-    const { NativeChatRows } = await import('./chatRows');
-    const page = await this.runtime.agentTranscriptPage(key, cursor);
-    if (!page) return undefined;
-    return {
-      cursor: page.cursor,
-      older: page.older,
-      state: nativeAgentTranscript(page.state),
-      rows: new NativeChatRows({ type: 'history', owner: page.rows }),
-    };
-  }
-
-  agentChatRows(key: string): import('./generated-entry').AgentChatRowsLike {
-    return this.runtime.agentChatRows(key);
-  }
-
-  detachAgentChat(terminalId: string): void {
-    // Unroute callbacks before native detach. Native may synchronously close a
-    // resource, but an intentional release is not a transcript failure.
-    this.forgetAgentChatRoute(terminalId);
-    this.runtime.detachAgentChat(terminalId);
-  }
-
-  private forgetAgentChatRoute(
-    terminalId: string,
-    replacementKey?: string,
-  ): void {
-    const previous = this.agentChatRoutes.get(terminalId);
-    this.agentChatRoutes.delete(terminalId);
-    if (!previous || previous.transcriptKey === replacementKey) return;
-    const shared = [...this.agentChatRoutes.values()].some(
-      route => route.transcriptKey === previous.transcriptKey,
-    );
-    if (!shared) {
-      agentTranscriptHandlers
-        .get(this.transcriptRoute)
-        ?.delete(previous.transcriptKey);
-    }
-  }
-
-
   resolvedSocketPath(): string | undefined {
     return this.runtime.resolvedSocketPath();
   }
@@ -3269,29 +2410,6 @@ export class NativeHostRuntime {
   async readTerminalSelection(terminalId: string, paneId: string, selection: RuntimeTerminalSelection): Promise<string> {
     try {
       return await this.runtime.readTerminalSelection(terminalId, paneId, selection);
-    } catch (error) {
-      throw controlError(error);
-    }
-  }
-
-  async agentInteractionPrompt(terminalId: string, bindingToken: string): Promise<NativeAgentInteractionPrompt | undefined> {
-    try {
-      const prompt = await this.runtime.agentInteractionPrompt(terminalId, bindingToken);
-      if (!prompt) return undefined;
-      const kinds = {
-        [AgentInteractionKind.QueuedQuestion]: NativeAgentInteractionKind.QueuedQuestion,
-        [AgentInteractionKind.Menu]: NativeAgentInteractionKind.Menu,
-        [AgentInteractionKind.Terminal]: NativeAgentInteractionKind.Terminal,
-      };
-      return { ...prompt, kind: kinds[prompt.kind] };
-    } catch (error) {
-      throw controlError(error);
-    }
-  }
-
-  async respondAgentInteraction(terminalId: string, bindingToken: string, promptToken: string, action: string, answer = ''): Promise<void> {
-    try {
-      await this.runtime.respondAgentInteraction(terminalId, bindingToken, promptToken, action, answer);
     } catch (error) {
       throw controlError(error);
     }
@@ -3938,10 +3056,6 @@ export class NativeAppCore {
     return appCoreProjection(this.core.closeTerminal(sessionId, terminalId));
   }
 
-  selectTerminalChat(sessionId: string, terminalId: string, selected: boolean): AppCoreProjection {
-    return appCoreProjection(this.core.selectTerminalChat(sessionId, terminalId, selected));
-  }
-
   updateTerminalLifecycle(
     sessionId: string,
     terminalId: string,
@@ -4227,5 +3341,4 @@ export {
   nativeHostProfile as fromNativeHostProfileRecord,
 };
 
-export { NativePreparedMarkdown, normalizeMarkdown, splitMarkdownDiagrams, markdownImageTargets, rewriteMarkdownImageTargets } from './preparedMarkdown';
-export type { PreparedMarkdownView, PreparedMarkdownPart } from './preparedMarkdown';
+export { markdownImageTargets, rewriteMarkdownImageTargets } from "./generated-entry";

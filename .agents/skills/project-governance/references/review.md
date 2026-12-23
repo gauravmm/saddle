@@ -58,8 +58,8 @@ Evaluate rules in strict precedence order: **`G-engine` > `G-deps` > `N` > `I`**
 
 ### 3. `N` (Neutral documentation — zero build or test consumer)
 
-- Narrative docs only: `README.md`, `docs/*.md`, `packages/*/README.md`, `packages/*/PROVENANCE.md`, `rust/crates/agent-transcript-core/BENCHMARKS.md`, `rust/crates/herdr-protocol/UPSTREAM.md`
-- **Excluded from `N` (classified as `I`):** `rust/crates/herdr-protocol/README.md`, `rust/crates/agent-transcript-core/README.md`, and `rust/crates/agent-transcript-view/README.md` — all three are compiled into Rust crates via `#![doc = include_str!("../README.md")]` and `agent-transcript-core/README.md` executes Rust doctests. Never couple tests to `N` files.
+- Narrative docs only: `README.md`, `docs/*.md`, `packages/*/README.md`, `packages/*/PROVENANCE.md`, `rust/crates/herdr-protocol/UPSTREAM.md`
+- **Excluded from `N` (classified as `I`):** `rust/crates/herdr-protocol/README.md` is compiled into the Rust crate via `#![doc = include_str!("../README.md")]`. Never couple tests to `N` files.
 
 ### 4. `I` (Implementation and ordinary feature tests)
 

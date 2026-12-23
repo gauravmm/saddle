@@ -1,10 +1,8 @@
-import { createContext, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Text } from './ui/text';
 
-export const FLOATING_WARNING_BANNER_HEIGHT = 36;
-/** Warning space already occupied above an overlaid view, without insetting its content. */
-export const FloatingWarningOffsetContext = createContext(0);
+const FLOATING_WARNING_BANNER_HEIGHT = 36;
 
 export function FloatingWarningBanner({
   top,

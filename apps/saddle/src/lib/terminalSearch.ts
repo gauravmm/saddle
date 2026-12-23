@@ -1,4 +1,4 @@
-import type { SearchCandidate } from '../components/ChatSearchBar';
+import type { SearchCandidate } from '../components/TerminalSearchBar';
 
 export interface TerminalSearchResult {
   query: string;

@@ -291,7 +291,6 @@ pub(super) async fn finish_connection(
     for jump in jumps {
         observe_transport_lifecycle(&inner, generation, jump);
     }
-    inner.agents.connected();
     publish_lifecycle_status(&inner);
     emit_host_state(&inner);
     let restored = if restoring {
@@ -501,7 +500,6 @@ pub(super) fn begin_reconnect_for_generation(
     let jumps = std::mem::take(&mut *inner.jump_sessions.lock());
     invalidate_remote_operations(&inner, generation, &reason);
     inner.cancellation.send_replace(epoch);
-    inner.agents.disconnected(false, &reason);
     publish_lifecycle_status(&inner);
     emit_host_state(&inner);
     crate::runtime()
@@ -830,13 +828,6 @@ pub(super) async fn control_request_inner(
         state.generation
     };
     let started_at = Instant::now();
-    match &request {
-        HerdrControlRequest::PaneSendInput { pane_id, .. }
-        | HerdrControlRequest::PaneSendKeys { pane_id, .. } => {
-            inner.agents.wake_pane(pane_id);
-        }
-        _ => {}
-    }
     let result = if let HerdrControlRequest::PaneGet { pane_id } = &request {
         agent_identity::read_pane_identity_using(inner.clone(), pane_id, |request| {
             request_on_runtime(inner.herdr.clone(), request)
@@ -1215,7 +1206,6 @@ impl HostRuntime {
                 publish_lifecycle_status(&inner);
                 emit_host_state(&inner);
                 inner.terminal_settled.notify_waiters();
-                inner.agents.disconnected(true, "Host runtime disconnected");
                 clear_latency_transport(&inner).await;
                 close_all_herdr_terminal_bridges(inner.id.clone());
                 let ssh = inner.herdr.clear(generation);

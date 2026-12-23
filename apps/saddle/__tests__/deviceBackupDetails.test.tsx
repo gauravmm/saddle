@@ -51,9 +51,7 @@ it.each([
   const recoveryNote = view.root.findAllByProps({ children: en['backup.credentialRecovery'] });
   expect(recoveryNote.length > 0).toBe(os === 'android');
   const included = view.root.findByProps({ accessibilityLabel: `App & terminal backgrounds, ${platform} Yes` });
-  const excluded = view.root.findByProps({ accessibilityLabel: `Herd chat cache, ${platform} No` });
   expect(included.findAllByProps({ as: 'Check' })).toHaveLength(1);
-  expect(excluded.findAllByProps({ as: 'X' })).toHaveLength(1);
 
   await act(async () => disclosure().props.onPress());
   expect(view.root.findAllByProps(downloads)).toHaveLength(0);

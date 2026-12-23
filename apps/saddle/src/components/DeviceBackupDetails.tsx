@@ -2,7 +2,6 @@ import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import CloudUpload from 'lucide-react-native/icons/cloud-upload';
-import X from 'lucide-react-native/icons/x';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, View } from 'react-native';
@@ -21,7 +20,6 @@ const coverage = [
   ['backgrounds', 'included', 'included'],
   ['hostCredentials', 'encrypted', 'deviceOnly'],
   ['globalKeys', 'metadata', 'metadata'],
-  ['chatCache', 'excluded', 'excluded'],
 ] as const;
 
 const dataColumn = 'min-w-0 flex-[1.7] pr-2';
@@ -32,11 +30,10 @@ const cellText = 'text-[13px] leading-[18px]';
 type CoverageStatus = (typeof coverage)[number][1 | 2];
 
 function CoverageCell({ status, label }: { status: CoverageStatus; label: string }) {
-  if (status === 'included' || status === 'excluded') {
-    const included = status === 'included';
+  if (status === 'included') {
     return (
       <View className={`${platformColumn} items-center`}>
-        <Icon as={included ? Check : X} className={included ? 'text-success' : 'text-destructive'} size={18} accessible={false} />
+        <Icon as={Check} className="text-success" size={18} accessible={false} />
       </View>
     );
   }

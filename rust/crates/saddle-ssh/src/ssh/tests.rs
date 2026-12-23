@@ -78,12 +78,7 @@ fn concurrent_commands_fit_a_small_servers_session_limit() -> Result<(), Box<dyn
             let ssh = fixture.shared_ssh();
             commands.push(tokio::spawn(async move {
                 let command = format!("sleep 0.03; printf '{index}'");
-                let output = if index % 2 == 0 {
-                    ssh.execute(&command).await?
-                } else {
-                    ssh.execute_with_timeout(&command, Duration::from_secs(5))
-                        .await?
-                };
+                let output = ssh.execute(&command).await?;
                 Ok::<_, SshFailure>((index, output))
             }));
         }
@@ -122,37 +117,33 @@ fn rejected_and_timed_out_execs_close_their_channels_and_allow_recovery()
             .store(true, Ordering::Relaxed);
         for failure in [Failure::Rejected, Failure::Hung, Failure::LateOpen] {
             let closed = fixture.closed_commands();
-            let code = match failure {
-                Failure::Rejected => {
-                    fixture.reject_next_exec();
-                    SshErrorCode::ChannelUnavailable
-                }
-                Failure::Hung => {
-                    fixture.hang_next_exec();
-                    SshErrorCode::ConnectionTimeout
-                }
-                Failure::LateOpen => {
-                    fixture.delay_next_session(Duration::from_millis(300));
-                    SshErrorCode::ConnectionTimeout
-                }
-            };
-            let error = fixture
-                .ssh
-                .execute_with_timeout("printf ignored", Duration::from_millis(100))
-                .await
-                .err()
-                .unwrap();
-            assert!(matches!(error, SshFailure::Transport { code: actual, .. } if actual == code));
+            match failure {
+                Failure::Rejected => fixture.reject_next_exec(),
+                Failure::Hung => fixture.hang_next_exec(),
+                Failure::LateOpen => fixture.delay_next_session(Duration::from_millis(300)),
+            }
+            let result = tokio::time::timeout(
+                Duration::from_millis(100),
+                fixture.ssh.execute("printf ignored"),
+            )
+            .await;
+            match failure {
+                Failure::Rejected => assert!(matches!(
+                    result,
+                    Ok(Err(SshFailure::Transport {
+                        code: SshErrorCode::ChannelUnavailable,
+                        ..
+                    }))
+                )),
+                _ => assert!(result.is_err()),
+            }
             tokio::time::timeout(Duration::from_secs(5), async {
                 while fixture.closed_commands() == closed {
                     tokio::task::yield_now().await;
                 }
             })
             .await?;
-            let output = fixture
-                .ssh
-                .execute_with_timeout("printf recovered", Duration::from_secs(5))
-                .await?;
+            let output = fixture.ssh.execute("printf recovered").await?;
             assert_eq!(output.stdout, b"recovered");
             assert_eq!(output.exit_status, Some(0));
             assert!(fixture.ssh.is_alive());

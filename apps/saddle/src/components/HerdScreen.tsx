@@ -1,7 +1,6 @@
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import ArrowDownToLine from 'lucide-react-native/icons/arrow-down-to-line';
 import WifiOff from 'lucide-react-native/icons/wifi-off';
-import BookOpen from 'lucide-react-native/icons/book-open';
 import Copy from 'lucide-react-native/icons/copy';
 import Globe2 from 'lucide-react-native/icons/globe';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
@@ -48,7 +47,6 @@ import {
   HIGH_LATENCY_RECOVERY_MS,
   HIGH_LATENCY_TRIGGER_MS,
 } from '@/src/lib/latencyWarning';
-import { useTranscriptTitle } from '@/src/hooks/useTranscriptTitle';
 import { useCachedRemoteGitState } from '@/src/hooks/useCachedRemoteGitState';
 import type { HerdrClient } from '@/src/services/HerdrClient';
 import { useCommittedCallbacks } from '@/src/hooks/useCommittedCallbacks';
@@ -60,7 +58,7 @@ import {
   shouldClaimHerdTabSwipe,
   shouldRevealHerdTabAction,
 } from '@/src/lib/herdTabSwipeActions';
-import { chatAgentForPane, paneDisplayStatus } from '@/src/lib/agentChatSession';
+import { paneDisplayStatus } from '@/src/lib/paneStatus';
 import { DEFAULT_SPRING_CONFIG } from '@/src/lib/motion';
 import { runWithInFlightGuard } from '@/src/lib/inFlightSubmission';
 import { colorWithAlpha, radii, sessionTabStatusColor, statusColor, useTheme } from '@/src/theme';
@@ -81,7 +79,6 @@ import {
 import { Icon } from './ui/icon';
 import { Input } from './ui/input';
 import { Text } from './ui/text';
-import type { AgentControlView } from 'react-native-saddle-ssh';
 import type { RuntimeHerdrSetup } from 'react-native-saddle-ssh';
 import type { HerdrInstallProgress } from '../hooks/useHerdrInstallation';
 import { HerdHostSetup } from './HerdHostSetup';
@@ -702,7 +699,6 @@ const HerdScreenContent = memo(function HerdContent({
             client={getClient?.(item.item.hostId)}
             item={item.item}
             position={item.position}
-            preference={item.item.control}
             onOpenTerminal={onOpenTerminal}
             onOpenFiles={onOpenFiles}
             readOnly={!onlineIds.has(item.item.hostId)}
@@ -1364,7 +1360,6 @@ const AgentRow = memo(
     client,
     item,
     position,
-    preference,
     readOnly,
     onCloseTab,
     onOpenTerminal,
@@ -1376,7 +1371,6 @@ const AgentRow = memo(
     client?: HerdrClient;
     item: HerdQueueAgent;
     position: GroupPos;
-    preference?: AgentControlView;
     readOnly: boolean;
     onCloseTab: (item: HerdQueueAgent) => void;
     onOpenTerminal: (hostId: string, agent: AgentInfo) => void;
@@ -1395,22 +1389,17 @@ const AgentRow = memo(
         : git.changedFiles ? t('herd.gitChanges', { count: git.changedFiles }) : t('herd.gitClean'),
     ].filter(Boolean).join(HERD_AGENT_LABEL_SEPARATOR);
     const rowLabel = herdAgentLabel(item);
-    const conversationTitle = useTranscriptTitle(item.hostId, agent);
     const translateX = useSharedValue(0);
     const [revealed, setRevealed] = useState(false);
     const delegated = item.coreHierarchy?.delegated ?? false;
     const gestureDisabled = readOnly || actionPending || delegated;
     const agentLabel =
       agent.agent_session?.agent.trim() || agent.agent?.trim();
-    const hasChatSession = Boolean(
-      chatAgentForPane(agent) &&
-      (preference?.sessionId?.trim() || agent.chat?.identityAvailable),
-    );
     const status = herdStatus(item);
     const detail = agentLabel === 'codex' && status !== 'idle' && status === paneDisplayStatus(agent)
       ? agent.title?.trim() : undefined;
     const subtitle = detail && detail !== rowLabel && detail.toLowerCase() !== status && detail !== 'Working'
-      ? detail : conversationTitle;
+      ? detail : undefined;
     const isBlocked = !readOnly && status === 'blocked';
     const rawState = busy
       ? t('herd.applyingAgentAction')
@@ -1575,13 +1564,6 @@ const AgentRow = memo(
                   >
                     {rowLabel}
                   </Text>
-                  {hasChatSession ? (
-                    <Icon
-                      as={BookOpen}
-                      size={13}
-                      color={colors.textTertiary}
-                    />
-                  ) : null}
                   {item.corePinned ? (
                     <Icon as={Pin} size={13} color={colors.textTertiary} />
                   ) : null}
@@ -1637,7 +1619,6 @@ const AgentRow = memo(
     );
   },
   (previous, next) =>
-    previous.preference === next.preference &&
     previous.item.agent === next.item.agent &&
     previous.item.hostId === next.item.hostId &&
     previous.item.hostLabel === next.item.hostLabel &&

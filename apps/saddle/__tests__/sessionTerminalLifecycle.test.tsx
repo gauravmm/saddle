@@ -25,9 +25,6 @@ jest.mock('../src/services/appStorage', () => ({
   appStorage: { getItem: jest.fn(), setItem: jest.fn() },
 }));
 jest.mock('../src/browser/registry', () => ({ browserRegistry: {} }));
-jest.mock('../src/services/NativeTranscriptService', () => ({
-  agentTranscriptService: {},
-}));
 jest.mock('../src/services/operationalDiagnostics', () => ({
   recordOperationalDiagnostic: jest.fn(),
   operationalErrorDetails: (error: Error) => ({ message: error.message }),

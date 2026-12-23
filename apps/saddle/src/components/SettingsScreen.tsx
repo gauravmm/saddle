@@ -80,7 +80,6 @@ import { removeTerminalBackgroundImage, selectTerminalBackgroundImage } from '@/
 import { hapticPress, IconButton } from './app-ui';
 import { ConfirmationPopup } from './ConfirmationPopup';
 import { DeviceBackupDetails } from './DeviceBackupDetails';
-import { ChatCacheSetting } from './ChatCacheSetting';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { GlassButton, GlassIconBadge } from './GlassControls';
 import { CollapsibleSectionCard } from './CollapsibleSectionCard';
@@ -587,7 +586,6 @@ export function SettingsSection(props: SettingsSectionProps) {
             ))}
           </View>
         </View>
-        <ChatCacheSetting />
       </CollapsibleSectionCard>
 
       {!displayConnected && xrSettings}

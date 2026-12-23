@@ -53,11 +53,6 @@ describe('agent status events', () => {
     expect(tabNameForAgent(agent, [])).toBe('');
   });
 
-  test('preserves conversation title overrides for speech announcements', () => {
-    expect(agentNotificationTitle({ ...agent, agent_status: 'done' }, undefined, undefined, 'Fix keyboard jitter'))
-      .toBe('Fix keyboard jitter finished');
-  });
-
   test('omits tab labels derived from internal routing IDs', () => {
     const tab = {
       tab_id: agent.tab_id, workspace_id: agent.workspace_id, number: 1,

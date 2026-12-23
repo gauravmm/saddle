@@ -10,9 +10,9 @@ import {
 import type { TerminalInputMode } from '../src/lib/terminalInputMode';
 
 test('starts with common controls and keeps secondary navigation at the right end', () => {
-  expect(defaultTerminalControlOrder.slice(0, 19)).toEqual([
+  expect(defaultTerminalControlOrder.slice(0, 18)).toEqual([
     'ctrl', 'shift', 'esc', 'tab', 'backspace', 'ctrl-c-x2', 'shift-right', 'alt-m', 'paste', 'history',
-    'chat', 'attach', 'files', 'github', 'links', 'up', 'left', 'right', 'down',
+    'attach', 'files', 'github', 'links', 'up', 'left', 'right', 'down',
   ]);
   expect(defaultTerminalControlOrder.slice(-4)).toEqual(['page-down', 'alt', 'find', 'home']);
   expect(defaultTerminalControlOrder).not.toContain('ctrl-c');
@@ -49,23 +49,19 @@ test('does not swap arrow controls from other buttons', () => {
   expect(terminalArrowControlCanSwap('tab')).toBe(false);
 });
 
-const visibleControls = (mode: TerminalInputMode, chatViewEnabled = false) => defaultTerminalControlOrder
-  .filter(control => terminalControlIsVisible(control, mode, chatViewEnabled));
+const visibleControls = (mode: TerminalInputMode) => defaultTerminalControlOrder
+  .filter(control => terminalControlIsVisible(control, mode));
 
 test('the terminal row is complete in keys and empty when hidden', () => {
   expect(visibleControls('keys')).toEqual(defaultTerminalControlOrder);
   expect(visibleControls('hidden')).toEqual([]);
 });
 
-test.each([false, true])('the composer keeps Escape and shared actions without a second attach button (chat=%s)', chatViewEnabled => {
-  expect(visibleControls('compose', chatViewEnabled))
-    .toEqual(['esc', 'paste', 'history', 'chat', 'files', 'github', 'links', 'find']);
+test('the composer keeps Escape and shared actions without a second attach button', () => {
+  expect(visibleControls('compose'))
+    .toEqual(['esc', 'paste', 'history', 'files', 'github', 'links', 'find']);
 });
 
-test('chat keeps its shared actions while its composer is closed', () => {
-  expect(visibleControls('hidden', true))
-    .toEqual(['esc', 'paste', 'history', 'chat', 'attach', 'files', 'github', 'links', 'find']);
-});
 
 test('usage saved for the old mode buttons is dropped', () => {
   expect(parseTerminalControlUsage({ keyboard: 9, compose: 4, tab: 2 })).toEqual({ tab: 2 });

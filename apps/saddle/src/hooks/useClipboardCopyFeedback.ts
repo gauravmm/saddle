@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { observeClipboardCopyFeedback } from '../services/interactionFeedback';
 
-/** Native terminal and chat copy menus do not all expose copy callbacks. */
+/** Native terminal copy menus do not all expose copy callbacks. */
 export function useClipboardCopyFeedback(visible: boolean): void {
   useEffect(() => {
     if (!visible) return;

@@ -29,15 +29,15 @@ test('no credit for reversed, split, or missing repeated actions', () => {
   }
 });
 
-test('removing Chat from an otherwise covered suite exposes the missing flow and screen', () => {
-  const chat = 'Open Codex Chat and return to the terminal';
-  const screen = 'src/components/AgentChatView.tsx';
-  const suite = cases(...Object.entries(inventory).filter(([name]) => name !== chat).map(([, steps]) => steps));
+test('removing remote files from an otherwise covered suite exposes the missing flow and screen', () => {
+  const files = 'Browse remote files';
+  const screen = 'src/screens/RemoteFilesScreen.tsx';
+  const suite = cases(...Object.entries(inventory).filter(([name]) => name !== files).map(([, steps]) => steps));
   const report = evaluate(suite, inventory, [screen, 'src/Widget.tsx']);
-  assert.deepEqual(report.missing.map(gap => gap.flow), [chat]);
+  assert.deepEqual(report.missing.map(gap => gap.flow), [files]);
   assert.deepEqual(report.missingScreens, [screen]);
   assert.equal(report.unobserved.length, 2);
-  suite.set('chat', {trace: inventory[chat], rendered: [screen]});
+  suite.set('files', {trace: inventory[files], rendered: [screen]});
   assert.deepEqual(evaluate(suite, inventory, [screen]).missing, []);
 });
 

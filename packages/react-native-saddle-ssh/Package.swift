@@ -24,7 +24,6 @@ let package = Package(
         .product(name: "UniffiRuntimeHeaders", package: "UniffiRuntimeHeaders"),
       ],
       path: ".",
-      exclude: ["ios/WhipSsh.modulemap"],
       sources: ["cpp", "ios"],
       publicHeadersPath: "include",
       cxxSettings: [

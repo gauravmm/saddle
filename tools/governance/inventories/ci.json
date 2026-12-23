@@ -71,9 +71,6 @@
     {"kind": "rust", "crate": "saddle-ssh", "test": "public_keys::tests::refuses_symlinks_and_concurrent_installs", "guards": "Public-key installation refuses symlinks and concurrent installs."},
     {"kind": "rust", "crate": "saddle-ssh", "test": "host_runtime::github::tests::github_cli_failures_and_unconfirmed_writes_are_not_replayed", "guards": "Durability: unconfirmed GitHub writes are never replayed."},
     {"kind": "rust", "crate": "saddle-ssh", "test": "host_runtime::github::tests::github_read_retry_cannot_cross_a_reconnect_generation", "guards": "Fencing: a read retry cannot cross a reconnect."},
-    {"kind": "rust", "crate": "saddle-ssh", "test": "transcript_database::tests::failed_transactions_roll_back_and_never_report_success", "guards": "Durability: failed transcript transactions roll back and never report success."},
-    {"kind": "rust", "crate": "saddle-ssh", "test": "transcript_database::tests::retention_is_host_isolated_and_rejects_delayed_writes_and_older_authorities", "guards": "Transcript retention is host-isolated and rejects delayed writes."},
-    {"kind": "rust", "crate": "saddle-ssh", "test": "transcript_database::tests::legacy_cleanup_only_removes_the_named_database_and_sidecars", "guards": "Legacy cleanup deletes only the named database and its sidecars."},
 
     {"kind": "kotlin", "class": "io.github.gauravmm.saddle.SaddleBackupAgentTest", "method": "fullBackupWritesNothingUntilTheUserOptsIn", "guards": "A4: the backup agent writes nothing until the user opts in."},
     {"kind": "kotlin", "class": "io.github.gauravmm.saddle.SaddleBackupAgentTest", "method": "fullBackupStreamsAppDataOnceTheUserOptsIn", "guards": "A4: positive control for backup opt-in."},

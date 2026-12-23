@@ -12,9 +12,6 @@ pub(crate) mod diagnostics;
 mod directory_cache;
 mod download_execution;
 
-pub(crate) fn record_transcript_cache_failure(message: &str) {
-    diagnostics::log_lifecycle(format_args!("conversation cache: {message}"));
-}
 mod events;
 mod git_discovery;
 mod github;
@@ -24,8 +21,6 @@ mod shell_directory;
 mod terminal_admission;
 pub use herdr_setup::{HerdrInstallOutcome, HerdrInstallationStatus, HerdrSetup};
 pub use terminal_admission::TerminalInputPermit;
-mod interaction;
-pub use interaction::{AgentInteractionChoice, AgentInteractionKind, AgentInteractionPrompt};
 mod monitoring;
 mod remote_files;
 mod remote_text;
@@ -46,18 +41,9 @@ use std::time::Duration;
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
 
-use crate::agent_sessions::{
-    AgentSessionManager, AgentTranscriptRetention, AuthoritativeAgentChatIdentity,
-};
-#[cfg(test)]
-use crate::agent_transcript::AgentTranscriptKind;
-use crate::herdr_api::HerdrPaneInfo;
 use crate::herdr_connection::HerdrConnection;
 use crate::herdr_terminal::HerdrBridgeId;
-use crate::host_state::{
-    AgentStatusTransition, HostFreshness, HostOfflineCache, HostState, HostStateSnapshot,
-    HostSyncStatus,
-};
+use crate::host_state::{AgentStatusTransition, HostOfflineCache, HostState, HostStateSnapshot};
 use crate::remote_ops::{PreviewState, RemoteOperationManager, TransferProgress};
 use crate::ssh::{SshErrorCode, SshFailure, SshSession};
 #[cfg(test)]
@@ -296,7 +282,6 @@ pub enum HostRuntimeEvent {
         runtime_id: String,
         state: HostStateSnapshot,
         agent_status_transitions: Vec<AgentStatusTransition>,
-        transcript_retention: Option<AgentTranscriptRetention>,
     },
     LatencyMeasured {
         runtime_id: String,
@@ -582,14 +567,12 @@ impl RuntimeState {
 }
 
 struct RuntimeInner {
-    interaction_response: AsyncMutex<HashMap<String, String>>,
     id: String,
     incarnation: u64,
     config: zeroize::Zeroizing<HostRuntimeConfig>,
     state: Mutex<RuntimeState>,
     herdr: Arc<HerdrConnection>,
     jump_sessions: Mutex<Vec<Arc<SshSession>>>,
-    agents: AgentSessionManager,
     operations: RemoteOperationManager,
     git_discovery: Mutex<git_discovery::GitDiscoveryCache>,
     git_discovery_operation: AsyncMutex<()>,
@@ -647,18 +630,6 @@ fn publish_lifecycle_status(inner: &RuntimeInner) {
     });
 }
 
-pub(crate) fn authoritative_agent_chat_identity(
-    pane: &HerdrPaneInfo,
-) -> Option<AuthoritativeAgentChatIdentity> {
-    let (agent, session_id) = crate::chat_capabilities::identity(pane)?;
-    Some(AuthoritativeAgentChatIdentity {
-        terminal_id: pane.terminal_id.clone().into(),
-        pane_id: pane.pane_id.clone().into(),
-        agent,
-        session_id: session_id.into(),
-    })
-}
-
 fn emit_host_state(inner: &RuntimeInner) {
     let (state, agent_status_transitions) = {
         let mut runtime = inner.state.lock();
@@ -667,58 +638,11 @@ fn emit_host_state(inner: &RuntimeInner) {
         drop(runtime);
         (state, transitions)
     };
-    let statuses = if state.sync_status == HostSyncStatus::Synced
-        && state.freshness == HostFreshness::Fresh
-        && let Some(snapshot) = state.snapshot.as_ref()
-    {
-        let mut by_pane = snapshot
-            .panes
-            .iter()
-            .map(|pane| (pane.pane_id.as_str(), pane.agent_status))
-            .collect::<HashMap<_, _>>();
-        for agent in &snapshot.agents {
-            by_pane.insert(&agent.pane_id, agent.agent_status);
-        }
-        snapshot
-            .panes
-            .iter()
-            .map(|pane| {
-                (
-                    pane.terminal_id.clone().into(),
-                    by_pane[pane.pane_id.as_str()],
-                )
-            })
-            .collect()
-    } else {
-        // An interrupted event subscription cannot reliably wake idle agents.
-        HashMap::new()
-    };
-    inner.agents.update_agent_statuses(statuses, state.revision);
-    let transcript_retention = if state.sync_status == HostSyncStatus::Synced
-        && state.freshness == HostFreshness::Fresh
-        && let Some(snapshot) = state.snapshot.as_ref()
-    {
-        let identities = snapshot
-            .panes
-            .iter()
-            .filter_map(|pane| {
-                authoritative_agent_chat_identity(pane)
-                    .map(|identity| (identity.terminal_id.clone(), identity))
-            })
-            .collect::<HashMap<_, _>>();
-        inner
-            .agents
-            .reconcile_authoritative_bindings(&identities, state.revision)
-    } else {
-        None
-    };
     emit(HostRuntimeEvent::HostStateChanged {
         runtime_id: inner.id.clone(),
         state,
         agent_status_transitions,
-        transcript_retention,
     });
-    crate::app_core::transcript_cache_changed();
 }
 
 #[uniffi::export]
@@ -734,12 +658,10 @@ pub fn clear_host_runtime_event_sink() {
 // React bridge invalidation detaches foreign callbacks, never SSH transports.
 #[unsafe(no_mangle)]
 pub extern "C" fn whip_detach_runtime_ui() {
-    crate::app_core::clear_transcript_cache_ui();
     crate::app_database::detach_known_host_repository();
     crate::terminal_delivery::clear();
     clear_host_runtime_event_sink();
     crate::clear_herdr_terminal_event_sink();
-    crate::clear_agent_transcript_event_sink();
     crate::ssh::clear_event_sink();
     let registered: Vec<_> = runtimes().read().values().cloned().collect();
     for inner in registered {
@@ -817,11 +739,9 @@ pub fn create_host_runtime(
     );
     herdr.configure_command(config.herdr_command.clone());
     let inner = Arc::new(RuntimeInner {
-        interaction_response: AsyncMutex::new(HashMap::new()),
         id: id.clone(),
         incarnation,
         state: Mutex::new(state),
-        agents: AgentSessionManager::new(id.clone(), incarnation, herdr.clone()),
         operations: RemoteOperationManager::default(),
         git_discovery: Mutex::new(git_discovery::GitDiscoveryCache::default()),
         git_discovery_operation: AsyncMutex::new(()),
@@ -924,31 +844,6 @@ mod tests;
 #[cfg(test)]
 pub(crate) fn terminal_delivery_test_guard() -> parking_lot::MutexGuard<'static, ()> {
     tests::EVENT_SINK_TEST_LOCK.lock()
-}
-
-#[cfg(test)]
-pub(crate) fn register_transcript_test_runtime(id: &str) -> Arc<HostRuntime> {
-    let mut inner = tests::connected_runtime_inner(id);
-    let incarnation = NEXT_RUNTIME_INCARNATION.fetch_add(1, Ordering::Relaxed);
-    let owned = Arc::get_mut(&mut inner).unwrap();
-    owned.incarnation = incarnation;
-    owned.agents = AgentSessionManager::new(id.to_owned(), incarnation, owned.herdr.clone());
-    runtimes().write().insert(id.to_owned(), inner.clone());
-    Arc::new(HostRuntime { inner })
-}
-
-#[cfg(test)]
-impl HostRuntime {
-    pub(crate) fn install_transcript_test_snapshot(&self, snapshot: crate::HerdrSessionSnapshot) {
-        tests::install_agent_chat_snapshot(&self.inner, snapshot);
-    }
-
-    pub(crate) fn begin_transcript_test_sync(&self, generation: u64) {
-        let mut state = self.inner.state.lock();
-        state.generation = generation;
-        state.host_state.connection_installed(generation);
-        state.host_state.begin_sync(generation);
-    }
 }
 
 pub(crate) fn workflow_host_connected(host: &crate::HostProfileRecord) -> bool {

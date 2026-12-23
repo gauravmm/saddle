@@ -1,6 +1,6 @@
 # react-native-saddle-ssh
 
-Whip's single native SSH and Herdr module. It owns the Tokio runtime, Russh sessions, ProxyJump chain, known-host verification, shell/exec/SFTP/forwarding, Herdr control and event streams, terminal bridges, host-state reconciliation, agent transcript streams, reconnect restoration, and WP4 pairing.
+Whip's single native SSH and Herdr module. It owns the Tokio runtime, Russh sessions, ProxyJump chain, known-host verification, shell/exec/SFTP/forwarding, Herdr control and event streams, terminal bridges, host-state reconciliation, reconnect restoration, and WP4 pairing.
 
 `HostRuntime` owns an authenticated `SshSession` directly. Herdr API requests and long-lived streams call typed Rust methods on that session; no C ABI, dynamic library lookup, callback context, or JSON dispatch exists between the SSH and Herdr implementations. React Native sends semantic requests and receives typed results/events; raw Herdr JSON never crosses the boundary.
 

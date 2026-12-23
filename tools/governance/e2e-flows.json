@@ -13,6 +13,5 @@
   "Keep separate drafts per shell": ["mode:compose", "type:compose", "verified:tab:t2", "verified:separate-draft", "verified:tab:t1", "verified:draft", "tap:terminal-compose-send", "verified:bytes:t1"],
   "Find the external browser action": ["tap:Open browser", "tap:Open browser menu", "see:Open in browser ↗"],
   "Return from browser to shell": ["tap:Close browser", "see:herd-new-session", "see:terminal-surface"],
-  "Browse remote files": ["tap:Open remote files", "see:Open parent directory", "tap:Close remote files", "see:terminal-surface"],
-  "Open Codex Chat and return to the terminal": ["tap:Open Codex Chat view", "see:agent-chat-root", "tap:Open Terminal view", "see:terminal-surface"]
+  "Browse remote files": ["tap:Open remote files", "see:Open parent directory", "tap:Close remote files", "see:terminal-surface"]
 }

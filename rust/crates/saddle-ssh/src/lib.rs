@@ -1,12 +1,7 @@
 //! Core SSH, Herdr, and host runtime for Saddle.
 
-mod agent_sessions;
-mod agent_transcript;
 mod app_core;
 mod app_database;
-mod chat_capabilities;
-mod chat_rows;
-mod chat_search;
 mod credential_transactions;
 mod git_review;
 mod git_summary;
@@ -20,11 +15,9 @@ mod host_profiles;
 mod host_runtime;
 mod host_state;
 mod markdown_images;
-mod prepared_markdown;
 mod public_keys;
 mod remote_ops;
 mod remote_preview;
-mod rich_text_html;
 mod secure_id;
 mod ssh;
 mod ssh_workflows;
@@ -33,14 +26,8 @@ mod terminal_delivery;
 mod terminal_submissions;
 #[cfg(test)]
 mod test_allocations;
-mod transcript_database;
-
-pub use agent_sessions::*;
-pub use agent_transcript::*;
 pub use app_core::*;
 pub use app_database::*;
-pub use chat_rows::*;
-pub use chat_search::*;
 pub use credential_transactions::*;
 pub use git_review::*;
 pub use git_summary::*;
@@ -51,19 +38,13 @@ pub use host_profiles::*;
 pub use host_runtime::*;
 pub use host_state::*;
 pub use markdown_images::*;
-pub use prepared_markdown::*;
 pub use public_keys::*;
 pub use remote_ops::*;
-pub use rich_text_html::*;
 pub use secure_id::*;
 pub use ssh_workflows::*;
 pub use syntax_highlighting::*;
 pub use terminal_delivery::*;
 pub use terminal_submissions::*;
-pub use transcript_database::{
-    SavedAgentTranscript, agent_transcript_cache_size, clear_agent_transcript_cache,
-    delete_agent_transcripts_for_host, list_saved_agent_transcripts, read_saved_agent_transcript,
-};
 
 use std::sync::OnceLock;
 

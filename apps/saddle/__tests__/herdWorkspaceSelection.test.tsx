@@ -1,4 +1,3 @@
-import { chatCapability } from '../test-support/chatCapabilities';
 import { HerdrAgentKind } from 'react-native-saddle-ssh';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
@@ -15,8 +14,6 @@ import { HerdScreen } from '../src/components/HerdScreen';
 import type { HerdHostQueue, HerdQueueAgent } from '../src/herdQueue';
 import { AgentActionsPopup } from '../src/components/AgentActionsPopup';
 import type { AgentInfo, AgentStatus, WorkspaceInfo } from '../src/types';
-import { agentTranscriptService } from '../src/services/NativeTranscriptService';
-import type { AgentChatState } from '../src/agentChat';
 import type { HerdrClient } from '../src/services/HerdrClient';
 import { appQueryClient } from '../src/services/appQueryClient';
 import { discoverRemoteGitRepository, gitStatusQueryOptions, gitSummaryQueryOptions, loadRemoteGitStatus, remoteConnectionRequest } from '../src/services/remoteGitQueries';
@@ -292,7 +289,6 @@ describe('Herd feed and new sessions', () => {
 
   afterEach(() => {
     act(() => renderer?.unmount());
-    agentTranscriptService.reset();
     mockStorage.clear();
   });
 
@@ -731,81 +727,6 @@ describe('Herd feed and new sessions', () => {
     expect(texts.map(node => node.props.children)).not.toContain('in');
   });
 
-  test.each([
-    ['claude', true],
-    ['codex', true],
-    ['opencode', true],
-    ['gemini', false],
-    ['cursor', false],
-  ] as const)('cards show the chat indicator for %s only when supported', (agentType, supported) => {
-    const screenProps = agentTray();
-    screenProps.agents[0].agent.chat = chatCapability(supported ? `${agentType}-id` : 'unknown-session-overrides-label');
-    screenProps.agents[0].agent.agent_session = {
-      agent: agentType, source: 'herdr', kind: 'id', value: 'session-1',
-    };
-    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    expect(renderer.root.findAll(node => String(node.type) === 'Icon' && node.props.as === 'BookOpen'))
-      .toHaveLength(supported ? 1 : 0);
-  });
-
-  test('cards keep tab names and show only their loaded conversation title at the bottom', () => {
-    const screenProps = agentTray();
-    const first = screenProps.agents[0];
-    first.tabLabel = 'My manual tab';
-    first.workspaceLabel = 'Project space';
-    first.primaryLabel = 'Project space · My manual tab';
-    first.agent.agent_session = { agent: 'codex', source: 'herdr', kind: 'id', value: 'session-1' };
-    screenProps.agents = [first, {
-      ...first, tabLabel: 'Other tab', primaryLabel: 'Other tab',
-      agent: { ...first.agent, pane_id: 'pane-2', terminal_id: 'terminal-2', tab_id: 'tab-2',
-        agent_session: { agent: 'claude', source: 'herdr', kind: 'id', value: 'session-2' } },
-    }];
-    const activate = jest.spyOn(agentTranscriptService, 'activate');
-    const titleState = (sessionId: string, title?: string): AgentChatState => ({
-      sessionId, status: 'live', revision: 1,
-      transcript: { sessionId, info: { id: sessionId, title }, messages: [], turns: [] },
-    });
-    const publish = (index: number, title: string) => {
-      const { agent } = screenProps.agents[index];
-      agentTranscriptService.titles.observe('host-1', agent, {
-        paneId: agent.pane_id, terminalId: agent.terminal_id,
-        agent: index === 0 ? 'codex' : 'claude', sessionId: agent.agent_session!.value,
-      }, titleState(agent.agent_session!.value, title));
-    };
-    const texts = () => renderer.root.findAll(node => String(node.type) === 'Text')
-      .map(node => node.props.children);
-
-    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    expect(texts()).toContain('My manual tab');
-    const context = renderer.root.findAll(node =>
-      String(node.type) === 'Text' && node.props.children === 'Project space')[0];
-    expect(context.parent!.children.map(child =>
-      typeof child === 'string' ? child : child.props.children ?? child.type,
-    )).toEqual([expect.any(Function), 'Project space']);
-    expect(context.parent!.findByType(AgentTypeIcon).props.agent).toBe('codex');
-    expect(texts()).toContain('Host 1');
-    expect(texts()).not.toContain('Loaded conversation');
-    act(() => { publish(0, 'Loaded conversation'); });
-    expect(texts()).toContain('My manual tab');
-    const subtitle = renderer.root.find(node =>
-      String(node.type) === 'Text' && node.props.children === 'Loaded conversation');
-    expect(subtitle.props.className).toContain('text-[11px]');
-    expect(subtitle.props.numberOfLines).toBe(1);
-    expect(subtitle.parent!.children.at(-1)).toBe(subtitle);
-    act(() => { publish(1, 'Claude conversation'); publish(0, 'Updated conversation'); });
-    expect(texts()).toEqual(expect.arrayContaining(['Updated conversation', 'Claude conversation']));
-    expect(texts()).not.toContain('Loaded conversation');
-
-    const switched = { ...screenProps, agents: screenProps.agents.map((item, index) => index ? item : {
-      ...item, agent: { ...item.agent,
-        agent_session: { ...item.agent.agent_session!, value: 'resumed-session' } },
-    }) };
-    act(() => { renderer.update(<HerdScreen {...switched} />); });
-    expect(texts()).not.toContain('Updated conversation');
-    expect(texts()).toContain('Claude conversation');
-    expect(activate).not.toHaveBeenCalled();
-    activate.mockRestore();
-  });
 
   function openAgentMenu() {
     const row = renderer.root.find(

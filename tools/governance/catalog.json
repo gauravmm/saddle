@@ -144,12 +144,11 @@
     {
       "id": "assets-patches-version",
       "stage": "push",
-      "summary": "Generated WebView assets are current, the native Markdown patch is applied, and the app version has one owner.",
-      "risk": "Stale WebView assets, an unpatched native Markdown dependency, and split marketing versions.",
+      "summary": "Generated WebView assets are current and the app version has one owner.",
+      "risk": "Stale WebView assets and split marketing versions.",
       "tools": ["node", "node_modules", "git"],
       "steps": [
         { "argv": ["node", "tools/sync-terminal-assets.ts", "--check"] },
-        { "argv": ["node", "tools/check-native-markdown-patch.cjs"] },
         { "argv": ["node", "tools/check-app-version.cjs"] }
       ]
     },
@@ -191,7 +190,7 @@
       "id": "rust-test",
       "stage": "ci",
       "summary": "cargo test across the Rust workspace (every test binary, then doc tests), then the ci witness inventory check over the libtest output.",
-      "risk": "Rust behavioural regressions in saddle-ssh, herdr-protocol, agent-transcript-core and agent-transcript-view, and inventoried Rust witnesses that are missing, #[ignore]d or failing.",
+      "risk": "Rust behavioural regressions in saddle-ssh and herdr-protocol, and inventoried Rust witnesses that are missing, #[ignore]d or failing.",
       "tools": ["node", "cargo"],
       "steps": [
         { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "capture", "--output", "build/governance/rust-test.txt", "--", "cargo", "test", "--manifest-path", "rust/Cargo.toml", "--workspace", "--locked", "--no-fail-fast"] },

@@ -1,6 +1,6 @@
 import type { HerdQueueAgent } from '../herdQueue';
 import { agentStatusPriority } from './agentStatusPriority';
-import { paneDisplayStatus } from './agentChatSession';
+import { paneDisplayStatus } from './paneStatus';
 
 export function herdStatus(item: HerdQueueAgent) {
   // Delegates have their own rows. Counting the group again on a parent

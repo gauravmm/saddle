@@ -18,7 +18,6 @@ pub struct HerdSessionMetadata {
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct HerdHostView {
-    pub chat_capabilities_json: String,
     pub id: String,
     pub label: String,
     pub address: String,
@@ -106,9 +105,6 @@ pub(super) fn project(state: &mut AppCoreState, metadata: Vec<HerdSessionMetadat
                 });
             }
             HerdHostView {
-                chat_capabilities_json: crate::chat_capabilities::herd_projection(
-                    snapshot, &agents,
-                ),
                 id: session.id.clone(),
                 label: meta
                     .map(|value| value.host_label.clone())
@@ -360,7 +356,6 @@ mod tests {
 
     fn host(id: &str, workspace_ids: &[&str]) -> HerdHostView {
         HerdHostView {
-            chat_capabilities_json: crate::chat_capabilities::projection(None, false),
             id: id.to_owned(),
             label: id.to_owned(),
             address: format!("{id}.example.test"),

@@ -35,13 +35,6 @@ jest.mock('react-native-saddle-ssh', () => ({
   ),
   LocalAlertCoordinator: jest.fn(() => mockNative),
 }));
-jest.mock('../src/services/NativeTranscriptService', () => ({
-  agentTranscriptService: {
-    currentChatForPane: jest.fn(),
-    titles:
-      new (require('../src/lib/transcriptTabTitles').TranscriptTabTitles)(),
-  },
-}));
 jest.mock('react-native', () => ({
   Platform: { OS: 'android' },
   Vibration: { vibrate: jest.fn() },
@@ -77,7 +70,6 @@ import {
   type LocalAlertRequest,
   type LocalAlertEffect,
 } from 'react-native-saddle-ssh';
-import type { AgentChatState } from '../src/agentChat';
 import type { AgentInfo } from '../src/types';
 import {
   alertAgent,
@@ -98,7 +90,6 @@ import {
   dismissPersistentAgentAlert,
   prepareSpokenAgentAlert,
 } from '../src/services/backgroundMonitoring';
-import { agentTranscriptService } from '../src/services/NativeTranscriptService';
 import {
   notificationDeliveryAvailable,
   setNotificationDeliveryAvailable,
@@ -154,8 +145,6 @@ beforeEach(() => {
   Platform.OS = 'android';
   setNotificationDeliveryAvailable(true);
   notificationRuntimes.clear();
-  jest.mocked(agentTranscriptService.currentChatForPane).mockReset();
-  agentTranscriptService.titles.clear();
   i18n.resolvedLanguage = 'en';
   mockNative.alert.mockImplementation((request: LocalAlertRequest) => [
     effect('schedule', new LocalAlertAction.Schedule({ request })),
@@ -209,39 +198,15 @@ test('shows the real Herdr agent kind even when its managed name matches the tab
   ).toBe('rev · codex finished');
 });
 
-function chatState(): AgentChatState {
-  return {
-    status: 'live',
-    sessionId: 'conversation-1',
-    transcript: {
-      sessionId: 'conversation-1',
-      info: { id: 'conversation-1', title: 'Herdr Core Agent Integration' },
-      messages: [{
-        id: 'reply',
-        role: 'assistant',
-        diffs: [],
-        parts: [
-          { type: 'text', id: 'progress', text: 'I’ll check the Herdr APIs.' },
-          { type: 'text', id: 'text', text: 'Herdr has agent status APIs.\n\nIt also has control APIs.' },
-          { type: 'text', id: 'empty', text: ' \n' },
-          { type: 'reasoning', id: 'reasoning', text: 'Internal reasoning' },
-        ],
-      }],
-      turns: [],
-    },
-  };
-}
-
 test.each(['android', 'ios'] as const)(
-  '%s presents chat previews in the notification shade and floating banner',
+  '%s presents host and agent status in the notification shade and floating banner',
   async platform => {
     Platform.OS = platform;
-    jest.mocked(agentTranscriptService.currentChatForPane).mockReturnValue(chatState());
     await alertAgent({ ...agent, agent_status: 'done' }, false, target, 'work', 'persistent', 30_000, { hostName: 'thinker' });
     const { content, trigger } = jest.mocked(Notifications.scheduleNotificationAsync).mock.calls[0][0];
     expect(content).toMatchObject({
       title: 'work · codex finished',
-      body: 'thinker · Herdr has agent status APIs. It also has control APIs.',
+      body: 'thinker · Agent is done',
       threadIdentifier: 'whip-agent-chats',
       data: { ...target, agentAlertLevel: 'persistent' },
     });
@@ -259,15 +224,6 @@ test.each(['android', 'ios'] as const)(
   },
 );
 
-test('uses the conversation title for a chat that is blocked or awaiting its latest reply', async () => {
-  const state = chatState();
-  jest.mocked(agentTranscriptService.currentChatForPane).mockReturnValue(state);
-  await alertAgent(agent, false, target, 'work');
-  state.transcript.messages.push({ id: 'new-prompt', role: 'user', diffs: [], parts: [] });
-  await alertAgent({ ...agent, agent_status: 'done' }, false, target, 'work');
-  const bodies = jest.mocked(Notifications.scheduleNotificationAsync).mock.calls.map(([request]) => request.content.body);
-  expect(bodies).toEqual(['Herdr Core Agent Integration', 'Herdr Core Agent Integration']);
-});
 
 test.each([
   ['Fix notification previews', 'thinker · Fix notification previews'],
@@ -283,7 +239,7 @@ test.each([
   });
 });
 
-test('iOS groups agent alerts even when a chat transcript is unavailable', async () => {
+test('iOS groups agent alerts by thread', async () => {
   Platform.OS = 'ios';
   await alertAgent(agent, false, target, 'work');
   const { content } = jest.mocked(Notifications.scheduleNotificationAsync).mock.calls[0][0];
@@ -535,28 +491,9 @@ test('acknowledges speech effects as skipped now that native playback is retired
   expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
 });
 
-test('preserves conversation title and language and rejects the prior session title', async () => {
+test('preserves tab title and language after resuming', async () => {
   mockNative.alert.mockImplementation(speak);
   i18n.resolvedLanguage = 'zh-Hant';
-  agentTranscriptService.titles.observeBinding(
-    'host-1',
-    {
-      paneId: agent.pane_id,
-      terminalId: agent.terminal_id,
-      agent: 'codex',
-      sessionId: 'conversation',
-    },
-    {
-      sessionId: 'conversation',
-      status: 'live',
-      transcript: {
-        sessionId: 'conversation',
-        info: { id: 'conversation', title: 'Fix keyboard latency' },
-        messages: [],
-        turns: [],
-      },
-    },
-  );
   await alertAgent(
     {
       ...agent,
@@ -573,8 +510,8 @@ test('preserves conversation title and language and rejects the prior session ti
   );
   expect(mockNative.alert).toHaveBeenLastCalledWith(
     expect.objectContaining({
-      announcement: 'Fix keyboard latency 需要處理',
-      englishAnnouncement: 'Fix keyboard latency needs attention',
+      announcement: 'work · codex 需要處理',
+      englishAnnouncement: 'work · codex needs attention',
       language: 'zh-TW',
       status: HerdrAgentStatus.Blocked,
       sessionIdentity: JSON.stringify([

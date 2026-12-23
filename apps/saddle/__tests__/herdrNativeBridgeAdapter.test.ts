@@ -8,11 +8,6 @@ jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () =>
   herdrTerminalScroll: jest.fn(),
   herdrControlRequest: jest.fn().mockResolvedValue({ tag: 'Ok' }),
   createHostRuntime: jest.fn(),
-  listSavedAgentTranscripts: jest.fn(),
-  readSavedAgentTranscript: jest.fn(),
-  deleteAgentTranscriptsForHost: jest.fn(),
-  clearAgentTranscriptCache: jest.fn(),
-  agentTranscriptCacheSize: jest.fn(),
   AppCore: jest.fn(),
   AppConnectionStatus: { Connecting: 0, Connected: 1, Ready: 2, Reconnecting: 3, Disconnected: 4, Error: 5 },
   ReverseControlState: { Off: 0, RestartRequired: 1, Recovering: 2, Connected: 3 },
@@ -27,53 +22,6 @@ jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () =>
   },
   HerdrInstallationStatus: { Installed: 0, Missing: 1, CustomCommandMissing: 2 },
   HerdrInstallOutcome: { Succeeded: 0, Cancelled: 1 },
-  AgentTranscriptKind: { Claude: 0, Codex: 1, OpenCode: 2, Pi: 3 },
-  AgentChatOpenResult_Tags: { Bound: 'Bound', NoChat: 'NoChat' },
-  AgentChatStartResult_Tags: {
-    Started: 'Started',
-    StaleBinding: 'StaleBinding',
-  },
-  AgentChatUnavailableReason: {
-    HostStateUnavailable: 0,
-    TerminalNotFound: 1,
-    UnsupportedPane: 2,
-  },
-  AgentTranscriptStatus: {
-    Loading: 0,
-    Live: 1,
-    Stale: 2,
-    Unavailable: 3,
-    Error: 4,
-    Closed: 5,
-  },
-  AgentMessageRole: { User: 0, Assistant: 1 },
-  AgentToolStatus: { Pending: 0, Running: 1, Completed: 2, Error: 3 },
-  AgentDiagnosticSeverity: { Error: 0, Warning: 1, Info: 2, Hint: 3 },
-  AgentNoticeLevel: { Info: 0, Warning: 1, Error: 2 },
-  AgentTurnStatus: { Idle: 0, Working: 1, Interrupted: 2, Error: 3 },
-  AgentScalarValue_Tags: {
-    String: 'String',
-    Number: 'Number',
-    Boolean: 'Boolean',
-  },
-  AgentTranscriptPart_Tags: {
-    Attachment: 'Attachment',
-    Text: 'Text',
-    Reasoning: 'Reasoning',
-    Tool: 'Tool',
-    Plan: 'Plan',
-    Notice: 'Notice',
-  },
-  AgentTranscriptDelta_Tags: {
-    Reset: 'Reset',
-    InfoChanged: 'InfoChanged',
-    MessageUpserted: 'MessageUpserted',
-    MessageRemoved: 'MessageRemoved',
-    MessagesTruncated: 'MessagesTruncated',
-    TurnUpserted: 'TurnUpserted',
-    TurnsTruncated: 'TurnsTruncated',
-    StatusChanged: 'StatusChanged',
-  },
   HostSshCredential: {
     Password: { new: jest.fn(inner => ({ tag: 'Password', inner })) },
     Key: { new: jest.fn(inner => ({ tag: 'Key', inner })) },
@@ -210,7 +158,6 @@ jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () =>
   pairHost: jest.fn(),
   prepareHerdrTerminalBridge: jest.fn().mockResolvedValue(undefined),
   setHerdrEventSink: jest.fn(),
-  setAgentTranscriptEventSink: jest.fn(),
   setHerdrTerminalEventSink: jest.fn(),
   setHostRuntimeEventSink: jest.fn(),
   setTrustedHostKeys: jest.fn(),
@@ -218,57 +165,13 @@ jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () =>
   startHerdrTerminalBridge: jest.fn().mockResolvedValue(undefined),
 }));
 
-import { createHostRuntime, NativeAppCore, HerdrAgentKind, listSavedAgentTranscripts, readSavedAgentTranscript, deleteAgentTranscriptsForHost, getAgentTranscriptCacheSize, clearAgentTranscriptCache } from '../../../packages/react-native-saddle-ssh/src';
-import {
-  AgentTurnStatus,
-  type AgentTranscriptTurn,
-} from '../../../packages/react-native-saddle-ssh/src/generated-entry';
-
-const EMPTY_CHAT_CAPABILITIES = { version: 1, authoritative: false, panes: [] };
-const EMPTY_CHAT_CAPABILITIES_JSON = JSON.stringify(EMPTY_CHAT_CAPABILITIES);
+import { createHostRuntime, NativeAppCore, HerdrAgentKind } from '../../../packages/react-native-saddle-ssh/src';
 const mockGenerated = jest.requireMock(
   '../../../packages/react-native-saddle-ssh/src/generated-entry',
 );
 
-test('cache controls expose native file size without truncating large caches', async () => {
-  const bytes = 5n * 1024n ** 3n;
-  mockGenerated.agentTranscriptCacheSize.mockResolvedValueOnce(bytes);
-  expect(await getAgentTranscriptCacheSize()).toBe(Number(bytes));
-  mockGenerated.clearAgentTranscriptCache.mockResolvedValueOnce(undefined);
-  await clearAgentTranscriptCache();
-  expect(mockGenerated.clearAgentTranscriptCache).toHaveBeenCalledTimes(1);
-});
-
-test('saved conversations expose typed metadata and offline projections directly from Rust', async () => {
-  mockGenerated.listSavedAgentTranscripts.mockResolvedValueOnce([{
-    key: 'opaque-key', namespace: 'host', agent: 1, sessionId: 'session',
-    updatedAt: 123n, cacheBytes: 456n,
-  }]);
-  expect(await listSavedAgentTranscripts()).toEqual([{
-    key: 'opaque-key', namespace: 'host', agent: 'codex', sessionId: 'session',
-    updatedAt: 123, cacheBytes: 456,
-  }]);
-  mockGenerated.readSavedAgentTranscript.mockResolvedValueOnce({
-    sessionId: 'session', agent: 1, revision: 2n, status: 2, turns: [],
-    messages: [{ id: 'audio', role: 0, diffs: [], parts: [
-      { tag: 'Attachment', inner: { id: 'clip', name: 'audio.wav', mimeType: 'audio/wav', timestampMs: 123n } },
-    ], details: { contextWindow: { used: 1234n, capacity: 8192n } } }],
-  });
-  expect(await readSavedAgentTranscript('host', 'codex', 'session')).toMatchObject({
-    agent: 'codex', sessionId: 'session', revision: 2, status: 'stale',
-    messages: [{ parts: [{ type: 'attachment', name: 'audio.wav', mimeType: 'audio/wav', timestamp: 123 }], details: { contextWindow: { used: 1234, capacity: 8192 } } }],
-  });
-  expect(mockGenerated.readSavedAgentTranscript).toHaveBeenCalledWith('host', 1, 'session');
-  mockGenerated.readSavedAgentTranscript.mockResolvedValueOnce(undefined);
-  expect(await readSavedAgentTranscript('host', 'codex', 'missing')).toBeUndefined();
-  mockGenerated.deleteAgentTranscriptsForHost.mockResolvedValueOnce(undefined);
-  await deleteAgentTranscriptsForHost('host');
-  expect(mockGenerated.deleteAgentTranscriptsForHost).toHaveBeenCalledWith('host');
-});
 const mockRuntimeEventSink =
   mockGenerated.setHostRuntimeEventSink.mock.calls[0][0];
-const mockAgentEventSink =
-  mockGenerated.setAgentTranscriptEventSink.mock.calls[0][0];
 
 describe('native HostRuntime adapter', () => {
   it.each([
@@ -448,7 +351,6 @@ describe('native HostRuntime adapter', () => {
 
   it('exposes semantic HostRuntime operations and typed lifecycle events', async () => {
     const nativeState = {
-      chatCapabilitiesJson: EMPTY_CHAT_CAPABILITIES_JSON,
       revision: 7n,
       connectionGeneration: 3n,
       syncGeneration: 2n,
@@ -520,9 +422,6 @@ describe('native HostRuntime adapter', () => {
       inner: {
         runtimeId: 'runtime-1',
         state: nativeState,
-        transcriptRetention: {
-          namespace: 'runtime-1', runtimeIncarnation: 1n, revision: 7n, retainedKeys: ['opaque-key'],
-        },
         agentStatusTransitions: [
           {
             paneId: 'p1',
@@ -563,7 +462,6 @@ describe('native HostRuntime adapter', () => {
       error: 'channel closed',
     });
     expect(runtime.hostState()).toEqual({
-      chatCapabilities: EMPTY_CHAT_CAPABILITIES,
       revision: 7,
       connectionGeneration: 3,
       syncGeneration: 2,
@@ -579,9 +477,6 @@ describe('native HostRuntime adapter', () => {
     expect(handler).toHaveBeenNthCalledWith(3, {
       type: 'host-state',
       state: runtime.hostState(),
-      transcriptRetention: {
-        namespace: 'runtime-1', runtimeIncarnation: 1, revision: 7, retainedKeys: ['opaque-key'],
-      },
       agentStatusTransitions: [
         {
           paneId: 'p1',
@@ -678,7 +573,6 @@ describe('native HostRuntime adapter', () => {
           inner: {
             runtimeId: 'status-runtime', agentStatusTransitions: [],
             state: {
-              chatCapabilitiesJson: EMPTY_CHAT_CAPABILITIES_JSON,
               revision: BigInt(index + 1), connectionGeneration: 1n, syncGeneration: 1n,
               syncStatus: 2, freshness: 1, needsResync: false, focus: {},
               snapshot: { version: 'test', protocol: 22, agents: [pane], panes: [pane],
@@ -957,314 +851,6 @@ describe('native HostRuntime adapter', () => {
     consoleError.mockRestore();
   });
 
-  it.each([[1, 'codex'], [2, 'opencode'], [0, 'claude']] as const)('projects native %s (%s) snapshots and callbacks without JSON', async (nativeAgent, agent) => {
-    const nativeState = {
-      sessionId: 'session-1',
-      agent: nativeAgent,
-      revision: 4n,
-      status: 1,
-      messages: [
-        {
-          id: 'assistant:1',
-          role: 1,
-          parts: [
-            {
-              tag: 'Text',
-              inner: { id: 'text:1', text: 'hello', timestampMs: 12n },
-            },
-            {
-              tag: 'Tool',
-              inner: {
-                id: 'tool:1',
-                callId: 'call:1',
-                tool: 'patch',
-                timestampMs: 13n,
-                state: {
-                  status: 2,
-                  input: [
-                    {
-                      key: 'path',
-                      value: { tag: 'String', inner: { value: 'src/main.rs' } },
-                    },
-                  ],
-                  files: [{ file: 'src/main.rs', additions: 1, deletions: 1 }],
-                  diagnostics: [
-                    {
-                      file: 'src/main.rs',
-                      line: 5,
-                      column: 9,
-                      message: 'expected `;`',
-                      severity: 0,
-                    },
-                  ],
-                  loaded: ['AGENTS.md'],
-                  exitCode: 0n,
-                },
-              },
-            },
-          ],
-          diffs: [],
-        },
-      ],
-      turns: [
-        {
-          id: 'turn:1',
-          assistantMessageIds: ['assistant:1'],
-          messageIds: ['assistant:1'],
-          status: AgentTurnStatus.Idle,
-          details: { model: 'test-model', reasoningEffort: 'xhigh' },
-          diffs: [],
-        } satisfies AgentTranscriptTurn,
-      ],
-    };
-    const rustRuntime = {
-      runtimeId: jest.fn(() => 'runtime-agent'),
-      runtimeIncarnation: jest.fn(() => 7n),
-      openAgentChat: jest.fn(() => ({
-        tag: 'Bound',
-        inner: {
-          binding: {
-            runtimeIncarnation: 7n,
-            bindingToken: 'binding-1',
-            bindingGeneration: 1n,
-            terminalId: 'terminal-1',
-            paneId: 'pane-1',
-            agent: nativeAgent,
-            sessionId: 'session-1',
-            transcriptKey: 'codex:session-1',
-            state: nativeState,
-          },
-        },
-      })),
-      agentChatBindingIsCurrent: jest.fn(() => true),
-      currentAgentChat: jest.fn(() => ({
-        runtimeIncarnation: 7n,
-        bindingToken: 'binding-1',
-        bindingGeneration: 1n,
-        terminalId: 'terminal-1',
-        paneId: 'pane-1',
-        agent: nativeAgent,
-        sessionId: 'session-1',
-        transcriptKey: 'codex:session-1',
-        state: nativeState,
-      })),
-      startAgentChat: jest.fn(() => ({
-        tag: 'Started',
-        inner: { state: nativeState },
-      })),
-      agentTranscript: jest.fn(() => nativeState),
-      detachAgentChat: jest.fn(() => undefined),
-      acceptsAgentTranscriptEvent: jest.fn(() => true),
-    };
-    mockGenerated.createHostRuntime.mockReturnValueOnce(rustRuntime);
-    const runtime = createHostRuntime({
-      runtimeId: 'runtime-agent',
-      ssh: {
-        host: 'host.test',
-        port: 22,
-        username: 'me',
-        authMode: 'password',
-        secret: 'secret',
-      },
-      jumpHosts: [],
-      sessionName: 'main',
-      herdrCommand: 'herdr',
-    });
-    const handler = jest.fn();
-    const result = runtime.openAgentChat('terminal-1', handler);
-    if (result.type !== 'bound') throw new Error('expected binding');
-    const current = runtime.currentAgentChat('terminal-1', handler);
-    const started = await runtime.startAgentChat(result.binding.bindingToken);
-
-    expect(current?.bindingToken).toBe('binding-1');
-    expect(runtime.agentChatBindingIsCurrent('terminal-1', 'binding-1', 1)).toBe(true);
-    expect(rustRuntime.agentChatBindingIsCurrent).toHaveBeenCalledWith('terminal-1', 'binding-1', 1n);
-    expect(current?.agent).toBe(agent);
-    expect(result.binding.agent).toBe(agent);
-    expect(result.binding.state.agent).toBe(agent);
-
-    expect(result.binding.state).toEqual(
-      expect.objectContaining({
-        sessionId: 'session-1',
-        revision: 4,
-        status: 'live',
-        turns: [
-          expect.objectContaining({
-            id: 'turn:1',
-            assistantMessageIds: ['assistant:1'],
-            messageIds: ['assistant:1'],
-            status: 'idle',
-            details: { model: 'test-model', reasoningEffort: 'xhigh' },
-          }),
-        ],
-        messages: [
-          expect.objectContaining({
-            id: 'assistant:1',
-            role: 'assistant',
-            parts: [
-              { type: 'text', id: 'text:1', text: 'hello', timestamp: 12 },
-              expect.objectContaining({
-                type: 'tool',
-                tool: 'patch',
-                state: expect.objectContaining({
-                  input: { path: 'src/main.rs' },
-                  diagnostics: [
-                    {
-                      file: 'src/main.rs',
-                      line: 5,
-                      column: 9,
-                      message: 'expected `;`',
-                      severity: 'error',
-                    },
-                  ],
-                  loaded: ['AGENTS.md'],
-                  exitCode: 0,
-                }),
-              }),
-            ],
-          }),
-        ],
-      }),
-    );
-    expect(result.binding.runtimeIncarnation).toBe(7);
-    expect(started.type).toBe('started');
-    expect(started).toEqual({
-      type: 'started',
-      state: expect.objectContaining({ revision: 4, status: 'live' }),
-    });
-    mockAgentEventSink.event({
-      runtimeId: 'runtime-agent',
-      runtimeIncarnation: 7n,
-      key: 'codex:session-1',
-      baseRevision: 2n,
-      update: {
-        revision: 4n,
-        deltas: [{ tag: 'Reset', inner: { state: nativeState } }],
-      },
-    });
-    expect(handler).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: 'codex:session-1',
-        baseRevision: 2,
-        revision: 4,
-        deltas: [
-          { type: 'reset', state: expect.objectContaining({ revision: 4 }) },
-        ],
-      }),
-    );
-    handler.mockClear();
-    // An old Closed event must not remove the replacement route or persist
-    // its checkpoint after the native operation was evicted.
-    rustRuntime.acceptsAgentTranscriptEvent.mockReturnValueOnce(false);
-    mockAgentEventSink.event({
-      runtimeId: 'runtime-agent', runtimeIncarnation: 7n, operationEpoch: 1n,
-      key: 'codex:session-1',
-      update: { revision: 99n, deltas: [{ tag: 'StatusChanged', inner: { status: 5 } }] },
-    });
-    expect(handler).not.toHaveBeenCalled();
-    expect(runtime.hasAgentChatRoute('terminal-1', result.binding.bindingToken)).toBe(true);
-    mockAgentEventSink.event({
-      runtimeId: 'runtime-agent',
-      runtimeIncarnation: 7n,
-      key: 'codex:session-1',
-      update: {
-        revision: 5n,
-        deltas: [
-          { tag: 'StatusChanged', inner: { status: 5, error: undefined } },
-        ],
-      },
-    });
-    mockAgentEventSink.event({
-      runtimeId: 'runtime-agent',
-      runtimeIncarnation: 7n,
-      key: 'codex:session-1',
-      update: { revision: 6n, deltas: [] },
-    });
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(runtime.hasAgentChatRoute('terminal-1', result.binding.bindingToken)).toBe(false);
-  });
-
-  it('routes transcript events by native runtime incarnation', async () => {
-    const nativeState = {
-      sessionId: 'session-1',
-      agent: mockGenerated.AgentTranscriptKind.Codex,
-      revision: 1n,
-      status: 1,
-      messages: [],
-      turns: [],
-    };
-    const rustRuntime = (runtimeIncarnation: bigint) => ({
-      runtimeId: jest.fn(() => 'runtime-agent-reused'),
-      runtimeIncarnation: jest.fn(() => runtimeIncarnation),
-      acceptsAgentTranscriptEvent: jest.fn(() => true),
-      openAgentChat: jest.fn(() => ({
-        tag: 'Bound',
-        inner: {
-          binding: {
-            runtimeIncarnation,
-            bindingToken: `binding-${runtimeIncarnation}`,
-            bindingGeneration: 1n,
-            terminalId: 'terminal-1',
-            paneId: 'pane-1',
-            agent: mockGenerated.AgentTranscriptKind.Codex,
-            sessionId: 'session-1',
-            transcriptKey: 'codex:session-1',
-            state: nativeState,
-          },
-        },
-      })),
-      disconnect: jest.fn().mockResolvedValue(undefined),
-    });
-    const config = {
-      runtimeId: 'runtime-agent-reused',
-      ssh: {
-        host: 'host.test',
-        port: 22,
-        username: 'me',
-        authMode: 'password' as const,
-        secret: 'secret',
-      },
-      jumpHosts: [],
-      sessionName: 'main',
-      herdrCommand: 'herdr',
-    };
-    const oldNative = rustRuntime(11n);
-    const replacementNative = rustRuntime(12n);
-    mockGenerated.createHostRuntime
-      .mockReturnValueOnce(oldNative)
-      .mockReturnValueOnce(replacementNative);
-    const oldRuntime = createHostRuntime(config);
-    const replacementRuntime = createHostRuntime(config);
-    const oldHandler = jest.fn();
-    const replacementHandler = jest.fn();
-    oldRuntime.openAgentChat('terminal-1', oldHandler);
-    replacementRuntime.openAgentChat('terminal-1', replacementHandler);
-
-    mockAgentEventSink.event({
-      runtimeId: 'runtime-agent-reused',
-      runtimeIncarnation: 11n,
-      key: 'codex:session-1',
-      update: { revision: 2n, deltas: [] },
-    });
-    expect(oldHandler).toHaveBeenCalledTimes(1);
-    expect(replacementHandler).not.toHaveBeenCalled();
-
-    await oldRuntime.disconnect();
-    mockAgentEventSink.event({
-      runtimeId: 'runtime-agent-reused',
-      runtimeIncarnation: 11n,
-      key: 'codex:session-1',
-      update: { revision: 3n, deltas: [] },
-    });
-    mockAgentEventSink.event({
-      runtimeId: 'runtime-agent-reused',
-      runtimeIncarnation: 12n,
-      key: 'codex:session-1',
-      update: { revision: 2n, deltas: [] },
-    });
-    expect(oldHandler).toHaveBeenCalledTimes(1);
-    expect(replacementHandler).toHaveBeenCalledTimes(1);
-  });
 });
 
 

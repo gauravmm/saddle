@@ -6,8 +6,7 @@ import type {
   TerminalControlId,
   TerminalControlUsage,
 } from '../lib/terminalControls';
-import type { ChatAttentionTarget, TerminalRenderTarget } from '../lib/terminalRenderer';
-import type { TranscriptFileLinkTarget } from '../lib/transcriptLinks';
+import type { TerminalRenderTarget } from '../lib/terminalRenderer';
 import type { SessionPresentation } from '../liveHostSessions';
 import type { TerminalPreferences } from '../services/devicePreferences';
 import type { HerdrClient } from '../services/HerdrClient';
@@ -30,24 +29,18 @@ interface Props {
   latencyWarningActive: boolean;
   terminalState: TerminalSessionsState;
   terminalTargets: readonly TerminalRenderTarget[];
-  priorityChatTargets?: readonly TerminalRenderTarget[];
-  attentionChatTargets?: readonly ChatAttentionTarget[];
-  appBackgroundImageUri: string | null;
-  appBackgroundDimming: number;
   terminalPreferences: TerminalPreferences;
   terminalControlUsage: TerminalControlUsage;
   terminalHistory: readonly string[];
   onOpenFiles: (
     sessionId: string,
     terminalId: string,
-    target?: TranscriptFileLinkTarget,
   ) => void;
   composerStore: TerminalComposerStore;
   onTerminalControlUse: (control: TerminalControlId) => void;
   onTerminalHistoryEntry: (entry: string) => void;
   onInteraction: (sessionId: string, tabId: string) => void;
   onExit: () => void;
-  onRefresh: (sessionId: string) => Promise<void>;
   onOpenPane: (sessionId: string, pane: PaneInfo) => void;
   onActivateTerminal: (sessionId: string, pane: PaneInfo) => void;
   onOpenSshShell: (sessionId: string, title?: string) => void;
@@ -67,7 +60,6 @@ interface Props {
     terminalId: string,
     fontSize: number,
   ) => void;
-  onTerminalChatSelect: (sessionId: string, terminalId: string, selected: boolean) => void;
 }
 
 /** Adapts one application-level live host into SessionScreen's local contract. */
@@ -83,10 +75,6 @@ export function LiveSessionView({
   latencyWarningActive,
   terminalState,
   terminalTargets,
-  priorityChatTargets,
-  attentionChatTargets,
-  appBackgroundImageUri,
-  appBackgroundDimming,
   terminalPreferences,
   terminalControlUsage,
   terminalHistory,
@@ -96,7 +84,6 @@ export function LiveSessionView({
   onTerminalHistoryEntry,
   onInteraction,
   onExit,
-  onRefresh,
   onOpenPane,
   onActivateTerminal,
   onOpenSshShell,
@@ -106,13 +93,8 @@ export function LiveSessionView({
   onTerminalStatus,
   onXrFontSizeChange,
   onTerminalFontSizeChange,
-  onTerminalChatSelect,
 }: Props) {
   const sessionId = session.id;
-  const refresh = useCallback(
-    () => onRefresh(sessionId),
-    [onRefresh, sessionId],
-  );
   const openPane = useCallback(
     (pane: PaneInfo) => onOpenPane(sessionId, pane),
     [onOpenPane, sessionId],
@@ -138,8 +120,8 @@ export function LiveSessionView({
     [onRenameSshShell, sessionId],
   );
   const openFiles = useCallback(
-    (terminalId: string, target?: TranscriptFileLinkTarget) =>
-      onOpenFiles(sessionId, terminalId, target),
+    (terminalId: string) =>
+      onOpenFiles(sessionId, terminalId),
     [onOpenFiles, sessionId],
   );
   return (
@@ -155,13 +137,8 @@ export function LiveSessionView({
       client={client}
       terminalState={terminalState}
       terminalTargets={terminalTargets}
-      priorityChatTargets={priorityChatTargets}
-      attentionChatTargets={attentionChatTargets}
-      appBackgroundImageUri={appBackgroundImageUri}
-      appBackgroundDimming={appBackgroundDimming}
       latencyMs={latencyMs}
       latencyWarningActive={latencyWarningActive}
-      onRefresh={refresh}
       onOpenPane={openPane}
       onActivateTerminal={activateTerminal}
       onOpenSshShell={openSshShell}
@@ -171,7 +148,6 @@ export function LiveSessionView({
       onTerminalStatus={onTerminalStatus}
       onXrFontSizeChange={onXrFontSizeChange}
       onTerminalFontSizeChange={onTerminalFontSizeChange}
-      onTerminalChatSelect={onTerminalChatSelect}
       terminalPreferences={terminalPreferences}
       terminalControlUsage={terminalControlUsage}
       terminalHistory={terminalHistory}

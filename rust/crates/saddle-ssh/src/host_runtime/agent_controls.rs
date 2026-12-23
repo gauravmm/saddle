@@ -4,9 +4,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{
-    HostRuntime, RuntimeInner, agents, authoritative_agent_chat_identity, control_request_inner,
-};
+use super::{HostRuntime, RuntimeInner, agents, control_request_inner};
 use crate::herdr_api::{
     HerdrAgentKind, HerdrAgentStatus, HerdrControlError, HerdrControlRequest, HerdrControlResult,
     HerdrPaneInfo, HerdrSessionSnapshot, HerdrTabLaunch, HerdrTabLaunchResult,
@@ -69,12 +67,48 @@ fn kind_for(pane: &HerdrPaneInfo) -> Result<HerdrAgentKind, HerdrControlError> {
 }
 
 fn control_session_id(pane: &HerdrPaneInfo) -> Option<String> {
-    let identity = authoritative_agent_chat_identity(pane)?;
-    if identity.agent == crate::AgentTranscriptKind::Agy {
-        return crate::agent_sessions::agy::conversation_id(identity.session_id.as_str())
-            .map(str::to_owned);
+    use crate::HerdrAgentSessionKind;
+    let session = pane.agent_session.as_ref()?;
+    let kind = kind_for(pane).ok()?;
+    if Some(session.agent.as_str()) != pane.agent.as_deref()
+        || !(session.kind == HerdrAgentSessionKind::Id
+            || (matches!(kind, HerdrAgentKind::Pi | HerdrAgentKind::Agy)
+                && session.kind == HerdrAgentSessionKind::Path))
+    {
+        return None;
     }
-    Some(identity.session_id.into())
+    let value = session.value.trim();
+    if kind == HerdrAgentKind::Agy {
+        return conversation_id(value).map(str::to_owned);
+    }
+    (!value.is_empty()).then(|| value.to_owned())
+}
+
+// Herdr may supply an Antigravity session path. Extract the resume ID without opening the file.
+fn conversation_id(reference: &str) -> Option<&str> {
+    use std::path::Path;
+    const LOGS: &str = ".system_generated/logs";
+    const FULL: &str = "transcript_full.jsonl";
+    const COMPACT: &str = "transcript.jsonl";
+    let id = if reference.starts_with('/') {
+        if reference.chars().any(char::is_control)
+            || reference.split('/').any(|part| matches!(part, "." | ".."))
+        {
+            return None;
+        }
+        let path = Path::new(reference);
+        if !matches!(path.file_name()?.to_str()?, FULL | COMPACT) {
+            return None;
+        }
+        let logs = path.parent()?;
+        if !logs.ends_with(LOGS) {
+            return None;
+        }
+        logs.ancestors().nth(2)?.file_name()?.to_str()?
+    } else {
+        reference
+    };
+    (id.len() == 36 && uuid::Uuid::parse_str(id).is_ok()).then_some(id)
 }
 
 impl AgentPreferences {
@@ -181,7 +215,7 @@ fn resume_launch(preference: &AgentPreference) -> Result<HerdrTabLaunch, HerdrCo
         .as_ref()
         .filter(|id| !id.trim().is_empty())
         .ok_or_else(|| {
-            invalid("The agent's conversation ID is unavailable. Open Chat View before restarting.")
+            invalid("Herdr has not reported a session ID for this agent. Restart is unavailable.")
         })?;
     let mut args = preference.args.clone();
     match preference.kind {
@@ -382,11 +416,7 @@ where
         if current.agent.is_none() {
             return Ok(());
         }
-        if current.agent != pane.agent
-            || authoritative_agent_chat_identity(&current)
-                .map(|identity| identity.session_id.into())
-                != preference.session_id
-        {
+        if current.agent != pane.agent || control_session_id(&current) != preference.session_id {
             return Err(invalid("The agent conversation changed during restart"));
         }
         if !matches!(
@@ -434,11 +464,7 @@ where
         if current.agent.is_none() {
             return Ok(());
         }
-        if current.agent != pane.agent
-            || authoritative_agent_chat_identity(&current)
-                .map(|identity| identity.session_id.into())
-                != preference.session_id
-        {
+        if current.agent != pane.agent || control_session_id(&current) != preference.session_id {
             return Err(invalid("The agent conversation changed during restart"));
         }
         if tokio::time::Instant::now() >= deadline {
@@ -754,17 +780,32 @@ impl HostRuntime {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::agent_chat_snapshot;
+    use super::super::tests::agent_snapshot;
     use super::*;
     fn strings(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| (*value).to_owned()).collect()
     }
 
     #[test]
+    fn restart_uses_only_the_matching_provider_session_metadata() {
+        let id = "ad93318a-146d-4300-ae1c-7b54ec9a2652";
+        let path = format!("/unused/{id}/.system_generated/logs/transcript.jsonl");
+        let mut snapshot = agent_snapshot(Some(("agy", &path)), Some("agy"));
+        let pane = &mut snapshot.panes[0];
+        pane.agent_session.as_mut().unwrap().kind = crate::HerdrAgentSessionKind::Path;
+        assert_eq!(control_session_id(pane).as_deref(), Some(id));
+        pane.agent_session.as_mut().unwrap().value = path.replace("/unused/", "/../");
+        assert_eq!(control_session_id(pane), None);
+        pane.agent_session.as_mut().unwrap().value = path;
+        pane.agent = Some("pi".into());
+        assert_eq!(control_session_id(pane), None);
+    }
+
+    #[test]
     fn managed_restart_waits_for_herdr_identity() -> Result<(), Box<dyn std::error::Error>> {
-        let initial = agent_chat_snapshot(Some(("codex", "original")), Some("codex"));
+        let initial = agent_snapshot(Some(("codex", "original")), Some("codex"));
         let preference = AgentPreferences::default().for_pane(&initial.panes[0])?;
-        let booting = agent_chat_snapshot(None, Some("codex"));
+        let booting = agent_snapshot(None, Some("codex"));
         assert_eq!(
             resume_verification(&booting.panes[0], &preference, false)?,
             ResumeVerification::Pending
@@ -774,12 +815,12 @@ mod tests {
             ResumeVerification::Verified
         );
 
-        let shell = agent_chat_snapshot(None, None);
+        let shell = agent_snapshot(None, None);
         assert_eq!(
             resume_verification(&shell.panes[0], &preference, false)?,
             ResumeVerification::Pending
         );
-        let replacement = agent_chat_snapshot(Some(("codex", "replacement")), Some("codex"));
+        let replacement = agent_snapshot(Some(("codex", "replacement")), Some("codex"));
         assert!(resume_verification(&replacement.panes[0], &preference, false).is_err());
         Ok(())
     }
@@ -787,9 +828,9 @@ mod tests {
     #[test]
     fn environment_resume_reports_missing_identity_only_when_requested()
     -> Result<(), Box<dyn std::error::Error>> {
-        let initial = agent_chat_snapshot(Some(("opencode", "original")), Some("opencode"));
+        let initial = agent_snapshot(Some(("opencode", "original")), Some("opencode"));
         let preference = AgentPreferences::default().for_pane(&initial.panes[0])?;
-        let booting = agent_chat_snapshot(None, Some("opencode"));
+        let booting = agent_snapshot(None, Some("opencode"));
         assert_eq!(
             resume_verification(&booting.panes[0], &preference, false)?,
             ResumeVerification::Pending
@@ -802,7 +843,7 @@ mod tests {
             resume_verification(&initial.panes[0], &preference, true)?,
             ResumeVerification::Verified
         );
-        let replacement = agent_chat_snapshot(Some(("opencode", "replacement")), Some("opencode"));
+        let replacement = agent_snapshot(Some(("opencode", "replacement")), Some("opencode"));
         assert!(resume_verification(&replacement.panes[0], &preference, true).is_err());
         Ok(())
     }
@@ -819,7 +860,7 @@ mod tests {
         ] {
             let session = "ad93318a-146d-4300-ae1c-7b54ec9a2652";
             let model = "model with 'quotes'; $(command)";
-            let snapshot = agent_chat_snapshot(Some((kind.as_str(), session)), Some(kind.as_str()));
+            let snapshot = agent_snapshot(Some((kind.as_str(), session)), Some(kind.as_str()));
             let pane = &snapshot.panes[0];
             let mut preference = AgentPreferences::default().for_pane(pane)?;
             preference.args = strings(&["--model", model]);
@@ -831,7 +872,7 @@ mod tests {
                 HerdrAgentKind::OpenCode | HerdrAgentKind::Pi => "--session",
             };
             let expected = strings(&["--model", model, selector, session]);
-            let mut shell = agent_chat_snapshot(None, None);
+            let mut shell = agent_snapshot(None, None);
             shell.agents.clear();
             let requests = std::cell::RefCell::new(Vec::new());
             let attempts = std::cell::Cell::new(0);
@@ -895,7 +936,7 @@ mod tests {
     #[test]
     fn restart_rechecks_shell_and_pane_identity_before_each_launch_attempt()
     -> Result<(), Box<dyn std::error::Error>> {
-        let initial = agent_chat_snapshot(Some(("codex", "original")), Some("codex"));
+        let initial = agent_snapshot(Some(("codex", "original")), Some("codex"));
         let original = &initial.panes[0];
         let mut shell = original.clone();
         shell.agent = None;
@@ -1030,7 +1071,7 @@ mod tests {
     fn restoring_preferences_preserves_a_remembered_launch()
     -> Result<(), Box<dyn std::error::Error>> {
         let mut preferences = AgentPreferences::default();
-        let snapshot = agent_chat_snapshot(Some(("codex", "original")), Some("codex"));
+        let snapshot = agent_snapshot(Some(("codex", "original")), Some("codex"));
         let pane = &snapshot.panes[0];
         preferences.remember(
             &pane.terminal_id,
@@ -1052,7 +1093,7 @@ mod tests {
     fn persisted_preference_follows_the_conversation_and_copy_is_independent()
     -> Result<(), Box<dyn std::error::Error>> {
         let mut preferences = AgentPreferences::default();
-        let mut snapshot = agent_chat_snapshot(Some(("codex", "original")), Some("codex"));
+        let mut snapshot = agent_snapshot(Some(("codex", "original")), Some("codex"));
         let original = snapshot.panes[0].clone();
         preferences.remember(
             &original.terminal_id,
@@ -1093,7 +1134,7 @@ mod tests {
     #[test]
     fn restart_exits_only_the_expected_conversation_and_waits_for_shell()
     -> Result<(), Box<dyn std::error::Error>> {
-        let initial = agent_chat_snapshot(Some(("codex", "original")), Some("codex"));
+        let initial = agent_snapshot(Some(("codex", "original")), Some("codex"));
         let pane = initial.panes[0].clone();
         let preference = AgentPreferences::default().for_pane(&pane)?;
         let mut shell = initial.clone();
@@ -1107,7 +1148,7 @@ mod tests {
                     .pop_front()
                     .ok_or_else(|| invalid("Unexpected snapshot request"))
             } else {
-                Ok(agent_chat_snapshot(None, None))
+                Ok(agent_snapshot(None, None))
             };
             requests.push(request);
             std::future::ready(
@@ -1123,11 +1164,11 @@ mod tests {
     #[test]
     fn restart_refuses_to_exit_a_replacement_conversation() -> Result<(), Box<dyn std::error::Error>>
     {
-        let mut initial = agent_chat_snapshot(Some(("codex", "original")), Some("codex"));
+        let mut initial = agent_snapshot(Some(("codex", "original")), Some("codex"));
         initial.panes[0].agent_status = HerdrAgentStatus::Working;
         let pane = initial.panes[0].clone();
         let preference = AgentPreferences::default().for_pane(&pane)?;
-        let changed = agent_chat_snapshot(Some(("codex", "replacement")), Some("codex"));
+        let changed = agent_snapshot(Some(("codex", "replacement")), Some("codex"));
         let mut writes = 0;
         let result = crate::runtime()?.block_on(stop_agent_using(&pane, &preference, |request| {
             if !matches!(request, HerdrControlRequest::SessionSnapshot) {

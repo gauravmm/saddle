@@ -50,7 +50,6 @@ struct ServerState {
     exec_requests: AtomicUsize,
     exec_started: tokio::sync::Notify,
     command_cancellations: RwLock<HashMap<russh::ChannelId, watch::Sender<bool>>>,
-    tail_channels: RwLock<Vec<russh::ChannelId>>,
     closed_commands: AtomicUsize,
     next_session_delay_ms: AtomicU64,
     stalled_channels: RwLock<std::collections::HashSet<russh::ChannelId>>,
@@ -145,15 +144,6 @@ impl Fixture {
 
     pub(crate) fn closed_commands(&self) -> usize {
         self.state.closed_commands.load(Ordering::Relaxed)
-    }
-
-    pub(crate) async fn close_tails(&self) {
-        let channels = std::mem::take(&mut *self.state.tail_channels.write());
-        let handle = self.state.handle.read().clone().unwrap();
-        for channel in channels {
-            self.state.session_channels.write().remove(&channel);
-            let _ = handle.close(channel).await;
-        }
     }
 
     pub(crate) fn reject_session_channels(&self, count: usize) {
@@ -561,9 +551,6 @@ impl server::Handler for ForwardServer {
         }
         if let Some(environment) = self.state.command_env.clone() {
             let command = String::from_utf8_lossy(command).into_owned();
-            if command.starts_with("exec sh -c ") {
-                self.state.tail_channels.write().push(channel);
-            }
             let stream = self
                 .channels
                 .remove(&channel)
@@ -689,7 +676,6 @@ impl server::Handler for ForwardServer {
         self.channels.remove(&channel);
         self.state.stalled_channels.write().remove(&channel);
         self.state.session_channels.write().remove(&channel);
-        self.state.tail_channels.write().retain(|id| *id != channel);
         self.state.closed_commands.fetch_add(1, Ordering::Relaxed);
         if let Some(cancel) = self.state.command_cancellations.write().remove(&channel) {
             cancel.send_replace(true);

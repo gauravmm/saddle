@@ -4,7 +4,6 @@
 #import "WhipTerminalWebViewBridge.h"
 
 extern "C" void whip_detach_runtime_ui();
-extern "C" void whip_set_conversation_directories(const char *directory, const char *legacy_directory);
 extern "C" void whip_set_app_data_directory(const char *directory);
 
 static void configureRecoveryDirectory() {
@@ -16,14 +15,16 @@ static void configureRecoveryDirectory() {
                                 withIntermediateDirectories:YES attributes:nil error:nil]) {
         whip_set_app_data_directory(appData.path.UTF8String);
     }
-    NSURL *conversations = [support URLByAppendingPathComponent:@"WhipConversations" isDirectory:YES];
     NSURL *documents = [[NSFileManager defaultManager] URLsForDirectory:NSDocumentDirectory
                                                              inDomains:NSUserDomainMask].firstObject;
-    if ([[NSFileManager defaultManager] createDirectoryAtURL:conversations
-                                withIntermediateDirectories:YES attributes:nil error:nil]) {
-        [conversations setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
-        whip_set_conversation_directories(conversations.path.UTF8String,
-            [documents URLByAppendingPathComponent:@"SQLite" isDirectory:YES].path.UTF8String);
+    // Keep unrelated Application Support and SQLite data intact.
+    for (NSString *suffix in @[@"", @"-wal", @"-shm", @"-journal"]) {
+        NSString *current = [@"WhipConversations/conversations.db" stringByAppendingString:suffix];
+        NSString *legacy = [@"SQLite/whip-agent-chat.db" stringByAppendingString:suffix];
+        [NSFileManager.defaultManager removeItemAtURL:[support URLByAppendingPathComponent:current] error:nil];
+        if (documents) {
+            [NSFileManager.defaultManager removeItemAtURL:[documents URLByAppendingPathComponent:legacy] error:nil];
+        }
     }
 }
 

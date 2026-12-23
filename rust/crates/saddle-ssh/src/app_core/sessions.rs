@@ -482,7 +482,6 @@ impl AppCore {
         }
         let view = state.view();
         drop(state);
-        super::transcript_cache_changed();
         view
     }
 
@@ -531,7 +530,6 @@ impl AppCore {
         }
         let view = state.view();
         drop(state);
-        super::transcript_cache_changed();
         view
     }
 
@@ -585,7 +583,6 @@ impl AppCore {
         state.close_session(&session_id);
         let view = state.view();
         drop(state);
-        super::transcript_cache_changed();
         view
     }
 
@@ -789,24 +786,6 @@ impl AppCore {
             .iter_mut()
             .find(|session| session.id == session_id)
             .is_some_and(|session| session.terminal_rail.rename_ssh_shell(&terminal_id, title))
-        {
-            state.bump_revision();
-        }
-        state.view()
-    }
-
-    pub fn select_terminal_chat(
-        &self,
-        session_id: String,
-        terminal_id: String,
-        selected: bool,
-    ) -> AppCoreView {
-        let mut state = self.state.lock();
-        if state
-            .sessions
-            .iter_mut()
-            .find(|session| session.id == session_id)
-            .is_some_and(|session| session.terminal_rail.select_chat(&terminal_id, selected))
         {
             state.bump_revision();
         }

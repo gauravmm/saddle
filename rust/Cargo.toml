@@ -1,8 +1,6 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/agent-transcript-core",
-    "crates/agent-transcript-view",
     "crates/herdr-protocol",
     "crates/saddle-ssh",
 ]

@@ -10,7 +10,6 @@ notifyManager.setScheduler(callback => Promise.resolve().then(callback));
 afterEach(() => { appQueryClient.clear(); });
 
 jest.mock('react-native-saddle-ssh/src/terminalSubmissions', () => require('./test-support/mockTerminalSubmissions'));
-jest.mock('react-native-saddle-ssh/src/transcriptCache', () => require('./test-support/mockTranscriptCache'));
 jest.mock('react-native-saddle-ssh/src/credentialTransactions', () => require('./test-support/mockCredentialTransactions'));
 jest.mock('react-native-saddle-ssh/src/sshWorkflows', () => require('./test-support/mockSshWorkflows'));
 jest.mock('react-native-saddle-ssh/src/sessionConnections', () => require('react-native-saddle-ssh/src/generated/whip_ssh'));

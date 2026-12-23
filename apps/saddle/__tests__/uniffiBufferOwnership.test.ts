@@ -75,23 +75,18 @@ function bridge() {
     ubrn_ffi_whip_ssh_rust_future_complete_rust_buffer: () => asyncResult,
     ubrn_ffi_whip_ssh_rust_future_cancel_rust_buffer: jest.fn(),
     ubrn_ffi_whip_ssh_rust_future_free_rust_buffer: jest.fn(),
-    ubrn_uniffi_whip_ssh_fn_constructor_chatsearchindex_for_saved: (
-      namespace: Uint8Array, agent: Uint8Array, sessionId: Uint8Array,
-    ) => {
-      free(namespace);
-      free(agent);
-      free(sessionId);
+    ubrn_uniffi_whip_ssh_fn_constructor_terminalsubmissionqueue_new: () => {
       const handle = ++nextObjectHandle;
       objects.add(handle);
       return handle;
     },
-    ubrn_uniffi_internal_fn_method_chatsearchindex_ffi__bless_pointer: (handle: bigint) => {
+    ubrn_uniffi_internal_fn_method_terminalsubmissionqueue_ffi__bless_pointer: (handle: bigint) => {
       guards.add(handle);
       return { markDestroyed() {
         if (!guards.delete(handle)) throw new Error('Object guard destroyed twice');
       } };
     },
-    ubrn_uniffi_whip_ssh_fn_free_chatsearchindex: (handle: bigint) => {
+    ubrn_uniffi_whip_ssh_fn_free_terminalsubmissionqueue: (handle: bigint) => {
       if (!objects.delete(handle)) throw new Error('Object freed twice');
     },
   };
@@ -318,13 +313,13 @@ test('asynchronous Rust results release their buffer after decoding', async () =
 test('repeated explicit object disposal frees each handle once and prevents reuse', () => {
   const b = bridge();
   for (let index = 0; index < 1000; index += 1) {
-    const object = b.bindings.ChatSearchIndex.forSaved('host', b.bindings.AgentTranscriptKind.Codex, 'session');
-    if (!b.bindings.ChatSearchIndex.instanceOf(object)) throw new Error('Expected a native object');
+    const object = new b.bindings.TerminalSubmissionQueue();
+    if (!b.bindings.TerminalSubmissionQueue.instanceOf(object)) throw new Error('Expected a native object');
     expect(b.objects.size).toBe(1);
     expect(b.guards.size).toBe(1);
     object.uniffiDestroy();
     object.uniffiDestroy();
-    expect(() => object.navigate(false)).toThrow('Raw pointer value was null');
+    expect(() => object.detach()).toThrow('Raw pointer value was null');
     expect(b.objects.size).toBe(0);
     expect(b.guards.size).toBe(0);
     expect(b.allocations.size).toBe(0);

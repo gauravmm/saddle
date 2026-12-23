@@ -125,7 +125,7 @@ def buildRustTasks = rustAbis.findAll { rustTaskNames.containsKey(it) }.collect 
     new File(repoRoot, "packages/react-native-saddle-ssh/ubrn-cli.Cargo.lock"),
     new File(repoRoot, "patches/uniffi-bindgen-react-native+0.31.0-8.patch"),
   )
-  ["saddle-ssh", "agent-transcript-core", "agent-transcript-view", "herdr-protocol"].each { crate ->
+  ["saddle-ssh", "herdr-protocol"].each { crate ->
     def crateDirectory = new File(rustDirectory, "crates/${crate}")
     inputs.files(
       fileTree("${crateDirectory}/src") { include "**/*.rs", "**/*.js", "**/*.json" },

@@ -103,14 +103,8 @@ for (const rustPackage of packages) {
     if (notice.name === 'turso') {
       notice.licenseText += `\n\n${await productionTransitiveNotices(rustPackage, 'turso')}`;
     }
-    if (notice.name === 'agent-transcript-view') {
-      notice.licenseText += `\n\n${await readFile(resolve(root, `rust/crates/${notice.name}/NOTICE`), 'utf8')}`;
-    }
     if (notice.name === 'herdr-protocol') {
       notice.licenseText += `\n\n${await readFile(resolve(root, `rust/crates/${notice.name}/NOTICE`),'utf8')}\n${await readFile(resolve(root, `rust/crates/${notice.name}/LICENSE-APACHE`),'utf8')}`;
-    }
-    // Workspace crates carry their own production subtrees into the notice.
-    if (['agent-transcript-core', 'agent-transcript-view', 'herdr-protocol'].includes(notice.name)) {
       notice.licenseText += `\n\n${await productionTransitiveNotices(rustPackage, notice.name)}`;
     }
     const key = `${notice.name}@${notice.version}`;

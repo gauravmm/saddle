@@ -1325,19 +1325,6 @@ pub(crate) struct CommandOutput {
     pub stderr: Vec<u8>,
     pub exit_status: Option<u32>,
     pub stdout_truncated: bool,
-    pub timings: CommandTimings,
-}
-
-/// Monotonic transport timings; these never contain commands or their output.
-#[derive(Default)]
-pub(crate) struct CommandTimings {
-    pub queue: Duration,
-    pub open_gate: Duration,
-    pub channel_open: Duration,
-    pub exec_request: Duration,
-    pub first_stdout: Option<Duration>,
-    pub read: Duration,
-    pub close: Duration,
 }
 
 async fn execute_on(session: &Session, command: &str) -> Result<CommandOutput, TransportError> {
@@ -1352,107 +1339,12 @@ async fn execute_with_input_on(
     session.ensure_alive()?;
     let _slot = command_slot(session).await?;
     let mut channel = session.open_session().await?;
-    let result = execute_channel(session, &mut channel, command, input, None).await;
+    let result = execute_channel(session, &mut channel, command, input).await;
     let _ = channel.close().await;
     result
 }
 
-async fn execute_with_timeout_on(
-    session: &Arc<Session>,
-    command: &str,
-    timeout: Duration,
-) -> Result<CommandOutput, TransportError> {
-    execute_observed_with_timeout_on(session, command, timeout, None).await
-}
-
-pub(crate) type CommandProgress = Arc<dyn Fn(bool, &[u8]) + Send + Sync>;
-
-async fn execute_observed_with_timeout_on(
-    session: &Arc<Session>,
-    command: &str,
-    timeout: Duration,
-    progress: Option<CommandProgress>,
-) -> Result<CommandOutput, TransportError> {
-    session.ensure_alive()?;
-    let deadline = tokio::time::Instant::now() + timeout;
-    let session = session.clone();
-    let command = command.to_owned();
-    let (mut reply, result) = tokio::sync::oneshot::channel();
-    tokio::spawn(async move {
-        let result =
-            execute_timed_command(&session, &command, deadline, timeout, &mut reply, progress)
-                .await;
-        let _ = reply.send(result);
-    });
-    tokio::time::timeout_at(deadline, result)
-        .await
-        .map_err(|_| exec_timeout("request", timeout))?
-        .map_err(|_| TransportError::ChannelUnavailable("SSH exec worker stopped".into()))?
-}
-
-async fn execute_timed_command(
-    session: &Session,
-    command: &str,
-    deadline: tokio::time::Instant,
-    timeout: Duration,
-    reply: &mut tokio::sync::oneshot::Sender<Result<CommandOutput, TransportError>>,
-    progress: Option<CommandProgress>,
-) -> Result<CommandOutput, TransportError> {
-    let queued = Instant::now();
-    let _slot = tokio::time::timeout_at(deadline, command_slot(session))
-        .await
-        .map_err(|_| exec_timeout("command-slot", timeout))??;
-    let queue = queued.elapsed();
-    let gate_started = Instant::now();
-    // russh does not close a channel whose open-confirmation receiver was
-    // dropped. Keep that request alive for cleanup, but allow at most one late
-    // open per SSH connection. Later callers time out waiting for this gate.
-    let opening = tokio::time::timeout_at(deadline, session.lifecycle.session_open.lock())
-        .await
-        .map_err(|_| exec_timeout("channel-open", timeout))?;
-    let open_gate = gate_started.elapsed();
-    if reply.is_closed() {
-        return Err(exec_timeout("cancelled", timeout));
-    }
-    let open_started = Instant::now();
-    let channel = session
-        .handle
-        .channel_open_session()
-        .await
-        .map(SessionChannel::new);
-    let channel_open = open_started.elapsed();
-    drop(opening);
-    let mut channel = channel?;
-    let mut result = if reply.is_closed() || tokio::time::Instant::now() >= deadline {
-        Err(exec_timeout("channel-open", timeout))
-    } else {
-        tokio::select! {
-            result = tokio::time::timeout_at(deadline, execute_channel(session, &mut channel, command, None, progress.as_ref())) =>
-                result.unwrap_or_else(|_| Err(exec_timeout("command", timeout))),
-            () = reply.closed() => Err(exec_timeout("cancelled", timeout)),
-        }
-    };
-    // Only this command's channel is closed; other live channels keep working.
-    let close_started = Instant::now();
-    let _ = channel.close().await;
-    if let Ok(output) = &mut result {
-        output.timings.queue = queue;
-        output.timings.open_gate = open_gate;
-        output.timings.channel_open = channel_open;
-        output.timings.close = close_started.elapsed();
-    }
-    result
-}
-
-fn exec_timeout(stage: &str, timeout: Duration) -> TransportError {
-    std::io::Error::new(
-        std::io::ErrorKind::TimedOut,
-        format!("SSH exec {stage} timed out after {timeout:?}"),
-    )
-    .into()
-}
-
-// Metadata, Git and transcript reads share the same budget for the full command
+// Metadata and Git reads share the same budget for the full command
 // lifetime, rather than only serializing channel-open handshakes.
 const MAX_CONCURRENT_COMMANDS: usize = 2;
 
@@ -1472,12 +1364,9 @@ async fn execute_channel(
     channel: &mut russh::Channel<client::Msg>,
     command: &str,
     input: Option<&[u8]>,
-    progress: Option<&CommandProgress>,
 ) -> Result<CommandOutput, TransportError> {
-    let exec_started = Instant::now();
     request_agent_forwarding(session, channel).await?;
     channel.exec(true, command).await?;
-    let exec_request = exec_started.elapsed();
     if let Some(input) = input {
         channel.data(input).await?;
         channel.eof().await?;
@@ -1487,23 +1376,12 @@ async fn execute_channel(
     let mut stdout_truncated = false;
     let mut stderr_truncated = false;
     let mut exit_status = None;
-    let read_started = Instant::now();
-    let mut first_stdout = None;
     while let Some(message) = channel.wait().await {
         match message {
             russh::ChannelMsg::Data { data } => {
-                if let Some(progress) = progress {
-                    progress(false, &data);
-                }
-                if !data.is_empty() && first_stdout.is_none() {
-                    first_stdout = Some(read_started.elapsed());
-                }
                 stdout_truncated |= append_capped(&mut stdout, &data);
             }
             russh::ChannelMsg::ExtendedData { data, ext: 1 } => {
-                if let Some(progress) = progress {
-                    progress(true, &data);
-                }
                 stderr_truncated |= append_capped(&mut stderr, &data);
             }
             russh::ChannelMsg::ExitStatus {
@@ -1540,12 +1418,6 @@ async fn execute_channel(
         stderr,
         exit_status,
         stdout_truncated,
-        timings: CommandTimings {
-            exec_request,
-            first_stdout,
-            read: read_started.elapsed(),
-            ..CommandTimings::default()
-        },
     })
 }
 

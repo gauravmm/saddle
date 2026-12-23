@@ -48,7 +48,6 @@ import {
   touchTerminalRendererEntry,
 } from '../lib/terminalRendererLru';
 import type { TerminalPreferences } from '../services/devicePreferences';
-import { TerminalResidencyEndReason, type TerminalResidencyEnd } from '../lib/terminalResidency';
 import { bestEffortCleanup, reportBackgroundFailure } from '../services/backgroundOperations';
 import type { TerminalAttachmentId } from '../services/TerminalBridgeController';
 import { networkErrorMessage, recordNetworkDiagnostic } from '../services/networkDiagnostics';
@@ -230,11 +229,10 @@ export interface TerminalRendererHandle {
 }
 
 interface Props {
-  onResidencyEnd?: TerminalResidencyEnd;
   activeTarget: TerminalRenderTarget | null;
   targets: readonly TerminalRenderTarget[];
   visible: boolean;
-  /** Whether the terminal itself is exposed, rather than covered by chat. */
+  /** Whether the terminal itself is exposed. */
   renderingEnabled?: boolean;
   /** Keep the selected canvas painted behind Herd while input and focus are off. */
   retainCanvas?: boolean;
@@ -283,7 +281,6 @@ interface Props {
 }
 
 export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(function TerminalRendererHostComponent({
-  onResidencyEnd,
   activeTarget,
   targets,
   visible,
@@ -360,7 +357,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   visualViewportRef.current = visualViewport;
 
   const reportReady = useEffectEvent(() => onReady?.());
-  const reportResidencyEnd = useEffectEvent((...args: Parameters<TerminalResidencyEnd>) => onResidencyEnd?.(...args));
   const reportInput = useEffectEvent(onInput);
   const reportScroll = useEffectEvent(onScroll);
   const reportScrollActivity = useEffectEvent((...args: Parameters<NonNullable<Props['onScrollActivity']>>) =>
@@ -441,7 +437,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     entry.readinessTrace = null;
     entry.target.client.terminal.detachInputRenderer(entry.target.session.terminalId, entry.identity);
     entries.current.delete(key);
-    reportResidencyEnd(entry.target, closeBridge ? TerminalResidencyEndReason.Closed : TerminalResidencyEndReason.Evicted);
     const terminalId = entry.target.session.terminalId;
     if (closeBridge) {
       entry.controllerAttachment = null;
@@ -1232,7 +1227,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       const entry = entries.current.get(key);
       if (entry) disposeEntry(key, entry, true);
       else {
-        reportResidencyEnd(target, TerminalResidencyEndReason.Closed);
         target.client.terminal.closeTerminalBridge(target.session.terminalId);
       }
     }
@@ -1404,7 +1398,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
           }
         }
         if (wasActive && !preferences.afkMode) {
-          // Release Herdr's resize lock, preserving Chat and the host connection.
+          // Release Herdr's resize lock, preserving the host connection.
           resumeScrolls.current.clear();
           for (const entry of entries.current.values()) {
             const activeViewport = entry.target.key === activeKey.current
@@ -1508,7 +1502,6 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     for (const request of pasteRequests.current.values()) request.complete(null);
     for (const entry of entries.current.values()) {
       entry.target.client.terminal.detachInputRenderer(entry.target.session.terminalId, entry.identity);
-      reportResidencyEnd(entry.target, TerminalResidencyEndReason.Evicted);
       if (
         hostReady.current
         && entry.target.session.kind !== 'ssh'

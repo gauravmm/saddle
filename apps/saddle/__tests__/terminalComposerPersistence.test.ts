@@ -30,8 +30,8 @@ const STORAGE_KEY = 'whip.terminal.composers.v1.host';
 const OTHER_STORAGE_KEY = 'whip.terminal.composers.v1.other-host';
 const key = terminalRendererKey('runtime', 'term');
 const otherKey = terminalRendererKey('runtime', 'other');
-const saved = { text: 'saved draft', composeOpen: true, composeExpanded: true };
-const defaults = { text: '', composeOpen: false, composeExpanded: false };
+const saved = { text: 'saved draft', composeExpanded: true };
+const defaults = { text: '', composeExpanded: false };
 let disk: Map<string, string>;
 let instances: TerminalComposerPersistence[];
 function setup() {
@@ -66,7 +66,7 @@ test('debounces text edits and restores drafts and toggles across restarts with 
   store.setText(key, 'first edit');
   await jest.advanceTimersByTimeAsync(COMPOSER_SAVE_DEBOUNCE_MS - 1);
   store.setText(key, saved.text);
-  store.setToggles(key, true, true);
+  store.setExpanded(key, true);
   await jest.advanceTimersByTimeAsync(COMPOSER_SAVE_DEBOUNCE_MS - 1);
   expect(appStorage.setItem).not.toHaveBeenCalled();
   await jest.advanceTimersByTimeAsync(1);
@@ -95,7 +95,7 @@ test('persists only text and toggles while attachments, queues, and pending imag
   const { store, persistence } = setup();
   await persistence.bind('runtime', 'host');
   store.setText(key, saved.text);
-  store.setToggles(key, true, true);
+  store.setExpanded(key, true);
   store.addAttachment(key, { id: 1, remotePath: '/private/image', previewUri: 'file:///image', dispose: jest.fn() });
   store.enqueue(key, 'queued text', []);
   store.beginImagePaste(key, jest.fn());
@@ -125,7 +125,8 @@ test('late hydration merges saved text with newer toggles', async () => {
   jest.mocked(appStorage.getItem).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   const { store, persistence } = setup();
   const loading = persistence.bind('runtime', 'host');
-  store.setToggles(key, true);
+  store.setExpanded(key, true);
+  store.setExpanded(key, false);
   finish(JSON.stringify({ term: saved }));
   await loading;
   expect(store.snapshot(key)).toMatchObject({ ...saved, composeExpanded: false });
@@ -154,7 +155,7 @@ test('permanent removal wins over an in-flight write and preserves sibling panes
   const { store, persistence } = setup();
   await persistence.bind('runtime', 'host');
   store.setText(otherKey, 'sibling');
-  store.setToggles(key, true, true);
+  store.setExpanded(key, true);
   let finish!: () => void;
   jest.mocked(appStorage.setItem).mockImplementationOnce((id, value) => new Promise(resolve => {
     finish = () => { disk.set(id, value); resolve(); };
@@ -187,7 +188,7 @@ test('temporary target loss and host detachment keep saved state for reconnectin
   const { store, persistence } = setup();
   await persistence.bind('runtime', 'host');
   store.setText(key, saved.text);
-  store.setToggles(key, true, true);
+  store.setExpanded(key, true);
   store.retain(new Set());
   persistence.detach('runtime');
   store.removeSession('runtime');
@@ -226,14 +227,14 @@ test('a later edit can persist after a failed write', async () => {
   expect(JSON.parse(disk.get(STORAGE_KEY)!)).toEqual({ term: { ...defaults, text: 'retry' } });
 });
 
-test('an expanded terminal composer is restored although Chat has none open', async () => {
+test('an expanded terminal composer is restored', async () => {
   const { store, persistence } = setup();
   await persistence.bind('runtime', 'host');
-  store.setToggles(key, false, true);
+  store.setExpanded(key, true);
   await persistence.flush();
   const restarted = setup();
   await restarted.persistence.bind('runtime', 'host');
-  expect(restarted.store.snapshot(key)).toMatchObject({ composeOpen: false, composeExpanded: true });
+  expect(restarted.store.snapshot(key)).toMatchObject({ composeExpanded: true });
 });
 
 describe('input mode', () => {
@@ -276,14 +277,13 @@ describe('input mode', () => {
   ])('migrates once from %s', async (_name, records, expected) => {
     disk.delete(TERMINAL_INPUT_STORAGE_KEY);
     disk.set(STORAGE_KEY, JSON.stringify(records));
-    disk.set(OTHER_STORAGE_KEY, JSON.stringify({ term: saved }));
+    disk.set(OTHER_STORAGE_KEY, JSON.stringify({ term: { ...saved, composeOpen: true } }));
     const { store, persistence } = setup();
     await persistence.bind('runtime', 'host');
     expect(store.inputMode.snapshot()).toEqual(expected);
     expect(store.snapshot(key).text).toBe('draft');
     await persistence.flush();
     expect(savedMode()).toEqual(expected);
-    // From now on an open composer in a host record is Chat's alone.
     const restarted = setup();
     await restarted.persistence.bind('runtime', 'other-host');
     expect(restarted.store.inputMode.snapshot()).toEqual(expected);
@@ -292,7 +292,7 @@ describe('input mode', () => {
   test.each(['one after the other', 'at the same time'])('only the first host decides the migration when two bind %s', async order => {
     disk.delete(TERMINAL_INPUT_STORAGE_KEY);
     disk.set(STORAGE_KEY, JSON.stringify({ term: { ...defaults, text: 'draft' } }));
-    disk.set(OTHER_STORAGE_KEY, JSON.stringify({ term: saved }));
+    disk.set(OTHER_STORAGE_KEY, JSON.stringify({ term: { ...saved, composeOpen: true } }));
     const { store, persistence } = setup();
     const first = persistence.bind('runtime', 'host');
     if (order === 'one after the other') await first;
@@ -305,7 +305,7 @@ describe('input mode', () => {
 
   test('migration cannot override what the user did meanwhile', async () => {
     disk.delete(TERMINAL_INPUT_STORAGE_KEY);
-    disk.set(STORAGE_KEY, JSON.stringify({ term: saved }));
+    disk.set(STORAGE_KEY, JSON.stringify({ term: { ...saved, composeOpen: true } }));
     const { store, persistence } = setup();
     const loading = persistence.bind('runtime', 'host');
     store.inputMode.dispatch('keys');
@@ -316,7 +316,7 @@ describe('input mode', () => {
 
   test.each(['invalid json', '{"mode":"keys","lastOpenMode":"compose"}'])('a malformed record keeps the default and is not migrated over: %s', async value => {
     disk.set(TERMINAL_INPUT_STORAGE_KEY, value);
-    disk.set(STORAGE_KEY, JSON.stringify({ term: saved }));
+    disk.set(STORAGE_KEY, JSON.stringify({ term: { ...saved, composeOpen: true } }));
     const { store, persistence } = setup();
     await persistence.bind('runtime', 'host');
     expect(store.inputMode.snapshot()).toEqual({ mode: 'hidden', lastOpenMode: 'keys' });

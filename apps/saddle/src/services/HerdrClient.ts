@@ -18,7 +18,6 @@ import {
   recordNetworkDiagnostic,
 } from './networkDiagnostics';
 import { TerminalBridgeController } from './TerminalBridgeController';
-import { agentTranscriptService } from './NativeTranscriptService';
 import { reportBackgroundFailure } from './backgroundOperations';
 import { herdrSnapshotCache } from './herdrSnapshotCache';
 import { settledPromise } from '../lib/promises';
@@ -100,13 +99,6 @@ export class HerdrClient {
     let runtime: HostRuntimeConnection | null = null;
     const handleEvent = (event: HostRuntimeLifecycleEvent) => {
       if (!runtime || this.runtime !== runtime) return;
-      if (event.type === 'host-state' && event.transcriptRetention) {
-        if (event.transcriptRetention.runtimeIncarnation !== runtime.runtimeIncarnation) return;
-        reportBackgroundFailure(
-          agentTranscriptService.retainTranscripts(event.transcriptRetention),
-          'agent-transcript-retention',
-        );
-      }
       this.runtimeEventHandler?.(event);
     };
     let existingRuntime = retryRuntime ?? getHostRuntime(profile.id, handleEvent);

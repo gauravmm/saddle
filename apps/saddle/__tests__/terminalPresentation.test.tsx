@@ -128,8 +128,8 @@ test('native terminal removal prunes composer state even while its screen is unm
   });
   const key = terminalRendererKey('live', 'term');
   const otherKey = terminalRendererKey('live', 'other');
-  terminals.composerStore.setToggles(key, true, true);
-  terminals.composerStore.setToggles(otherKey, true);
+  terminals.composerStore.setExpanded(key, true);
+  terminals.composerStore.setExpanded(otherKey, true);
   const disconnected = {
     ...initial,
     sessions: initial.sessions.map(session => ({
@@ -146,22 +146,18 @@ test('native terminal removal prunes composer state even while its screen is unm
   };
   terminals.persistProjection(disconnected);
   expect(terminals.composerStore.snapshot(key)).toMatchObject({
-    composeOpen: true,
     composeExpanded: true,
   });
   terminals.persistProjection(initial);
   expect(terminals.composerStore.snapshot(otherKey)).toMatchObject({
-    composeOpen: false,
     composeExpanded: false,
   });
   expect(terminals.composerStore.snapshot(key)).toMatchObject({
-    composeOpen: true,
     composeExpanded: true,
   });
   terminals.persistProjection({ revision: 2, sessions: [] });
   // Closing a host connection keeps its terminal records for reconnection.
   expect(terminals.composerStore.snapshot(key)).toMatchObject({
-    composeOpen: true,
     composeExpanded: true,
   });
 });
@@ -172,7 +168,7 @@ test('an empty rail during SSH reconnection preserves composer drafts and toggle
   });
   const key = terminalRendererKey('live', 'term');
   terminals.composerStore.setText(key, 'unsent draft');
-  terminals.composerStore.setToggles(key, true, true);
+  terminals.composerStore.setExpanded(key, true);
   const snapshot = terminals.composerStore.snapshot(key);
   terminals.persistProjection({
     ...initial,

@@ -240,15 +240,12 @@ export function Terminal({
         client={client}
         terminalState={terminalState}
         terminalTargets={targets}
-        appBackgroundImageUri={null}
-        appBackgroundDimming={defaultDevicePreferences.appBackgroundDimming}
         latencyMs={32}
         latencyWarningActive={false}
         terminalPreferences={terminalPreferences}
         terminalControlUsage={defaultDevicePreferences.terminalControlUsage}
         terminalHistory={[]}
         composerStore={composerStore}
-        onRefresh={complete}
         onOpenPane={ignore}
         onActivateTerminal={ignore}
         onOpenSshShell={ignore}
@@ -257,7 +254,6 @@ export function Terminal({
         onCloseTerminal={ignore}
         onTerminalStatus={ignore}
         onTerminalFontSizeChange={ignore}
-        onTerminalChatSelect={ignore}
         onOpenFiles={ignore}
         onTerminalControlUse={ignore}
         onTerminalHistoryEntry={ignore}

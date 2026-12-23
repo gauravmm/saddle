@@ -4,9 +4,6 @@ use sha2::{Digest, Sha256};
 
 use crate::syntax_highlighting::{self, GitDiffSyntax};
 
-mod chat;
-pub use chat::prepare_chat_diff;
-
 const EXPANSION_STEP: u32 = 20;
 const MAX_EXPANSION: u32 = 2_000;
 const MAX_WORD_LINE_BYTES: usize = 4_096;

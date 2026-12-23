@@ -6,14 +6,13 @@ import {
   terminalBottomChromeInset,
   terminalControlBarInset,
   terminalInsetsWithTopPull,
-  terminalLatestButtonBottom,
   terminalSessionChromeHeight,
   terminalViewportLayout,
   visualContentInsets,
 } from '../src/lib/floatingChrome';
 
 describe('floating chrome geometry', () => {
-  test('stacks the control bar, safe area, session rail, and latest button without overlap', () => {
+  test('stacks the control bar, safe area, session rail without overlap', () => {
     const safeArea = 34;
     const terminalBottomInset = terminalControlBarInset(safeArea);
     expect(terminalBottomInset).toBeGreaterThanOrEqual(terminalControlBarInset(0) + safeArea);
@@ -27,8 +26,6 @@ describe('floating chrome geometry', () => {
       expect(terminalBottomChromeClearance(visible)).toBeGreaterThanOrEqual(
         terminalBottomInset + sessionChromeInset,
       );
-      expect(terminalLatestButtonBottom(visible)).toBeGreaterThan(terminalBottomChromeClearance(visible));
-      expect(terminalLatestButtonBottom(hidden)).toBeGreaterThan(terminalBottomChromeClearance(hidden));
     }
   });
 

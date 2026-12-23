@@ -1,7 +1,4 @@
 //! Stateful, bounded syntax colors. No parsing runs on the React Native thread.
-mod markdown;
-
-pub use markdown::whip_syntax_highlight;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -42,23 +39,6 @@ pub struct SyntaxSpan {
     pub italic: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
-pub struct CodeSyntax {
-    pub dark: Vec<SyntaxSpan>,
-    pub light: Vec<SyntaxSpan>,
-}
-
-#[uniffi::export]
-pub async fn highlight_code(content: String, language: String) -> CodeSyntax {
-    let Ok(runtime) = crate::runtime() else {
-        return CodeSyntax::default();
-    };
-    runtime
-        .spawn_blocking(move || highlight_source(&content, &language))
-        .await
-        .unwrap_or_default()
-}
-
 fn find_syntax(language: &str) -> Option<&'static SyntaxReference> {
     let language = match language {
         "plaintext" | "text" | "txt" => return None,
@@ -74,39 +54,6 @@ fn find_syntax(language: &str) -> Option<&'static SyntaxReference> {
             .and_then(|ext| ext.to_str())
             .and_then(|ext| SYNTAXES.find_syntax_by_extension(ext))
     })
-}
-
-fn highlight_source(content: &str, language: &str) -> CodeSyntax {
-    if content.is_empty()
-        || content.len() > MAX_BYTES
-        || content.lines().count() > MAX_LINES
-        || content.lines().any(|line| line.len() > MAX_LINE_BYTES)
-    {
-        return CodeSyntax::default();
-    }
-    let Some(syntax) = find_syntax(language) else {
-        return CodeSyntax::default();
-    };
-    let mut budget = MAX_SPANS;
-    let for_theme = |name: &str, budget: &mut usize| {
-        let mut highlighter = HighlightLines::new(syntax, THEMES.themes.get(name)?);
-        let mut spans = Vec::new();
-        let mut offset = 0;
-        for line in content.split_inclusive('\n') {
-            let ranges = highlighter.highlight_line(line, &SYNTAXES).ok()?;
-            let length = u32::try_from(line.encode_utf16().count()).ok()?;
-            append_spans(&mut spans, ranges, length, offset, budget)?;
-            offset += length;
-        }
-        Some(spans)
-    };
-    match (
-        for_theme(DARK_THEME, &mut budget),
-        for_theme(LIGHT_THEME, &mut budget),
-    ) {
-        (Some(dark), Some(light)) => CodeSyntax { dark, light },
-        _ => CodeSyntax::default(),
-    }
 }
 
 pub(crate) fn highlight_diff(rows: &[GitDiffRow], path: &str) -> GitDiffSyntax {
@@ -219,54 +166,6 @@ fn append_spans(
 mod tests {
     use super::*;
     use crate::remote_ops::parse_git_diff;
-
-    #[test]
-    fn source_highlighting_preserves_comments_crlf_and_full_utf16_coverage() {
-        let content = "/*\r\nconst comment = true;\r\n*/\nconst code = true; 😀\t中文\n\n";
-        let syntax = crate::runtime()
-            .unwrap()
-            .block_on(highlight_code(content.into(), "typescript".into()));
-        for spans in [&syntax.dark, &syntax.light] {
-            assert_eq!(spans.first().unwrap().start, 0);
-            assert_eq!(
-                spans.last().unwrap().end as usize,
-                content.encode_utf16().count()
-            );
-            assert!(spans.windows(2).all(|pair| pair[0].end == pair[1].start));
-            let color_at = |needle: &str| {
-                let offset = u32::try_from(
-                    content[..content.find(needle).unwrap()]
-                        .encode_utf16()
-                        .count(),
-                )
-                .unwrap();
-                &spans
-                    .iter()
-                    .find(|span| span.start <= offset && span.end > offset)
-                    .unwrap()
-                    .color
-            };
-            assert_ne!(color_at("const comment"), color_at("const code"));
-        }
-    }
-
-    #[test]
-    fn source_limits_and_unknown_languages_have_a_plain_text_fallback() {
-        for content in [
-            "x".repeat(MAX_LINE_BYTES + 1),
-            "let x = 1;\n".repeat(MAX_LINES + 1),
-        ] {
-            assert_eq!(highlight_source(&content, "rust"), CodeSyntax::default());
-        }
-        assert_eq!(
-            highlight_source("some text", "plaintext"),
-            CodeSyntax::default()
-        );
-        assert_eq!(
-            highlight_source("some text", "unknown-language"),
-            CodeSyntax::default()
-        );
-    }
 
     fn spans_for<'a>(
         lines: &'a [GitDiffSyntaxLine],

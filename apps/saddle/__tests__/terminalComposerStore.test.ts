@@ -174,9 +174,9 @@ test('removing a host releases its resources without removing another host with 
 test('restoring the text already on screen does not replace the native input', () => {
   const store = new TerminalComposerStore();
   store.setText(first, 'draft');
-  store.restore(first, { text: 'draft', composeOpen: true, composeExpanded: false });
-  expect(store.snapshot(first)).toMatchObject({ restoration: 0, composeOpen: true });
-  store.restore(first, { text: 'from disk', composeOpen: true, composeExpanded: false });
+  store.restore(first, { text: 'draft', composeExpanded: false });
+  expect(store.snapshot(first)).toMatchObject({ restoration: 0 });
+  store.restore(first, { text: 'from disk', composeExpanded: false });
   expect(store.snapshot(first)).toMatchObject({ restoration: 1, text: 'from disk' });
 });
 
@@ -191,13 +191,13 @@ test('the input mode is app-wide and outlives sessions and native resources', ()
 test('toggles belong to each pane and reset with a new store', () => {
   const store = new TerminalComposerStore();
   const defaults = store.snapshot(first);
-  expect(defaults).toMatchObject({ composeOpen: false, composeExpanded: false });
-  store.setToggles(first, true, true);
+  expect(defaults).toMatchObject({ composeExpanded: false });
+  store.setExpanded(first, true);
   store.setText(first, 'keep this draft');
-  store.setToggles(second, true);
-  expect(store.snapshot(first)).toMatchObject({ composeOpen: true, composeExpanded: true, text: 'keep this draft' });
-  expect(store.snapshot(second)).toMatchObject({ composeOpen: true, composeExpanded: false });
-  store.setToggles(second, false);
+  store.setExpanded(second, true);
+  expect(store.snapshot(first)).toMatchObject({ composeExpanded: true, text: 'keep this draft' });
+  expect(store.snapshot(second)).toMatchObject({ composeExpanded: true });
+  store.setExpanded(second, false);
   expect(store.snapshot(second)).toBe(defaults);
   expect(new TerminalComposerStore().snapshot(first)).toBe(defaults);
 });
@@ -205,12 +205,12 @@ test('toggles belong to each pane and reset with a new store', () => {
 test.each(['disconnect', 'unmount'] as const)('%s releases attachments while preserving toggles and draft text', cleanup => {
   const store = new TerminalComposerStore();
   const file = attachment(1);
-  store.setToggles(first, true, true);
+  store.setExpanded(first, true);
   store.setText(first, 'draft');
   store.addAttachment(first, file);
   if (cleanup === 'disconnect') store.retain(new Set());
   else store.releaseResources();
-  expect(store.snapshot(first)).toMatchObject({ composeOpen: true, composeExpanded: true, text: 'draft', attachments: [] });
+  expect(store.snapshot(first)).toMatchObject({ composeExpanded: true, text: 'draft', attachments: [] });
   expect(file.dispose).toHaveBeenCalledTimes(1);
 });
 
@@ -218,13 +218,13 @@ test('permanently removed panes and hosts lose toggles while surviving panes kee
   const store = new TerminalComposerStore();
   const sibling = terminalRendererKey('host-1', 'terminal-2');
   const defaults = store.snapshot(first);
-  store.setToggles(first, true, true);
-  store.setToggles(sibling, true);
-  store.setToggles(second, true, true);
+  store.setExpanded(first, true);
+  store.setExpanded(sibling, true);
+  store.setExpanded(second, true);
   const otherHost = store.snapshot(second);
   store.retainTerminals(new Set([sibling, second]));
   expect(store.snapshot(first)).toBe(defaults);
-  expect(store.snapshot(sibling)).toMatchObject({ composeOpen: true, composeExpanded: false });
+  expect(store.snapshot(sibling)).toMatchObject({ composeExpanded: true });
   expect(store.snapshot(second)).toBe(otherHost);
   store.removeSession('host-1');
   expect(store.snapshot(sibling)).toBe(defaults);

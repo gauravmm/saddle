@@ -22,23 +22,6 @@ export function terminalSessionChromeHeight(paneCount: number): number {
   return SESSION_TAB_BAR_HEIGHT + (paneCount > 1 ? SESSION_PANE_BAR_HEIGHT : 0);
 }
 
-export function terminalLatestButtonBottom({
-  sessionChromeInset,
-  sessionChromeVisible,
-  terminalBottomInset,
-}: {
-  sessionChromeInset: number;
-  sessionChromeVisible: boolean;
-  terminalBottomInset: number;
-}): number {
-  return (
-    terminalBottomChromeClearance({
-      sessionChromeInset,
-      sessionChromeVisible,
-      terminalBottomInset,
-    }) + TERMINAL_FLOATING_ACTION_GAP
-  );
-}
 
 export function terminalBottomChromeClearance({
   sessionChromeInset,

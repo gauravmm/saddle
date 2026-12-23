@@ -13,7 +13,7 @@ Paths below are relative to `apps/saddle/` unless they start with `rust/` or `pa
 The app routes these destinations through `src/components/AppShell.tsx`.
 
 - **Herd** — The Hosts and Herd routes share a feed for saved SSH hosts, connection setup, and agent supervision.
-- **Terminal** — Immersive remote terminal and native agent chat view.
+- **Terminal** — Immersive remote terminal and native composer.
 - **More** — Settings, preferences, XR options and diagnostics.
 
 ______________________________________________________________________
@@ -59,27 +59,16 @@ ______________________________________________________________________
   - Attach to Herdr panes via direct binary `AttachTerminal` streams (bypassing Herdr TUI chrome) or open plain SSH login-shell tabs.
   - Render high-throughput ANSI output via native WebView running xterm.js fed directly from Rust (bypassing the RN JS thread), with warm LRU caching.
   - Switch the input area between hidden, terminal keys and the composer; the choice is app-wide and survives restarts.
-  - Type on mobile with the key rail (`Ctrl`/`Alt`/arrows/`PgUp`/`PgDn`), native key encoder, buffered `MessageComposer` with offline outbox queue, persistent command history, scrollback search, text selection ("Add to chat composer"), and offline read-only ANSI replay.
+  - Type on mobile with the key rail (`Ctrl`/`Alt`/arrows/`PgUp`/`PgDn`), native key encoder, buffered `MessageComposer` with offline outbox queue, persistent command history, scrollback search, text selection ("Add to composer"), and offline read-only ANSI replay.
 - **Key files & modules:**
   - UI: `LiveSessionView.tsx`, `SessionScreen.tsx`, `TerminalScreen.tsx`, `TerminalRendererHost.tsx`, `TerminalTabRail.tsx`, `MessageComposer.tsx`, `NativeTerminalInput.tsx`, `AnsiOutput.tsx`
   - Native packages: `packages/expo-saddle-terminal-input`
   - Rust: `rust/crates/saddle-ssh/src/{terminal_delivery.rs, terminal_submissions/}`, `rust/crates/saddle-ssh/src/host_runtime/{terminal/, terminal_admission/, submissions.rs, shell_directory.rs}`
 
-### 5. Native Agent Chat View & Offline Transcripts
+### 5. Android XR / Glasses Viewport & Head Tracking
 
 - **User stories:**
-  - Toggle any supported agent pane (**Claude Code, Codex, OpenCode v1/v2, Pi, Antigravity CLI `agy`**) into a native normalized conversation view while keeping the warm terminal mounted.
-  - Read GFM Markdown, syntax-highlighted code blocks, LaTeX math, Mermaid diagrams, SVG blocks, inline file diffs, collapsible/grouped tool cards, JSON tool output, inline images, and token/timing metadata.
-  - Use slash commands, pinned user prompts, live activity strips, in-chat search, and offline saved-chat reading from embedded Rust Turso (`conversations.db`).
-- **Key files & crates:**
-  - Crates: `rust/crates/agent-transcript-core`, `rust/crates/agent-transcript-view` (MIT)
-  - Rust: `rust/crates/saddle-ssh/src/{agent_sessions/, agent_transcript/, transcript_database/, chat_rows/, chat_search.rs, chat_capabilities.rs, prepared_markdown/, rich_text_html.rs, syntax_highlighting/, markdown_images.rs}`
-  - UI: `AgentChatView.tsx`, `ChatToolCard.tsx`, `ChatToolGroup.tsx`, `ChatFileDiff.tsx`, `ChatSearchBar.tsx`, `ChatAttachment*.tsx`, `ChatImageGalleryProvider.tsx`, `ChatSlashCommands.tsx`, `MarkdownText.tsx`, `MermaidPreview.tsx`, `SvgPreview.tsx`, `JsonOutputViewer.tsx`, `NativeCodeBlock.tsx`
-
-### 6. Android XR / Glasses Viewport & Head Tracking
-
-- **User stories:**
-  - Mirror the active SSH terminal or chat onto an attached Android `FLAG_PRESENTATION` display (e.g., XREAL Air 2 Pro at 1920×1080) without screen-recording permission or a second SSH session, resizing the terminal PTY to the glasses while keeping the keyboard/composer on the phone.
+  - Mirror the active SSH terminal onto an attached Android `FLAG_PRESENTATION` display (e.g., XREAL Air 2 Pro at 1920×1080) without screen-recording permission or a second SSH session, resizing the terminal PTY to the glasses while keeping the keyboard/composer on the phone.
   - Show the active browser tab at desktop width or its configured viewport size. Head tracking pans down from the top at rest. A phone-only outline follows the visible region. Swiping the WebView scrolls the page. Opening browser panels clears the external display.
   - Tune independent **XR · Font size** (8–24 px) via settings or pinch-to-zoom without disturbing phone pane zoom; dismiss the IME and return to Herd on Android Back while staying connected.
   - Opt in to XREAL Air 2 Pro USB HID IMU head-tracking (`3318:0432`, interface 3) to pan vertically across a double-height terminal canvas with configurable bottom angle, dead zone, and sensitivity.
@@ -97,7 +86,7 @@ ______________________________________________________________________
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | **In-App Browser**                       | Preview remote HTML and web apps through SSH. Use **Open in browser ↗** for longer sessions and file downloads.                                   | `src/browser/`, `SaddleBrowserModule.kt`, `rust/crates/saddle-ssh/src/{remote_preview.rs, ssh/browser_proxy.rs}`       |
 | **Remote File Browser**                  | Browse active terminal CWD over SFTP; upload, download (with progress/ETA), edit, swipe-delete, and preview text/code/Markdown/images/PDFs/media. | `RemoteFileManager.tsx`, `RemoteTextPreview.tsx`, `SftpDownloadService.kt`, `rust/crates/saddle-ssh/src/remote_ops.rs` |
-| **Git Diff Review**                      | Inspect working-tree diffs via remote `git`, expand context, select lines, and send to chat composer ("Ask agent").                               | `RemoteGitDiffPreview.tsx`, `RemoteGitRepositorySummary.tsx`, `rust/crates/saddle-ssh/src/git_review/`                 |
+| **Git Diff Review**                      | Inspect working-tree diffs via remote `git`, expand context, select lines, and send to composer ("Ask agent").                                    | `RemoteGitDiffPreview.tsx`, `RemoteGitRepositorySummary.tsx`, `rust/crates/saddle-ssh/src/git_review/`                 |
 | **GitHub repository discovery**          | Open the GitHub repository link for the active pane or SSH shell.                                                                                 | `SessionScreen.tsx`, `src/hooks/useGithubRepository.ts`, `src/services/remoteGithubQueries.ts`                         |
 | **Local Alerts & Background Service**    | Notify/vibrate on `blocked`/`done`; Android foreground service keeps SSH sessions alive in background.                                            | `HerdrBackgroundService.kt`, `src/services/{alerts.ts, backgroundMonitoring.ts}`                                       |
 | **Composer Attachments & Image Paste**   | Attach photos/files/clipboard images to prompts via atomic SFTP upload to `~/.whip/uploads`.                                                      | `AttachmentPasteSheet.tsx`, `ComposerUploadRows.tsx`, `ClipboardAttachmentModule.kt`                                   |
@@ -111,17 +100,17 @@ ______________________________________________________________________
 
 - **Footprint:** **~25,900 LOC** total:
   - TypeScript UI/hooks (`TerminalScreen.tsx` 2.8k, `TerminalRendererHost.tsx` 2.1k, `TerminalBridgeController.ts`, `src/lib/terminal*`): **~8,900 LOC**
-  - Rust terminal transport & delivery (`terminal_delivery.rs`, `host_runtime/terminal*`, `herdr_terminal.rs`, `app_core/terminal_rail.rs`): **~7,734 LOC** *(shared with Chat: `terminal_submissions.rs`)*
+  - Rust terminal transport & delivery (`terminal_delivery.rs`, `host_runtime/terminal*`, `herdr_terminal.rs`, `app_core/terminal_rail.rs`): **~7,734 LOC**
   - Native Rust→WebView bridges (`WhipTerminalWebViewBridge.kt`, `terminal-native.cpp`): **367 LOC**
   - Custom native keyboard/IME input (`packages/expo-saddle-terminal-input`): **2,050 LOC**
   - WebView xterm.js asset generator & bundled HTML (`tools/sync-terminal-assets.ts` + 9 helper modules + generated HTML): **~5,908 LOC**
 - **Why it is complex:** Bounded Rust→WebView direct byte delivery (JNI bypassing RN JS), self-contained generated xterm.js HTML with CJK/symbol font-range fixes, custom Android `InputConnection` workarounds, warm WebView LRU pool, and offline scrollback replay.
-- **Trade-off if dropped:** Saves ~20–23k LOC of high-maintenance plumbing, **but** you lose plain SSH shells, non-agent panes, TUI apps (`vim`, `htop`, interactive `sudo`, Herdr install shell), and terminal presentation on Android XR. Chat and browser presentation share the Android viewport independently of the terminal renderer.
+- **Trade-off if dropped:** Saves ~20–23k LOC of high-maintenance plumbing, **but** you lose plain SSH shells, non-agent panes, TUI apps (`vim`, `htop`, interactive `sudo`, Herdr install shell), and terminal presentation on Android XR. Browser presentation uses the Android viewport independently of the terminal renderer.
 
 ### 2. In-App Browser
 
 - Closing a manual preview discards its tabs. A running agent retains its own in-memory session. The app keeps browser settings and per-host SSH tunnel preferences. It does not save bookmarks, search history or a list of downloads.
 - **Open in browser ↗** sends the original HTTP or HTTPS address to the phone’s browser. That browser needs its own route to the server. Saddle’s private SSH tunnel and sign-in cookies stay in the app.
 - **Capabilities:**
-  - **(a) Remote HTML files — Yes:** Opening an `.html`/`.htm` file from `RemoteFileManager` or a transcript link runs a one-shot `127.0.0.1:0` HTTP server on the remote host (preferring `python3` `ThreadingHTTPServer`, falling back to `node` `http.createServer`, 1-hour auto-shutdown) serving the **entire parent directory** so relative CSS, JS, and images load properly, tunneled over an SSH local port forward. Works **even when SSH Tunneling is OFF**, and stops the remote server when the tab closes.
+  - **(a) Remote HTML files — Yes:** Opening an `.html`/`.htm` file from `RemoteFileManager` runs a one-shot `127.0.0.1:0` HTTP server on the remote host (preferring `python3` `ThreadingHTTPServer`, falling back to `node` `http.createServer`, 1-hour auto-shutdown) serving the **entire parent directory** so relative CSS, JS, and images load properly, tunneled over an SSH local port forward. Works **even when SSH Tunneling is OFF**, and stops the remote server when the tab closes.
   - **(b) Remote ports (`localhost:3000`, `127.0.0.1:8080`, LAN IPs) — Yes:** Enabling the per-host **SSH Tunneling** toggle starts a local SOCKS5 proxy over SSH `direct-tcpip` (`ssh/browser_proxy.rs`) bound to Android's `ProxyController`. Supports IPv4, IPv6, remote DNS resolution, LAN/private IPs, subresources, WebSockets, and HMR. *(Note: requires toggling per-host SSH Tunneling ON, whereas remote HTML previews auto-forward automatically.)*

@@ -118,11 +118,7 @@ pub(super) fn close_terminal_intent(inner: &Arc<RuntimeInner>, terminal_id: Stri
 }
 
 fn suspend_terminal(inner: &Arc<RuntimeInner>, terminal_id: String) {
-    // This releases the interactive renderer bridge, not the authoritative
-    // terminal -> pane -> agent-session relationship. Android deliberately
-    // releases renderer ownership while backgrounded, and transcript bindings
-    // must survive that transport-only lifecycle. HostState reconciliation or
-    // the explicit agent-chat detach operation owns transcript release.
+    // Suspend the interactive renderer while the remote pane continues running.
     let bridge_id = {
         let mut state = inner.state.lock();
         state.terminal_dispatched_geometries.remove(&terminal_id);

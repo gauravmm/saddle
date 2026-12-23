@@ -109,7 +109,6 @@ impl SubmissionTransport for Transport {
                     WriteOutcome::Ambiguous(accepted)
                 };
             }
-            self.runtime.inner.agents.wake_pane(&self.target.pane_id);
             let result =
                 crate::herdr_api::request_on_runtime(self.runtime.inner.herdr.clone(), request)
                     .await;

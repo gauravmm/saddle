@@ -37,8 +37,6 @@ export interface PendingAttachmentUpload {
 
 export interface TerminalComposerSnapshot {
   readonly restoration: number;
-  /** Chat's composer only. The terminal's is open when the app-wide input mode is `compose`. */
-  readonly composeOpen: boolean;
   readonly composeExpanded: boolean;
   readonly text: string;
   readonly attachments: readonly ComposeAttachment[];
@@ -46,11 +44,10 @@ export interface TerminalComposerSnapshot {
   readonly imagePastes: ReadonlyMap<number, PendingAttachmentUpload>;
 }
 
-export type PersistedComposerState = Pick<TerminalComposerSnapshot, 'text' | 'composeOpen' | 'composeExpanded'>;
+export type PersistedComposerState = Pick<TerminalComposerSnapshot, 'text' | 'composeExpanded'>;
 
 const EMPTY_COMPOSER: TerminalComposerSnapshot = {
   restoration: 0,
-  composeOpen: false,
   composeExpanded: false,
   text: '',
   attachments: [],
@@ -168,10 +165,10 @@ export class TerminalComposerStore {
     return --this.attachmentSequence;
   }
 
-  setToggles(targetKey: string, composeOpen: boolean, composeExpanded = false): void {
+  setExpanded(targetKey: string, composeExpanded: boolean): void {
     const current = this.snapshot(targetKey);
-    if (current.composeOpen !== composeOpen || current.composeExpanded !== composeExpanded)
-      this.publish(targetKey, { ...current, composeOpen, composeExpanded });
+    if (current.composeExpanded !== composeExpanded)
+      this.publish(targetKey, { ...current, composeExpanded });
   }
 
   setText(targetKey: string, text: string): void {
@@ -337,7 +334,6 @@ export class TerminalComposerStore {
     this.publish(targetKey, {
       ...EMPTY_COMPOSER,
       text: current.text,
-      composeOpen: current.composeOpen,
       composeExpanded: current.composeExpanded,
       restoration: current.restoration,
       queue: current.queue,
@@ -347,7 +343,7 @@ export class TerminalComposerStore {
   }
 
   private publish(targetKey: string, snapshot: TerminalComposerSnapshot): void {
-    if (!snapshot.composeOpen && !snapshot.composeExpanded && !snapshot.text && !snapshot.attachments.length && !snapshot.queue.length && !snapshot.imagePastes.size)
+    if (!snapshot.composeExpanded && !snapshot.text && !snapshot.attachments.length && !snapshot.queue.length && !snapshot.imagePastes.size)
       this.drafts.delete(targetKey);
     else this.drafts.set(targetKey, snapshot);
     this.emit(targetKey);

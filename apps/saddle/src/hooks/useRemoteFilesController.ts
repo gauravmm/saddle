@@ -5,10 +5,7 @@ import {
   findLiveHostSession,
   sessionSnapshot,
 } from '../liveHostSessions';
-import { isRemoteHtmlFile, parentRemotePath } from '../lib/remoteFiles';
 import { browserRegistry } from '../browser/registry';
-import { reportBackgroundFailure } from '../services/backgroundOperations';
-import type { TranscriptFileLinkTarget } from '../lib/transcriptLinks';
 import type { HerdrClient } from '../services/HerdrClient';
 import type { PaneInfo } from '../types';
 import type { ComposerDraftRequest } from '../lib/composerDraftRequest';
@@ -27,7 +24,6 @@ interface RemoteFilesControllerOptions {
   getSessions: () => AppCoreProjection;
   getClient: (sessionId: string) => HerdrClient | undefined;
   openTerminal: (sessionId: string, pane: PaneInfo) => void;
-  onOpenError?: (error: unknown) => void;
 }
 
 export interface RemoteFilesController {
@@ -39,7 +35,6 @@ export interface RemoteFilesController {
   open: (
     sessionId: string,
     terminalId: string,
-    target?: TranscriptFileLinkTarget,
   ) => void;
   close: (requestId?: number) => void;
   closeForSession: (sessionId: string) => void;
@@ -48,12 +43,11 @@ export interface RemoteFilesController {
   rememberFile: (requestId: number, path: string | null) => void;
 }
 
-/** Owns remote-file routing, transcript link targets, and per-terminal locations. */
+/** Owns remote-file routing and per-terminal locations. */
 export function useRemoteFilesController({
   getSessions,
   getClient,
   openTerminal,
-  onOpenError,
 }: RemoteFilesControllerOptions): RemoteFilesController {
   const [request, setRequest] = useState<RemoteFilesRequest | null>(null);
   const [draftRequest, setDraftRequest] =
@@ -88,7 +82,6 @@ export function useRemoteFilesController({
     (
       sessionId: string,
       terminalId: string,
-      target?: TranscriptFileLinkTarget,
     ) => {
       const session = findLiveHostSession(getSessions(), sessionId);
       const pane = session && sessionSnapshot(session).panes.find(
@@ -101,35 +94,20 @@ export function useRemoteFilesController({
       const pathKey = `${sessionId}:${terminalId}`;
       const location = locationsRef.current.get(pathKey);
       const requestId = ++requestIdRef.current;
-      if (target && isRemoteHtmlFile(target.path)) {
-        setRequest(null);
-        const isCurrent = () => requestId === requestIdRef.current;
-        reportBackgroundFailure(
-          openHtmlPreview(sessionId, terminalId, target.path, isCurrent).catch(error => {
-            if (isCurrent()) onOpenError?.(error);
-          }),
-          'remote-html-open',
-        );
-        return;
-      }
       setRequest({
         id: requestId,
         hostSessionId: sessionId,
         terminalId,
-        initialPath: target
-          ? parentRemotePath(target.path)
-          : location?.path ||
+          initialPath: location?.path ||
             pane.foreground_cwd ||
             pane.cwd ||
             workspace?.worktree?.checkout_path ||
             '~',
-        ...(target
-          ? { initialFilePath: target.path, initialLine: target.line }
-          : { initialFilePath: location?.filePath }),
+        initialFilePath: location?.filePath,
         pathKey,
       });
     },
-    [getSessions, onOpenError, openHtmlPreview],
+    [getSessions],
   );
 
   const close = useCallback((requestId?: number) => {

@@ -31,7 +31,6 @@ jest.mock('../src/components/GlassSurface', () => ({ GlassSurface: 'GlassSurface
 jest.mock('../src/components/GlassControls', () => ({ GlassButton: 'GlassButton', GlassIconBadge: 'GlassIconBadge' }));
 jest.mock('../src/components/CollapsibleSectionCard', () => ({ CollapsibleSectionCard: 'Section' }));
 jest.mock('../src/components/ConfirmationPopup', () => ({ ConfirmationPopup: 'ConfirmationPopup' }));
-jest.mock('../src/components/ChatCacheSetting', () => ({ ChatCacheSetting: 'ChatCacheSetting' }));
 jest.mock('../src/components/DeviceBackupDetails', () => ({ DeviceBackupDetails: 'DeviceBackupDetails' }));
 jest.mock('../src/components/SettingsChoiceRow', () => ({ SettingsChoiceRow: 'SettingsChoiceRow' }));
 jest.mock('../src/components/ui/button', () => ({ Button: 'Button' }));

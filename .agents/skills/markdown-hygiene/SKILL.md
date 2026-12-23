@@ -102,5 +102,5 @@ Apply plain, dense technical writing to `GOVERNANCE.md`, `docs/*.md`, `.agents/s
 
 - Short sentences, one claim each; use bullet lists or tables wherever prose carries a set.
 - Ban historical narration ("previously we did X, then we refactored Y") — Git history holds it. State current ownership, invariants, and boundaries.
-- Never couple unit tests to live `README.md`, `docs/*.md`, or `docs/*.svg` files; move test inputs into `apps/saddle/__tests__/fixtures/` so documentation edits cannot break CI. (Note that `rust/crates/{herdr-protocol,agent-transcript-core,agent-transcript-view}/README.md` are compiled via `include_str!` and run Rust doctests, so treat them as code/test inputs rather than neutral docs.)
+- Never couple unit tests to live `README.md`, `docs/*.md`, or `docs/*.svg` files; move test inputs into `apps/saddle/__tests__/fixtures/` so documentation edits cannot break CI. (Note that `rust/crates/herdr-protocol/README.md` is compiled via `include_str!` and counts as a code input.)
 - Keep `docs/ARCHITECTURE.md` and `docs/feature-map.md` aligned with reality: when a subsystem is deleted from code, delete its section from architecture docs in the same PR.

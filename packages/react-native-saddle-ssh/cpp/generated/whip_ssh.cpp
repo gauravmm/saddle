@@ -131,12 +131,6 @@ extern "C" {
     UniffiForeignFutureResultVoid result
     );
     typedef void
-    (*UniffiCallbackInterfaceAgentTranscriptEventSinkMethod0)(
-    uint64_t uniffi_handle, 
-    RustBuffer event, 
-    void * uniffi_out_return, RustCallStatus* rust_call_status
-    );
-    typedef void
     (*UniffiCallbackInterfaceSessionConnectionPlatformMethod0)(
     uint64_t uniffi_handle, 
     /*handle*/ uint64_t permit, 
@@ -300,11 +294,6 @@ extern "C" {
     void * uniffi_out_return, RustCallStatus* rust_call_status
     );
     typedef void
-    (*UniffiCallbackInterfaceTranscriptCacheListenerMethod0)(
-    uint64_t uniffi_handle, 
-    void * uniffi_out_return, RustCallStatus* rust_call_status
-    );
-    typedef void
     (*UniffiCallbackInterfaceCredentialPlatformMethod0)(
     uint64_t uniffi_handle, 
     /*handle*/ uint64_t permit, 
@@ -433,11 +422,7 @@ extern "C" {
     uint64_t uniffi_handle, 
     RustBuffer target_key, 
     void * uniffi_out_return, RustCallStatus* rust_call_status
-    );typedef struct UniffiVTableCallbackInterfaceAgentTranscriptEventSink {
-        UniffiCallbackInterfaceFree uniffi_free;
-        UniffiCallbackInterfaceClone uniffi_clone;
-        UniffiCallbackInterfaceAgentTranscriptEventSinkMethod0 event;
-    } UniffiVTableCallbackInterfaceAgentTranscriptEventSink;typedef struct UniffiVTableCallbackInterfaceSessionConnectionPlatform {
+    );typedef struct UniffiVTableCallbackInterfaceSessionConnectionPlatform {
         UniffiCallbackInterfaceFree uniffi_free;
         UniffiCallbackInterfaceClone uniffi_clone;
         UniffiCallbackInterfaceSessionConnectionPlatformMethod0 load_profile;
@@ -467,11 +452,7 @@ extern "C" {
         UniffiCallbackInterfaceClone uniffi_clone;
         UniffiCallbackInterfaceSessionPersistencePlatformMethod0 prepare;
         UniffiCallbackInterfaceSessionPersistencePlatformMethod1 write_failed;
-    } UniffiVTableCallbackInterfaceSessionPersistencePlatform;typedef struct UniffiVTableCallbackInterfaceTranscriptCacheListener {
-        UniffiCallbackInterfaceFree uniffi_free;
-        UniffiCallbackInterfaceClone uniffi_clone;
-        UniffiCallbackInterfaceTranscriptCacheListenerMethod0 changed;
-    } UniffiVTableCallbackInterfaceTranscriptCacheListener;typedef struct UniffiVTableCallbackInterfaceCredentialPlatform {
+    } UniffiVTableCallbackInterfaceSessionPersistencePlatform;typedef struct UniffiVTableCallbackInterfaceCredentialPlatform {
         UniffiCallbackInterfaceFree uniffi_free;
         UniffiCallbackInterfaceClone uniffi_clone;
         UniffiCallbackInterfaceCredentialPlatformMethod0 effect;
@@ -509,22 +490,6 @@ extern "C" {
         UniffiCallbackInterfaceTerminalSubmissionPlatformMethod0 submit;
         UniffiCallbackInterfaceTerminalSubmissionPlatformMethod1 changed;
     } UniffiVTableCallbackInterfaceTerminalSubmissionPlatform;
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_agenttranscripteventsink(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_free_agenttranscripteventsink(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_init_callback_vtable_agenttranscripteventsink(
-        UniffiVTableCallbackInterfaceAgentTranscriptEventSink * vtable
-    );
-    void uniffi_whip_ssh_fn_method_agenttranscripteventsink_event(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer event, 
-        RustCallStatus *uniffi_out_err
-    );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_sessionconnectionoperation(
         /*handle*/ uint64_t handle, 
         RustCallStatus *uniffi_out_err
@@ -1015,13 +980,6 @@ extern "C" {
         RustBuffer terminal_id, 
         RustCallStatus *uniffi_out_err
     );
-    RustBuffer uniffi_whip_ssh_fn_method_appcore_select_terminal_chat(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer session_id, 
-        RustBuffer terminal_id, 
-        int8_t selected, 
-        RustCallStatus *uniffi_out_err
-    );
     RustBuffer uniffi_whip_ssh_fn_method_appcore_select_workspace_view(
         /*handle*/ uint64_t ptr, 
         RustBuffer session_id, 
@@ -1047,68 +1005,6 @@ extern "C" {
         RustCallStatus *uniffi_out_err
     );
     RustBuffer uniffi_whip_ssh_fn_method_appcore_view(
-        /*handle*/ uint64_t ptr, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_transcriptcache(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_free_transcriptcache(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_constructor_transcriptcache_new(RustCallStatus *uniffi_out_err
-    );
-    uint64_t uniffi_whip_ssh_fn_method_transcriptcache_claim_owner(
-        /*handle*/ uint64_t ptr, 
-        RustCallStatus *uniffi_out_err
-    );
-    int8_t uniffi_whip_ssh_fn_method_transcriptcache_owner_is_current(
-        /*handle*/ uint64_t ptr, 
-        uint64_t token, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_method_transcriptcache_reconcile(
-        /*handle*/ uint64_t ptr, 
-        /*handle*/ uint64_t core, 
-        uint64_t owner, 
-        uint32_t capacity, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_method_transcriptcache_release(
-        /*handle*/ uint64_t ptr, 
-        uint64_t token, 
-        RustCallStatus *uniffi_out_err
-    );
-    uint64_t uniffi_whip_ssh_fn_method_transcriptcache_retain_foreground_terminal(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer host, 
-        RustBuffer terminal, 
-        RustCallStatus *uniffi_out_err
-    );
-    uint64_t uniffi_whip_ssh_fn_method_transcriptcache_retain_subscription(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer binding_token, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_method_transcriptcache_set_listener(
-        /*handle*/ uint64_t ptr, 
-        /*handle*/ uint64_t listener, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_transcriptcachelistener(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_free_transcriptcachelistener(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_init_callback_vtable_transcriptcachelistener(
-        UniffiVTableCallbackInterfaceTranscriptCacheListener * vtable
-    );
-    void uniffi_whip_ssh_fn_method_transcriptcachelistener_changed(
         /*handle*/ uint64_t ptr, 
         RustCallStatus *uniffi_out_err
     );
@@ -1148,60 +1044,6 @@ extern "C" {
     );
     RustBuffer uniffi_whip_ssh_fn_method_knownhostrepository_view(
         /*handle*/ uint64_t ptr, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_agentchatrows(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_free_agentchatrows(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_constructor_agentchatrows_for_saved(
-        RustBuffer namespace_, 
-        RustBuffer agent, 
-        RustBuffer session_id, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_method_agentchatrows_dispose(
-        /*handle*/ uint64_t ptr, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_method_agentchatrows_poll(
-        /*handle*/ uint64_t ptr, 
-        uint64_t after, 
-        uint64_t transcript_revision, 
-        int8_t working, 
-        RustBuffer expanded
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_chatsearchindex(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_free_chatsearchindex(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_constructor_chatsearchindex_for_saved(
-        RustBuffer namespace_, 
-        RustBuffer agent, 
-        RustBuffer session_id, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_method_chatsearchindex_navigate(
-        /*handle*/ uint64_t ptr, 
-        int8_t backwards, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_method_chatsearchindex_search(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer query, 
-        RustBuffer focus
-    );
-    RustBuffer uniffi_whip_ssh_fn_method_chatsearchindex_select(
-        /*handle*/ uint64_t ptr, 
-        uint32_t index, 
         RustCallStatus *uniffi_out_err
     );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_credentialcoordinator(
@@ -1449,68 +1291,11 @@ extern "C" {
         RustBuffer value, 
         RustCallStatus *uniffi_out_err
     );
-    int8_t uniffi_whip_ssh_fn_method_hostruntime_accepts_agent_transcript_event(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer key, 
-        uint64_t operation_epoch, 
-        RustCallStatus *uniffi_out_err
-    );
-    int8_t uniffi_whip_ssh_fn_method_hostruntime_agent_chat_binding_is_current(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer terminal_id, 
-        RustBuffer binding_token, 
-        uint64_t revision, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_agent_chat_rows(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer key, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_method_hostruntime_agent_transcript(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer key, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_page(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer key, 
-        RustBuffer cursor
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_search(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer key, 
-        RustCallStatus *uniffi_out_err
-    );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_create_tab_with_launch(
         /*handle*/ uint64_t ptr, 
         RustBuffer workspace_id, 
         RustBuffer label, 
         RustBuffer launch
-    );
-    RustBuffer uniffi_whip_ssh_fn_method_hostruntime_current_agent_chat(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer terminal_id, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_method_hostruntime_detach_agent_chat(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer terminal_id, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_method_hostruntime_open_agent_chat(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer terminal_id, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_method_hostruntime_preload_agent_chat(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer terminal_id, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_start_agent_chat(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer binding_token
     );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_submit_pastes(
         /*handle*/ uint64_t ptr, 
@@ -1657,19 +1442,6 @@ extern "C" {
         /*handle*/ uint64_t ptr, 
         RustBuffer terminal_id, 
         RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_agent_interaction_prompt(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer terminal_id, 
-        RustBuffer binding_token
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_respond_agent_interaction(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer terminal_id, 
-        RustBuffer binding_token, 
-        RustBuffer prompt_token, 
-        RustBuffer action, 
-        RustBuffer answer
     );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_await_transfer(
         /*handle*/ uint64_t ptr, 
@@ -2014,35 +1786,6 @@ extern "C" {
         /*handle*/ uint64_t ptr, 
         RustBuffer text
     );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_preparedmarkdown(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_free_preparedmarkdown(
-        /*handle*/ uint64_t handle, 
-        RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_constructor_preparedmarkdown_new(RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_method_preparedmarkdown_dispose(
-        /*handle*/ uint64_t ptr, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_method_preparedmarkdown_prepare(
-        /*handle*/ uint64_t ptr, 
-        RustBuffer source, 
-        int8_t diagrams, 
-        uint32_t revision, 
-        RustBuffer identity, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_method_preparedmarkdown_rewrite_images(
-        /*handle*/ uint64_t ptr, 
-        uint32_t revision, 
-        uint32_t rewrite_revision, 
-        RustBuffer replacements, 
-        RustCallStatus *uniffi_out_err
-    );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_whipssheventsink(
         /*handle*/ uint64_t handle, 
         RustCallStatus *uniffi_out_err
@@ -2248,12 +1991,6 @@ extern "C" {
         RustBuffer key, 
         RustCallStatus *uniffi_out_err
     );
-    void uniffi_whip_ssh_fn_func_clear_agent_transcript_event_sink(RustCallStatus *uniffi_out_err
-    );
-    void uniffi_whip_ssh_fn_func_set_agent_transcript_event_sink(
-        /*handle*/ uint64_t sink, 
-        RustCallStatus *uniffi_out_err
-    );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_func_app_data_migration_complete(
     );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_func_import_legacy_app_data(
@@ -2271,9 +2008,6 @@ extern "C" {
     );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_func_download_manager_command(
         RustBuffer command_json
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_func_prepare_chat_diff(
-        RustBuffer file
     );
     RustBuffer uniffi_whip_ssh_fn_func_format_github_comment(
         RustBuffer text, 
@@ -2339,24 +2073,13 @@ extern "C" {
         /*handle*/ uint64_t sink, 
         RustCallStatus *uniffi_out_err
     );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_func_render_markdown_svg(
-        RustBuffer svg
-    );
     RustBuffer uniffi_whip_ssh_fn_func_markdown_image_targets(
-        RustBuffer value, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_func_normalize_markdown(
         RustBuffer value, 
         RustCallStatus *uniffi_out_err
     );
     RustBuffer uniffi_whip_ssh_fn_func_rewrite_markdown_image_targets(
         RustBuffer value, 
         RustBuffer replacements, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_func_split_markdown_diagrams(
-        RustBuffer value, 
         RustCallStatus *uniffi_out_err
     );
     RustBuffer uniffi_whip_ssh_fn_func_inspect_public_key(
@@ -2372,10 +2095,6 @@ extern "C" {
     RustBuffer uniffi_whip_ssh_fn_func_git_diff_selection(
         RustBuffer path, 
         RustBuffer rows, 
-        RustCallStatus *uniffi_out_err
-    );
-    RustBuffer uniffi_whip_ssh_fn_func_convert_rich_text_html(
-        RustBuffer value, 
         RustCallStatus *uniffi_out_err
     );
     RustBuffer uniffi_whip_ssh_fn_func_create_secure_id(
@@ -2586,10 +2305,6 @@ extern "C" {
         RustBuffer bytes, 
         RustCallStatus *uniffi_out_err
     );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_func_highlight_code(
-        RustBuffer content, 
-        RustBuffer language
-    );
     void uniffi_whip_ssh_fn_func_acknowledge_terminal_delivery_batch(
         uint64_t generation, 
         uint64_t batch_id, 
@@ -2619,20 +2334,6 @@ extern "C" {
     void uniffi_whip_ssh_fn_func_use_javascript_terminal_delivery(
         uint64_t generation, 
         RustCallStatus *uniffi_out_err
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_func_agent_transcript_cache_size(
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_func_clear_agent_transcript_cache(
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_func_delete_agent_transcripts_for_host(
-        RustBuffer namespace_
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_func_list_saved_agent_transcripts(
-    );
-    /*handle*/ uint64_t uniffi_whip_ssh_fn_func_read_saved_agent_transcript(
-        RustBuffer namespace_, 
-        RustBuffer agent, 
-        RustBuffer session_id
     );
     RustBuffer ffi_whip_ssh_rustbuffer_alloc(
         uint64_t size, 
@@ -2831,10 +2532,6 @@ extern "C" {
         /*handle*/ uint64_t handle, 
         RustCallStatus *uniffi_out_err
     );
-    uint16_t uniffi_whip_ssh_checksum_func_clear_agent_transcript_event_sink(
-    );
-    uint16_t uniffi_whip_ssh_checksum_func_set_agent_transcript_event_sink(
-    );
     uint16_t uniffi_whip_ssh_checksum_func_app_data_migration_complete(
     );
     uint16_t uniffi_whip_ssh_checksum_func_import_legacy_app_data(
@@ -2846,8 +2543,6 @@ extern "C" {
     uint16_t uniffi_whip_ssh_checksum_func_write_app_data(
     );
     uint16_t uniffi_whip_ssh_checksum_func_download_manager_command(
-    );
-    uint16_t uniffi_whip_ssh_checksum_func_prepare_chat_diff(
     );
     uint16_t uniffi_whip_ssh_checksum_func_format_github_comment(
     );
@@ -2875,23 +2570,15 @@ extern "C" {
     );
     uint16_t uniffi_whip_ssh_checksum_func_set_host_runtime_event_sink(
     );
-    uint16_t uniffi_whip_ssh_checksum_func_render_markdown_svg(
-    );
     uint16_t uniffi_whip_ssh_checksum_func_markdown_image_targets(
     );
-    uint16_t uniffi_whip_ssh_checksum_func_normalize_markdown(
-    );
     uint16_t uniffi_whip_ssh_checksum_func_rewrite_markdown_image_targets(
-    );
-    uint16_t uniffi_whip_ssh_checksum_func_split_markdown_diagrams(
     );
     uint16_t uniffi_whip_ssh_checksum_func_inspect_public_key(
     );
     uint16_t uniffi_whip_ssh_checksum_func_install_host_public_key(
     );
     uint16_t uniffi_whip_ssh_checksum_func_git_diff_selection(
-    );
-    uint16_t uniffi_whip_ssh_checksum_func_convert_rich_text_html(
     );
     uint16_t uniffi_whip_ssh_checksum_func_create_secure_id(
     );
@@ -2983,8 +2670,6 @@ extern "C" {
     );
     uint16_t uniffi_whip_ssh_checksum_func_write_unix_socket_channel(
     );
-    uint16_t uniffi_whip_ssh_checksum_func_highlight_code(
-    );
     uint16_t uniffi_whip_ssh_checksum_func_acknowledge_terminal_delivery_batch(
     );
     uint16_t uniffi_whip_ssh_checksum_func_attach_terminal_delivery(
@@ -2996,18 +2681,6 @@ extern "C" {
     uint16_t uniffi_whip_ssh_checksum_func_set_terminal_delivery_event_sink(
     );
     uint16_t uniffi_whip_ssh_checksum_func_use_javascript_terminal_delivery(
-    );
-    uint16_t uniffi_whip_ssh_checksum_func_agent_transcript_cache_size(
-    );
-    uint16_t uniffi_whip_ssh_checksum_func_clear_agent_transcript_cache(
-    );
-    uint16_t uniffi_whip_ssh_checksum_func_delete_agent_transcripts_for_host(
-    );
-    uint16_t uniffi_whip_ssh_checksum_func_list_saved_agent_transcripts(
-    );
-    uint16_t uniffi_whip_ssh_checksum_func_read_saved_agent_transcript(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_agenttranscripteventsink_event(
     );
     uint16_t uniffi_whip_ssh_checksum_method_sessionconnectionoperation_cancel(
     );
@@ -3159,8 +2832,6 @@ extern "C" {
     );
     uint16_t uniffi_whip_ssh_checksum_method_appcore_select_ssh_shell(
     );
-    uint16_t uniffi_whip_ssh_checksum_method_appcore_select_terminal_chat(
-    );
     uint16_t uniffi_whip_ssh_checksum_method_appcore_select_workspace_view(
     );
     uint16_t uniffi_whip_ssh_checksum_method_appcore_set_placeholder_connection(
@@ -3168,22 +2839,6 @@ extern "C" {
     uint16_t uniffi_whip_ssh_checksum_method_appcore_update_terminal_lifecycle(
     );
     uint16_t uniffi_whip_ssh_checksum_method_appcore_view(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_transcriptcache_claim_owner(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_transcriptcache_owner_is_current(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_transcriptcache_reconcile(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_transcriptcache_release(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_transcriptcache_retain_foreground_terminal(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_transcriptcache_retain_subscription(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_transcriptcache_set_listener(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_transcriptcachelistener_changed(
     );
     uint16_t uniffi_whip_ssh_checksum_method_knownhostoperation_cancel(
     );
@@ -3194,16 +2849,6 @@ extern "C" {
     uint16_t uniffi_whip_ssh_checksum_method_knownhostrepository_close(
     );
     uint16_t uniffi_whip_ssh_checksum_method_knownhostrepository_view(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_agentchatrows_dispose(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_agentchatrows_poll(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_chatsearchindex_navigate(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_chatsearchindex_search(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_chatsearchindex_select(
     );
     uint16_t uniffi_whip_ssh_checksum_method_credentialcoordinator_begin(
     );
@@ -3275,29 +2920,7 @@ extern "C" {
     );
     uint16_t uniffi_whip_ssh_checksum_method_hostruntime_restore_agent_preferences(
     );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_accepts_agent_transcript_event(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_binding_is_current(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_rows(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_page(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_search(
-    );
     uint16_t uniffi_whip_ssh_checksum_method_hostruntime_create_tab_with_launch(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_current_agent_chat(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_detach_agent_chat(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_open_agent_chat(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_preload_agent_chat(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_start_agent_chat(
     );
     uint16_t uniffi_whip_ssh_checksum_method_hostruntime_submit_pastes(
     );
@@ -3360,10 +2983,6 @@ extern "C" {
     uint16_t uniffi_whip_ssh_checksum_method_hostruntime_install_herdr(
     );
     uint16_t uniffi_whip_ssh_checksum_method_hostruntime_prepare_herdr_installation(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_agent_interaction_prompt(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_hostruntime_respond_agent_interaction(
     );
     uint16_t uniffi_whip_ssh_checksum_method_hostruntime_await_transfer(
     );
@@ -3483,12 +3102,6 @@ extern "C" {
     );
     uint16_t uniffi_whip_ssh_checksum_method_terminalinputpermit_write(
     );
-    uint16_t uniffi_whip_ssh_checksum_method_preparedmarkdown_dispose(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare(
-    );
-    uint16_t uniffi_whip_ssh_checksum_method_preparedmarkdown_rewrite_images(
-    );
     uint16_t uniffi_whip_ssh_checksum_method_whipssheventsink_emit(
     );
     uint16_t uniffi_whip_ssh_checksum_method_whipssheventsink_unix_socket_channel_data(
@@ -3541,19 +3154,11 @@ extern "C" {
     );
     uint16_t uniffi_whip_ssh_checksum_constructor_appcore_new(
     );
-    uint16_t uniffi_whip_ssh_checksum_constructor_transcriptcache_new(
-    );
     uint16_t uniffi_whip_ssh_checksum_constructor_knownhostrepository_new(
-    );
-    uint16_t uniffi_whip_ssh_checksum_constructor_agentchatrows_for_saved(
-    );
-    uint16_t uniffi_whip_ssh_checksum_constructor_chatsearchindex_for_saved(
     );
     uint16_t uniffi_whip_ssh_checksum_constructor_credentialcoordinator_new(
     );
     uint16_t uniffi_whip_ssh_checksum_constructor_hostprofilestore_new(
-    );
-    uint16_t uniffi_whip_ssh_checksum_constructor_preparedmarkdown_new(
     );
     uint16_t uniffi_whip_ssh_checksum_constructor_sshworkflow_new(
     );
@@ -4081,121 +3686,6 @@ namespace uniffi::whip_ssh::cb::foreignfuturedroppedcallback {
     // Implementation of free callback function CallbackInterfaceFree
 
 
-// Callback function: uniffi::whip_ssh::st::vtablecallbackinterfaceagenttranscripteventsink::vtablecallbackinterfaceagenttranscripteventsink::free::UniffiCallbackInterfaceFree
-//
-// We have the following constraints:
-// - we need to pass a function pointer to Rust.
-// - we need a jsi::Runtime and jsi::Function to call into JS.
-// - function pointers can't store state, so we can't use a lamda.
-//
-// For this, we store a lambda as a global, as `rsLambda`. The `callback` function calls
-// the lambda, which itself calls the `body` which then calls into JS.
-//
-// We then give the `callback` function pointer to Rust which will call the lambda sometime in the
-// future.
-namespace uniffi::whip_ssh::st::vtablecallbackinterfaceagenttranscripteventsink::vtablecallbackinterfaceagenttranscripteventsink::free {
-    using namespace facebook;
-
-    // We need to store a lambda in a global so we can call it from
-    // a function pointer. The function pointer is passed to Rust.
-    static std::function<void(uint64_t)> rsLambda = nullptr;
-
-    // This is the main body of the callback. It's called from the lambda,
-    // which itself is called from the callback function which is passed to Rust.
-    static void body(jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     std::shared_ptr<jsi::Value> callbackValue
-            ,uint64_t rs_handle) {
-
-        // Convert the arguments from Rust, into jsi::Values.
-        // We'll use the Bridging class to do this…
-        auto js_handle = uniffi_jsi::Bridging<uint64_t>::toJs(rt, callInvoker, rs_handle);
-
-        // Now we are ready to call the callback.
-        // We are already on the JS thread, because this `body` function was
-        // invoked from the CallInvoker.
-        try {
-            // Getting the callback function
-            auto cb = callbackValue->asObject(rt).asFunction(rt);
-            auto uniffiResult = cb.call(rt, js_handle
-            );
-
-            
-
-            
-        } catch (const jsi::JSError &error) {
-            std::cout << "Error in callback UniffiCallbackInterfaceFree: "
-                    << error.what() << std::endl;
-            throw error;
-        }
-    }
-
-    static void callback(uint64_t rs_handle) {
-        // If the runtime has shutdown, then there is no point in trying to
-        // call into Javascript. BUT how do we tell if the runtime has shutdown?
-        //
-        // Answer: the module destructor calls into callback `cleanup` method,
-        // which nulls out the rsLamda.
-        //
-        // If rsLamda is null, then there is no runtime to call into.
-        if (rsLambda == nullptr) {
-            // Rust can still call after the runtime is gone: a destructor dropping
-            // the JS callback, or a Rust thread calling one of its methods.
-            return;
-        }
-
-        // The runtime, the actual callback jsi::funtion, and the callInvoker
-        // are all in the lambda.
-        rsLambda(
-            rs_handle);
-    }
-
-    [[maybe_unused]] static UniffiCallbackInterfaceFree
-    makeCallbackFunction( // uniffi::whip_ssh::st::vtablecallbackinterfaceagenttranscripteventsink::vtablecallbackinterfaceagenttranscripteventsink::free
-                    jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     const jsi::Value &value) {
-        if (rsLambda != nullptr) {
-            // `makeCallbackFunction` is called in two circumstances:
-            //
-            // 1. at startup, when initializing callback interface vtables.
-            // 2. when polling futures. This happens at least once per future that is
-            //    exposed to Javascript. We know that this is always the same function,
-            //    `uniffiFutureContinuationCallback` in `async-rust-calls.ts`.
-            //
-            // We can therefore return the callback function without making anything
-            // new if we've been initialized already.
-            return callback;
-        }
-        auto callbackFunction = value.asObject(rt).asFunction(rt);
-        auto callbackValue = std::make_shared<jsi::Value>(rt, callbackFunction);
-        rsLambda = [&rt, callInvoker, callbackValue](uint64_t rs_handle) {
-                // We immediately make a lambda which will do the work of transforming the
-                // arguments into JSI values and calling the callback.
-                uniffi_runtime::UniffiCallFunc jsLambda = [
-                    callInvoker,
-                    callbackValue
-                    , rs_handle](jsi::Runtime &rt) mutable {
-                    body(rt, callInvoker, callbackValue
-                        , rs_handle);
-                };
-                // We'll then call that lambda from the callInvoker which will
-                // look after calling it on the correct thread.
-                
-                callInvoker->invokeNonBlocking(rt, jsLambda);
-        };
-        return callback;
-    }
-
-    // This method is called from the destructor of NativeWhipSsh, which only happens
-    // when the jsi::Runtime is being destroyed.
-    static void cleanup() {
-        // The lambda holds a reference to the the Runtime, so when this is nulled out,
-        // then the pointer will no longer be left dangling.
-        rsLambda = nullptr;
-    }
-} // namespace uniffi::whip_ssh::st::vtablecallbackinterfaceagenttranscripteventsink::vtablecallbackinterfaceagenttranscripteventsink::free
-
 // Callback function: uniffi::whip_ssh::st::vtablecallbackinterfacesessionconnectionplatform::vtablecallbackinterfacesessionconnectionplatform::free::UniffiCallbackInterfaceFree
 //
 // We have the following constraints:
@@ -4540,121 +4030,6 @@ namespace uniffi::whip_ssh::st::vtablecallbackinterfacesessionpersistenceplatfor
         rsLambda = nullptr;
     }
 } // namespace uniffi::whip_ssh::st::vtablecallbackinterfacesessionpersistenceplatform::vtablecallbackinterfacesessionpersistenceplatform::free
-
-// Callback function: uniffi::whip_ssh::st::vtablecallbackinterfacetranscriptcachelistener::vtablecallbackinterfacetranscriptcachelistener::free::UniffiCallbackInterfaceFree
-//
-// We have the following constraints:
-// - we need to pass a function pointer to Rust.
-// - we need a jsi::Runtime and jsi::Function to call into JS.
-// - function pointers can't store state, so we can't use a lamda.
-//
-// For this, we store a lambda as a global, as `rsLambda`. The `callback` function calls
-// the lambda, which itself calls the `body` which then calls into JS.
-//
-// We then give the `callback` function pointer to Rust which will call the lambda sometime in the
-// future.
-namespace uniffi::whip_ssh::st::vtablecallbackinterfacetranscriptcachelistener::vtablecallbackinterfacetranscriptcachelistener::free {
-    using namespace facebook;
-
-    // We need to store a lambda in a global so we can call it from
-    // a function pointer. The function pointer is passed to Rust.
-    static std::function<void(uint64_t)> rsLambda = nullptr;
-
-    // This is the main body of the callback. It's called from the lambda,
-    // which itself is called from the callback function which is passed to Rust.
-    static void body(jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     std::shared_ptr<jsi::Value> callbackValue
-            ,uint64_t rs_handle) {
-
-        // Convert the arguments from Rust, into jsi::Values.
-        // We'll use the Bridging class to do this…
-        auto js_handle = uniffi_jsi::Bridging<uint64_t>::toJs(rt, callInvoker, rs_handle);
-
-        // Now we are ready to call the callback.
-        // We are already on the JS thread, because this `body` function was
-        // invoked from the CallInvoker.
-        try {
-            // Getting the callback function
-            auto cb = callbackValue->asObject(rt).asFunction(rt);
-            auto uniffiResult = cb.call(rt, js_handle
-            );
-
-            
-
-            
-        } catch (const jsi::JSError &error) {
-            std::cout << "Error in callback UniffiCallbackInterfaceFree: "
-                    << error.what() << std::endl;
-            throw error;
-        }
-    }
-
-    static void callback(uint64_t rs_handle) {
-        // If the runtime has shutdown, then there is no point in trying to
-        // call into Javascript. BUT how do we tell if the runtime has shutdown?
-        //
-        // Answer: the module destructor calls into callback `cleanup` method,
-        // which nulls out the rsLamda.
-        //
-        // If rsLamda is null, then there is no runtime to call into.
-        if (rsLambda == nullptr) {
-            // Rust can still call after the runtime is gone: a destructor dropping
-            // the JS callback, or a Rust thread calling one of its methods.
-            return;
-        }
-
-        // The runtime, the actual callback jsi::funtion, and the callInvoker
-        // are all in the lambda.
-        rsLambda(
-            rs_handle);
-    }
-
-    [[maybe_unused]] static UniffiCallbackInterfaceFree
-    makeCallbackFunction( // uniffi::whip_ssh::st::vtablecallbackinterfacetranscriptcachelistener::vtablecallbackinterfacetranscriptcachelistener::free
-                    jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     const jsi::Value &value) {
-        if (rsLambda != nullptr) {
-            // `makeCallbackFunction` is called in two circumstances:
-            //
-            // 1. at startup, when initializing callback interface vtables.
-            // 2. when polling futures. This happens at least once per future that is
-            //    exposed to Javascript. We know that this is always the same function,
-            //    `uniffiFutureContinuationCallback` in `async-rust-calls.ts`.
-            //
-            // We can therefore return the callback function without making anything
-            // new if we've been initialized already.
-            return callback;
-        }
-        auto callbackFunction = value.asObject(rt).asFunction(rt);
-        auto callbackValue = std::make_shared<jsi::Value>(rt, callbackFunction);
-        rsLambda = [&rt, callInvoker, callbackValue](uint64_t rs_handle) {
-                // We immediately make a lambda which will do the work of transforming the
-                // arguments into JSI values and calling the callback.
-                uniffi_runtime::UniffiCallFunc jsLambda = [
-                    callInvoker,
-                    callbackValue
-                    , rs_handle](jsi::Runtime &rt) mutable {
-                    body(rt, callInvoker, callbackValue
-                        , rs_handle);
-                };
-                // We'll then call that lambda from the callInvoker which will
-                // look after calling it on the correct thread.
-                
-                callInvoker->invokeNonBlocking(rt, jsLambda);
-        };
-        return callback;
-    }
-
-    // This method is called from the destructor of NativeWhipSsh, which only happens
-    // when the jsi::Runtime is being destroyed.
-    static void cleanup() {
-        // The lambda holds a reference to the the Runtime, so when this is nulled out,
-        // then the pointer will no longer be left dangling.
-        rsLambda = nullptr;
-    }
-} // namespace uniffi::whip_ssh::st::vtablecallbackinterfacetranscriptcachelistener::vtablecallbackinterfacetranscriptcachelistener::free
 
 // Callback function: uniffi::whip_ssh::st::vtablecallbackinterfacecredentialplatform::vtablecallbackinterfacecredentialplatform::free::UniffiCallbackInterfaceFree
 //
@@ -6377,304 +5752,6 @@ template <> struct Bridging<UniffiForeignFutureCompleteVoid> {
         return jsi::Value::undefined();
   }
 };
-} // namespace uniffi::whip_ssh
-    // Implementation of CallbackInterfaceClone for vtable field uniffi_clone in VTableCallbackInterfaceAgentTranscriptEventSink
-
-
-// Callback function: uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfaceagenttranscripteventsink::UniffiCallbackInterfaceClone
-//
-// We have the following constraints:
-// - we need to pass a function pointer to Rust.
-// - we need a jsi::Runtime and jsi::Function to call into JS.
-// - function pointers can't store state, so we can't use a lamda.
-//
-// For this, we store a lambda as a global, as `rsLambda`. The `callback` function calls
-// the lambda, which itself calls the `body` which then calls into JS.
-//
-// We then give the `callback` function pointer to Rust which will call the lambda sometime in the
-// future.
-namespace uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfaceagenttranscripteventsink {
-    using namespace facebook;
-
-    // We need to store a lambda in a global so we can call it from
-    // a function pointer. The function pointer is passed to Rust.
-    static std::function<void(uint64_t, uint64_t*)> rsLambda = nullptr;
-
-    // This is the main body of the callback. It's called from the lambda,
-    // which itself is called from the callback function which is passed to Rust.
-    static void body(jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     std::shared_ptr<jsi::Value> callbackValue
-            ,uint64_t rs_handle
-            , uint64_t* uniffi_direct_return) {
-
-        // Convert the arguments from Rust, into jsi::Values.
-        // We'll use the Bridging class to do this…
-        auto js_handle = uniffi_jsi::Bridging<uint64_t>::toJs(rt, callInvoker, rs_handle);
-
-        // Now we are ready to call the callback.
-        // We are already on the JS thread, because this `body` function was
-        // invoked from the CallInvoker.
-        try {
-            // Getting the callback function
-            auto cb = callbackValue->asObject(rt).asFunction(rt);
-            auto uniffiResult = cb.call(rt, js_handle
-            );
-
-            
-
-            
-            // Write the direct return value back to the caller.
-            if (uniffi_direct_return != nullptr) {
-                *uniffi_direct_return = uniffi_jsi::Bridging<uint64_t>::fromJs(
-                    rt, callInvoker, uniffiResult
-                );
-            }
-        } catch (const jsi::JSError &error) {
-            std::cout << "Error in callback UniffiCallbackInterfaceClone: "
-                    << error.what() << std::endl;
-            throw error;
-        }
-    }
-
-    static uint64_t callback(uint64_t rs_handle) {
-        // If the runtime has shutdown, then there is no point in trying to
-        // call into Javascript. BUT how do we tell if the runtime has shutdown?
-        //
-        // Answer: the module destructor calls into callback `cleanup` method,
-        // which nulls out the rsLamda.
-        //
-        // If rsLamda is null, then there is no runtime to call into.
-        if (rsLambda == nullptr) {
-            // Rust can still call after the runtime is gone: a destructor dropping
-            // the JS callback, or a Rust thread calling one of its methods.
-            return 0;
-        }
-        uint64_t uniffi_result = 0;
-
-        // The runtime, the actual callback jsi::funtion, and the callInvoker
-        // are all in the lambda.
-        rsLambda(
-            rs_handle, 
-            &uniffi_result);
-        return uniffi_result;
-    }
-
-    [[maybe_unused]] static UniffiCallbackInterfaceClone
-    makeCallbackFunction( // uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfaceagenttranscripteventsink
-                    jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     const jsi::Value &value) {
-        if (rsLambda != nullptr) {
-            // `makeCallbackFunction` is called in two circumstances:
-            //
-            // 1. at startup, when initializing callback interface vtables.
-            // 2. when polling futures. This happens at least once per future that is
-            //    exposed to Javascript. We know that this is always the same function,
-            //    `uniffiFutureContinuationCallback` in `async-rust-calls.ts`.
-            //
-            // We can therefore return the callback function without making anything
-            // new if we've been initialized already.
-            return callback;
-        }
-        auto callbackFunction = value.asObject(rt).asFunction(rt);
-        auto callbackValue = std::make_shared<jsi::Value>(rt, callbackFunction);
-        rsLambda = [&rt, callInvoker, callbackValue](uint64_t rs_handle, uint64_t* uniffi_direct_return) {
-                // We immediately make a lambda which will do the work of transforming the
-                // arguments into JSI values and calling the callback.
-                uniffi_runtime::UniffiCallFunc jsLambda = [
-                    callInvoker,
-                    callbackValue
-                    , rs_handle, uniffi_direct_return](jsi::Runtime &rt) mutable {
-                    body(rt, callInvoker, callbackValue
-                        , rs_handle, uniffi_direct_return);
-                };
-                // We'll then call that lambda from the callInvoker which will
-                // look after calling it on the correct thread.
-                callInvoker->invokeBlocking(rt, jsLambda);
-        };
-        return callback;
-    }
-
-    // This method is called from the destructor of NativeWhipSsh, which only happens
-    // when the jsi::Runtime is being destroyed.
-    static void cleanup() {
-        // The lambda holds a reference to the the Runtime, so when this is nulled out,
-        // then the pointer will no longer be left dangling.
-        rsLambda = nullptr;
-    }
-} // namespace uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfaceagenttranscripteventsink
-    // Implementation of CallbackInterfaceAgentTranscriptEventSinkMethod0 for vtable field event in VTableCallbackInterfaceAgentTranscriptEventSink
-
-
-// Callback function: uniffi::whip_ssh::cb::callbackinterfaceagenttranscripteventsinkmethod0::vtablecallbackinterfaceagenttranscripteventsink::UniffiCallbackInterfaceAgentTranscriptEventSinkMethod0
-//
-// We have the following constraints:
-// - we need to pass a function pointer to Rust.
-// - we need a jsi::Runtime and jsi::Function to call into JS.
-// - function pointers can't store state, so we can't use a lamda.
-//
-// For this, we store a lambda as a global, as `rsLambda`. The `callback` function calls
-// the lambda, which itself calls the `body` which then calls into JS.
-//
-// We then give the `callback` function pointer to Rust which will call the lambda sometime in the
-// future.
-namespace uniffi::whip_ssh::cb::callbackinterfaceagenttranscripteventsinkmethod0::vtablecallbackinterfaceagenttranscripteventsink {
-    using namespace facebook;
-
-    // We need to store a lambda in a global so we can call it from
-    // a function pointer. The function pointer is passed to Rust.
-    static std::function<void(uint64_t, RustBuffer, void *, RustCallStatus*)> rsLambda = nullptr;
-
-    // This is the main body of the callback. It's called from the lambda,
-    // which itself is called from the callback function which is passed to Rust.
-    static void body(jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     std::shared_ptr<jsi::Value> callbackValue
-            ,uint64_t rs_uniffiHandle
-            ,RustBuffer rs_event
-            ,void * rs_uniffiOutReturn, RustCallStatus* uniffi_call_status) {
-        struct Free_rs_event {
-            RustBuffer buf;
-            ~Free_rs_event() { uniffi::whip_ssh::Bridging<RustBuffer>::rustbuffer_free(buf); }
-        } free_rs_event { rs_event };
-
-        // Convert the arguments from Rust, into jsi::Values.
-        // We'll use the Bridging class to do this…
-        auto js_uniffiHandle = uniffi_jsi::Bridging<uint64_t>::toJs(rt, callInvoker, rs_uniffiHandle);
-        auto js_event = uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, rs_event);
-
-        // Now we are ready to call the callback.
-        // We are already on the JS thread, because this `body` function was
-        // invoked from the CallInvoker.
-        try {
-            // Getting the callback function
-            auto cb = callbackValue->asObject(rt).asFunction(rt);
-            auto uniffiResult = cb.call(rt, js_uniffiHandle, js_event
-            );
-
-            // Now copy the result back from JS into the RustCallStatus object.
-            uniffi::whip_ssh::Bridging<RustCallStatus>::copyFromJs(rt, callInvoker, uniffiResult, uniffi_call_status);
-
-            if (uniffi_call_status->code != UNIFFI_CALL_STATUS_OK) {
-                // The JS callback finished abnormally, so we cannot retrieve the return value.
-                return;
-            }
-
-            
-        } catch (const jsi::JSError &error) {
-            std::cout << "Error in callback UniffiCallbackInterfaceAgentTranscriptEventSinkMethod0: "
-                    << error.what() << std::endl;
-            throw error;
-        }
-    }
-
-    static void callback(uint64_t rs_uniffiHandle, RustBuffer rs_event, void * rs_uniffiOutReturn, RustCallStatus* uniffi_call_status) {
-        // If the runtime has shutdown, then there is no point in trying to
-        // call into Javascript. BUT how do we tell if the runtime has shutdown?
-        //
-        // Answer: the module destructor calls into callback `cleanup` method,
-        // which nulls out the rsLamda.
-        //
-        // If rsLamda is null, then there is no runtime to call into.
-        if (rsLambda == nullptr) {
-            // Rust can still call after the runtime is gone: a destructor dropping
-            // the JS callback, or a Rust thread calling one of its methods.
-            uniffi::whip_ssh::Bridging<RustBuffer>::rustbuffer_free(rs_event);
-            return;
-        }
-
-        // The runtime, the actual callback jsi::funtion, and the callInvoker
-        // are all in the lambda.
-        rsLambda(
-            rs_uniffiHandle, 
-            rs_event, 
-            rs_uniffiOutReturn, uniffi_call_status);
-    }
-
-    [[maybe_unused]] static UniffiCallbackInterfaceAgentTranscriptEventSinkMethod0
-    makeCallbackFunction( // uniffi::whip_ssh::cb::callbackinterfaceagenttranscripteventsinkmethod0::vtablecallbackinterfaceagenttranscripteventsink
-                    jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     const jsi::Value &value) {
-        if (rsLambda != nullptr) {
-            // `makeCallbackFunction` is called in two circumstances:
-            //
-            // 1. at startup, when initializing callback interface vtables.
-            // 2. when polling futures. This happens at least once per future that is
-            //    exposed to Javascript. We know that this is always the same function,
-            //    `uniffiFutureContinuationCallback` in `async-rust-calls.ts`.
-            //
-            // We can therefore return the callback function without making anything
-            // new if we've been initialized already.
-            return callback;
-        }
-        auto callbackFunction = value.asObject(rt).asFunction(rt);
-        auto callbackValue = std::make_shared<jsi::Value>(rt, callbackFunction);
-        rsLambda = [&rt, callInvoker, callbackValue](uint64_t rs_uniffiHandle, RustBuffer rs_event, void * rs_uniffiOutReturn, RustCallStatus* uniffi_call_status) {
-                // We immediately make a lambda which will do the work of transforming the
-                // arguments into JSI values and calling the callback.
-                uniffi_runtime::UniffiCallFunc jsLambda = [
-                    callInvoker,
-                    callbackValue
-                    , rs_uniffiHandle
-                    , rs_event
-                    , rs_uniffiOutReturn, uniffi_call_status](jsi::Runtime &rt) mutable {
-                    body(rt, callInvoker, callbackValue
-                        , rs_uniffiHandle
-                        , rs_event
-                        , rs_uniffiOutReturn, uniffi_call_status);
-                };
-                // We'll then call that lambda from the callInvoker which will
-                // look after calling it on the correct thread.
-                callInvoker->invokeBlocking(rt, jsLambda);
-        };
-        return callback;
-    }
-
-    // This method is called from the destructor of NativeWhipSsh, which only happens
-    // when the jsi::Runtime is being destroyed.
-    static void cleanup() {
-        // The lambda holds a reference to the the Runtime, so when this is nulled out,
-        // then the pointer will no longer be left dangling.
-        rsLambda = nullptr;
-    }
-} // namespace uniffi::whip_ssh::cb::callbackinterfaceagenttranscripteventsinkmethod0::vtablecallbackinterfaceagenttranscripteventsink
-namespace uniffi::whip_ssh {
-using namespace facebook;
-using CallInvoker = uniffi_runtime::UniffiCallInvoker;
-
-template <> struct Bridging<UniffiVTableCallbackInterfaceAgentTranscriptEventSink> {
-  static UniffiVTableCallbackInterfaceAgentTranscriptEventSink fromJs(jsi::Runtime &rt,
-    std::shared_ptr<CallInvoker> callInvoker,
-    const jsi::Value &jsValue
-  ) {
-    // Check if the input is an object
-    if (!jsValue.isObject()) {
-      throw jsi::JSError(rt, "Expected an object for UniffiVTableCallbackInterfaceAgentTranscriptEventSink");
-    }
-
-    // Get the object from the jsi::Value
-    auto jsObject = jsValue.getObject(rt);
-
-    // Create the vtable struct
-    UniffiVTableCallbackInterfaceAgentTranscriptEventSink rsObject;
-
-    // Create the vtable from the js callbacks.
-    rsObject.uniffi_free = uniffi::whip_ssh::st::vtablecallbackinterfaceagenttranscripteventsink::vtablecallbackinterfaceagenttranscripteventsink::free::makeCallbackFunction(
-          rt, callInvoker, jsObject.getProperty(rt, "uniffi_free")
-        );
-    rsObject.uniffi_clone = uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfaceagenttranscripteventsink::makeCallbackFunction(
-          rt, callInvoker, jsObject.getProperty(rt, "uniffi_clone")
-        );
-    rsObject.event = uniffi::whip_ssh::cb::callbackinterfaceagenttranscripteventsinkmethod0::vtablecallbackinterfaceagenttranscripteventsink::makeCallbackFunction(
-          rt, callInvoker, jsObject.getProperty(rt, "event")
-        );
-
-    return rsObject;
-  }
-};
-
 } // namespace uniffi::whip_ssh
     // Implementation of CallbackInterfaceClone for vtable field uniffi_clone in VTableCallbackInterfaceSessionConnectionPlatform
 
@@ -10272,294 +9349,6 @@ template <> struct Bridging<UniffiVTableCallbackInterfaceSessionPersistencePlatf
         );
     rsObject.write_failed = uniffi::whip_ssh::cb::callbackinterfacesessionpersistenceplatformmethod1::vtablecallbackinterfacesessionpersistenceplatform::makeCallbackFunction(
           rt, callInvoker, jsObject.getProperty(rt, "write_failed")
-        );
-
-    return rsObject;
-  }
-};
-
-} // namespace uniffi::whip_ssh
-    // Implementation of CallbackInterfaceClone for vtable field uniffi_clone in VTableCallbackInterfaceTranscriptCacheListener
-
-
-// Callback function: uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfacetranscriptcachelistener::UniffiCallbackInterfaceClone
-//
-// We have the following constraints:
-// - we need to pass a function pointer to Rust.
-// - we need a jsi::Runtime and jsi::Function to call into JS.
-// - function pointers can't store state, so we can't use a lamda.
-//
-// For this, we store a lambda as a global, as `rsLambda`. The `callback` function calls
-// the lambda, which itself calls the `body` which then calls into JS.
-//
-// We then give the `callback` function pointer to Rust which will call the lambda sometime in the
-// future.
-namespace uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfacetranscriptcachelistener {
-    using namespace facebook;
-
-    // We need to store a lambda in a global so we can call it from
-    // a function pointer. The function pointer is passed to Rust.
-    static std::function<void(uint64_t, uint64_t*)> rsLambda = nullptr;
-
-    // This is the main body of the callback. It's called from the lambda,
-    // which itself is called from the callback function which is passed to Rust.
-    static void body(jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     std::shared_ptr<jsi::Value> callbackValue
-            ,uint64_t rs_handle
-            , uint64_t* uniffi_direct_return) {
-
-        // Convert the arguments from Rust, into jsi::Values.
-        // We'll use the Bridging class to do this…
-        auto js_handle = uniffi_jsi::Bridging<uint64_t>::toJs(rt, callInvoker, rs_handle);
-
-        // Now we are ready to call the callback.
-        // We are already on the JS thread, because this `body` function was
-        // invoked from the CallInvoker.
-        try {
-            // Getting the callback function
-            auto cb = callbackValue->asObject(rt).asFunction(rt);
-            auto uniffiResult = cb.call(rt, js_handle
-            );
-
-            
-
-            
-            // Write the direct return value back to the caller.
-            if (uniffi_direct_return != nullptr) {
-                *uniffi_direct_return = uniffi_jsi::Bridging<uint64_t>::fromJs(
-                    rt, callInvoker, uniffiResult
-                );
-            }
-        } catch (const jsi::JSError &error) {
-            std::cout << "Error in callback UniffiCallbackInterfaceClone: "
-                    << error.what() << std::endl;
-            throw error;
-        }
-    }
-
-    static uint64_t callback(uint64_t rs_handle) {
-        // If the runtime has shutdown, then there is no point in trying to
-        // call into Javascript. BUT how do we tell if the runtime has shutdown?
-        //
-        // Answer: the module destructor calls into callback `cleanup` method,
-        // which nulls out the rsLamda.
-        //
-        // If rsLamda is null, then there is no runtime to call into.
-        if (rsLambda == nullptr) {
-            // Rust can still call after the runtime is gone: a destructor dropping
-            // the JS callback, or a Rust thread calling one of its methods.
-            return 0;
-        }
-        uint64_t uniffi_result = 0;
-
-        // The runtime, the actual callback jsi::funtion, and the callInvoker
-        // are all in the lambda.
-        rsLambda(
-            rs_handle, 
-            &uniffi_result);
-        return uniffi_result;
-    }
-
-    [[maybe_unused]] static UniffiCallbackInterfaceClone
-    makeCallbackFunction( // uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfacetranscriptcachelistener
-                    jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     const jsi::Value &value) {
-        if (rsLambda != nullptr) {
-            // `makeCallbackFunction` is called in two circumstances:
-            //
-            // 1. at startup, when initializing callback interface vtables.
-            // 2. when polling futures. This happens at least once per future that is
-            //    exposed to Javascript. We know that this is always the same function,
-            //    `uniffiFutureContinuationCallback` in `async-rust-calls.ts`.
-            //
-            // We can therefore return the callback function without making anything
-            // new if we've been initialized already.
-            return callback;
-        }
-        auto callbackFunction = value.asObject(rt).asFunction(rt);
-        auto callbackValue = std::make_shared<jsi::Value>(rt, callbackFunction);
-        rsLambda = [&rt, callInvoker, callbackValue](uint64_t rs_handle, uint64_t* uniffi_direct_return) {
-                // We immediately make a lambda which will do the work of transforming the
-                // arguments into JSI values and calling the callback.
-                uniffi_runtime::UniffiCallFunc jsLambda = [
-                    callInvoker,
-                    callbackValue
-                    , rs_handle, uniffi_direct_return](jsi::Runtime &rt) mutable {
-                    body(rt, callInvoker, callbackValue
-                        , rs_handle, uniffi_direct_return);
-                };
-                // We'll then call that lambda from the callInvoker which will
-                // look after calling it on the correct thread.
-                callInvoker->invokeBlocking(rt, jsLambda);
-        };
-        return callback;
-    }
-
-    // This method is called from the destructor of NativeWhipSsh, which only happens
-    // when the jsi::Runtime is being destroyed.
-    static void cleanup() {
-        // The lambda holds a reference to the the Runtime, so when this is nulled out,
-        // then the pointer will no longer be left dangling.
-        rsLambda = nullptr;
-    }
-} // namespace uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfacetranscriptcachelistener
-    // Implementation of CallbackInterfaceTranscriptCacheListenerMethod0 for vtable field changed in VTableCallbackInterfaceTranscriptCacheListener
-
-
-// Callback function: uniffi::whip_ssh::cb::callbackinterfacetranscriptcachelistenermethod0::vtablecallbackinterfacetranscriptcachelistener::UniffiCallbackInterfaceTranscriptCacheListenerMethod0
-//
-// We have the following constraints:
-// - we need to pass a function pointer to Rust.
-// - we need a jsi::Runtime and jsi::Function to call into JS.
-// - function pointers can't store state, so we can't use a lamda.
-//
-// For this, we store a lambda as a global, as `rsLambda`. The `callback` function calls
-// the lambda, which itself calls the `body` which then calls into JS.
-//
-// We then give the `callback` function pointer to Rust which will call the lambda sometime in the
-// future.
-namespace uniffi::whip_ssh::cb::callbackinterfacetranscriptcachelistenermethod0::vtablecallbackinterfacetranscriptcachelistener {
-    using namespace facebook;
-
-    // We need to store a lambda in a global so we can call it from
-    // a function pointer. The function pointer is passed to Rust.
-    static std::function<void(uint64_t, void *, RustCallStatus*)> rsLambda = nullptr;
-
-    // This is the main body of the callback. It's called from the lambda,
-    // which itself is called from the callback function which is passed to Rust.
-    static void body(jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     std::shared_ptr<jsi::Value> callbackValue
-            ,uint64_t rs_uniffiHandle
-            ,void * rs_uniffiOutReturn, RustCallStatus* uniffi_call_status) {
-
-        // Convert the arguments from Rust, into jsi::Values.
-        // We'll use the Bridging class to do this…
-        auto js_uniffiHandle = uniffi_jsi::Bridging<uint64_t>::toJs(rt, callInvoker, rs_uniffiHandle);
-
-        // Now we are ready to call the callback.
-        // We are already on the JS thread, because this `body` function was
-        // invoked from the CallInvoker.
-        try {
-            // Getting the callback function
-            auto cb = callbackValue->asObject(rt).asFunction(rt);
-            auto uniffiResult = cb.call(rt, js_uniffiHandle
-            );
-
-            // Now copy the result back from JS into the RustCallStatus object.
-            uniffi::whip_ssh::Bridging<RustCallStatus>::copyFromJs(rt, callInvoker, uniffiResult, uniffi_call_status);
-
-            if (uniffi_call_status->code != UNIFFI_CALL_STATUS_OK) {
-                // The JS callback finished abnormally, so we cannot retrieve the return value.
-                return;
-            }
-
-            
-        } catch (const jsi::JSError &error) {
-            std::cout << "Error in callback UniffiCallbackInterfaceTranscriptCacheListenerMethod0: "
-                    << error.what() << std::endl;
-            throw error;
-        }
-    }
-
-    static void callback(uint64_t rs_uniffiHandle, void * rs_uniffiOutReturn, RustCallStatus* uniffi_call_status) {
-        // If the runtime has shutdown, then there is no point in trying to
-        // call into Javascript. BUT how do we tell if the runtime has shutdown?
-        //
-        // Answer: the module destructor calls into callback `cleanup` method,
-        // which nulls out the rsLamda.
-        //
-        // If rsLamda is null, then there is no runtime to call into.
-        if (rsLambda == nullptr) {
-            // Rust can still call after the runtime is gone: a destructor dropping
-            // the JS callback, or a Rust thread calling one of its methods.
-            return;
-        }
-
-        // The runtime, the actual callback jsi::funtion, and the callInvoker
-        // are all in the lambda.
-        rsLambda(
-            rs_uniffiHandle, 
-            rs_uniffiOutReturn, uniffi_call_status);
-    }
-
-    [[maybe_unused]] static UniffiCallbackInterfaceTranscriptCacheListenerMethod0
-    makeCallbackFunction( // uniffi::whip_ssh::cb::callbackinterfacetranscriptcachelistenermethod0::vtablecallbackinterfacetranscriptcachelistener
-                    jsi::Runtime &rt,
-                     std::shared_ptr<uniffi_runtime::UniffiCallInvoker> callInvoker,
-                     const jsi::Value &value) {
-        if (rsLambda != nullptr) {
-            // `makeCallbackFunction` is called in two circumstances:
-            //
-            // 1. at startup, when initializing callback interface vtables.
-            // 2. when polling futures. This happens at least once per future that is
-            //    exposed to Javascript. We know that this is always the same function,
-            //    `uniffiFutureContinuationCallback` in `async-rust-calls.ts`.
-            //
-            // We can therefore return the callback function without making anything
-            // new if we've been initialized already.
-            return callback;
-        }
-        auto callbackFunction = value.asObject(rt).asFunction(rt);
-        auto callbackValue = std::make_shared<jsi::Value>(rt, callbackFunction);
-        rsLambda = [&rt, callInvoker, callbackValue](uint64_t rs_uniffiHandle, void * rs_uniffiOutReturn, RustCallStatus* uniffi_call_status) {
-                // We immediately make a lambda which will do the work of transforming the
-                // arguments into JSI values and calling the callback.
-                uniffi_runtime::UniffiCallFunc jsLambda = [
-                    callInvoker,
-                    callbackValue
-                    , rs_uniffiHandle
-                    , rs_uniffiOutReturn, uniffi_call_status](jsi::Runtime &rt) mutable {
-                    body(rt, callInvoker, callbackValue
-                        , rs_uniffiHandle
-                        , rs_uniffiOutReturn, uniffi_call_status);
-                };
-                // We'll then call that lambda from the callInvoker which will
-                // look after calling it on the correct thread.
-                callInvoker->invokeBlocking(rt, jsLambda);
-        };
-        return callback;
-    }
-
-    // This method is called from the destructor of NativeWhipSsh, which only happens
-    // when the jsi::Runtime is being destroyed.
-    static void cleanup() {
-        // The lambda holds a reference to the the Runtime, so when this is nulled out,
-        // then the pointer will no longer be left dangling.
-        rsLambda = nullptr;
-    }
-} // namespace uniffi::whip_ssh::cb::callbackinterfacetranscriptcachelistenermethod0::vtablecallbackinterfacetranscriptcachelistener
-namespace uniffi::whip_ssh {
-using namespace facebook;
-using CallInvoker = uniffi_runtime::UniffiCallInvoker;
-
-template <> struct Bridging<UniffiVTableCallbackInterfaceTranscriptCacheListener> {
-  static UniffiVTableCallbackInterfaceTranscriptCacheListener fromJs(jsi::Runtime &rt,
-    std::shared_ptr<CallInvoker> callInvoker,
-    const jsi::Value &jsValue
-  ) {
-    // Check if the input is an object
-    if (!jsValue.isObject()) {
-      throw jsi::JSError(rt, "Expected an object for UniffiVTableCallbackInterfaceTranscriptCacheListener");
-    }
-
-    // Get the object from the jsi::Value
-    auto jsObject = jsValue.getObject(rt);
-
-    // Create the vtable struct
-    UniffiVTableCallbackInterfaceTranscriptCacheListener rsObject;
-
-    // Create the vtable from the js callbacks.
-    rsObject.uniffi_free = uniffi::whip_ssh::st::vtablecallbackinterfacetranscriptcachelistener::vtablecallbackinterfacetranscriptcachelistener::free::makeCallbackFunction(
-          rt, callInvoker, jsObject.getProperty(rt, "uniffi_free")
-        );
-    rsObject.uniffi_clone = uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfacetranscriptcachelistener::makeCallbackFunction(
-          rt, callInvoker, jsObject.getProperty(rt, "uniffi_clone")
-        );
-    rsObject.changed = uniffi::whip_ssh::cb::callbackinterfacetranscriptcachelistenermethod0::vtablecallbackinterfacetranscriptcachelistener::makeCallbackFunction(
-          rt, callInvoker, jsObject.getProperty(rt, "changed")
         );
 
     return rsObject;
@@ -14220,38 +13009,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_internal_fn_func_ffi__read_string_from_buffer(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_fn_clone_agenttranscripteventsink"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_clone_agenttranscripteventsink"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_clone_agenttranscripteventsink(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_free_agenttranscripteventsink"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_free_agenttranscripteventsink"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_free_agenttranscripteventsink(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_init_callback_vtable_agenttranscripteventsink"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_init_callback_vtable_agenttranscripteventsink"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_init_callback_vtable_agenttranscripteventsink(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_agenttranscripteventsink_event"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_agenttranscripteventsink_event"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_agenttranscripteventsink_event(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_fn_clone_sessionconnectionoperation"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_clone_sessionconnectionoperation"),
@@ -15076,14 +13833,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_fn_method_appcore_select_ssh_shell(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_fn_method_appcore_select_terminal_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_appcore_select_terminal_chat"),
-        4,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_appcore_select_terminal_chat(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_fn_method_appcore_select_workspace_view"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_appcore_select_workspace_view"),
@@ -15114,118 +13863,6 @@ NativeWhipSsh::NativeWhipSsh(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_method_appcore_view(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_clone_transcriptcache"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_clone_transcriptcache"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_clone_transcriptcache(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_free_transcriptcache"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_free_transcriptcache"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_free_transcriptcache(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_constructor_transcriptcache_new"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_constructor_transcriptcache_new"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_constructor_transcriptcache_new(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_transcriptcache_claim_owner"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_transcriptcache_claim_owner"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_transcriptcache_claim_owner(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_transcriptcache_owner_is_current"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_transcriptcache_owner_is_current"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_transcriptcache_owner_is_current(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_transcriptcache_reconcile"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_transcriptcache_reconcile"),
-        4,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_transcriptcache_reconcile(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_transcriptcache_release"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_transcriptcache_release"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_transcriptcache_release(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_transcriptcache_retain_foreground_terminal"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_transcriptcache_retain_foreground_terminal"),
-        3,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_transcriptcache_retain_foreground_terminal(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_transcriptcache_retain_subscription"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_transcriptcache_retain_subscription"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_transcriptcache_retain_subscription(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_transcriptcache_set_listener"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_transcriptcache_set_listener"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_transcriptcache_set_listener(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_clone_transcriptcachelistener"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_clone_transcriptcachelistener"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_clone_transcriptcachelistener(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_free_transcriptcachelistener"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_free_transcriptcachelistener"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_free_transcriptcachelistener(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_init_callback_vtable_transcriptcachelistener"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_init_callback_vtable_transcriptcachelistener"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_init_callback_vtable_transcriptcachelistener(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_transcriptcachelistener_changed"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_transcriptcachelistener_changed"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_transcriptcachelistener_changed(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_fn_clone_knownhostoperation"] = jsi::Function::createFromHostFunction(
@@ -15306,94 +13943,6 @@ NativeWhipSsh::NativeWhipSsh(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_method_knownhostrepository_view(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_clone_agentchatrows"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_clone_agentchatrows"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_clone_agentchatrows(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_free_agentchatrows"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_free_agentchatrows"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_free_agentchatrows(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_constructor_agentchatrows_for_saved"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_constructor_agentchatrows_for_saved"),
-        3,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_constructor_agentchatrows_for_saved(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_agentchatrows_dispose"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_agentchatrows_dispose"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_agentchatrows_dispose(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_agentchatrows_poll"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_agentchatrows_poll"),
-        5,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_agentchatrows_poll(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_clone_chatsearchindex"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_clone_chatsearchindex"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_clone_chatsearchindex(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_free_chatsearchindex"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_free_chatsearchindex"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_free_chatsearchindex(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_constructor_chatsearchindex_for_saved"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_constructor_chatsearchindex_for_saved"),
-        3,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_constructor_chatsearchindex_for_saved(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_chatsearchindex_navigate"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_chatsearchindex_navigate"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_chatsearchindex_navigate(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_chatsearchindex_search"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_chatsearchindex_search"),
-        3,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_chatsearchindex_search(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_chatsearchindex_select"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_chatsearchindex_select"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_chatsearchindex_select(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_fn_clone_credentialcoordinator"] = jsi::Function::createFromHostFunction(
@@ -15820,100 +14369,12 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_restore_agent_preferences(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_accepts_agent_transcript_event"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_accepts_agent_transcript_event"),
-        3,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_accepts_agent_transcript_event(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_chat_binding_is_current"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_chat_binding_is_current"),
-        4,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_chat_binding_is_current(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_chat_rows"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_chat_rows"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_chat_rows(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_page"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_page"),
-        3,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_page(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_search"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_search"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_search(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_create_tab_with_launch"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_create_tab_with_launch"),
         4,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_create_tab_with_launch(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_current_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_current_agent_chat"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_current_agent_chat(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_detach_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_detach_agent_chat"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_detach_agent_chat(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_open_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_open_agent_chat"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_open_agent_chat(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_preload_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_preload_agent_chat"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_preload_agent_chat(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_start_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_start_agent_chat"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_start_agent_chat(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_submit_pastes"] = jsi::Function::createFromHostFunction(
@@ -16162,22 +14623,6 @@ NativeWhipSsh::NativeWhipSsh(
         2,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_prepare_herdr_installation(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_interaction_prompt"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_agent_interaction_prompt"),
-        3,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_interaction_prompt(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_respond_agent_interaction"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_respond_agent_interaction"),
-        6,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_respond_agent_interaction(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_await_transfer"] = jsi::Function::createFromHostFunction(
@@ -16708,54 +15153,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_fn_method_terminalinputpermit_write(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_fn_clone_preparedmarkdown"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_clone_preparedmarkdown"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_clone_preparedmarkdown(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_free_preparedmarkdown"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_free_preparedmarkdown"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_free_preparedmarkdown(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_constructor_preparedmarkdown_new"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_constructor_preparedmarkdown_new"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_constructor_preparedmarkdown_new(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_preparedmarkdown_dispose"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_preparedmarkdown_dispose"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_preparedmarkdown_dispose(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_preparedmarkdown_prepare"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_preparedmarkdown_prepare"),
-        5,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_preparedmarkdown_prepare(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_method_preparedmarkdown_rewrite_images"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_preparedmarkdown_rewrite_images"),
-        4,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_method_preparedmarkdown_rewrite_images(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_fn_clone_whipssheventsink"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_clone_whipssheventsink"),
@@ -17116,22 +15513,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_fn_method_terminalsubmissionqueue_view(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_fn_func_clear_agent_transcript_event_sink"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_clear_agent_transcript_event_sink"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_clear_agent_transcript_event_sink(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_func_set_agent_transcript_event_sink"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_set_agent_transcript_event_sink"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_set_agent_transcript_event_sink(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_fn_func_app_data_migration_complete"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_app_data_migration_complete"),
@@ -17178,14 +15559,6 @@ NativeWhipSsh::NativeWhipSsh(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_func_download_manager_command(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_func_prepare_chat_diff"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_prepare_chat_diff"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_prepare_chat_diff(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_fn_func_format_github_comment"] = jsi::Function::createFromHostFunction(
@@ -17292,14 +15665,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_fn_func_set_host_runtime_event_sink(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_fn_func_render_markdown_svg"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_render_markdown_svg"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_render_markdown_svg(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_fn_func_markdown_image_targets"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_markdown_image_targets"),
@@ -17308,28 +15673,12 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_fn_func_markdown_image_targets(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_fn_func_normalize_markdown"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_normalize_markdown"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_normalize_markdown(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_fn_func_rewrite_markdown_image_targets"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_rewrite_markdown_image_targets"),
         2,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_func_rewrite_markdown_image_targets(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_func_split_markdown_diagrams"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_split_markdown_diagrams"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_split_markdown_diagrams(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_fn_func_inspect_public_key"] = jsi::Function::createFromHostFunction(
@@ -17354,14 +15703,6 @@ NativeWhipSsh::NativeWhipSsh(
         2,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_func_git_diff_selection(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_func_convert_rich_text_html"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_convert_rich_text_html"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_convert_rich_text_html(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_fn_func_create_secure_id"] = jsi::Function::createFromHostFunction(
@@ -17724,14 +16065,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_fn_func_write_unix_socket_channel(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_fn_func_highlight_code"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_highlight_code"),
-        2,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_highlight_code(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_fn_func_acknowledge_terminal_delivery_batch"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_acknowledge_terminal_delivery_batch"),
@@ -17778,46 +16111,6 @@ NativeWhipSsh::NativeWhipSsh(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_func_use_javascript_terminal_delivery(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_func_agent_transcript_cache_size"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_agent_transcript_cache_size"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_agent_transcript_cache_size(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_func_clear_agent_transcript_cache"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_clear_agent_transcript_cache"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_clear_agent_transcript_cache(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_func_delete_agent_transcripts_for_host"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_delete_agent_transcripts_for_host"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_delete_agent_transcripts_for_host(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_func_list_saved_agent_transcripts"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_list_saved_agent_transcripts"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_list_saved_agent_transcripts(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_fn_func_read_saved_agent_transcript"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_func_read_saved_agent_transcript"),
-        3,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_fn_func_read_saved_agent_transcript(rt, thisVal, args, count);
         }
     );
     props["ubrn_ffi_whip_ssh_rust_future_poll_u8"] = jsi::Function::createFromHostFunction(
@@ -18204,22 +16497,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_ffi_whip_ssh_rust_future_complete_void(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_checksum_func_clear_agent_transcript_event_sink"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_clear_agent_transcript_event_sink"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_clear_agent_transcript_event_sink(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_func_set_agent_transcript_event_sink"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_set_agent_transcript_event_sink"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_set_agent_transcript_event_sink(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_checksum_func_app_data_migration_complete"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_app_data_migration_complete"),
@@ -18266,14 +16543,6 @@ NativeWhipSsh::NativeWhipSsh(
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_func_download_manager_command(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_func_prepare_chat_diff"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_prepare_chat_diff"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_prepare_chat_diff(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_func_format_github_comment"] = jsi::Function::createFromHostFunction(
@@ -18380,14 +16649,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_checksum_func_set_host_runtime_event_sink(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_checksum_func_render_markdown_svg"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_render_markdown_svg"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_render_markdown_svg(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_checksum_func_markdown_image_targets"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_markdown_image_targets"),
@@ -18396,28 +16657,12 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_checksum_func_markdown_image_targets(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_checksum_func_normalize_markdown"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_normalize_markdown"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_normalize_markdown(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_checksum_func_rewrite_markdown_image_targets"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_rewrite_markdown_image_targets"),
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_func_rewrite_markdown_image_targets(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_func_split_markdown_diagrams"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_split_markdown_diagrams"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_split_markdown_diagrams(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_func_inspect_public_key"] = jsi::Function::createFromHostFunction(
@@ -18442,14 +16687,6 @@ NativeWhipSsh::NativeWhipSsh(
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_func_git_diff_selection(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_func_convert_rich_text_html"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_convert_rich_text_html"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_convert_rich_text_html(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_func_create_secure_id"] = jsi::Function::createFromHostFunction(
@@ -18812,14 +17049,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_checksum_func_write_unix_socket_channel(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_checksum_func_highlight_code"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_highlight_code"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_highlight_code(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_checksum_func_acknowledge_terminal_delivery_batch"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_acknowledge_terminal_delivery_batch"),
@@ -18866,54 +17095,6 @@ NativeWhipSsh::NativeWhipSsh(
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_func_use_javascript_terminal_delivery(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_func_agent_transcript_cache_size"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_agent_transcript_cache_size"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_agent_transcript_cache_size(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_func_clear_agent_transcript_cache"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_clear_agent_transcript_cache"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_clear_agent_transcript_cache(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_func_delete_agent_transcripts_for_host"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_delete_agent_transcripts_for_host"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_delete_agent_transcripts_for_host(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_func_list_saved_agent_transcripts"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_list_saved_agent_transcripts"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_list_saved_agent_transcripts(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_func_read_saved_agent_transcript"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_func_read_saved_agent_transcript"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_func_read_saved_agent_transcript(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_agenttranscripteventsink_event"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_agenttranscripteventsink_event"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_agenttranscripteventsink_event(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_method_sessionconnectionoperation_cancel"] = jsi::Function::createFromHostFunction(
@@ -19516,14 +17697,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_checksum_method_appcore_select_ssh_shell(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_checksum_method_appcore_select_terminal_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_appcore_select_terminal_chat"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_appcore_select_terminal_chat(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_checksum_method_appcore_select_workspace_view"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_appcore_select_workspace_view"),
@@ -19554,70 +17727,6 @@ NativeWhipSsh::NativeWhipSsh(
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_method_appcore_view(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_claim_owner"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_claim_owner"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_transcriptcache_claim_owner(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_owner_is_current"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_owner_is_current"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_transcriptcache_owner_is_current(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_reconcile"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_reconcile"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_transcriptcache_reconcile(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_release"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_release"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_transcriptcache_release(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_retain_foreground_terminal"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_retain_foreground_terminal"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_transcriptcache_retain_foreground_terminal(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_retain_subscription"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_retain_subscription"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_transcriptcache_retain_subscription(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_set_listener"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_transcriptcache_set_listener"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_transcriptcache_set_listener(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_transcriptcachelistener_changed"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_transcriptcachelistener_changed"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_transcriptcachelistener_changed(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_method_knownhostoperation_cancel"] = jsi::Function::createFromHostFunction(
@@ -19658,46 +17767,6 @@ NativeWhipSsh::NativeWhipSsh(
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_method_knownhostrepository_view(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_agentchatrows_dispose"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_agentchatrows_dispose"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_agentchatrows_dispose(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_agentchatrows_poll"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_agentchatrows_poll"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_agentchatrows_poll(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_chatsearchindex_navigate"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_chatsearchindex_navigate"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_chatsearchindex_navigate(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_chatsearchindex_search"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_chatsearchindex_search"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_chatsearchindex_search(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_chatsearchindex_select"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_chatsearchindex_select"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_chatsearchindex_select(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_method_credentialcoordinator_begin"] = jsi::Function::createFromHostFunction(
@@ -19980,100 +18049,12 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_restore_agent_preferences(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_accepts_agent_transcript_event"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_accepts_agent_transcript_event"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_accepts_agent_transcript_event(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_binding_is_current"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_binding_is_current"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_binding_is_current(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_rows"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_rows"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_rows(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_page"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_page"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_page(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_search"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_search"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_search(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_create_tab_with_launch"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_create_tab_with_launch"),
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_create_tab_with_launch(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_current_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_current_agent_chat"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_current_agent_chat(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_detach_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_detach_agent_chat"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_detach_agent_chat(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_open_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_open_agent_chat"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_open_agent_chat(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_preload_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_preload_agent_chat"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_preload_agent_chat(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_start_agent_chat"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_start_agent_chat"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_start_agent_chat(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_submit_pastes"] = jsi::Function::createFromHostFunction(
@@ -20322,22 +18303,6 @@ NativeWhipSsh::NativeWhipSsh(
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_prepare_herdr_installation(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_interaction_prompt"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_agent_interaction_prompt"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_interaction_prompt(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_respond_agent_interaction"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_hostruntime_respond_agent_interaction"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_hostruntime_respond_agent_interaction(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_method_hostruntime_await_transfer"] = jsi::Function::createFromHostFunction(
@@ -20812,30 +18777,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_checksum_method_terminalinputpermit_write(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_checksum_method_preparedmarkdown_dispose"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_preparedmarkdown_dispose"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_preparedmarkdown_dispose(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_method_preparedmarkdown_rewrite_images"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_preparedmarkdown_rewrite_images"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_method_preparedmarkdown_rewrite_images(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_checksum_method_whipssheventsink_emit"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_method_whipssheventsink_emit"),
@@ -21044,36 +18985,12 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_whip_ssh_checksum_constructor_appcore_new(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_whip_ssh_checksum_constructor_transcriptcache_new"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_constructor_transcriptcache_new"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_constructor_transcriptcache_new(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_whip_ssh_checksum_constructor_knownhostrepository_new"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_constructor_knownhostrepository_new"),
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_constructor_knownhostrepository_new(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_constructor_agentchatrows_for_saved"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_constructor_agentchatrows_for_saved"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_constructor_agentchatrows_for_saved(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_constructor_chatsearchindex_for_saved"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_constructor_chatsearchindex_for_saved"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_constructor_chatsearchindex_for_saved(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_constructor_credentialcoordinator_new"] = jsi::Function::createFromHostFunction(
@@ -21090,14 +19007,6 @@ NativeWhipSsh::NativeWhipSsh(
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_checksum_constructor_hostprofilestore_new(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_whip_ssh_checksum_constructor_preparedmarkdown_new"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_checksum_constructor_preparedmarkdown_new"),
-        0,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_whip_ssh_checksum_constructor_preparedmarkdown_new(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_whip_ssh_checksum_constructor_sshworkflow_new"] = jsi::Function::createFromHostFunction(
@@ -21122,14 +19031,6 @@ NativeWhipSsh::NativeWhipSsh(
         0,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_ffi_whip_ssh_uniffi_contract_version(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_internal_fn_method_agenttranscripteventsink_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_agenttranscripteventsink_ffi__bless_pointer"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_internal_fn_method_agenttranscripteventsink_ffi__bless_pointer(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_internal_fn_method_sessionconnectionoperation_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
@@ -21220,22 +19121,6 @@ NativeWhipSsh::NativeWhipSsh(
             return this->cpp_uniffi_internal_fn_method_appcore_ffi__bless_pointer(rt, thisVal, args, count);
         }
     );
-    props["ubrn_uniffi_internal_fn_method_transcriptcache_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_transcriptcache_ffi__bless_pointer"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_internal_fn_method_transcriptcache_ffi__bless_pointer(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_internal_fn_method_transcriptcachelistener_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_transcriptcachelistener_ffi__bless_pointer"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_internal_fn_method_transcriptcachelistener_ffi__bless_pointer(rt, thisVal, args, count);
-        }
-    );
     props["ubrn_uniffi_internal_fn_method_knownhostoperation_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_knownhostoperation_ffi__bless_pointer"),
@@ -21250,22 +19135,6 @@ NativeWhipSsh::NativeWhipSsh(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_internal_fn_method_knownhostrepository_ffi__bless_pointer(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_internal_fn_method_agentchatrows_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_agentchatrows_ffi__bless_pointer"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_internal_fn_method_agentchatrows_ffi__bless_pointer(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_internal_fn_method_chatsearchindex_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_chatsearchindex_ffi__bless_pointer"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_internal_fn_method_chatsearchindex_ffi__bless_pointer(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_internal_fn_method_credentialcoordinator_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
@@ -21346,14 +19215,6 @@ NativeWhipSsh::NativeWhipSsh(
         1,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_internal_fn_method_terminalinputpermit_ffi__bless_pointer(rt, thisVal, args, count);
-        }
-    );
-    props["ubrn_uniffi_internal_fn_method_preparedmarkdown_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
-        rt,
-        jsi::PropNameID::forAscii(rt, "ubrn_uniffi_internal_fn_method_preparedmarkdown_ffi__bless_pointer"),
-        1,
-        [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
-            return this->cpp_uniffi_internal_fn_method_preparedmarkdown_ffi__bless_pointer(rt, thisVal, args, count);
         }
     );
     props["ubrn_uniffi_internal_fn_method_whipssheventsink_ffi__bless_pointer"] = jsi::Function::createFromHostFunction(
@@ -21555,9 +19416,7 @@ uniffi::whip_ssh::cb::rustfuturecontinuationcallback::cleanup();
     // Cleanup for callback function ForeignFutureDroppedCallback
 uniffi::whip_ssh::cb::foreignfuturedroppedcallback::cleanup();
     // Cleanup for "free" callback function CallbackInterfaceFree
-uniffi::whip_ssh::st::vtablecallbackinterfaceagenttranscripteventsink::vtablecallbackinterfaceagenttranscripteventsink::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacesessionconnectionplatform::vtablecallbackinterfacesessionconnectionplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacesessionrestoreplatform::vtablecallbackinterfacesessionrestoreplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacesessionpersistenceplatform::vtablecallbackinterfacesessionpersistenceplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacetranscriptcachelistener::vtablecallbackinterfacetranscriptcachelistener::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacecredentialplatform::vtablecallbackinterfacecredentialplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfaceherdrterminaleventsink::vtablecallbackinterfaceherdrterminaleventsink::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacehostruntimeeventsink::vtablecallbackinterfacehostruntimeeventsink::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacewhipssheventsink::vtablecallbackinterfacewhipssheventsink::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacesshworkflowplatform::vtablecallbackinterfacesshworkflowplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfaceterminaldeliveryeventsink::vtablecallbackinterfaceterminaldeliveryeventsink::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfaceterminalsubmissionplatform::vtablecallbackinterfaceterminalsubmissionplatform::free::cleanup();
-uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfaceagenttranscripteventsink::cleanup();
-uniffi::whip_ssh::cb::callbackinterfaceagenttranscripteventsinkmethod0::vtablecallbackinterfaceagenttranscripteventsink::cleanup();
+uniffi::whip_ssh::st::vtablecallbackinterfacesessionconnectionplatform::vtablecallbackinterfacesessionconnectionplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacesessionrestoreplatform::vtablecallbackinterfacesessionrestoreplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacesessionpersistenceplatform::vtablecallbackinterfacesessionpersistenceplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacecredentialplatform::vtablecallbackinterfacecredentialplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfaceherdrterminaleventsink::vtablecallbackinterfaceherdrterminaleventsink::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacehostruntimeeventsink::vtablecallbackinterfacehostruntimeeventsink::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacewhipssheventsink::vtablecallbackinterfacewhipssheventsink::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfacesshworkflowplatform::vtablecallbackinterfacesshworkflowplatform::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfaceterminaldeliveryeventsink::vtablecallbackinterfaceterminaldeliveryeventsink::free::cleanup();uniffi::whip_ssh::st::vtablecallbackinterfaceterminalsubmissionplatform::vtablecallbackinterfaceterminalsubmissionplatform::free::cleanup();
 uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfacesessionconnectionplatform::cleanup();
 uniffi::whip_ssh::cb::callbackinterfacesessionconnectionplatformmethod0::vtablecallbackinterfacesessionconnectionplatform::cleanup();
 uniffi::whip_ssh::cb::callbackinterfacesessionconnectionplatformmethod1::vtablecallbackinterfacesessionconnectionplatform::cleanup();
@@ -21582,8 +19441,6 @@ uniffi::whip_ssh::cb::callbackinterfacesessionrestoreplatformmethod5::vtablecall
 uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfacesessionpersistenceplatform::cleanup();
 uniffi::whip_ssh::cb::callbackinterfacesessionpersistenceplatformmethod0::vtablecallbackinterfacesessionpersistenceplatform::cleanup();
 uniffi::whip_ssh::cb::callbackinterfacesessionpersistenceplatformmethod1::vtablecallbackinterfacesessionpersistenceplatform::cleanup();
-uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfacetranscriptcachelistener::cleanup();
-uniffi::whip_ssh::cb::callbackinterfacetranscriptcachelistenermethod0::vtablecallbackinterfacetranscriptcachelistener::cleanup();
 uniffi::whip_ssh::cb::callbackinterfaceclone::vtablecallbackinterfacecredentialplatform::cleanup();
 uniffi::whip_ssh::cb::callbackinterfacecredentialplatformmethod0::vtablecallbackinterfacecredentialplatform::cleanup();
 uniffi::whip_ssh::cb::callbackinterfacecredentialplatformmethod1::vtablecallbackinterfacecredentialplatform::cleanup();
@@ -21624,15 +19481,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_func_ffi__string_from_buffer(js
 
 jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_func_ffi__read_string_from_buffer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
     return uniffi_jsi::Bridging<std::string>::read_string_from_buffer(rt, args[0], args[1], args[2]);
-}jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_method_agenttranscripteventsink_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-    auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
-    auto static destructor = [](uint64_t p) {
-        RustCallStatus status = {0};
-        uniffi_whip_ssh_fn_free_agenttranscripteventsink(p, &status);
-    };
-    auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
-    auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
-    return jsi::Value(rt, obj);
 }jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_method_sessionconnectionoperation_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
     auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
     auto static destructor = [](uint64_t p) {
@@ -21732,24 +19580,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_func_ffi__read_string_from_buff
     auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
     auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
     return jsi::Value(rt, obj);
-}jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_method_transcriptcache_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-    auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
-    auto static destructor = [](uint64_t p) {
-        RustCallStatus status = {0};
-        uniffi_whip_ssh_fn_free_transcriptcache(p, &status);
-    };
-    auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
-    auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
-    return jsi::Value(rt, obj);
-}jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_method_transcriptcachelistener_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-    auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
-    auto static destructor = [](uint64_t p) {
-        RustCallStatus status = {0};
-        uniffi_whip_ssh_fn_free_transcriptcachelistener(p, &status);
-    };
-    auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
-    auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
-    return jsi::Value(rt, obj);
 }jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_method_knownhostoperation_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
     auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
     auto static destructor = [](uint64_t p) {
@@ -21764,24 +19594,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_func_ffi__read_string_from_buff
     auto static destructor = [](uint64_t p) {
         RustCallStatus status = {0};
         uniffi_whip_ssh_fn_free_knownhostrepository(p, &status);
-    };
-    auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
-    auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
-    return jsi::Value(rt, obj);
-}jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_method_agentchatrows_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-    auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
-    auto static destructor = [](uint64_t p) {
-        RustCallStatus status = {0};
-        uniffi_whip_ssh_fn_free_agentchatrows(p, &status);
-    };
-    auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
-    auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
-    return jsi::Value(rt, obj);
-}jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_method_chatsearchindex_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-    auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
-    auto static destructor = [](uint64_t p) {
-        RustCallStatus status = {0};
-        uniffi_whip_ssh_fn_free_chatsearchindex(p, &status);
     };
     auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
     auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
@@ -21876,15 +19688,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_func_ffi__read_string_from_buff
     auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
     auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
     return jsi::Value(rt, obj);
-}jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_method_preparedmarkdown_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-    auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
-    auto static destructor = [](uint64_t p) {
-        RustCallStatus status = {0};
-        uniffi_whip_ssh_fn_free_preparedmarkdown(p, &status);
-    };
-    auto ptrObj = std::make_shared<uniffi_jsi::DestructibleObject>(pointer, destructor);
-    auto obj = jsi::Object::createFromHostObject(rt, ptrObj);
-    return jsi::Value(rt, obj);
 }jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_method_whipssheventsink_ffi__bless_pointer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
     auto pointer = uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]);
     auto static destructor = [](uint64_t p) {
@@ -21960,53 +19763,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_internal_fn_func_ffi__read_string_from_buff
 }
 
 // Methods calling directly into the uniffi generated C API of the Rust crate.
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_clone_agenttranscripteventsink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_clone_agenttranscripteventsink(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_free_agenttranscripteventsink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_free_agenttranscripteventsink(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_init_callback_vtable_agenttranscripteventsink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-    auto vtableInstance =
-        uniffi::whip_ssh::Bridging<UniffiVTableCallbackInterfaceAgentTranscriptEventSink>::fromJs(
-            rt,
-            callInvoker,
-            args[0]
-        );
-
-    std::lock_guard<std::mutex> lock(uniffi::whip_ssh::registry::vtableMutex);
-    uniffi_whip_ssh_fn_init_callback_vtable_agenttranscripteventsink(
-        uniffi::whip_ssh::registry::putTable(
-            "UniffiVTableCallbackInterfaceAgentTranscriptEventSink",
-            vtableInstance
-        )
-    );
-    return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_agenttranscripteventsink_event(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_method_agenttranscripteventsink_event(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_clone_sessionconnectionoperation(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
         auto value = uniffi_whip_ssh_fn_clone_sessionconnectionoperation(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
@@ -22996,16 +20752,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_appcore_select_ssh_shell
         
         return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_appcore_select_terminal_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_appcore_select_terminal_chat(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), uniffi_jsi::Bridging<int8_t>::fromJs(rt, callInvoker, args[3]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_appcore_select_workspace_view(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
         auto value = uniffi_whip_ssh_fn_method_appcore_select_workspace_view(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), 
@@ -23045,152 +20791,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_appcore_view(jsi::Runtim
 
         
         return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_clone_transcriptcache(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_clone_transcriptcache(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_free_transcriptcache(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_free_transcriptcache(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_constructor_transcriptcache_new(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_constructor_transcriptcache_new(&status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_transcriptcache_claim_owner(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_transcriptcache_claim_owner(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging<uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_transcriptcache_owner_is_current(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_transcriptcache_owner_is_current(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging<int8_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_transcriptcache_reconcile(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_transcriptcache_reconcile(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[1]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[2]), uniffi_jsi::Bridging<uint32_t>::fromJs(rt, callInvoker, args[3]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_transcriptcache_release(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_method_transcriptcache_release(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_transcriptcache_retain_foreground_terminal(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_transcriptcache_retain_foreground_terminal(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging<uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_transcriptcache_retain_subscription(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_transcriptcache_retain_subscription(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging<uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_transcriptcache_set_listener(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_method_transcriptcache_set_listener(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_clone_transcriptcachelistener(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_clone_transcriptcachelistener(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_free_transcriptcachelistener(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_free_transcriptcachelistener(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_init_callback_vtable_transcriptcachelistener(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-    auto vtableInstance =
-        uniffi::whip_ssh::Bridging<UniffiVTableCallbackInterfaceTranscriptCacheListener>::fromJs(
-            rt,
-            callInvoker,
-            args[0]
-        );
-
-    std::lock_guard<std::mutex> lock(uniffi::whip_ssh::registry::vtableMutex);
-    uniffi_whip_ssh_fn_init_callback_vtable_transcriptcachelistener(
-        uniffi::whip_ssh::registry::putTable(
-            "UniffiVTableCallbackInterfaceTranscriptCacheListener",
-            vtableInstance
-        )
-    );
-    return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_transcriptcachelistener_changed(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_method_transcriptcachelistener_changed(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_clone_knownhostoperation(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
@@ -23281,110 +20881,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_knownhostrepository_clos
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_knownhostrepository_view(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
         auto value = uniffi_whip_ssh_fn_method_knownhostrepository_view(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_clone_agentchatrows(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_clone_agentchatrows(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_free_agentchatrows(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_free_agentchatrows(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_constructor_agentchatrows_for_saved(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_constructor_agentchatrows_for_saved(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_agentchatrows_dispose(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_method_agentchatrows_dispose(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_agentchatrows_poll(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_method_agentchatrows_poll(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[1]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[2]), uniffi_jsi::Bridging<int8_t>::fromJs(rt, callInvoker, args[3]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[4])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_clone_chatsearchindex(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_clone_chatsearchindex(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_free_chatsearchindex(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_free_chatsearchindex(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_constructor_chatsearchindex_for_saved(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_constructor_chatsearchindex_for_saved(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_chatsearchindex_navigate(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_chatsearchindex_navigate(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging<int8_t>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_chatsearchindex_search(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_method_chatsearchindex_search(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_chatsearchindex_select(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_chatsearchindex_select(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging<uint32_t>::fromJs(rt, callInvoker, args[1]), 
             &status
         );
         uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
@@ -23911,112 +21407,8 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_restore_agen
         
         return jsi::Value::undefined();
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_accepts_agent_transcript_event(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_accepts_agent_transcript_event(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[2]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging<int8_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_chat_binding_is_current(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_agent_chat_binding_is_current(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[3]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging<int8_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_chat_rows(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_agent_chat_rows(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_agent_transcript(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_page(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_page(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_search(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_agent_transcript_search(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_create_tab_with_launch(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_fn_method_hostruntime_create_tab_with_launch(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[3])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_current_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_current_agent_chat(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_detach_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_method_hostruntime_detach_agent_chat(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_open_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_open_agent_chat(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_preload_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_preload_agent_chat(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_start_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_start_agent_chat(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1])
         );
 
         
@@ -24256,20 +21648,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_prepare_herd
 
         
         return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_agent_interaction_prompt(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_agent_interaction_prompt(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_respond_agent_interaction(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_respond_agent_interaction(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[3]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[4]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[5])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_await_transfer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_fn_method_hostruntime_await_transfer(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1])
@@ -24860,65 +22238,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_terminalinputpermit_writ
         
         return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_clone_preparedmarkdown(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_clone_preparedmarkdown(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_free_preparedmarkdown(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_free_preparedmarkdown(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_constructor_preparedmarkdown_new(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_constructor_preparedmarkdown_new(&status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_preparedmarkdown_dispose(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_method_preparedmarkdown_dispose(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_preparedmarkdown_prepare(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_preparedmarkdown_prepare(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi_jsi::Bridging<int8_t>::fromJs(rt, callInvoker, args[2]), uniffi_jsi::Bridging<uint32_t>::fromJs(rt, callInvoker, args[3]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[4]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_preparedmarkdown_rewrite_images(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_preparedmarkdown_rewrite_images(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging<uint32_t>::fromJs(rt, callInvoker, args[1]), uniffi_jsi::Bridging<uint32_t>::fromJs(rt, callInvoker, args[2]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[3]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_clone_whipssheventsink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
         auto value = uniffi_whip_ssh_fn_clone_whipssheventsink(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
@@ -25378,25 +22697,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_terminalsubmissionqueue_
         
         return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_clear_agent_transcript_event_sink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_func_clear_agent_transcript_event_sink(&status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_set_agent_transcript_event_sink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_func_set_agent_transcript_event_sink(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return jsi::Value::undefined();
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_app_data_migration_complete(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_fn_func_app_data_migration_complete(
         );
@@ -25437,13 +22737,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_write_app_data(jsi::Runtim
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_download_manager_command(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_fn_func_download_manager_command(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_prepare_chat_diff(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_func_prepare_chat_diff(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0])
         );
 
         
@@ -25574,13 +22867,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_set_host_runtime_event_sin
         
         return jsi::Value::undefined();
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_render_markdown_svg(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_func_render_markdown_svg(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_markdown_image_targets(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
         auto value = uniffi_whip_ssh_fn_func_markdown_image_targets(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), 
@@ -25591,29 +22877,9 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_markdown_image_targets(jsi
         
         return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_normalize_markdown(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_func_normalize_markdown(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_rewrite_markdown_image_targets(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
         auto value = uniffi_whip_ssh_fn_func_rewrite_markdown_image_targets(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_split_markdown_diagrams(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_func_split_markdown_diagrams(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), 
             &status
         );
         uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
@@ -25641,16 +22907,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_install_host_public_key(js
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_git_diff_selection(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
         auto value = uniffi_whip_ssh_fn_func_git_diff_selection(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
-            &status
-        );
-        uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
-
-        
-        return uniffi::whip_ssh::Bridging<RustBuffer>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_convert_rich_text_html(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_func_convert_rich_text_html(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), 
             &status
         );
         uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);
@@ -26034,13 +23290,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_write_unix_socket_channel(
         
         return jsi::Value::undefined();
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_highlight_code(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_func_highlight_code(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_acknowledge_terminal_delivery_batch(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
         uniffi_whip_ssh_fn_func_acknowledge_terminal_delivery_batch(uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi_jsi::Bridging<uint64_t>::fromJs(rt, callInvoker, args[1]), 
@@ -26100,41 +23349,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_use_javascript_terminal_de
 
         
         return jsi::Value::undefined();
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_agent_transcript_cache_size(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_func_agent_transcript_cache_size(
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_clear_agent_transcript_cache(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_func_clear_agent_transcript_cache(
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_delete_agent_transcripts_for_host(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_func_delete_agent_transcripts_for_host(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_list_saved_agent_transcripts(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_func_list_saved_agent_transcripts(
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_func_read_saved_agent_transcript(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_fn_func_read_saved_agent_transcript(uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2])
-        );
-
-        
-        return uniffi_jsi::Bridging</*handle*/ uint64_t>::toJs(rt, callInvoker, value);
 }
 jsi::Value NativeWhipSsh::cpp_ffi_whip_ssh_rust_future_poll_u8(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         ffi_whip_ssh_rust_future_poll_u8(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<UniffiRustFutureContinuationCallback>::fromJs(rt, callInvoker, args[1]), uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[2])
@@ -26508,20 +23722,6 @@ jsi::Value NativeWhipSsh::cpp_ffi_whip_ssh_rust_future_complete_void(jsi::Runtim
         
         return jsi::Value::undefined();
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_clear_agent_transcript_event_sink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_clear_agent_transcript_event_sink(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_set_agent_transcript_event_sink(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_set_agent_transcript_event_sink(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_app_data_migration_complete(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_func_app_data_migration_complete(
         );
@@ -26559,13 +23759,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_write_app_data(jsi::
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_download_manager_command(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_func_download_manager_command(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_prepare_chat_diff(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_prepare_chat_diff(
         );
 
         
@@ -26662,13 +23855,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_set_host_runtime_eve
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_render_markdown_svg(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_render_markdown_svg(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_markdown_image_targets(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_func_markdown_image_targets(
         );
@@ -26676,22 +23862,8 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_markdown_image_targe
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_normalize_markdown(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_normalize_markdown(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_rewrite_markdown_image_targets(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_func_rewrite_markdown_image_targets(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_split_markdown_diagrams(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_split_markdown_diagrams(
         );
 
         
@@ -26713,13 +23885,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_install_host_public_
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_git_diff_selection(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_func_git_diff_selection(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_convert_rich_text_html(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_convert_rich_text_html(
         );
 
         
@@ -27040,13 +24205,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_write_unix_socket_ch
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_highlight_code(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_highlight_code(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_acknowledge_terminal_delivery_batch(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_func_acknowledge_terminal_delivery_batch(
         );
@@ -27084,48 +24242,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_set_terminal_deliver
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_use_javascript_terminal_delivery(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_func_use_javascript_terminal_delivery(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_agent_transcript_cache_size(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_agent_transcript_cache_size(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_clear_agent_transcript_cache(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_clear_agent_transcript_cache(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_delete_agent_transcripts_for_host(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_delete_agent_transcripts_for_host(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_list_saved_agent_transcripts(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_list_saved_agent_transcripts(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_func_read_saved_agent_transcript(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_func_read_saved_agent_transcript(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_agenttranscripteventsink_event(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_agenttranscripteventsink_event(
         );
 
         
@@ -27656,13 +24772,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_appcore_select_ssh
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_appcore_select_terminal_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_appcore_select_terminal_chat(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_appcore_select_workspace_view(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_method_appcore_select_workspace_view(
         );
@@ -27686,62 +24795,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_appcore_update_ter
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_appcore_view(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_method_appcore_view(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_transcriptcache_claim_owner(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_transcriptcache_claim_owner(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_transcriptcache_owner_is_current(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_transcriptcache_owner_is_current(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_transcriptcache_reconcile(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_transcriptcache_reconcile(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_transcriptcache_release(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_transcriptcache_release(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_transcriptcache_retain_foreground_terminal(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_transcriptcache_retain_foreground_terminal(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_transcriptcache_retain_subscription(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_transcriptcache_retain_subscription(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_transcriptcache_set_listener(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_transcriptcache_set_listener(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_transcriptcachelistener_changed(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_transcriptcachelistener_changed(
         );
 
         
@@ -27777,41 +24830,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_knownhostrepositor
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_knownhostrepository_view(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_method_knownhostrepository_view(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_agentchatrows_dispose(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_agentchatrows_dispose(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_agentchatrows_poll(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_agentchatrows_poll(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_chatsearchindex_navigate(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_chatsearchindex_navigate(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_chatsearchindex_search(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_chatsearchindex_search(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_chatsearchindex_select(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_chatsearchindex_select(
         );
 
         
@@ -28062,85 +25080,8 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_restor
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_accepts_agent_transcript_event(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_accepts_agent_transcript_event(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_binding_is_current(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_binding_is_current(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_rows(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_agent_chat_rows(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_page(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_page(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_search(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_agent_transcript_search(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_create_tab_with_launch(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_method_hostruntime_create_tab_with_launch(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_current_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_current_agent_chat(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_detach_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_detach_agent_chat(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_open_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_open_agent_chat(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_preload_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_preload_agent_chat(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_start_agent_chat(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_start_agent_chat(
         );
 
         
@@ -28358,20 +25299,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_instal
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_prepare_herdr_installation(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_method_hostruntime_prepare_herdr_installation(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_agent_interaction_prompt(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_agent_interaction_prompt(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_hostruntime_respond_agent_interaction(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_hostruntime_respond_agent_interaction(
         );
 
         
@@ -28790,27 +25717,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_terminalinputpermi
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_preparedmarkdown_dispose(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_preparedmarkdown_dispose(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_preparedmarkdown_prepare(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_preparedmarkdown_rewrite_images(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_method_preparedmarkdown_rewrite_images(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_method_whipssheventsink_emit(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_method_whipssheventsink_emit(
         );
@@ -28993,29 +25899,8 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_constructor_appcore_new(j
         
         return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
 }
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_constructor_transcriptcache_new(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_constructor_transcriptcache_new(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_constructor_knownhostrepository_new(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_constructor_knownhostrepository_new(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_constructor_agentchatrows_for_saved(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_constructor_agentchatrows_for_saved(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_constructor_chatsearchindex_for_saved(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_constructor_chatsearchindex_for_saved(
         );
 
         
@@ -29030,13 +25915,6 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_constructor_credentialcoo
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_constructor_hostprofilestore_new(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         auto value = uniffi_whip_ssh_checksum_constructor_hostprofilestore_new(
-        );
-
-        
-        return uniffi_jsi::Bridging<uint16_t>::toJs(rt, callInvoker, value);
-}
-jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_checksum_constructor_preparedmarkdown_new(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
-        auto value = uniffi_whip_ssh_checksum_constructor_preparedmarkdown_new(
         );
 
         

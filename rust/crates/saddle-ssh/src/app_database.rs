@@ -1,4 +1,4 @@
-//! Backed-up, durable application data. Unlike transcript caches this database
+//! Backed-up, durable application data. This database
 //! is never deleted on an open, schema or corruption error. One worker orders
 //! transactions and performs portable Turso I/O away from UI/Tokio threads.
 

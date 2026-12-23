@@ -14,22 +14,16 @@ default = []
 
 [dependencies]
 herdr-protocol = { version = "0.3.0", path = "../herdr-protocol" }
-agent-transcript-view = { version = "0.4.0", path = "../agent-transcript-view" }
-agent-transcript-core = { version = "0.5.0", path = "../agent-transcript-core" }
 async-trait = "0.1"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 futures = "0.3"
-fancy-regex = "0.17"
 hmac = "0.12"
-html5ever = "0.39"
 log = { version = "0.4", features = ["max_level_info"] }
 parking_lot = "0.12"
 tracing = "0.1"
-resvg = { version = "0.48.1", default-features = false, features = ["text", "raster-images"] }
 russh = { version = "0.65.2", default-features = false, features = ["flate2", "ring", "rsa"] }
 russh-sftp = "2.4"
-scraper = { version = "0.27", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"

@@ -724,14 +724,6 @@ pub(crate) fn git_diff_command_lines(
 }
 
 pub(crate) fn parse_git_diff(bytes: &[u8]) -> Result<GitDiff, String> {
-    parse_diff(bytes, false)
-}
-
-pub(crate) fn parse_chat_diff(bytes: &[u8]) -> Result<GitDiff, String> {
-    parse_diff(bytes, true)
-}
-
-fn parse_diff(bytes: &[u8], fragment: bool) -> Result<GitDiff, String> {
     let byte_limited = bytes.len() > GIT_DIFF_MAX_BYTES;
     let bytes = &bytes[..bytes.len().min(GIT_DIFF_MAX_BYTES)];
     let text = std::str::from_utf8(bytes)
@@ -780,7 +772,7 @@ fn parse_diff(bytes: &[u8], fragment: bool) -> Result<GitDiff, String> {
             break;
         }
         let numbered_hunk = parse_hunk_header(line);
-        if numbered_hunk.is_some() || fragment && (line == "@@" || line.starts_with("@@ ")) {
+        if numbered_hunk.is_some() {
             hunk_rows.push(u32::try_from(rows.len()).map_err(|_| "Too many diff rows")?);
             old_line = numbered_hunk.map(|(old, _)| old);
             new_line = numbered_hunk.map(|(_, new)| new);
@@ -794,16 +786,6 @@ fn parse_diff(bytes: &[u8], fragment: bool) -> Result<GitDiff, String> {
                 None,
             ));
             continue;
-        }
-        if fragment
-            && !in_hunk
-            && (line.starts_with('+') && !line.starts_with("+++ ")
-                || line.starts_with('-') && !line.starts_with("--- ")
-                || line.starts_with(' '))
-        {
-            // Tool patches and before/after snippets often omit source ranges.
-            // Keep their line numbers unknown rather than inventing file positions.
-            in_hunk = true;
         }
         if !in_hunk {
             rows.push(diff_row(

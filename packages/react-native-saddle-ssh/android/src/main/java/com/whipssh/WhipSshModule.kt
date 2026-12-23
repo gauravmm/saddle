@@ -20,7 +20,6 @@ class WhipSshModule(reactContext: ReactApplicationContext) :
   external fun nativeCleanupRustCrate(runtimePointer: Long): Boolean
   external fun nativeDetachUi()
   external fun nativeSetDiagnosticPath(path: String)
-  external fun nativeSetConversationDirectories(directory: String, legacyDirectory: String)
   external fun nativeSetAppDataDirectory(directory: String)
 
   override fun invalidate() {
@@ -34,10 +33,11 @@ class WhipSshModule(reactContext: ReactApplicationContext) :
     val context = this.reactApplicationContext
     nativeSetDiagnosticPath(java.io.File(context.noBackupFilesDir, "whip-runtime.log").absolutePath)
     nativeSetAppDataDirectory(context.getDatabasePath("whip-app.db").parentFile!!.absolutePath)
-    nativeSetConversationDirectories(
-      java.io.File(context.noBackupFilesDir, "conversations").absolutePath,
-      java.io.File(context.filesDir, "SQLite").absolutePath
-    )
+    // Remove only the retired Chat databases, including SQLite recovery files.
+    for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+      java.io.File(context.noBackupFilesDir, "conversations/conversations.db$suffix").delete()
+      java.io.File(context.filesDir, "SQLite/whip-agent-chat.db$suffix").delete()
+    }
     return nativeInstallRustCrate(
       context.javaScriptContextHolder!!.get(),
       context.jsCallInvokerHolder!!

@@ -4,9 +4,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use super::*;
-use crate::agent_sessions::{
-    AgentChatBinding, AgentChatOpenResult, AgentChatStartResult, AgentChatUnavailableReason,
-};
 use crate::herdr_api::{
     HerdrAgentKind, HerdrAgentSessionInfo, HerdrAgentSessionKind, HerdrAgentStatus,
     HerdrControlError, HerdrControlRequest, HerdrControlResult, HerdrPaneInfo,
@@ -31,6 +28,7 @@ use crate::host_runtime::terminal::{
 };
 use crate::host_state::ApplyResult;
 use crate::remote_ops::{TransferResult, TransferState};
+use crate::{HostFreshness, HostSyncStatus};
 
 pub(super) static EVENT_SINK_TEST_LOCK: Mutex<()> = Mutex::new(());
 
@@ -212,12 +210,10 @@ pub(super) fn runtime_inner_with_state(
         runtime_config.herdr_enabled,
     );
     Arc::new(RuntimeInner {
-        interaction_response: AsyncMutex::new(HashMap::new()),
         id: id.to_owned(),
         incarnation: 1,
         config: zeroize::Zeroizing::new(runtime_config),
         state: Mutex::new(state),
-        agents: AgentSessionManager::new(id.to_owned(), 1, herdr.clone()),
         operations: RemoteOperationManager::default(),
         git_discovery: Mutex::new(git_discovery::GitDiscoveryCache::default()),
         git_discovery_operation: AsyncMutex::new(()),
@@ -1617,7 +1613,7 @@ fn workspace_open_reports_no_pane_for_empty_or_failed_refreshes() {
     }
 }
 
-pub(super) fn agent_chat_snapshot(
+pub(super) fn agent_snapshot(
     agent: Option<(&str, &str)>,
     display_agent: Option<&str>,
 ) -> HerdrSessionSnapshot {
@@ -1634,10 +1630,7 @@ pub(super) fn agent_chat_snapshot(
     snapshot
 }
 
-pub(super) fn install_agent_chat_snapshot(
-    inner: &Arc<RuntimeInner>,
-    snapshot: HerdrSessionSnapshot,
-) {
+pub(super) fn install_agent_snapshot(inner: &Arc<RuntimeInner>, snapshot: HerdrSessionSnapshot) {
     {
         let mut state = inner.state.lock();
         let generation = state.generation;
@@ -1651,62 +1644,6 @@ pub(super) fn install_agent_chat_snapshot(
 }
 
 #[test]
-fn host_status_updates_do_not_open_transcripts_before_cache_admission() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    for status in [
-        HerdrAgentStatus::Working,
-        HerdrAgentStatus::Blocked,
-        HerdrAgentStatus::Done,
-        HerdrAgentStatus::Idle,
-        HerdrAgentStatus::Unknown,
-    ] {
-        let inner = connected_runtime_inner("transcript-preload");
-        let runtime = HostRuntime {
-            inner: inner.clone(),
-        };
-        let original = "11111111-1111-4111-8111-111111111111";
-        let replacement_id = "22222222-2222-4222-8222-222222222222";
-        let mut snapshot = agent_chat_snapshot(Some(("codex", original)), Some("codex"));
-        // Only the bounded cache may admit an unfocused transcript.
-        snapshot.panes[0].focused = false;
-        snapshot.panes[0].agent_status = status;
-        snapshot.panes[1].agent_status = status;
-        snapshot.panes[1].display_agent = Some("codex".to_owned());
-        install_agent_chat_snapshot(&inner, snapshot.clone());
-        assert!(
-            runtime
-                .current_agent_chat("terminal-pane-1".to_owned())
-                .is_none()
-        );
-        assert!(
-            runtime
-                .current_agent_chat("terminal-pane-2".to_owned())
-                .is_none()
-        );
-        let binding = bound(
-            runtime
-                .open_agent_chat("terminal-pane-1".to_owned())
-                .unwrap(),
-        );
-        install_agent_chat_snapshot(&inner, snapshot.clone());
-        assert_eq!(
-            runtime
-                .current_agent_chat("terminal-pane-1".to_owned())
-                .unwrap()
-                .binding_token,
-            binding.binding_token
-        );
-        snapshot.panes[0].agent_session.as_mut().unwrap().value = replacement_id.to_owned();
-        install_agent_chat_snapshot(&inner, snapshot);
-        let replacement = runtime
-            .current_agent_chat("terminal-pane-1".to_owned())
-            .unwrap();
-        assert_eq!(replacement.session_id, replacement_id);
-        assert_ne!(replacement.binding_token, binding.binding_token);
-    }
-}
-
-#[test]
 fn typed_agent_controls_restore_through_app_core_and_herd_without_a_host_revision_change()
 -> Result<(), Box<dyn std::error::Error>> {
     let _guard = EVENT_SINK_TEST_LOCK.lock();
@@ -1716,12 +1653,12 @@ fn typed_agent_controls_restore_through_app_core_and_herd_without_a_host_revisio
         let runtime = Arc::new(HostRuntime {
             inner: inner.clone(),
         });
-        let mut initial = agent_chat_snapshot(Some((name, "original")), Some(name));
+        let mut initial = agent_snapshot(Some((name, "original")), Some(name));
         initial.agents = lifecycle_snapshot().agents;
         for agent in &mut initial.agents {
             agent.agent = Some(name.to_owned());
         }
-        install_agent_chat_snapshot(&inner, initial);
+        install_agent_snapshot(&inner, initial);
         let core = crate::AppCore::new();
         core.open_session(inner.id.clone(), "host".to_owned(), true);
         let before = core.attach_runtime(inner.id.clone(), runtime.clone());
@@ -1750,9 +1687,9 @@ fn typed_agent_controls_restore_through_app_core_and_herd_without_a_host_revisio
         assert_eq!(herd.agents[0].control.as_ref(), Some(control));
         assert_eq!(core.view().revision, restored.revision);
 
-        install_agent_chat_snapshot(
+        install_agent_snapshot(
             &inner,
-            agent_chat_snapshot(Some((name, "replacement")), Some(name)),
+            agent_snapshot(Some((name, "replacement")), Some(name)),
         );
         let replacement = core.view();
         let control = &replacement.sessions[0].agent_controls[0];
@@ -1773,9 +1710,9 @@ fn typed_agent_controls_retain_preferences_while_stale_and_prune_closed_terminal
     let runtime = HostRuntime {
         inner: inner.clone(),
     };
-    install_agent_chat_snapshot(
+    install_agent_snapshot(
         &inner,
-        agent_chat_snapshot(Some(("codex", "original")), Some("codex")),
+        agent_snapshot(Some(("codex", "original")), Some("codex")),
     );
     assert_eq!(runtime.agent_control_views().len(), 1);
     runtime.restore_agent_preferences(
@@ -1790,23 +1727,14 @@ fn typed_agent_controls_retain_preferences_while_stale_and_prune_closed_terminal
         .host_state
         .mark_reconnecting("network lost".to_owned());
     assert_eq!(runtime.agent_control_views().len(), 2);
-    install_agent_chat_snapshot(
+    install_agent_snapshot(
         &inner,
-        agent_chat_snapshot(Some(("codex", "original")), Some("codex")),
+        agent_snapshot(Some(("codex", "original")), Some("codex")),
     );
     let controls = runtime.agent_control_views();
     assert_eq!(controls.len(), 1);
     assert_eq!(controls[0].terminal_id, "terminal-pane-1");
     Ok(())
-}
-
-fn bound(result: AgentChatOpenResult) -> AgentChatBinding {
-    match result {
-        AgentChatOpenResult::Bound { binding } => binding,
-        AgentChatOpenResult::NoChat { reason, .. } => {
-            panic!("expected an agent Chat binding, got {reason:?}")
-        }
-    }
 }
 
 #[test]
@@ -1816,7 +1744,7 @@ fn workspace_creation_preserves_app_readiness_during_reconciliation() {
     let _guard = EVENT_SINK_TEST_LOCK.lock();
     let inner = connected_runtime_inner("workspace-readiness");
     let snapshot = batch_test_snapshot();
-    install_agent_chat_snapshot(&inner, snapshot.clone());
+    install_agent_snapshot(&inner, snapshot.clone());
     let core = AppCore::new();
     core.open_session("session".to_owned(), "host".to_owned(), true);
     core.attach_runtime(
@@ -1919,7 +1847,7 @@ fn app_readiness_waits_for_each_connection_initial_sync() {
         assert_eq!(core.view().sessions[0].connection_status, expected);
     };
     assert_status(AppConnectionStatus::Connected);
-    install_agent_chat_snapshot(&inner, batch_test_snapshot());
+    install_agent_snapshot(&inner, batch_test_snapshot());
     assert_status(AppConnectionStatus::Ready);
 
     let (epoch, _) = inner
@@ -1938,7 +1866,7 @@ fn app_readiness_waits_for_each_connection_initial_sync() {
             .fail_sync(token, "initial snapshot failed".to_owned());
     }
     assert_status(AppConnectionStatus::Connected);
-    install_agent_chat_snapshot(&inner, batch_test_snapshot());
+    install_agent_snapshot(&inner, batch_test_snapshot());
     assert_status(AppConnectionStatus::Ready);
     inner.state.lock().disconnect();
     assert_status(AppConnectionStatus::Disconnected);
@@ -1984,7 +1912,7 @@ fn terminal_scroll_read_is_scoped_and_never_disables_host_readiness() {
         let snapshot = batch_test_snapshot();
         let terminal_id = snapshot.panes[0].terminal_id.clone();
         let pane_id = snapshot.panes[0].pane_id.clone();
-        install_agent_chat_snapshot(&inner, snapshot.clone());
+        install_agent_snapshot(&inner, snapshot.clone());
         inner.state.lock().terminals.insert(
             terminal_id.clone(),
             TerminalRuntime {
@@ -2079,337 +2007,20 @@ fn terminal_scroll_read_is_scoped_and_never_disables_host_readiness() {
 }
 
 #[test]
-fn inline_interaction_requires_a_fresh_blocked_pane_and_the_current_binding() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    let inner = connected_runtime_inner("inline-interaction-identity");
-    let runtime = HostRuntime {
-        inner: inner.clone(),
-    };
-    let session = "11111111-1111-4111-8111-111111111111";
-    let mut snapshot = agent_chat_snapshot(Some(("codex", session)), None);
-    snapshot.panes[0].agent_status = HerdrAgentStatus::Blocked;
-    install_agent_chat_snapshot(&inner, snapshot.clone());
-    let binding = bound(runtime.open_agent_chat("terminal-pane-1".into()).unwrap());
-    let target =
-        || interaction::interaction_target(&inner, "terminal-pane-1", &binding.binding_token);
-    assert_eq!(target().unwrap().0, "pane-1");
-    assert!(
-        interaction::interaction_target(&inner, "terminal-pane-2", &binding.binding_token).is_err()
-    );
-    assert!(
-        interaction::interaction_target(&inner, "terminal-pane-1", "obsolete-binding").is_err()
-    );
-
-    snapshot.panes[0].agent_status = HerdrAgentStatus::Working;
-    install_agent_chat_snapshot(&inner, snapshot.clone());
-    assert!(target().is_err());
-    snapshot.panes[0].agent_status = HerdrAgentStatus::Blocked;
-    install_agent_chat_snapshot(&inner, snapshot.clone());
-    assert!(target().is_ok());
-    inner.state.lock().host_state.begin_sync(1);
-    assert!(target().is_err());
-    install_agent_chat_snapshot(&inner, snapshot.clone());
-    assert!(target().is_ok());
-    snapshot.panes[0].agent_session.as_mut().unwrap().value =
-        "22222222-2222-4222-8222-222222222222".into();
-    install_agent_chat_snapshot(&inner, snapshot);
-    assert!(target().is_err());
-}
-
-#[test]
-fn agent_chat_resolution_uses_authoritative_agent_sessions() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    let codex = "11111111-1111-4111-8111-111111111111";
-    let inner = connected_runtime_inner("agent-chat-resolution");
-    let runtime = HostRuntime {
-        inner: inner.clone(),
-    };
-    install_agent_chat_snapshot(&inner, agent_chat_snapshot(Some(("codex", codex)), None));
-
-    let binding = bound(
-        runtime
-            .open_agent_chat("terminal-pane-1".to_owned())
-            .unwrap(),
-    );
-    assert_eq!(binding.pane_id, "pane-1");
-    assert_eq!(binding.agent, AgentTranscriptKind::Codex);
-    assert_eq!(binding.session_id, codex);
-    assert_eq!(
-        binding.transcript_key,
-        format!("agent-chat-resolution\ncodex\n{codex}")
-    );
-
-    install_agent_chat_snapshot(
-        &inner,
-        agent_chat_snapshot(Some(("opencode", "ses_abc123")), None),
-    );
-    let replacement = runtime
-        .current_agent_chat("terminal-pane-1".to_owned())
-        .expect("HostState reconciliation should replace the binding");
-    assert_eq!(replacement.agent, AgentTranscriptKind::OpenCode);
-    assert_eq!(replacement.session_id, "ses_abc123");
-    assert_ne!(replacement.binding_token, binding.binding_token);
-    install_agent_chat_snapshot(&inner, agent_chat_snapshot(Some(("claude", codex)), None));
-    let claude = runtime
-        .current_agent_chat("terminal-pane-1".to_owned())
-        .unwrap();
-    assert_eq!(claude.agent, AgentTranscriptKind::Claude);
-    assert_eq!(claude.session_id, codex);
-    assert_eq!(claude.state.agent, AgentTranscriptKind::Claude);
-    assert_eq!(
-        claude.transcript_key,
-        format!("agent-chat-resolution\nclaude\n{codex}")
-    );
-    assert_ne!(claude.binding_token, replacement.binding_token);
-    let mut pi_snapshot = agent_chat_snapshot(Some(("pi", "/custom/pi-session.jsonl")), None);
-    pi_snapshot.panes[0].agent_session.as_mut().unwrap().kind = HerdrAgentSessionKind::Path;
-    install_agent_chat_snapshot(&inner, pi_snapshot);
-    let pi = runtime
-        .current_agent_chat("terminal-pane-1".into())
-        .unwrap();
-    assert_eq!(pi.agent, AgentTranscriptKind::Pi);
-    assert_eq!(pi.session_id, "/custom/pi-session.jsonl");
-    assert_eq!(pi.state.agent, AgentTranscriptKind::Pi);
-    assert_ne!(pi.binding_token, claude.binding_token);
-    install_agent_chat_snapshot(
-        &inner,
-        agent_chat_snapshot(Some(("pi", "pi-session")), None),
-    );
-    let by_id = runtime
-        .current_agent_chat("terminal-pane-1".into())
-        .unwrap();
-    assert_eq!(by_id.session_id, "pi-session");
-    assert_ne!(by_id.binding_token, pi.binding_token);
-    install_agent_chat_snapshot(&inner, agent_chat_snapshot(Some(("agy", codex)), None));
-    let agy = runtime
-        .current_agent_chat("terminal-pane-1".into())
-        .unwrap();
-    assert_eq!(agy.agent, AgentTranscriptKind::Agy);
-    assert_eq!(
-        agy.transcript_key,
-        format!("agent-chat-resolution\nagy\n{codex}")
-    );
-    assert!(matches!(
-        crate::runtime()
-            .unwrap()
-            .block_on(runtime.start_agent_chat(binding.binding_token))
-            .unwrap(),
-        AgentChatStartResult::StaleBinding
-    ));
-}
-
-#[test]
-fn normal_or_cosmetically_stale_pane_cannot_create_agent_chat() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    let inner = connected_runtime_inner("normal-pane-agent-chat");
-    let runtime = HostRuntime {
-        inner: inner.clone(),
-    };
-    install_agent_chat_snapshot(&inner, agent_chat_snapshot(None, Some("Codex")));
-
-    assert!(matches!(
-        runtime
-            .open_agent_chat("terminal-pane-1".to_owned())
-            .unwrap(),
-        AgentChatOpenResult::NoChat {
-            reason: AgentChatUnavailableReason::UnsupportedPane,
-            ..
-        }
-    ));
-    assert!(!inner.agents.has_terminal_binding("terminal-pane-1"));
-}
-
-#[test]
-fn releasing_terminal_renderer_bridge_does_not_detach_agent_chat() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    let session_id = "11111111-1111-4111-8111-111111111111";
-    let inner = connected_runtime_inner("agent-chat-renderer-release");
-    let runtime = HostRuntime {
-        inner: inner.clone(),
-    };
-    install_agent_chat_snapshot(
-        &inner,
-        agent_chat_snapshot(Some(("codex", session_id)), None),
-    );
-    let binding = bound(
-        runtime
-            .open_agent_chat("terminal-pane-1".to_owned())
-            .unwrap(),
-    );
-
-    runtime.close_terminal("terminal-pane-1".to_owned());
-
-    let retained = runtime
-        .current_agent_chat("terminal-pane-1".to_owned())
-        .expect("renderer transport release must retain the Chat binding");
-    assert_eq!(retained.binding_token, binding.binding_token);
-    assert_eq!(retained.session_id, session_id);
-
-    install_agent_chat_snapshot(&inner, agent_chat_snapshot(None, None));
-    assert!(
-        runtime
-            .current_agent_chat("terminal-pane-1".to_owned())
-            .is_none(),
-        "authoritative pane identity removal must still detach Chat"
-    );
-}
-
-#[test]
-fn authoritative_snapshot_rebinds_session_and_detaches_on_normal_shell() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    let first = "11111111-1111-4111-8111-111111111111";
-    let second = "22222222-2222-4222-8222-222222222222";
-    let inner = connected_runtime_inner("agent-chat-reconcile");
-    let runtime = HostRuntime {
-        inner: inner.clone(),
-    };
-    install_agent_chat_snapshot(&inner, agent_chat_snapshot(Some(("codex", first)), None));
-    let original = bound(
-        runtime
-            .open_agent_chat("terminal-pane-1".to_owned())
-            .unwrap(),
-    );
-
-    install_agent_chat_snapshot(&inner, agent_chat_snapshot(Some(("codex", second)), None));
-    let rebound = runtime
-        .current_agent_chat("terminal-pane-1".to_owned())
-        .expect("HostState reconciliation should replace the binding");
-    assert_eq!(rebound.session_id, second);
-    assert_ne!(rebound.binding_token, original.binding_token);
-    assert!(
-        inner
-            .agents
-            .state(&original.transcript_key.as_str().into())
-            .is_none()
-    );
-
-    install_agent_chat_snapshot(&inner, agent_chat_snapshot(None, None));
-    assert!(!inner.agents.has_terminal_binding("terminal-pane-1"));
-    assert!(
-        runtime
-            .current_agent_chat("terminal-pane-1".to_owned())
-            .is_none()
-    );
-    assert!(
-        inner
-            .agents
-            .state(&rebound.transcript_key.as_str().into())
-            .is_none()
-    );
-    assert!(matches!(
-        runtime
-            .open_agent_chat("terminal-pane-1".to_owned())
-            .unwrap(),
-        AgentChatOpenResult::NoChat { .. }
-    ));
-}
-
-#[test]
-fn agent_identity_read_detects_resume_without_events_or_submitted_input() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    crate::runtime().unwrap().block_on(async {
-        let first = "11111111-1111-4111-8111-111111111111";
-        let second = "22222222-2222-4222-8222-222222222222";
-        let inner = connected_runtime_inner("agent-identity-resume");
-        let runtime = HostRuntime {
-            inner: inner.clone(),
-        };
-        let snapshot = agent_chat_snapshot(Some(("codex", first)), None);
-        let before_pane = snapshot.panes[0].clone();
-        let terminal_id = before_pane.terminal_id.clone();
-        install_agent_chat_snapshot(&inner, snapshot);
-        let original = bound(runtime.open_agent_chat(terminal_id.clone()).unwrap());
-        let mut response = before_pane.clone();
-        response.agent_session.as_mut().unwrap().value = second.into();
-        // The rest of a metadata response is deliberately not authoritative.
-        response.agent_status = HerdrAgentStatus::Blocked;
-        response.cwd = Some("/stale-cwd".into());
-        response.focused = !before_pane.focused;
-        let pane_id = before_pane.pane_id.clone();
-        let result = agent_identity::read_pane_identity_using(inner.clone(), &pane_id, |request| {
-            assert_eq!(
-                request,
-                HerdrControlRequest::PaneGet {
-                    pane_id: response.pane_id.clone()
-                }
-            );
-            std::future::ready(Ok(HerdrControlResult::PaneInfo {
-                pane: response.clone(),
-            }))
-        })
-        .await
-        .unwrap();
-        assert_eq!(
-            result,
-            HerdrControlResult::PaneInfo {
-                pane: response.clone()
-            }
-        );
-
-        let rebound = runtime.current_agent_chat(terminal_id.clone()).unwrap();
-        assert_eq!(rebound.session_id, second);
-        assert_ne!(rebound.binding_token, original.binding_token);
-        assert!(
-            inner
-                .agents
-                .state(&original.transcript_key.as_str().into())
-                .is_none()
-        );
-        let before = inner.state.lock().host_state.projection();
-        let refreshed = &before.snapshot.as_ref().unwrap().panes[0];
-        assert_eq!(refreshed.agent_status, before_pane.agent_status);
-        assert_eq!(refreshed.cwd, before_pane.cwd);
-        assert_eq!(refreshed.scroll, before_pane.scroll);
-        assert_eq!(refreshed.focused, before_pane.focused);
-
-        agent_identity::read_pane_identity_using(inner.clone(), &pane_id, |_| async {
-            Ok(HerdrControlResult::PaneInfo { pane: response })
-        })
-        .await
-        .unwrap();
-        assert_eq!(inner.state.lock().host_state.projection(), before);
-        assert_eq!(
-            runtime
-                .current_agent_chat(terminal_id.clone())
-                .unwrap()
-                .binding_token,
-            rebound.binding_token
-        );
-
-        let failed = agent_identity::read_pane_identity_using(inner.clone(), &pane_id, |_| async {
-            Err(HerdrControlError::TransportDisconnected(
-                "metadata read failed".into(),
-            ))
-        })
-        .await;
-        assert!(failed.is_err());
-        assert_eq!(inner.state.lock().host_state.projection(), before);
-        assert_eq!(
-            inner.state.lock().connection,
-            HostConnectionState::Connected
-        );
-    });
-}
-
-#[test]
-fn agent_identity_read_discovers_and_removes_sessions_without_opening_transcripts() {
+fn agent_identity_read_discovers_and_removes_sessions() {
     let _guard = EVENT_SINK_TEST_LOCK.lock();
     crate::runtime().unwrap().block_on(async {
         let first = "11111111-1111-4111-8111-111111111111";
         let second = "22222222-2222-4222-8222-222222222222";
         let inner = connected_runtime_inner("agent-identity-unbound");
-        let runtime = HostRuntime {
-            inner: inner.clone(),
-        };
-        let snapshot = agent_chat_snapshot(None, None);
+        let snapshot = agent_snapshot(None, None);
         let before_pane = snapshot.panes[0].clone();
-        let terminal_id = before_pane.terminal_id.clone();
         let pane_id = before_pane.pane_id.clone();
-        install_agent_chat_snapshot(&inner, snapshot);
+        install_agent_snapshot(&inner, snapshot);
 
         for session in [Some(first), None, Some(second)] {
             let mut response =
-                agent_chat_snapshot(session.map(|id| ("codex", id)), None).panes[0].clone();
+                agent_snapshot(session.map(|id| ("codex", id)), None).panes[0].clone();
             let mut expected = before_pane.clone();
             expected.agent_session.clone_from(&response.agent_session);
             response.cwd = Some("/stale-cwd".into());
@@ -2432,79 +2043,7 @@ fn agent_identity_read_discovers_and_removes_sessions_without_opening_transcript
                     .panes[0],
                 expected
             );
-            assert!(runtime.current_agent_chat(terminal_id.clone()).is_none());
-            assert!(!inner.agents.has_terminal_binding(&terminal_id));
         }
-
-        let opened = bound(runtime.open_agent_chat(terminal_id.clone()).unwrap());
-        assert_eq!(opened.session_id, second);
-        agent_identity::read_pane_identity_using(inner.clone(), &pane_id, |_| async {
-            Ok(HerdrControlResult::PaneInfo { pane: before_pane })
-        })
-        .await
-        .unwrap();
-        assert!(runtime.current_agent_chat(terminal_id.clone()).is_none());
-        assert!(
-            inner
-                .agents
-                .state(&opened.transcript_key.as_str().into())
-                .is_none()
-        );
-        assert!(matches!(
-            runtime.open_agent_chat(terminal_id).unwrap(),
-            AgentChatOpenResult::NoChat { .. }
-        ));
-    });
-}
-
-#[test]
-fn agent_identity_read_survives_transcript_detachment_without_reopening_chat() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    crate::runtime().unwrap().block_on(async {
-        let first = "11111111-1111-4111-8111-111111111111";
-        let second = "22222222-2222-4222-8222-222222222222";
-        let inner = connected_runtime_inner("agent-identity-detached");
-        let runtime = HostRuntime {
-            inner: inner.clone(),
-        };
-        let snapshot = agent_chat_snapshot(Some(("codex", first)), None);
-        let mut response = snapshot.panes[0].clone();
-        let terminal_id = response.terminal_id.clone();
-        let pane_id = response.pane_id.clone();
-        response.agent_session.as_mut().unwrap().value = second.into();
-        install_agent_chat_snapshot(&inner, snapshot);
-        let original = bound(runtime.open_agent_chat(terminal_id.clone()).unwrap());
-
-        agent_identity::read_pane_identity_using(inner.clone(), &pane_id, |_| async {
-            inner.agents.close_terminal(&terminal_id.as_str().into());
-            Ok(HerdrControlResult::PaneInfo {
-                pane: response.clone(),
-            })
-        })
-        .await
-        .unwrap();
-
-        assert_eq!(
-            inner
-                .state
-                .lock()
-                .host_state
-                .projection()
-                .snapshot
-                .unwrap()
-                .panes[0],
-            response
-        );
-        assert!(runtime.current_agent_chat(terminal_id.clone()).is_none());
-        assert!(
-            inner
-                .agents
-                .state(&original.transcript_key.as_str().into())
-                .is_none()
-        );
-        let reopened = bound(runtime.open_agent_chat(terminal_id).unwrap());
-        assert_eq!(reopened.session_id, second);
-        assert_ne!(reopened.binding_token, original.binding_token);
     });
 }
 
@@ -2515,18 +2054,13 @@ fn late_agent_identity_read_cannot_restore_a_replaced_or_removed_session() {
         let first = "11111111-1111-4111-8111-111111111111";
         let second = "22222222-2222-4222-8222-222222222222";
         let inner = connected_runtime_inner("agent-identity-stale");
-        let runtime = HostRuntime {
-            inner: inner.clone(),
-        };
-        let snapshot = agent_chat_snapshot(Some(("codex", first)), None);
+        let snapshot = agent_snapshot(Some(("codex", first)), None);
         let obsolete_response = snapshot.panes[0].clone();
-        let terminal_id = obsolete_response.terminal_id.clone();
         let pane_id = obsolete_response.pane_id.clone();
-        install_agent_chat_snapshot(&inner, snapshot);
-        runtime.open_agent_chat(terminal_id.clone()).unwrap();
-        let replacement = agent_chat_snapshot(Some(("codex", second)), None);
+        install_agent_snapshot(&inner, snapshot);
+        let replacement = agent_snapshot(Some(("codex", second)), None);
         agent_identity::read_pane_identity_using(inner.clone(), &pane_id, |_| async {
-            install_agent_chat_snapshot(&inner, replacement.clone());
+            install_agent_snapshot(&inner, replacement.clone());
             Ok(HerdrControlResult::PaneInfo {
                 pane: obsolete_response.clone(),
             })
@@ -2534,15 +2068,20 @@ fn late_agent_identity_read_cannot_restore_a_replaced_or_removed_session() {
         .await
         .unwrap();
         assert_eq!(
-            runtime
-                .current_agent_chat(terminal_id.clone())
+            inner
+                .state
+                .lock()
+                .host_state
+                .projection()
+                .snapshot
                 .unwrap()
-                .session_id,
-            second
+                .panes[0]
+                .agent_session,
+            replacement.panes[0].agent_session
         );
 
         agent_identity::read_pane_identity_using(inner.clone(), &pane_id, |_| async {
-            install_agent_chat_snapshot(&inner, agent_chat_snapshot(None, None));
+            install_agent_snapshot(&inner, agent_snapshot(None, None));
             Ok(HerdrControlResult::PaneInfo {
                 pane: obsolete_response,
             })
@@ -2561,49 +2100,7 @@ fn late_agent_identity_read_cannot_restore_a_replaced_or_removed_session() {
                 .agent_session
                 .is_none()
         );
-        assert!(runtime.current_agent_chat(terminal_id).is_none());
     });
-}
-
-#[test]
-fn failed_sync_preserves_transcripts_until_fresh_removal_is_confirmed() {
-    let _guard = EVENT_SINK_TEST_LOCK.lock();
-    let inner = connected_runtime_inner("agent-chat-failed-sync");
-    let runtime = HostRuntime {
-        inner: inner.clone(),
-    };
-    install_agent_chat_snapshot(
-        &inner,
-        agent_chat_snapshot(
-            Some(("codex", "11111111-1111-4111-8111-111111111111")),
-            None,
-        ),
-    );
-    let binding = bound(runtime.open_agent_chat("terminal-pane-1".into()).unwrap());
-    {
-        let mut state = inner.state.lock();
-        let token = state.host_state.begin_sync(1);
-        state.host_state.fail_sync(token, "offline".into());
-    }
-    emit_host_state(&inner);
-    assert!(
-        inner
-            .agents
-            .state(&binding.transcript_key.as_str().into())
-            .is_some()
-    );
-    assert!(
-        runtime
-            .current_agent_chat("terminal-pane-1".into())
-            .is_some()
-    );
-    install_agent_chat_snapshot(&inner, agent_chat_snapshot(None, None));
-    assert!(
-        inner
-            .agents
-            .state(&binding.transcript_key.as_str().into())
-            .is_none()
-    );
 }
 
 fn lifecycle_snapshot() -> HerdrSessionSnapshot {
@@ -2666,7 +2163,7 @@ pub(super) fn agent_view_test_core() -> (Arc<RuntimeInner>, Arc<crate::AppCore>)
         snapshot.panes.push(pane);
         snapshot.agents.push(agent);
     }
-    install_agent_chat_snapshot(&inner, snapshot);
+    install_agent_snapshot(&inner, snapshot);
     let core = crate::AppCore::new();
     core.open_session("session".into(), "host".into(), true);
     core.attach_runtime(

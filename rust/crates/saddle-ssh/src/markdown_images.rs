@@ -1,153 +1,287 @@
-//! Bitmap thumbnails for SVG images embedded in native Markdown.
+//! Resolve remote preview image URLs while preserving the Markdown source.
+use serde::Serialize;
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Range,
+};
 
-use std::sync::{Arc, OnceLock};
-
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use resvg::{tiny_skia, usvg};
-
-const MAX_SVG_BYTES: usize = 512 * 1024;
-const MAX_IMAGE_DIMENSION: f32 = 2048.0;
-static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
-
-#[derive(Debug, thiserror::Error, uniffi::Error)]
-pub enum MarkdownImageError {
-    #[error("SVG exceeds the Markdown image size limit")]
-    TooLarge,
-    #[error("Could not render Markdown SVG: {0}")]
-    RenderFailed(String),
+#[derive(Clone, Debug, Serialize)]
+struct Image {
+    pub target: String,
+    pub start: usize,
+    pub end: usize,
 }
 
-/// Returns a base64 PNG for the native Markdown renderer, which cannot decode SVG.
+fn code_ranges(value: &str) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    let mut opened: Option<(usize, &str)> = None;
+    let mut offset = 0;
+    for line in value.split_inclusive('\n') {
+        if let Some((marker, info)) = fence(line) {
+            if let Some((start, opening)) = opened {
+                if marker.starts_with(&opening[..1])
+                    && marker.len() >= opening.len()
+                    && info.trim().is_empty()
+                {
+                    ranges.push(start..offset + line.len());
+                    opened = None;
+                }
+            } else {
+                opened = Some((offset, marker));
+            }
+        }
+        offset += line.len();
+    }
+    if let Some((start, _)) = opened {
+        ranges.push(start..value.len());
+    }
+    let mut cursor = 0;
+    while let Some(start) = value[cursor..].find('`').map(|n| cursor + n) {
+        if let Some(range) = ranges.iter().find(|r| r.contains(&start)) {
+            cursor = range.end;
+            continue;
+        }
+        let length = value[start..].bytes().take_while(|b| *b == b'`').count();
+        let delimiter = &value[start..start + length];
+        cursor = start + length;
+        while let Some(end) = value[cursor..].find(delimiter).map(|n| cursor + n) {
+            cursor = end + length;
+            if value.as_bytes().get(end.wrapping_sub(1)) != Some(&b'`')
+                && value.as_bytes().get(cursor) != Some(&b'`')
+            {
+                ranges.push(start..cursor);
+                break;
+            }
+        }
+    }
+    ranges.sort_by_key(|range| range.start);
+    ranges
+}
+
+fn closing(value: &str, start: usize, bracket: char) -> Option<usize> {
+    let mut chars = value[start..].char_indices();
+    while let Some((index, ch)) = chars.next() {
+        if ch == '\\' {
+            chars.next();
+        } else if ch == bracket {
+            return Some(start + index);
+        } else if ch == '\n' {
+            break;
+        }
+    }
+    None
+}
+fn skip_space(value: &str, start: usize) -> usize {
+    start
+        + value[start..]
+            .chars()
+            .take_while(|c| c.is_whitespace())
+            .map(char::len_utf8)
+            .sum::<usize>()
+}
+fn label(value: &str) -> String {
+    value
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+fn unescape(value: &str) -> String {
+    let mut result = String::new();
+    let mut chars = value.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\\'
+            && chars
+                .peek()
+                .is_some_and(|c| "\\`*{}[]()#+.!_>-".contains(*c))
+        {
+            if let Some(next) = chars.next() {
+                result.push(next);
+            }
+        } else {
+            result.push(ch);
+        }
+    }
+    result
+}
+
+fn targets(value: &str) -> Vec<Image> {
+    let mut result = Vec::new();
+    let mut references = HashSet::new();
+    let code = code_ranges(value);
+    let mut cursor = 0;
+    while let Some(start) = value[cursor..].find("![").map(|n| n + cursor) {
+        if let Some(range) = code.iter().find(|r| r.contains(&start)) {
+            cursor = range.end;
+            continue;
+        }
+        let Some(label_end) = closing(value, start + 2, ']') else {
+            break;
+        };
+        let destination = skip_space(value, label_end + 1);
+        if value.as_bytes().get(destination) != Some(&b'(') {
+            let mut reference = &value[start + 2..label_end];
+            if value.as_bytes().get(destination) == Some(&b'[') {
+                if let Some(end) = closing(value, destination + 1, ']') {
+                    if end > destination + 1 {
+                        reference = &value[destination + 1..end];
+                    }
+                    references.insert(label(reference));
+                }
+            } else {
+                references.insert(label(reference));
+            }
+            cursor = label_end + 1;
+            continue;
+        }
+        let destination = skip_space(value, destination + 1);
+        let (target_start, target_end) = if value.as_bytes().get(destination) == Some(&b'<') {
+            (destination + 1, closing(value, destination + 1, '>'))
+        } else {
+            let mut end = destination;
+            let mut depth = 0;
+            let mut chars = value[destination..].char_indices();
+            while let Some((index, ch)) = chars.next() {
+                end = destination + index;
+                if ch == '\\' {
+                    end += ch.len_utf8();
+                    if let Some((index, escaped)) = chars.next() {
+                        end = destination + index + escaped.len_utf8();
+                    }
+                    continue;
+                }
+                if ch == '(' {
+                    depth += 1;
+                } else if ch == ')' {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                } else if ch.is_whitespace() && depth == 0 {
+                    break;
+                }
+                end += ch.len_utf8();
+            }
+            (destination, Some(end))
+        };
+        if let Some(end) = target_end.filter(|end| *end > target_start) {
+            result.push(Image {
+                target: unescape(&value[target_start..end]),
+                start: target_start,
+                end,
+            });
+        }
+        cursor = target_end
+            .map_or(label_end + 1, |end| (end + 1).min(value.len()))
+            .max(label_end + 1);
+        while !value.is_char_boundary(cursor) {
+            cursor += 1;
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut offset = 0;
+    for line in value.split_inclusive('\n') {
+        let trimmed = line.trim_start_matches(' ');
+        let indent = line.len() - trimmed.len();
+        if indent <= 3
+            && trimmed.starts_with('[')
+            && !code.iter().any(|r| r.contains(&offset))
+            && let Some(end) = trimmed.find("]:")
+        {
+            let name = label(&trimmed[1..end]);
+            if references.contains(&name) && seen.insert(name) {
+                let start = skip_space(trimmed, end + 2);
+                let target = if trimmed[start..].starts_with('<') {
+                    trimmed[start + 1..]
+                        .find('>')
+                        .map(|end| (start + 1, start + 1 + end))
+                } else {
+                    let end = trimmed[start..]
+                        .find(char::is_whitespace)
+                        .map_or(trimmed.len(), |n| start + n);
+                    (end > start).then_some((start, end))
+                };
+                if let Some((start, end)) = target {
+                    result.push(Image {
+                        target: trimmed[start..end].into(),
+                        start: offset + indent + start,
+                        end: offset + indent + end,
+                    });
+                }
+            }
+        }
+        offset += line.len();
+    }
+    result
+}
+fn fence(line: &str) -> Option<(&str, &str)> {
+    let line = line.trim_end_matches(['\r', '\n']);
+    let trimmed = line.trim_start_matches(' ');
+    if line.len() - trimmed.len() > 3 {
+        return None;
+    }
+    let marker = *trimmed.as_bytes().first()?;
+    if !matches!(marker, b'`' | b'~') {
+        return None;
+    }
+    let length = trimmed.bytes().take_while(|b| *b == marker).count();
+    (length >= 3).then_some((&trimmed[..length], &trimmed[length..]))
+}
 #[uniffi::export]
-pub async fn render_markdown_svg(svg: String) -> Result<String, MarkdownImageError> {
-    if svg.len() > MAX_SVG_BYTES {
-        return Err(MarkdownImageError::TooLarge);
-    }
-    crate::runtime()
-        .map_err(MarkdownImageError::RenderFailed)?
-        .spawn_blocking(move || rasterize(&svg))
-        .await
-        .map_err(|error| MarkdownImageError::RenderFailed(error.to_string()))?
-}
-
-fn fonts() -> Arc<usvg::fontdb::Database> {
-    Arc::clone(FONTS.get_or_init(|| {
-        let mut db = usvg::fontdb::Database::new();
-        // Use the app's fonts on both Android and iOS without scanning host files.
-        for bytes in [
-            include_bytes!("../../../../apps/saddle/assets/gui-fonts/Inter-Regular.ttf").as_slice(),
-            include_bytes!("../../../../apps/saddle/assets/gui-fonts/Inter-Bold.ttf").as_slice(),
-            include_bytes!(
-                "../../../../apps/saddle/assets/terminal-fonts/JetBrainsMono-Regular.ttf"
-            )
-            .as_slice(),
-        ] {
-            db.load_font_data(bytes.to_vec());
-        }
-        db.set_sans_serif_family("Inter");
-        db.set_serif_family("Inter");
-        db.set_monospace_family("JetBrains Mono");
-        Arc::new(db)
-    }))
-}
-
-fn rasterize(svg: &str) -> Result<String, MarkdownImageError> {
-    let options = usvg::Options {
-        font_family: "Inter".to_owned(),
-        fontdb: fonts(),
-        image_href_resolver: usvg::ImageHrefResolver {
-            // Embedded images are supported, but a remote SVG cannot read local files.
-            resolve_string: Box::new(|_, _| None),
-            ..usvg::ImageHrefResolver::default()
-        },
-        ..usvg::Options::default()
-    };
-    let tree = usvg::Tree::from_str(svg, &options)
-        .map_err(|error| MarkdownImageError::RenderFailed(error.to_string()))?;
-    let size = tree.size();
-    let scale = (MAX_IMAGE_DIMENSION / size.width().max(size.height())).min(1.0);
-    let mut pixmap = size
-        .scale_by(scale)
-        .and_then(|size| {
-            let size = size.to_int_size();
-            tiny_skia::Pixmap::new(size.width(), size.height())
+pub fn markdown_image_targets(value: String) -> String {
+    let images = targets(&value)
+        .into_iter()
+        .map(|mut image| {
+            image.start = value[..image.start].encode_utf16().count();
+            image.end = value[..image.end].encode_utf16().count();
+            image
         })
-        .ok_or_else(|| MarkdownImageError::RenderFailed("Invalid SVG dimensions".to_owned()))?;
-    resvg::render(
-        &tree,
-        tiny_skia::Transform::from_scale(scale, scale),
-        &mut pixmap.as_mut(),
-    );
-    let png = pixmap
-        .encode_png()
-        .map_err(|error| MarkdownImageError::RenderFailed(error.to_string()))?;
-    Ok(STANDARD.encode(png))
+        .collect::<Vec<_>>();
+    serde_json::to_string(&images).unwrap_or_else(|_| "[]".into())
+}
+#[uniffi::export]
+pub fn rewrite_markdown_image_targets(value: String, replacements: String) -> String {
+    let replacements =
+        serde_json::from_str::<HashMap<String, String>>(&replacements).unwrap_or_default();
+    let mut output = String::new();
+    let mut cursor = 0;
+    let mut ordered = targets(&value);
+    ordered.sort_by_key(|image| image.start);
+    for image in ordered {
+        let Some(uri) = replacements
+            .get(&image.target)
+            .filter(|uri| !uri.is_empty())
+        else {
+            continue;
+        };
+        if image.start < cursor {
+            continue;
+        }
+        output.push_str(&value[cursor..image.start]);
+        output.push_str(uri);
+        cursor = image.end;
+    }
+    output.push_str(&value[cursor..]);
+    output
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn thumbnail(svg: &str) -> tiny_skia::Pixmap {
-        let encoded = rasterize(svg).unwrap();
-        tiny_skia::Pixmap::decode_png(&STANDARD.decode(encoded).unwrap()).unwrap()
-    }
-
-    #[test]
-    fn renders_pixels_and_preserves_aspect_ratio_at_the_size_limit() {
-        let image = thumbnail(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="4096" height="2048"><rect width="4096" height="2048" fill="red"/></svg>"#,
+#[test]
+fn remote_image_targets_preserve_offsets_and_rewrite_only_image_links() {
+    use serde_json::Value;
+    let fixtures: Value =
+        serde_json::from_str(include_str!("../test-fixtures/prepared-markdown.json")).unwrap();
+    for (source, expected) in fixtures["images"].as_object().unwrap() {
+        assert_eq!(
+            serde_json::from_str::<Value>(&markdown_image_targets(source.clone())).unwrap(),
+            *expected,
+            "images: {source}"
         );
-        assert_eq!((image.width(), image.height()), (2048, 1024));
-        assert_eq!(image.pixel(0, 0).unwrap().red(), 255);
-        assert_eq!(image.pixel(0, 0).unwrap().alpha(), 255);
     }
-
-    #[test]
-    fn renders_text_using_the_bundled_fonts() {
-        let image = thumbnail(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="30"><text x="2" y="22" font-size="20" font-family="sans-serif">Whip</text></svg>"#,
-        );
-        assert!(image.pixels().iter().any(|pixel| pixel.alpha() > 0));
-    }
-
-    #[test]
-    fn rounds_fractional_dimensions_and_keeps_small_dimensions_nonzero() {
-        for (width, height, expected) in [(0.4, 2.6, (1, 3)), (4096.0, 1.0, (2048, 1))] {
-            let image = thumbnail(&format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"/>"#,
-            ));
-            assert_eq!((image.width(), image.height()), expected);
-        }
-    }
-
-    #[test]
-    fn ignores_file_references_including_in_embedded_svg() {
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("private.png");
-        let mut secret = tiny_skia::Pixmap::new(10, 10).unwrap();
-        secret.fill(tiny_skia::Color::from_rgba8(255, 0, 0, 255));
-        secret.save_png(&path).unwrap();
-        let svg = format!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="{}" width="10" height="10"/></svg>"#,
-            path.display(),
-        );
-        let embedded = format!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="data:image/svg+xml;base64,{}" width="10" height="10"/></svg>"#,
-            STANDARD.encode(&svg),
-        );
-        for source in [svg, embedded] {
-            assert!(
-                thumbnail(&source)
-                    .pixels()
-                    .iter()
-                    .all(|pixel| pixel.alpha() == 0)
-            );
-        }
-    }
-
-    #[test]
-    fn rejects_invalid_svg() {
-        assert!(rasterize("<svg><rect></svg>").is_err());
-    }
+    assert_eq!(
+        rewrite_markdown_image_targets(
+            "🌎 ![a](x) `![b](x)`".into(),
+            r#"{"x":"file:///a"}"#.into()
+        ),
+        "🌎 ![a](file:///a) `![b](x)`"
+    );
 }

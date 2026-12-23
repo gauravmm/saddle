@@ -629,7 +629,7 @@ fn display_title(terminal: &Terminal) -> (Option<String>, Option<&'static str>) 
 fn agent_status(terminal: &Terminal) -> HerdrAgentStatus {
     super::attention::status(terminal)
 }
-fn transcript(terminal: &Terminal) -> Option<HerdrAgentSessionInfo> {
+fn control_session(terminal: &Terminal) -> Option<HerdrAgentSessionInfo> {
     let agent = agent_kind(terminal.labels.get("whip.transcript.agent")?)?;
     let value = terminal.labels.get("whip.transcript.value")?.clone();
     if value.is_empty() {
@@ -707,7 +707,7 @@ fn project_pane(
         agent_status: agent_status(terminal),
         state_labels: Some(labels),
         tokens: None,
-        agent_session: transcript(terminal),
+        agent_session: control_session(terminal),
         scroll: None,
         revision: revision(seq),
     }

@@ -46,7 +46,7 @@ type ComposerInputProps = Omit<React.ComponentProps<typeof Input>, 'defaultValue
 
 /**
  * Keeps Android's native text value uncontrolled while an IME composition is
- * active. Terminal and agent chat must share this behavior so partial IME
+ * active. Keep this behavior consistent so partial IME
  * results are never replaced by a React render.
  */
 export function ComposerInput({
@@ -152,7 +152,7 @@ interface MessageComposerProps extends ComposerInputProps {
   surfaceClassName?: string;
 }
 
-/** Shared composer layout used by terminal and native agent chat. */
+/** Terminal composer layout. */
 export function MessageComposer({
   actions,
   beforeInput,

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo } from 'react';
 import { AppState } from 'react-native';
 import type { AppSessionProjection } from 'react-native-saddle-ssh';
 import { isLiveHostSshConnected } from '../lib/liveHostLatency';
-import { paneDisplayStatus } from '../lib/agentChatSession';
+import { paneDisplayStatus } from '../lib/paneStatus';
 
 import { flushLatencyDiagnosticWrites } from '../services/latencyDiagnostics';
 import { reportBackgroundFailure } from '../services/backgroundOperations';

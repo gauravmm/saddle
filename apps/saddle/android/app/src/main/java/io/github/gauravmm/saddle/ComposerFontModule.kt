@@ -11,10 +11,9 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.uimanager.UIManagerHelper
-import com.swmansion.enriched.markdown.spans.ChatCjkFont
 import java.lang.ref.WeakReference
 
-/** Reuse chat's coverage and spans without replacing text or touching IME spans. */
+/** Apply CJK font coverage without replacing text or touching IME spans. */
 internal class ComposerFontBinding(input: EditText) : TextWatcher, View.OnLayoutChangeListener {
   private val input = WeakReference(input)
   private var text: Editable? = null
@@ -33,11 +32,11 @@ internal class ComposerFontBinding(input: EditText) : TextWatcher, View.OnLayout
     // ReactEditText suppresses addTextChangedListener callbacks for JS updates.
     // Watching the Editable itself also covers dictation and inserted selections.
     current.setSpan(this, 0, current.length, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
-    ChatCjkFont.apply(current, input.context.assets)
+    ComposerCjkFont.apply(current, input.context.assets)
   }
 
   override fun afterTextChanged(text: Editable) {
-    input.get()?.let { ChatCjkFont.apply(text, it.context.assets) }
+    input.get()?.let { ComposerCjkFont.apply(text, it.context.assets) }
   }
 
   override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit

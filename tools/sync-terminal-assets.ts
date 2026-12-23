@@ -2127,7 +2127,7 @@ const terminalHtml = `<!doctype html>
     window.herdrActivate = (key, retainedKey) => {
       const entry = create(key);
       // Retain only the canvas already on screen. Switching hosts, reloading
-      // the WebView, or covering Terminal with Chat cannot reveal another pane.
+      // the WebView, or hiding the terminal cannot reveal another pane.
       const parked = !key && terminals.get(retainedKey)?.root.classList.contains('presented');
       activeKey = key || null;
       present(key ? [key] : parked ? [retainedKey] : []);

@@ -24,7 +24,7 @@ Work in this order. Each step is cheap and makes the next one smaller.
 
 Read the entire target subsystem if it is under ~5,000 lines. Do not sample. Half the findings in a real cleanup come from noticing two files solved the same problem differently, which grep misses.
 
-For larger cross-subsystem passes (Saddle is ~235k LOC across TS, Rust, Kotlin, Swift, WebView assets, and Python), delegate read-only surveys to subagents when independent subsystem ownership warrants it (`apps/saddle/src`, `apps/saddle/__tests__`, `rust/crates/saddle-ssh`, `rust/crates/{herdr-protocol,agent-transcript-*}`, `apps/saddle/android` + `packages/*`, `tools/`), keep the cross-layer core yourself, and verify every claim before repeating it. Subagents over-claim, especially about dead code and cross-FFI callers.
+For larger cross-subsystem passes (Saddle is ~235k LOC across TS, Rust, Kotlin, Swift, WebView assets, and Python), delegate read-only surveys to subagents when independent subsystem ownership warrants it (`apps/saddle/src`, `apps/saddle/__tests__`, `rust/crates/saddle-ssh`, `rust/crates/herdr-protocol`, `apps/saddle/android` + `packages/*`, `tools/`), keep the cross-layer core yourself, and verify every claim before repeating it. Subagents over-claim, especially about dead code and cross-FFI callers.
 
 Read the project's docs first (`README.md`, `GOVERNANCE.md`, `docs/ARCHITECTURE.md`, `docs/feature-map.md`, `docs/DEBUG.md`), while staying alert for doc drift (verify claims against actual code on disk). Never remove an apparent redundancy that enforces a security, FFI ownership, historical confidentiality, or crash-recovery boundary.
 
@@ -103,7 +103,7 @@ In Saddle, prime candidates are high-churn god-components (`TerminalScreen.tsx`,
 When splitting:
 
 - Prefer moving *out* the piece that does not belong to the file's name (e.g., XR viewport wiring out of `TerminalScreen.tsx`, or a dedicated sub-sheet out of `SettingsScreen.tsx`).
-- Watch dependency direction: never make a lower-level module (`src/lib/`, `herdr-protocol`, `agent-transcript-core`) import from a higher-level one (`src/components/`, `saddle-ssh`). Invert by passing data in.
+- Watch dependency direction: never make a lower-level module (`src/lib/`, `herdr-protocol`) import from a higher-level one (`src/components/`, `saddle-ssh`). Invert by passing data in.
 - Trace module-level mutable state (singleton registries, caches, event listeners, React Query client) before moving code so you do not introduce import cycles or split writer/reader bindings.
 - Split the module's tests alongside the module.
 
@@ -114,7 +114,7 @@ Ranked by value: **delete > move > collapse > abstract.**
 Before claiming anything is dead, search the whole tree — including `apps/`, `packages/`, `rust/`, `tools/`, Android/iOS native code, JNI/UniFFI bindings, Gradle/Xcode configs, string-keyed `NativeModules` / `DeviceEventEmitter` names, and `.github/workflows/`. Then classify:
 
 - **Dead:** No consumers anywhere. Delete it along with its tests and fixtures (green tests are not a reason to keep dead code) — **unless** it enforces a historical confidentiality or migration-safety invariant on persisted user data (e.g., rejecting/stripping legacy secret fields during import).
-- **Specified but unwired:** Referenced in docs or config (e.g., `.github/actionlint.yaml`, `tools/check-native-markdown-patch.cjs`), but not wired into CI/runtime. Either wire it or delete it and update the doc.
+- **Specified but unwired:** Referenced in docs or config (e.g., `.github/actionlint.yaml`), but not wired into CI/runtime. Either wire it or delete it and update the doc.
 - **Used only by tests:** Delete both unless it is a runtime guard against malformed author/external input or historical secret data; flag ambiguous cases for approval (e.g., `EdgeBackGesture.tsx` rendering a plain `<View>` while `edgeBackGesture.test.tsx` still mocks `NativeEdgeBack`).
 - **Reachable but unused capabilities & finished migrations:** Flag under "Needs approval" with the exact behavior removed and preconditions required before deletion (e.g., retiring `check-ui-localization.cjs` and reconciling `locales_config.xml` after English-only consolidation, or legacy AsyncStorage migration readers).
 
@@ -159,7 +159,7 @@ Never guess how ESLint, `@typescript-eslint/no-restricted-imports`, TypeScript p
 When replacing types:
 
 - Audit falsy values (`0`, `""`, `false`, `null`, `undefined`, `0n`) — note Saddle's ESLint disables `prefer-nullish-coalescing` specifically because some UI paths rely on `||` semantics; verify each site before changing `||` to `??`.
-- Enumerate every persisted value before tightening a Turso/JSON schema or Rust enum (especially `known_hosts`, host profiles, saved terminal metadata, and `conversations.db` checkpoints).
+- Enumerate every persisted value before tightening a Turso/JSON schema or Rust enum (especially `known_hosts`, host profiles, and saved terminal metadata).
 - Verify empty-collection and `NaN` boundaries (e.g., XREAL IMU pitch `Float.NaN`, empty agent lists in Herd ordering).
 
 ## 17. Respect the invariants
@@ -177,7 +177,7 @@ Load-bearing invariants in Saddle include:
 - Active native module/event names shared across Kotlin/Swift/TS (`WhipDevice`, `HerdrCredentialVault`, `whipPresentationSize`, `WhipTerminalWebViewBridge`).
 - `patches/react-native-enriched-markdown+*.patch` (and security-sensitive WebView/Keychain/UniFFI patches), `tools/sync-terminal-assets.ts` input/output lists, and `packages/webview-assets/code-editor-*.ts`.
 - Security/backup/network XML & iOS manifests (`AndroidManifest.xml` including package manifests, `backup_rules.xml`, `data_extraction_rules.xml`, `network_security_config.xml`, `browser_download_paths.xml`, `locales_config.xml`, `Info.plist`, `Saddle.entitlements`, `PrivacyInfo.xcprivacy`).
-- Rust durable storage keys (`herdr.hosts.v2`, `herdr.known-hosts.v1`, `whip.credentials.transactions.v1`, `conversations.db` schema) and historical secret-field handling (`app_database.rs`), plus crate READMEs compiled via `include_str!` (`herdr-protocol`, `agent-transcript-core`, `agent-transcript-view`).
+- Rust durable storage keys (`herdr.hosts.v2`, `herdr.known-hosts.v1`, `whip.credentials.transactions.v1`) and historical secret-field handling (`app_database.rs`), plus crate READMEs compiled via `include_str!` (`herdr-protocol`).
 
 Name every affected invariant in the plan, state how it is re-pointed, and verify it still fails when violated.
 

@@ -1,7 +1,5 @@
 //! Recover agent-session changes that Herdr event streams can omit.
 //!
-//! HostState owns identity admission and stale-response checks independently of
-//! transcript consumers. Publishing accepted changes reconciles existing bindings.
 
 use std::future::Future;
 use std::sync::Arc;

@@ -51,7 +51,6 @@
     "patches/react-native-webview+*.patch",
     "patches/uniffi-bindgen-react-native+*.patch",
     "patches/react-native-keychain+*.patch",
-    "patches/react-native-enriched-markdown+*.patch",
     "tools/check-*",
     "tools/sync-*",
     "tools/app-version.cjs",
@@ -92,7 +91,6 @@
     "docs/*.md",
     "packages/*/README.md",
     "packages/*/PROVENANCE.md",
-    "rust/crates/agent-transcript-core/BENCHMARKS.md",
     "rust/crates/herdr-protocol/UPSTREAM.md"
   ],
   "implementation": [

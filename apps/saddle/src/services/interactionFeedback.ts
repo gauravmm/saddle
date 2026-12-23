@@ -56,7 +56,7 @@ export function copyTextWithHaptic(text: string): void {
   hapticCopySuccess();
 }
 
-/** The visible terminal/chat screen observes copies, including native menus. */
+/** The visible terminal screen observes copies, including native menus. */
 export function hapticCopySuccess(): void {
   if (!clipboardFeedbackSubscription) notifyCopySuccess();
 }

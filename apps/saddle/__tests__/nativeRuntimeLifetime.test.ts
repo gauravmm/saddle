@@ -23,13 +23,11 @@ jest.mock('../../../packages/react-native-saddle-ssh/src/generated-entry', () =>
     Deletion: 4,
     Meta: 5,
   },
-  AgentTranscriptKind: { Claude: 0, Codex: 1, OpenCode: 2 },
   HostConnectionState: { Connected: 2 },
   HostRuntimeEvent_Tags: { ConnectionStateChanged: 'connection', TransferProgressChanged: 'transfer-progress' },
   TransferState: { Running: 1 },
   setHerdrTerminalEventSink: jest.fn(),
   setHostRuntimeEventSink: jest.fn(),
-  setAgentTranscriptEventSink: jest.fn(),
   getHostRuntime: jest.fn(),
 }));
 

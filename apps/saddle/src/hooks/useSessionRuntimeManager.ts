@@ -25,7 +25,6 @@ import { useSessionConnectionLifecycle } from './useSessionConnectionLifecycle';
 import { useSessionRuntimeTelemetry } from './useSessionRuntimeTelemetry';
 import { useSessionStartupRestore } from './useSessionStartupRestore';
 import { useSessionOfflineRestore } from './useSessionOfflineRestore';
-import { useTranscriptCache } from './useTranscriptCache';
 import { useSessionTerminalLifecycle } from './useSessionTerminalLifecycle';
 import {
   useHerdrInstallation,
@@ -43,7 +42,6 @@ import {
   type SessionPresentation,
 } from '../liveHostSessions';
 import type { TerminalRenderTarget } from '../lib/terminalRenderer';
-import type { ChatAttentionEvent } from '../lib/chatViewportState';
 import type { HerdrClient } from '../services/HerdrClient';
 import type { StartupStorageSnapshot } from '../services/startupStorage';
 import type { AgentAlertLevel } from '../services/devicePreferences';
@@ -66,7 +64,6 @@ interface SessionRuntimeManagerOptions {
   agentAlertLevel: AgentAlertLevel;
   persistentAlertDurationSeconds: number;
   hostsVisible: boolean;
-  transcriptCacheCapacity: number;
   t: TFunction;
   hosts: HostManagementController;
   navigation: AppNavigationController;
@@ -84,7 +81,6 @@ export interface SessionRuntimeController {
   connectingHostIds: ReadonlySet<string>;
   restoreComplete: boolean;
   terminalTargets: TerminalRenderTarget[];
-  recentChatAttention: readonly ChatAttentionEvent[];
   herdView: (metadata: HerdSessionMetadata[]) => HerdProjection;
   getState: () => AppCoreProjection;
   getClient: (sessionId: string) => HerdrClient | undefined;
@@ -133,7 +129,6 @@ export function useSessionRuntimeManager({
   agentAlertLevel,
   persistentAlertDurationSeconds,
   hostsVisible,
-  transcriptCacheCapacity,
   t,
   hosts,
   navigation,
@@ -172,7 +167,6 @@ export function useSessionRuntimeManager({
     sessionProfilesRef,
     commitAppCore,
   };
-  useTranscriptCache(store, appCore, transcriptCacheCapacity);
   useSessionOfflineRestore(store);
 
   const handleAgentStateChange = useAgentNotificationSideEffects({
@@ -281,7 +275,6 @@ export function useSessionRuntimeManager({
       connectingHostIds: connection.connectingHostIds,
       restoreComplete,
       terminalTargets: terminal.terminalTargets,
-      recentChatAttention: connection.recentChatAttention,
       herdView,
       getState: connection.getState,
       getClient: connection.getClient,

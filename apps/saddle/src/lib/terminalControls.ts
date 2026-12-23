@@ -12,7 +12,6 @@ export const defaultTerminalControlOrder = [
   'alt-m',
   'paste',
   'history',
-  'chat',
   'attach',
   'files',
   'github',
@@ -47,7 +46,6 @@ const sharedInputControls = new Set<TerminalControlId>([
   'esc',
   'paste',
   'history',
-  'chat',
   'files',
   'github',
   'links',
@@ -95,11 +93,10 @@ export function terminalArrowControlCanSwap(
 export function terminalControlIsVisible(
   control: TerminalControlId,
   mode: TerminalInputMode,
-  chatViewEnabled = false,
 ): boolean {
   if (mode === 'keys') return true;
   if (mode === 'compose') return sharedInputControls.has(control);
-  return chatViewEnabled && (control === 'attach' || sharedInputControls.has(control));
+  return false;
 }
 
 export function incrementTerminalControlUsage(

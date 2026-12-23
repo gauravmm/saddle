@@ -121,7 +121,7 @@ export function RemoteVideoPreview({ filename, onFullscreenChange, progressIdent
 
   return (
     <View className={cn('flex-1', appGlassBackgroundClassName(appGlassEnabled, 'bg-terminal-canvas'))}>
-      {/* Composite video inside clipped chat rows and let ExoPlayer reveal its first frame. */}
+      {/* Composite video inside the preview and let ExoPlayer reveal its first frame. */}
       <VideoView
         accessibilityLabel={filename}
         contentFit="contain"

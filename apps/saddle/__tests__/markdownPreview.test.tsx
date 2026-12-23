@@ -7,7 +7,6 @@ import { cacheRemoteFile, type CachedRemoteFile } from '../src/services/remoteFi
 import { acquireRemoteImage } from '../src/services/remoteImageCache';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
-jest.mock('react-native-saddle-ssh', () => require('../__mocks__/preparedMarkdown'));
 jest.mock('react-native', () => ({
   Platform: { OS: 'android', select: (options: { android: unknown }) => options.android },
   Alert: { alert: jest.fn() }, Linking: { openURL: jest.fn() },

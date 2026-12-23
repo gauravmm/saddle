@@ -13,18 +13,15 @@ import {
 import * as Notifications from 'expo-notifications';
 import { Platform, Vibration } from 'react-native';
 
-import type { AgentTranscript } from '../agentChat';
 import type { AgentInfo, AgentStatus } from '../types';
 import type { AgentNotificationTarget } from '../lib/notificationNavigation';
 import { agentNotificationTitle } from '../lib/agentStatusEvents';
-import { transcriptTitleKey } from '../lib/transcriptTabTitles';
 import {
   AGENT_BANNER_CHANNEL_ID,
   AGENT_NOTIFICATION_THREAD_ID,
   AGENT_PUSH_CHANNEL_ID,
 } from '../lib/notificationChannels';
 import type { AgentAlertLevel } from './devicePreferences';
-import { agentTranscriptService } from './NativeTranscriptService';
 import {
   armPersistentAgentAlert,
   dismissPersistentAgentAlert,
@@ -47,7 +44,6 @@ const BRIEF_CHANNEL_ID = 'agent-state-brief-v1';
 const REGULAR_CHANNEL_ID = 'agent-state-regular-v1';
 const SILENT_CHANNEL_ID = 'agent-state-silent-v1';
 const QUIET_CHANNEL_ID = 'agent-state-quiet-v1';
-const MAX_CHAT_PREVIEW_LENGTH = 480;
 const ALERT_LEVEL_DATA_KEY = 'agentAlertLevel';
 const QUIET_REPLACEMENT_DATA_KEY = 'quietReplacement';
 const CORE_SEEN_LABEL = 'herdr.seen';
@@ -108,7 +104,6 @@ interface AlertContext {
   hostName?: string;
   workspaceName?: string;
 }
-type AlertPresentation = AlertContext & { agent: AgentInfo };
 let coordinator: LocalAlertCoordinator | undefined;
 
 function runtimeFor(hostId: string): LocalAlertRuntime | undefined {
@@ -243,6 +238,10 @@ export async function prepareAlerts(): Promise<void> {
   }
 }
 
+function notificationBody(text: string, hostName?: string): string {
+  return [hostName?.trim(), text.trim()].filter(Boolean).join(' · ');
+}
+
 function alertRequest(
   agent: AgentInfo,
   speak: boolean,
@@ -253,11 +252,6 @@ function alertRequest(
   context: AlertContext = {},
 ): LocalAlertRequest {
   const title = agentNotificationTitle(agent, tabName, ALERT_LABELS);
-  const sessionTitle = speak
-    ? agentTranscriptService.titles.title(
-        transcriptTitleKey(target.hostId, agent),
-      )
-    : undefined;
   return {
     ...target,
     tabId: agent.tab_id,
@@ -276,13 +270,9 @@ function alertRequest(
         i18n.t('alerts.agentState', { status: agent.agent_status }),
       context.hostName,
     ),
-    announcement: speak
-      ? sessionTitle
-        ? agentNotificationTitle(agent, undefined, ALERT_LABELS, sessionTitle)
-        : title
-      : undefined,
+    announcement: speak ? title : undefined,
     englishAnnouncement: speak && i18n.resolvedLanguage !== 'en'
-      ? agentNotificationTitle(agent, sessionTitle ? undefined : tabName, ENGLISH_ALERT_LABELS, sessionTitle)
+      ? agentNotificationTitle(agent, tabName, ENGLISH_ALERT_LABELS)
       : undefined,
     language:
       {
@@ -322,7 +312,6 @@ export function alertAgent(
         context,
       ),
     ),
-    { agent, ...context },
   );
 }
 
@@ -367,7 +356,6 @@ export function transitionAgentAlert(
           )
         : undefined,
     }),
-    agent && { agent, hostName: options.hostName },
   );
 }
 
@@ -561,7 +549,6 @@ export function setAgentAlertSpeechEnabled(enabled: boolean): Promise<void> {
 async function runEffects(
   owner: LocalAlertCoordinator,
   effects: LocalAlertEffect[],
-  presentation?: AlertPresentation,
 ): Promise<void> {
   const replacedNotification = effects.some(
     effect => effect.action.tag === LocalAlertAction_Tags.DismissNotification,
@@ -579,7 +566,7 @@ async function runEffects(
         outcome = new LocalAlertOutcome.Skipped();
       else {
         try {
-          outcome = await performEffect(effect, presentation, replacedNotification);
+          outcome = await performEffect(effect, replacedNotification);
         } catch (error) {
           outcome = new LocalAlertOutcome.Failed({
             message: error instanceof Error ? error.message : String(error),
@@ -595,49 +582,8 @@ async function runEffects(
   );
 }
 
-function latestAssistantReply({ messages }: AgentTranscript): string | undefined {
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index];
-    if (message.role === 'user') return;
-    for (let partIndex = message.parts.length - 1; partIndex >= 0; partIndex--) {
-      const part = message.parts[partIndex];
-      if (part.type !== 'text') continue;
-      const text = part.text.replace(/\s+/g, ' ').trim();
-      if (!text) continue;
-      if (text.length <= MAX_CHAT_PREVIEW_LENGTH) return text;
-      const prefix = text.slice(0, MAX_CHAT_PREVIEW_LENGTH - 1)
-        .replace(/[\uD800-\uDBFF]$/, '');
-      return `${prefix.trimEnd()}…`;
-    }
-  }
-}
-
-function notificationBody(text: string, hostName?: string): string {
-  return [hostName?.trim(), text.trim()].filter(Boolean).join(' · ');
-}
-
-function chatAlertContent(
-  request: LocalAlertRequest,
-  { agent, hostName }: AlertPresentation,
-) {
-  const state = agentTranscriptService.currentChatForPane(
-    request.hostId,
-    agent,
-    request.runtime && Number(request.runtime.incarnation),
-  );
-  if (!state) return;
-  const info = state.transcript.info;
-  const chatTitle = info?.id === state.sessionId ? info.title?.trim() : undefined;
-  const reply = state.status === 'live' && request.status !== HerdrAgentStatus.Blocked
-    ? latestAssistantReply(state.transcript)
-    : undefined;
-  const text = reply || agent.title?.trim() || chatTitle;
-  return { body: text ? notificationBody(text, hostName) : request.body };
-}
-
 async function performEffect(
   { action, id }: LocalAlertEffect,
-  presentation?: AlertPresentation,
   replacedNotification = false,
 ): Promise<LocalAlertOutcome> {
   switch (action.tag) {
@@ -680,7 +626,6 @@ async function performEffect(
       const content: Notifications.NotificationContentInput = {
         title: request.title,
         body: request.body,
-        ...(presentation && chatAlertContent(request, presentation)),
         threadIdentifier: AGENT_NOTIFICATION_THREAD_ID,
         priority: quietReplacement
           ? Notifications.AndroidNotificationPriority.DEFAULT

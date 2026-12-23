@@ -1,5 +1,5 @@
 import FileWarning from 'lucide-react-native/icons/file-exclamation-point';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import WebView from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview/lib/WebViewTypes';
@@ -13,9 +13,6 @@ import { Text } from './ui/text';
 interface Props {
   content: string;
   filename: string;
-  /** A bounded viewport suitable for a chat row, with native source on failure. */
-  inline?: boolean;
-  fallback?: ReactNode;
 }
 
 interface WebViewHandle {
@@ -29,7 +26,6 @@ interface MermaidMessage {
 }
 
 const RENDER_TIMEOUT_MS = 10_000;
-const INLINE_HEIGHT = 280;
 const IOS_ASSET_DIRECTORY = IOS_TERMINAL_ASSETS?.directoryURL || '';
 const MERMAID_SOURCE = Platform.select({
   android: { uri: 'file:///android_asset/mermaid-preview.html' },
@@ -37,7 +33,7 @@ const MERMAID_SOURCE = Platform.select({
   default: { uri: 'about:blank' },
 });
 
-export function MermaidPreview({ content, filename, inline = false, fallback }: Props) {
+export function MermaidPreview({ content, filename }: Props) {
   const { colors, scheme } = useTheme();
   const appGlassEnabled = useAppGlassEnabled();
   const backgroundColor = appGlassEnabled ? 'transparent' : colors.canvas;
@@ -104,12 +100,11 @@ export function MermaidPreview({ content, filename, inline = false, fallback }: 
     }
   };
 
-  const showFallback = inline && !!error && !!fallback;
   return (
     <View
       accessibilityLabel={t('files.mermaidPreview', { name: filename })}
-      className={inline ? 'mb-3 overflow-hidden rounded-lg' : 'flex-1'}
-      style={{ backgroundColor, ...(inline && !showFallback ? { height: INLINE_HEIGHT } : {}) }}
+      className="flex-1"
+      style={{ backgroundColor }}
     >
       <WebView
         ref={value => {
@@ -128,7 +123,7 @@ export function MermaidPreview({ content, filename, inline = false, fallback }: 
         originWhitelist={['file://*', 'about:blank']}
         setSupportMultipleWindows={false}
         source={MERMAID_SOURCE}
-        style={[styles.webView, showFallback && styles.hiddenWebView]}
+        style={styles.webView}
         textZoom={100}
         thirdPartyCookiesEnabled={false}
         onError={event => {
@@ -155,12 +150,7 @@ export function MermaidPreview({ content, filename, inline = false, fallback }: 
           <Text className="text-[12px] text-muted-foreground">{t('files.renderingMermaid')}</Text>
         </View>
       ) : null}
-      {showFallback ? (
-        <View>
-          <Text className="mb-2 text-[12px] text-muted-foreground">{t('files.mermaidInvalid')}</Text>
-          {fallback}
-        </View>
-      ) : error ? (
+      {error ? (
         <View className="absolute inset-0 items-center justify-center p-8" style={{ backgroundColor }}>
           <FileWarning color={colors.textSecondary} size={30} />
           <Text className="mt-4 text-center text-[15px] font-semibold text-foreground">
@@ -179,9 +169,5 @@ const styles = StyleSheet.create({
   webView: {
     backgroundColor: 'transparent',
     flex: 1,
-  },
-  hiddenWebView: {
-    flex: 0,
-    height: 0,
   },
 });

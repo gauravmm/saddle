@@ -9,7 +9,7 @@ const STORAGE_PREFIX = 'whip.terminal.composers.v1.';
 /** One record for the app; the host records above hold only what belongs to a terminal. */
 export const TERMINAL_INPUT_STORAGE_KEY = 'whip.terminal.input.v1';
 export const COMPOSER_SAVE_DEBOUNCE_MS = 300;
-const EMPTY_STATE: PersistedComposerState = { text: '', composeOpen: false, composeExpanded: false };
+const EMPTY_STATE: PersistedComposerState = { text: '', composeExpanded: false };
 
 interface HostComposers {
   values: Map<string, PersistedComposerState>;
@@ -22,23 +22,26 @@ interface HostComposers {
   revision: number;
 }
 
-function parse(value: string | null, storageKey: string): Map<string, PersistedComposerState> {
-  if (!value) return new Map();
+function parse(value: string | null, storageKey: string) {
+  const values = new Map<string, PersistedComposerState>();
+  let composerWasOpen = false;
+  if (!value) return { values, composerWasOpen };
   try {
     const parsed: unknown = JSON.parse(value);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new TypeError('Expected composer records');
-    return new Map(Object.entries(parsed).flatMap(([key, entry]: [string, unknown]) => {
-      if (!entry || typeof entry !== 'object') return [];
-      const state = entry as Partial<PersistedComposerState>;
-      if (typeof state.text !== 'string' || typeof state.composeOpen !== 'boolean' || typeof state.composeExpanded !== 'boolean') return [];
-      return [[key, { text: state.text, composeOpen: state.composeOpen, composeExpanded: state.composeExpanded }]];
-    }));
+    for (const [key, entry] of Object.entries(parsed)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const state = entry as Partial<PersistedComposerState> & { composeOpen?: unknown };
+      if (typeof state.text !== 'string' || typeof state.composeExpanded !== 'boolean') continue;
+      composerWasOpen ||= state.composeOpen === true;
+      values.set(key, { text: state.text, composeExpanded: state.composeExpanded });
+    }
   } catch (error) {
     recordStorageDiagnostic('error', 'storage-parse-failed', {
       store: 'terminal-composers', storageKey, ...storageParseErrorDetails(error),
     });
-    return new Map();
   }
+  return { values, composerWasOpen };
 }
 
 /** Stable host IDs on disk; runtime target keys remain local to the composer store. */
@@ -141,8 +144,7 @@ export class TerminalComposerPersistence {
       recordStorageDiagnostic('error', 'storage-read-failed', { store: 'terminal-composers', storageKey, ...storageErrorDetails(error) });
       throw error;
     }
-    const values = parse(value, storageKey);
-    const composerWasOpen = [...values.values()].some(state => state.composeOpen);
+    const { values, composerWasOpen } = parse(value, storageKey);
     for (const [id, edit] of host.edits) {
       values.set(id, { ...(values.get(id) ?? EMPTY_STATE), ...edit });
     }
@@ -180,9 +182,7 @@ export class TerminalComposerPersistence {
 
   /**
    * Older versions had no app-wide mode, only an open composer per terminal.
-   * The first host to load decides, and writing the outcome makes this happen once,
-   * whichever way it went: the same flag now means Chat's composer and must not
-   * reopen the terminal's later.
+   * The first host to load decides, and writing the outcome makes this happen once.
    */
   private migrateInput(composerWasOpen: boolean): void {
     this.inputMigrated = true;
@@ -220,10 +220,10 @@ export class TerminalComposerPersistence {
 
   private changed(targetKey: string): void {
     if (this.hydrating) return;
-    const { text, composeOpen, composeExpanded } = this.store.snapshot(targetKey);
-    const state = { text, composeOpen, composeExpanded };
+    const { text, composeExpanded } = this.store.snapshot(targetKey);
+    const state = { text, composeExpanded };
     const previous = this.observed.get(targetKey) ?? EMPTY_STATE;
-    if (text === previous.text && composeOpen === previous.composeOpen && composeExpanded === previous.composeExpanded) return;
+    if (text === previous.text && composeExpanded === previous.composeExpanded) return;
     for (const [sessionId, hostId] of this.sessions) {
       const prefix = terminalRendererKey(sessionId, '');
       if (!targetKey.startsWith(prefix)) continue;
@@ -238,10 +238,10 @@ export class TerminalComposerPersistence {
         host.edits.set(id, {
           ...host.edits.get(id),
           ...(text !== previous.text ? { text } : {}),
-          ...(composeOpen !== previous.composeOpen || composeExpanded !== previous.composeExpanded ? { composeOpen, composeExpanded } : {}),
+          ...(composeExpanded !== previous.composeExpanded ? { composeExpanded } : {}),
         });
       } else {
-        if (text || composeOpen || composeExpanded) host.values.set(id, state);
+        if (text || composeExpanded) host.values.set(id, state);
         else host.values.delete(id);
         this.schedule(hostId, host);
       }
@@ -261,7 +261,7 @@ export class TerminalComposerPersistence {
     if (host.timer) clearTimeout(host.timer);
     host.timer = null;
     const revision = host.revision;
-    const value = JSON.stringify(Object.fromEntries([...host.values].filter(([, state]) => state.text || state.composeOpen || state.composeExpanded)));
+    const value = JSON.stringify(Object.fromEntries([...host.values].filter(([, state]) => state.text || state.composeExpanded)));
     const write = async () => {
       if (revision !== host.revision) return;
       const storageKey = STORAGE_PREFIX + hostId;

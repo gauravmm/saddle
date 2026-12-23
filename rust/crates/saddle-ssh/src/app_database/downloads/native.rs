@@ -123,7 +123,7 @@ async fn deliver(command: Command) -> super::Response {
         match dispatch(command.clone()).await {
             Ok(response) => return response,
             Err(error) => {
-                crate::host_runtime::record_transcript_cache_failure(&format!(
+                crate::host_runtime::diagnostics::log_lifecycle(format_args!(
                     "Downloads checkpoint: {error}"
                 ));
                 tokio::time::sleep(std::time::Duration::from_secs(1)).await;

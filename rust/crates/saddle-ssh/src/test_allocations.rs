@@ -75,11 +75,3 @@ pub(crate) fn measured_with_peak<T>(operation: impl FnOnce() -> T) -> (T, u128, 
         u64::try_from(measurement.peak).unwrap(),
     )
 }
-
-/// Peak increase in live bytes on this thread, relative to the starting heap.
-pub(crate) fn peak_allocated_bytes<T>(operation: impl FnOnce() -> T) -> (T, u64) {
-    ALLOCATIONS.with(|counter| counter.set(Some(Measurement::default())));
-    let value = operation();
-    let measurement = ALLOCATIONS.with(|counter| counter.replace(None).unwrap_or_default());
-    (value, u64::try_from(measurement.peak).unwrap())
-}

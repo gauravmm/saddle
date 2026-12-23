@@ -3,70 +3,16 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{
-    HostRuntime, HostRuntimeError, RuntimeInner, authoritative_agent_chat_identity,
-    control_request_inner,
-};
-use crate::agent_sessions::ids::TranscriptKey;
-use crate::agent_sessions::{
-    AgentChatBinding, AgentChatOpenResult, AgentChatStartResult, AgentChatUnavailableReason,
-    AgentSessionError,
-};
-use crate::agent_transcript::AgentTranscriptState;
+use super::{HostRuntime, HostRuntimeError, RuntimeInner, control_request_inner};
 use crate::herdr_api::{
     HerdrAgentKind, HerdrControlError, HerdrControlRequest, HerdrControlResult, HerdrTabLaunch,
     HerdrTabLaunchResult, HerdrTabLaunchStage,
 };
-use crate::host_state::{HostFreshness, HostSyncStatus};
 
 const AGENT_SHELL_READINESS_TIMEOUT: Duration = Duration::from_secs(2);
 const AGENT_SHELL_READINESS_INTERVAL: Duration = Duration::from_millis(100);
 const BRACKETED_PASTE_END: &str = "\u{1b}[201~";
 const PASTE_SETTLE: Duration = Duration::from_millis(200);
-
-impl HostRuntime {
-    pub(crate) fn bind_transcript_candidate(
-        &self,
-        terminal_id: String,
-    ) -> Result<AgentChatOpenResult, AgentSessionError> {
-        let identity = {
-            let host = self.inner.state.lock().host_state.projection();
-            if host.sync_status != HostSyncStatus::Synced || host.freshness != HostFreshness::Fresh
-            {
-                return Ok(AgentChatOpenResult::NoChat {
-                    terminal_id,
-                    reason: AgentChatUnavailableReason::HostStateUnavailable,
-                });
-            }
-            let Some(pane) = host.snapshot.as_ref().and_then(|snapshot| {
-                snapshot
-                    .panes
-                    .iter()
-                    .find(|pane| pane.terminal_id == terminal_id)
-            }) else {
-                return Ok(AgentChatOpenResult::NoChat {
-                    terminal_id,
-                    reason: AgentChatUnavailableReason::TerminalNotFound,
-                });
-            };
-            let Some(identity) = authoritative_agent_chat_identity(pane) else {
-                return Ok(AgentChatOpenResult::NoChat {
-                    terminal_id,
-                    reason: AgentChatUnavailableReason::UnsupportedPane,
-                });
-            };
-            identity
-        };
-        let binding = self.inner.agents.bind_authoritative(identity)?;
-        Ok(AgentChatOpenResult::Bound {
-            binding: binding.into(),
-        })
-    }
-
-    pub(crate) fn transcript_manager(&self) -> crate::agent_sessions::AgentSessionManager {
-        self.inner.agents.clone()
-    }
-}
 
 pub(super) fn managed_agent_name(label: &str, kind: HerdrAgentKind, tab_number: f64) -> String {
     let mut normalized = String::new();
@@ -394,103 +340,6 @@ pub(super) async fn submit_pastes_inner(
 }
 #[uniffi::export]
 impl HostRuntime {
-    pub fn preload_agent_chat(
-        &self,
-        terminal_id: String,
-    ) -> Result<Option<AgentChatBinding>, AgentSessionError> {
-        if let Some(binding) = self.current_agent_chat(terminal_id.clone()) {
-            return Ok(Some(binding));
-        }
-        if !crate::app_core::transcript_preload_allowed(self, &terminal_id) {
-            return Ok(None);
-        }
-        match self.bind_transcript_candidate(terminal_id)? {
-            AgentChatOpenResult::Bound { binding } => {
-                crate::app_core::start_transcript_preload(
-                    self.inner.agents.clone(),
-                    binding.binding_token.clone(),
-                );
-                Ok(Some(binding))
-            }
-            AgentChatOpenResult::NoChat { .. } => Ok(None),
-        }
-    }
-
-    pub fn open_agent_chat(
-        &self,
-        terminal_id: String,
-    ) -> Result<AgentChatOpenResult, AgentSessionError> {
-        let result = self.bind_transcript_candidate(terminal_id.clone())?;
-        if matches!(result, AgentChatOpenResult::Bound { .. }) {
-            crate::app_core::transcript_chat_opened(self, &terminal_id);
-        }
-        Ok(result)
-    }
-
-    pub async fn start_agent_chat(
-        &self,
-        binding_token: String,
-    ) -> Result<AgentChatStartResult, AgentSessionError> {
-        self.inner.agents.start_bound(&binding_token).await
-    }
-
-    /// Return the current Rust-owned binding without creating or reopening it.
-    /// Presentation reconciliation must use this projection rather than the
-    /// explicit `open_agent_chat` operation.
-    pub fn current_agent_chat(&self, terminal_id: String) -> Option<AgentChatBinding> {
-        self.inner
-            .agents
-            .terminal_binding(&terminal_id)
-            .map(Into::into)
-    }
-
-    pub fn agent_chat_binding_is_current(
-        &self,
-        terminal_id: String,
-        binding_token: String,
-        revision: u64,
-    ) -> bool {
-        self.inner
-            .agents
-            .terminal_binding_is_current(&terminal_id.into(), &binding_token, revision)
-    }
-
-    pub fn agent_transcript(&self, key: String) -> Result<AgentTranscriptState, AgentSessionError> {
-        let key = TranscriptKey::from(key);
-        self.inner.agents.state(&key).ok_or_else(|| {
-            AgentSessionError::SessionClosed(format!("agent transcript session {key} is closed"))
-        })
-    }
-
-    pub fn agent_transcript_search(&self, key: String) -> Arc<crate::ChatSearchIndex> {
-        crate::ChatSearchIndex::for_live(self.inner.agents.clone(), key.into())
-    }
-
-    /// Read an immutable page without replacing the live session or its checkpoint.
-    pub async fn agent_transcript_page(
-        &self,
-        key: String,
-        cursor: Option<String>,
-    ) -> Result<Option<crate::AgentTranscriptPage>, AgentSessionError> {
-        self.inner.agents.history_page(&key.into(), cursor).await
-    }
-
-    pub fn agent_chat_rows(&self, key: String) -> Arc<crate::AgentChatRows> {
-        crate::AgentChatRows::for_live(self.inner.agents.clone(), key.into())
-    }
-
-    pub fn detach_agent_chat(&self, terminal_id: String) -> Result<(), AgentSessionError> {
-        self.inner.agents.detach_terminal(&terminal_id.into())
-    }
-
-    /// Recheck after the bridge queue: detached/replaced operations cannot
-    /// update a new view or persist an obsolete checkpoint for the same key.
-    pub fn accepts_agent_transcript_event(&self, key: String, operation_epoch: u64) -> bool {
-        self.inner
-            .agents
-            .accepts_event(&key.into(), operation_epoch)
-    }
-
     pub async fn create_tab_with_launch(
         &self,
         workspace_id: String,
