@@ -1,7 +1,7 @@
 <section id="review" aria-labelledby="review-title">
   <small>Material Design 3 · 23 December 2026</small>
   <h2 id="review-title">Design review</h2>
-  <p class="intro">Four fixes are ready to review. The launcher change is on hold. Select a finding to inspect its Android capture, or filter by Prominence to compare visual emphasis with likely use.</p>
+  <p class="intro">Only open findings are listed. Try the launcher proposal below to explore folder and agent selection using sample data. Select a finding to inspect its Android capture, or filter by Prominence to compare visual emphasis with likely use.</p>
   <details class="method">
     <summary>Evidence, usage assumptions and design guidance</summary>
     <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The original review used 30 emulator captures. This follow-up shows 33 captures, their accessibility labels and the
@@ -19,21 +19,6 @@
   </details>
   <div id="categories" role="group" aria-label="Filter design findings"></div>
   <div id="findings">
-    <article id="R01" data-principle="Non-text contrast" data-group="Fixed" data-frames="terminal-01 main-04 launcher-05" data-crop="1940 460">
-      <h3>Back and Shells stay visible over the terminal</h3>
-      <p>The icons previously blended into the dark canvas when the app used its light theme. Both now share an opaque surface beside the keyboard button.</p>
-      <p>The icons measure <b>12.1:1</b> against that surface (#E8EAED on #24283B). Both themes use the same pair, independent of the terminal wallpaper.</p>
-    </article>
-    <article id="R02" data-principle="Error prevention" data-group="Fixed" data-frames="search-03 search-04 search-05 search-02" data-crop="485 400">
-      <h3>A swipe reveals Close and leaves the tab open</h3>
-      <p>Tap the row or swipe right to hide Close. If any pane in the tab is working or blocked, tapping Close brings up a confirmation naming the tab and host.</p>
-      <p>Compare the prompt in search-04 with the restored task in search-05 after Cancel. Screen reader actions use the same confirmation.</p>
-    </article>
-    <article id="R03" data-principle="Predictable actions" data-group="Fixed" data-frames="terminal-04 terminal-05" data-crop="1160 435">
-      <h3>Enter and Send have distinct icons and names</h3>
-      <p>The return arrow sends a single Enter to the remote program. The up arrow sends a draft or attachment. Both controls keep the one-tap shortcut.</p>
-      <p>Compare the empty field with terminal-05. The accessible name changes from “Send Enter” to “Send to terminal.” The expanded composer also labels the action in text.</p>
-    </article>
     <article id="R04" data-principle="Action hierarchy" data-group="On hold" data-frames="launcher-04 launcher-02 launcher-03" data-crop="1370 705">
       <h3>Running a command outranks opening the space</h3>
       <p>The dark play button runs a prefilled command. The quieter Open action resumes a space. The sheet omits the host, and the space picker has no visible checkmark. A mistaken tap can run the command on a remote machine.</p>
@@ -62,11 +47,6 @@
           <output aria-live="polite" id="sample-result"></output>
         </div>
       </details>
-    </article>
-    <article id="R05" data-principle="Visible states" data-group="Fixed" data-frames="add-01 settings-01 add-02" data-crop="275 655">
-      <h3>Off switches have a clear outline and thumb</h3>
-      <p>Head tracking is off and Agent notifications is on. The off thumb measures <b>6.1:1</b> against its track in this capture. The dark theme colors give 6.7:1.</p>
-      <p>Tap the setting name or switch to toggle it. The info button has a separate 48 dp target. Compare the disabled Glass Mode switch in settings-01.</p>
     </article>
     <article id="R06" data-principle="Task priority" data-group="Prominence" data-frames="launcher-01 main-01 search-01" data-crop="52 475">
       <h3>A healthy latency graph gets more room than New session</h3>
@@ -172,8 +152,6 @@ nav a:first-child:focus-visible{outline-color:#a6dcff}
 #findings p{font-size:.97rem;line-height:1.5}
 #findings p+p{color:var(--ink);margin-top:.7rem}
 #findings p+p:before{content:'Proposal  ';color:#075f58;font-weight:700;margin-right:.22rem}
-#findings [data-group="Fixed"] p+p:before{content:'Verify  '}
-#findings [data-group="Fixed"] .permalink{color:#075f58}
 .permalink{white-space:normal;padding:.2rem 0;border:none;border-radius:0;color:var(--blue);font-size:.8rem;letter-spacing:.03em}
 .permalink:hover{text-decoration:underline}
 #findings [data-group="On hold"] .permalink{color:#a13717}
