@@ -309,6 +309,8 @@ describe('Herd workspace selection intent', () => {
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.openSpace' })).toHaveLength(1);
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'space-a' })).toHaveLength(0);
     openLauncher();
+    // Opening an existing space through the launcher must leave the keyboard down.
+    expect(launcher.findByProps({ accessibilityLabel: 'herd.tabName' }).props.autoFocus).toBe(false);
     chooseDestination();
     await act(async () => workspaceAction('space-b', 'close')());
     expect(screenProps.onCloseWorkspace).toHaveBeenCalledWith('host-1', 'space-b');

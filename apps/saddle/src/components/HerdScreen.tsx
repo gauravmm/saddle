@@ -1161,7 +1161,7 @@ const HerdScreenContent = memo(function HerdContent({
                   <Input
                     autoCapitalize="none"
                     autoCorrect={false}
-                    autoFocus
+                    autoFocus={Platform.OS !== 'android'}
                     accessibilityLabel={t('herd.tabName')}
                     className="h-12 font-mono text-[14px]"
                     editable={!workspaceBusy}
