@@ -3,20 +3,20 @@ import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Switch } from '../components/ui/switch';
 import { Text } from '../components/ui/text';
-import { browserLibrary } from './library';
+import { browserTunnels } from './tunnelPreferences';
 import { supportsBrowserProxy } from './native';
 import { browserRegistry } from './registry';
 
 /** Both browser settings and terminal links edit the Rust-owned host preference. */
 export function BrowserTunnelingSetting({ runtimeId }: { runtimeId: string }) {
   const { t } = useTranslation();
-  useSyncExternalStore(browserLibrary.subscribe, browserLibrary.getSnapshot);
+  useSyncExternalStore(browserTunnels.subscribe, browserTunnels.getSnapshot);
   useSyncExternalStore(browserRegistry.subscribe, browserRegistry.getSnapshot);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let mounted = true;
-    void browserLibrary.load().catch(() => {
+    void browserTunnels.load().catch(() => {
       if (mounted) setError(t('browser.tunnelingFailed'));
     });
     return () => {
@@ -50,7 +50,7 @@ export function BrowserTunnelingSetting({ runtimeId }: { runtimeId: string }) {
           accessibilityLabel={t('browser.tunnelingThrough', {
             host: host.label,
           })}
-          checked={browserLibrary.tunneling(host.id)}
+          checked={browserTunnels.tunneling(host.id)}
           disabled={busy || !supportsBrowserProxy() || !browserRegistry.routing}
           onCheckedChange={enabled => {
             void change(enabled);

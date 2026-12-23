@@ -71,7 +71,6 @@ export function useRemoteFilesController({
     const pane = session && sessionSnapshot(session).panes.find(item => item.terminal_id === terminalId);
     const client = getClient(sessionId);
     if (!pane || !client) throw new Error('The terminal for this file is no longer available.');
-    await browserRegistry.loadArchive();
     const current = () => isCurrent() && getClient(sessionId) === client
       && !!findLiveHostSession(getSessions(), sessionId);
     if (!current()) return;

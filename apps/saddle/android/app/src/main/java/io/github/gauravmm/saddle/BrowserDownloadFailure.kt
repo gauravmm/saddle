@@ -13,8 +13,7 @@ internal enum class BrowserDownloadFailure(val description: String) {
   NETWORK("The connection was interrupted. Check your connection and download again."),
   CANCELLED("Download cancelled."),
   INTERRUPTED("Download interrupted because the browser connection or app stopped. Download again from the page."),
-  LOW_STORAGE(BrowserDownloadStorage.LOW_STORAGE),
-  STORAGE_UNAVAILABLE(BrowserDownloadStorage.UNAVAILABLE),
+  LOW_STORAGE("Not enough storage. Free up space and download again."),
   WRITE("Could not save the download. Check device storage and try again."),
   FAILED("Download failed. Try again from the page.");
 
@@ -23,13 +22,9 @@ internal enum class BrowserDownloadFailure(val description: String) {
   companion object {
     fun message(error: Throwable): String {
       val causes = generateSequence(error) { it.cause }.take(16).toList()
-      if (causes.any {
-          (it is ErrnoException && it.errno == OsConstants.ENOSPC) ||
-            it.message == BrowserDownloadStorage.LOW_STORAGE
-        }) return LOW_STORAGE.description
+      if (causes.any { it is ErrnoException && it.errno == OsConstants.ENOSPC }) return LOW_STORAGE.description
       causes.filterIsInstance<BrowserDownloadException>().firstOrNull()?.let { return it.message!! }
       return when {
-        causes.any { it.message == BrowserDownloadStorage.UNAVAILABLE } -> STORAGE_UNAVAILABLE.description
         causes.any { it is SocketTimeoutException } -> TIMEOUT.description
         causes.any { it is IOException } -> NETWORK.description
         else -> FAILED.description
@@ -42,13 +37,3 @@ internal class BrowserDownloadException(val reason: BrowserDownloadFailure, stat
   IOException(if (reason == BrowserDownloadFailure.HTTP && status != null && status in 100..599)
     "The server could not provide the file (HTTP $status). Try again from the page."
   else reason.description)
-
-internal object BrowserDownloadState {
-  const val ACTIVE = "downloading"
-  const val SAVING = "saving"
-  const val COMPLETE = "complete"
-  const val FAILED = "failed"
-  const val CANCELLED = "cancelled"
-  const val INTERRUPTED = "interrupted"
-  fun active(state: String) = state == ACTIVE || state == SAVING
-}

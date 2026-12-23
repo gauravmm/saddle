@@ -44,7 +44,7 @@ export interface BrowserDriver {
   reload(): void;
   clearData(): Promise<void>;
 }
-/** Native history stays in memory, separate from page-location recovery on disk. */
+/** Suspended tabs retain navigation only in memory. */
 export interface BrowserSavedState {
   restore(driver: BrowserDriver): Promise<boolean>;
   dispose(): void;
@@ -410,21 +410,6 @@ export class BrowserController {
         () => tab.id !== visibleTabId && tab.lastUsedAt <= cutoff,
       );
     }
-  }
-  restoreTabs(
-    tabs: readonly { url: string; title: string }[],
-    selected: number,
-  ) {
-    for (const [index, saved] of tabs.entries()) {
-      const tab =
-        index === 0 && this.tabs[0] ? this.tabs[0] : this.newTab(false);
-      tab.url = saved.url;
-      tab.title = saved.title;
-      tab.generation += 1;
-      tab.lifecycle = 'suspended';
-    }
-    this.selectedTabId = this.tabs[selected]?.id || this.tabs[0]?.id || '';
-    this.changed();
   }
   loadStart(id: string, url?: string) {
     const tab = this.tab(id);

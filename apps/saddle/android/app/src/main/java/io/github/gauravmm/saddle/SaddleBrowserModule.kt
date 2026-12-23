@@ -64,23 +64,36 @@ class SaddleBrowserModule(context: ReactApplicationContext) : ReactContextBaseJa
   private val faviconExecutor = Executors.newFixedThreadPool(2)
   private val downloads = ConcurrentHashMap<String, BrowserDownloadRequest>()
   private val downloadExecutor = Executors.newFixedThreadPool(2)
-  private val savedDownloads = BrowserDownloads(context)
   private val runtimeProfiles = mutableMapOf<String, String>()
   private val profileSites = mutableMapOf<String, BrowserSiteCookies>()
-  private val profilePrefix = "whip-tunnel-"
+  // Each preview session gets fresh, browser-only storage. Never clear the
+  // default profile used by other WebViews in the app.
+  private val profilePrefix = "saddle-preview-"
+  private var session = UUID.randomUUID().toString()
+  init {
+    context.deleteSharedPreferences("whip_browser_sites")
+  }
+  private var prunedProfiles = false
   private fun supportsProxy() = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
   override fun getConstants(): Map<String, Any> = mapOf("supportsProxy" to supportsProxy())
-  private fun tunnelProfiles(): List<Profile> = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+  private fun browserProfiles(): List<Profile> = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
     val store = ProfileStore.getInstance()
-    store.allProfileNames.filter { it.startsWith(profilePrefix) }.map { store.getOrCreateProfile(it) }
+    if (!prunedProfiles) {
+      prunedProfiles = true
+      for (name in store.allProfileNames.filter { it.startsWith(profilePrefix) || it.startsWith("whip-tunnel-") }) {
+        reactApplicationContext.deleteSharedPreferences("whip_browser_sites_$name")
+        // A process death can skip endSession. A profile still in use by a
+        // retiring WebView cannot be removed until the next launch.
+        try { store.deleteProfile(name) } catch (_: IllegalStateException) { continue }
+      }
+    }
+    store.allProfileNames.filter { it.startsWith(profilePrefix + session) }.map { store.getOrCreateProfile(it) }
   } else emptyList()
   private fun cookies(profile: Profile): BrowserSiteCookies = profileSites.getOrPut(profile.name) {
-    BrowserSiteCookies(reactApplicationContext.getSharedPreferences("whip_browser_sites_${profile.name}", android.content.Context.MODE_PRIVATE), profile.cookieManager)
+    BrowserSiteCookies(profile.cookieManager)
   }
-  private fun allSites() = listOf(sites) + tunnelProfiles().map { cookies(it) }
-  private val sites by lazy {
-    BrowserSiteCookies(context.getSharedPreferences("whip_browser_sites", android.content.Context.MODE_PRIVATE))
-  }
+  private fun allSites() = if (supportsProxy()) browserProfiles().map { cookies(it) } else listOf(sites)
+  private val sites by lazy { BrowserSiteCookies() }
   override fun getName() = "WhipBrowser"
 
   private fun browser(view: View?): WebView? {
@@ -191,29 +204,41 @@ class SaddleBrowserModule(context: ReactApplicationContext) : ReactContextBaseJa
   }
 
   @ReactMethod
+  fun endSession() {
+    UiThreadUtil.runOnUiThread {
+      val retired = browserProfiles()
+      session = UUID.randomUUID().toString()
+      savedStates.clear()
+      runtimeProfiles.clear()
+      profileSites.clear()
+      retired.forEach { profile ->
+        profile.serviceWorkerController.serviceWorkerWebSettings.blockNetworkLoads = true
+        profile.webStorage.deleteAllData()
+        profile.cookieManager.removeAllCookies(null)
+      }
+    }
+  }
+
+  @ReactMethod
   fun prepare(tag: Double, runtimeId: String?, tunnelHostId: String?, promise: Promise) {
     withBrowser(tag, promise, waitForMount = true) { webView ->
-      if (!tunnelHostId.isNullOrEmpty()) {
-        check(supportsProxy()) { "Update Android System WebView for SSH tunneling" }
-        val hash = MessageDigest.getInstance("SHA-256").digest(tunnelHostId.toByteArray()).joinToString("") { "%02x".format(it) }
-        val name = profilePrefix + hash
+      check(tunnelHostId.isNullOrEmpty() || supportsProxy()) { "Update Android System WebView for SSH tunneling" }
+      if (supportsProxy()) {
+        if (!prunedProfiles) browserProfiles()
+        val hash = MessageDigest.getInstance("SHA-256").digest(tunnelHostId.orEmpty().toByteArray()).joinToString("") { "%02x".format(it) }
+        val name = profilePrefix + session + hash
         WebViewCompat.setProfile(webView, name)
         runtimeProfiles[runtimeId ?: ""] = name
         val profile = WebViewCompat.getProfile(webView)
-        profile.serviceWorkerController.serviceWorkerWebSettings.blockNetworkLoads = route != runtimeId
+        profile.serviceWorkerController.serviceWorkerWebSettings.blockNetworkLoads = route != "*" && route != runtimeId
       } else runtimeProfiles.remove(runtimeId ?: "")
       webView.isSaveEnabled = false
       webView.isSaveFromParentEnabled = false
       webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-      webView.setDownloadListener { url, userAgent, _, _, _ ->
-        val revision = routeRevision
-        val managed = supportsProxy()
-        val port = if (managed) proxyPort else 0
-        if (port < 0 || (managed && route != "*" && route != views[webView])) return@setDownloadListener
-        val manager = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
-          WebViewCompat.getProfile(webView).cookieManager else CookieManager.getInstance()
-        val proxy = if (port > 0) Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port)) else Proxy.NO_PROXY
-        savedDownloads.start(url, manager, userAgent, proxy, downloadExecutor) { revision == routeRevision }
+      // Never pass page downloads to the system DownloadManager. The user
+      // can explicitly open the page in their full browser instead.
+      webView.setDownloadListener { _, _, _, _, _ ->
+        android.widget.Toast.makeText(webView.context, "Open in browser to download files", android.widget.Toast.LENGTH_SHORT).show()
       }
       if (supportsProxy()) {
         views[webView] = runtimeId ?: ""
@@ -235,14 +260,13 @@ class SaddleBrowserModule(context: ReactApplicationContext) : ReactContextBaseJa
         routeRevision += 1
         downloads.values.forEach { it.cancel() }
         downloads.clear()
-        savedDownloads.cancelActive()
         views.keys.toList().forEach { view ->
           view.settings.blockNetworkLoads = true
           view.stopLoading()
           view.loadUrl("about:blank")
         }
         ServiceWorkerController.getInstance().serviceWorkerWebSettings.blockNetworkLoads = true
-        tunnelProfiles().forEach { it.serviceWorkerController.serviceWorkerWebSettings.blockNetworkLoads = true }
+        browserProfiles().forEach { it.serviceWorkerController.serviceWorkerWebSettings.blockNetworkLoads = true }
         val executor = Executor { command -> UiThreadUtil.runOnUiThread(command) }
         val complete = Runnable {
           route = runtimeId
@@ -289,9 +313,9 @@ class SaddleBrowserModule(context: ReactApplicationContext) : ReactContextBaseJa
             putDouble("bytes", job.bytes.toDouble())
             putString("mime_type", job.mimeType)
           })
-        } catch (_: Exception) {
+        } catch (error: Exception) {
           downloads.remove(id)?.cancel()
-          promise.reject("DOWNLOAD_FAILED", "Browser download failed or exceeded its size limit")
+          promise.reject("DOWNLOAD_FAILED", BrowserDownloadFailure.message(error))
         }
       }
     }
@@ -299,24 +323,6 @@ class SaddleBrowserModule(context: ReactApplicationContext) : ReactContextBaseJa
 
   @ReactMethod
   fun cancelDownload(id: String) { downloads.remove(id)?.cancel() }
-
-  @ReactMethod
-  fun downloadUpdates(promise: Promise) { promise.resolve(savedDownloads.updates()) }
-
-  @ReactMethod
-  fun cancelSavedDownload(id: String) { savedDownloads.cancel(id) }
-
-  @ReactMethod
-  fun removeSavedDownload(id: String, promise: Promise) {
-    try { savedDownloads.remove(id); promise.resolve(null) }
-    catch (_: Exception) { promise.reject("DOWNLOAD_REMOVE", "Could not delete download") }
-  }
-
-  @ReactMethod
-  fun openSavedDownload(id: String, name: String, mimeType: String, promise: Promise) {
-    try { savedDownloads.open(id, name, mimeType); promise.resolve(null) }
-    catch (_: Exception) { promise.reject("DOWNLOAD_OPEN", "Could not open downloaded file") }
-  }
 
   /** Shared system document navigation, also used by remote SFTP downloads. */
   @ReactMethod
@@ -333,7 +339,6 @@ class SaddleBrowserModule(context: ReactApplicationContext) : ReactContextBaseJa
     UiThreadUtil.runOnUiThread { savedStates.clear() }
     downloads.values.forEach { it.cancel() }
     downloads.clear()
-    savedDownloads.cancelActive()
     downloadExecutor.shutdownNow()
     super.invalidate()
   }
@@ -531,7 +536,7 @@ class SaddleBrowserModule(context: ReactApplicationContext) : ReactContextBaseJa
     UiThreadUtil.runOnUiThread {
       try {
         savedStates.clear()
-        val profiles = tunnelProfiles()
+        val profiles = browserProfiles()
         profiles.forEach { it.webStorage.deleteAllData() }
         WebStorage.getInstance().deleteAllData()
         val managers = listOf(CookieManager.getInstance()) + profiles.map { it.cookieManager }

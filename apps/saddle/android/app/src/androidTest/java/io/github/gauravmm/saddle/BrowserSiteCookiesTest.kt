@@ -1,6 +1,5 @@
 package io.github.gauravmm.saddle
 
-import android.content.Context
 import android.webkit.CookieManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,7 +14,6 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class BrowserSiteCookiesTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
-  private val context = instrumentation.targetContext
 
   private fun completeOnMain(action: ((Boolean) -> Unit) -> Unit) {
     val done = CountDownLatch(1)
@@ -25,28 +23,20 @@ class BrowserSiteCookiesTest {
     assertTrue("Cookie operation failed", accepted)
   }
 
-  @Test fun visitedDomainsRecoverWithoutQueryFragmentOrCredentials() {
-    val preferences = context.getSharedPreferences("browser_sites_test_${UUID.randomUUID()}", Context.MODE_PRIVATE)
-    try {
-      instrumentation.runOnMainSync {
-        val sites = BrowserSiteCookies(preferences)
-        sites.record("https://example.invalid/auth/page?secret=hidden#private")
-        sites.record("https://example.invalid/")
-        sites.record("https://github.invalid/")
-        sites.record("https://user:password@credential.invalid/")
-        sites.record("file:///private/file")
-        assertEquals(listOf("example.invalid", "github.invalid"), sites.domains())
-        assertEquals(sites.domains(), BrowserSiteCookies(preferences).domains())
-        val saved = preferences.all.values.joinToString()
-        assertFalse(saved.contains("secret"))
-        assertFalse(saved.contains("private"))
-        assertFalse(saved.contains("password"))
-      }
-    } finally { preferences.edit().clear().commit() }
+  @Test fun cookieLookupPathsAreLimitedToTheCurrentSession() {
+    instrumentation.runOnMainSync {
+      val sites = BrowserSiteCookies()
+      sites.record("https://example.invalid/auth/page?secret=hidden#private")
+      sites.record("https://example.invalid/")
+      sites.record("https://github.invalid/")
+      sites.record("https://user:password@credential.invalid/")
+      sites.record("file:///private/file")
+      assertEquals(listOf("example.invalid", "github.invalid"), sites.domains())
+      assertTrue(BrowserSiteCookies().domains().isEmpty())
+    }
   }
 
   @Test fun domainDeletionRemovesSecureHttpOnlyAndPathCookiesWithoutTouchingOtherSites() {
-    val preferences = context.getSharedPreferences("browser_cookies_test_${UUID.randomUUID()}", Context.MODE_PRIVATE)
     val id = UUID.randomUUID().toString()
     val domain = "target-$id.invalid"
     val other = "other-$id.invalid"
@@ -56,7 +46,7 @@ class BrowserSiteCookiesTest {
     lateinit var cookies: CookieManager
     instrumentation.runOnMainSync {
       cookies = CookieManager.getInstance()
-      sites = BrowserSiteCookies(preferences, cookies)
+      sites = BrowserSiteCookies(cookies)
       sites.record(page)
       sites.record("https://$domain/")
       sites.record(otherPage)
@@ -84,7 +74,6 @@ class BrowserSiteCookiesTest {
       // Only remove this test's cookies. Never clear the user's global cookie store.
       completeOnMain { sites.clearDomain(domain, it) }
       completeOnMain { sites.clearDomain(other, it) }
-      preferences.edit().clear().commit()
     }
   }
 }

@@ -248,7 +248,10 @@ class JourneyRecorder {
     }
     val strips = mutableListOf<Bitmap>()
     try {
+      // Join in the overlap, below sticky section headers and above floating
+      // controls. Keep both ends of the join at the same content coordinate.
       val stride = bounds.height() / 2
+      val seam = bounds.top + bounds.height() / 4
       var offset = 0
       while (true) {
         settle(scroll)
@@ -259,8 +262,8 @@ class JourneyRecorder {
           next = scroll.scrollY
         }
         val last = next <= offset
-        val top = if (offset == 0) 0 else bounds.top
-        val bottom = if (last) frame.height else bounds.top + next - offset
+        val top = if (offset == 0) 0 else seam
+        val bottom = if (last) frame.height else seam + next - offset
         if (last && strips.isEmpty()) return frame
         strips += Bitmap.createBitmap(frame, 0, top, frame.width, bottom - top)
         if (strips.last() !== frame) frame.recycle()

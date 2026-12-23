@@ -24,11 +24,7 @@ import {
   Share,
 } from 'react-native';
 import { BROWSER_ACTION_TIMEOUT_MS } from '../src/browser/controller';
-import { browserArchive } from '../src/browser/archive';
-import { browserLibrary, type BrowserSavedDownload } from '../src/browser/library';
-import { LOCAL_BROWSER_RUNTIME_ID } from '../src/browser/routing';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { browserSearchHistory } from '../src/browser/searchHistory';
 import {
   browserPreferences,
   DEFAULT_BROWSER_PREFERENCES,
@@ -39,28 +35,15 @@ jest.mock('../src/hooks/usePresentationSize', () => ({
   usePresentationSize: () => mockDisplay,
 }));
 let mockMounted = 0;
-let mockDownloads: BrowserSavedDownload[] = [];
-jest.mock('../src/browser/useBrowserDownloads', () => ({
-  useBrowserDownloads: jest.fn(),
-}));
-jest.mock('../src/browser/BrowserDownloadsScreen', () => ({
-  BrowserDownloadsScreen: 'BrowserDownloadsScreen',
-}));
 jest.mock('../src/hooks/useKeyboardInset', () => ({
   useKeyboardInset: () => ({ inset: 0, resetInset: jest.fn() }),
 }));
-jest.mock('../src/browser/library', () => ({
-  browserLibrary: {
+jest.mock('../src/browser/tunnelPreferences', () => ({
+  browserTunnels: {
     subscribe: () => () => undefined,
     getSnapshot: () => 0,
     load: jest.fn(async () => undefined),
-    bookmarks: () => [],
-    history: () => [],
-    shortcuts: () => [],
-    downloads: () => mockDownloads,
     tunneling: () => false,
-    visit: jest.fn(async () => undefined),
-    bookmark: jest.fn(async () => undefined),
   },
 }));
 let mockUnmounted = 0;
@@ -68,43 +51,6 @@ let mockRendered = 0;
 let mockCameraPermission = { granted: true, canAskAgain: true };
 const mockRequestCameraPermission = jest.fn(async () => mockCameraPermission);
 const mockGetCameraPermission = jest.fn(async () => mockCameraPermission);
-let mockRecentSearches: string[] = [];
-let mockHistoryRevision = 0;
-const mockHistoryListeners = new Set<() => void>();
-jest.mock('../src/browser/searchHistory', () => ({
-  browserSearchHistory: {
-    subscribe: (listener: () => void) => {
-      mockHistoryListeners.add(listener);
-      return () => {
-        mockHistoryListeners.delete(listener);
-      };
-    },
-    getSnapshot: () => mockHistoryRevision,
-    load: jest.fn(async () => undefined),
-    suggestions: (query: string) =>
-      mockRecentSearches.filter(saved =>
-        saved.toLowerCase().includes(query.trim().toLowerCase()),
-      ),
-    record: jest.fn(async (query: string) => {
-      mockRecentSearches = [
-        query.trim(),
-        ...mockRecentSearches.filter(saved => saved !== query.trim()),
-      ];
-      mockHistoryRevision++;
-      for (const listener of mockHistoryListeners) listener();
-    }),
-    clear: jest.fn(async () => {
-      mockRecentSearches = [];
-      mockHistoryRevision++;
-      for (const listener of mockHistoryListeners) listener();
-    }),
-    remove: jest.fn(async (query: string) => {
-      mockRecentSearches = mockRecentSearches.filter(saved => saved !== query);
-      mockHistoryRevision++;
-      for (const listener of mockHistoryListeners) listener();
-    }),
-  },
-}));
 jest.mock('expo-camera', () => {
   const React = jest.requireActual('react');
   return {
@@ -241,13 +187,11 @@ jest.mock('../src/theme', () => ({
 jest.mock('lucide-react-native/icons/arrow-left', () => ('ArrowLeft'));
 jest.mock('lucide-react-native/icons/arrow-right', () => ('ArrowRight'));
 jest.mock('lucide-react-native/icons/arrow-up-left', () => ('ArrowUpLeft'));
-jest.mock('lucide-react-native/icons/bookmark', () => ('Bookmark'));
 jest.mock('lucide-react-native/icons/check', () => ('Check'));
 jest.mock('lucide-react-native/icons/chevron-down', () => ('ChevronDown'));
 jest.mock('lucide-react-native/icons/chevron-right', () => ('ChevronRight'));
 jest.mock('lucide-react-native/icons/cookie', () => ('Cookie'));
 jest.mock('lucide-react-native/icons/copy', () => ('Copy'));
-jest.mock('lucide-react-native/icons/download', () => ('Download'));
 jest.mock('lucide-react-native/icons/ellipsis-vertical', () => ('MoreVertical'));
 jest.mock('lucide-react-native/icons/external-link', () => ('ExternalLink'));
 jest.mock('lucide-react-native/icons/flashlight', () => ('Flashlight'));
@@ -293,25 +237,6 @@ function browserSession(id: string) {
   };
 }
 
-test('an active page download opens Downloads directly from the browser surface', async () => {
-  const { identity, runtime } = browserSession('download-indicator');
-  mockDownloads = [{
-    id: 'download', name: 'report.pdf', bytes: 512n, totalBytes: 1024n,
-    state: 'downloading', mimeType: 'application/pdf', createdAt: 1n,
-  }];
-  browserRegistry.open(identity.sessionId);
-  let view!: ReactTestRenderer;
-  try {
-    await act(async () => { view = create(<BrowserSurface runtimes={[runtime]} />); });
-    expect(view.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now).toBe(50);
-    await act(async () => { view.root.findByProps({ accessibilityLabel: 'Open downloads' }).props.onPress(); });
-    expect(view.root.findByType('BrowserDownloadsScreen' as never).props.visible).toBe(true);
-  } finally {
-    mockDownloads = [];
-    await act(async () => { await browserRegistry.close(identity.sessionId); view?.unmount(); });
-  }
-});
-
 test('edge back dismisses panels before history and hides the browser without closing its tabs', async () => {
   const { identity, runtime, entry } = browserSession('edge-back');
   let view!: ReactTestRenderer;
@@ -340,104 +265,6 @@ test('edge back dismisses panels before history and hides the browser without cl
     expect(edge().props.enabled).toBe(false);
   } finally {
     await act(async () => { await browserRegistry.close(identity.sessionId); view?.unmount(); });
-  }
-});
-
-test('startup restores tabs without WebViews and opening or selecting loads only that page', async () => {
-  const tabs = [
-    { url: 'https://example.test/first', title: 'First' },
-    { url: 'https://example.test/last', title: 'Last' },
-    { url: 'https://example.test/unvisited', title: 'Unvisited' },
-  ];
-  browserArchive.save({
-    id: LOCAL_BROWSER_RUNTIME_ID,
-    runtimeId: LOCAL_BROWSER_RUNTIME_ID,
-    paneId: '',
-    terminalId: '',
-    selected: 1,
-    tabs,
-  });
-  await browserArchive.flush();
-  let view!: ReactTestRenderer;
-  try {
-    await act(async () => {
-      view = create(<BrowserSurface runtimes={[]} />);
-    });
-    const entry = browserRegistry.entries.get(LOCAL_BROWSER_RUNTIME_ID)!;
-    expect(entry.controller.tabs.map(tab => tab.url)).toEqual(
-      tabs.map(tab => tab.url),
-    );
-    expect(browserRegistry.visibleId).toBeNull();
-    expect(view.root.findAllByType('BrowserWebView' as never)).toHaveLength(0);
-    await act(async () => {
-      await browserRegistry.openLocal();
-    });
-    await layoutBrowserViews(view);
-    await act(async () => {
-      await entry.controller.action('list_tabs');
-    });
-    expect(
-      view.root
-        .findAllByType('BrowserWebView' as never)
-        .map(webView => webView.props.source.uri),
-    ).toEqual([tabs[1].url]);
-    expect(entry.controller.tabs[0].lifecycle).toBe('suspended');
-    expect(entry.controller.tabs[2].lifecycle).toBe('suspended');
-    await act(async () => entry.controller.select(entry.controller.tabs[0].id));
-    await layoutBrowserViews(view);
-    await act(async () => {
-      await entry.controller.action('list_tabs');
-    });
-    expect(
-      view.root
-        .findAllByType('BrowserWebView' as never)
-        .map(webView => webView.props.source.uri),
-    ).toEqual([tabs[0].url, tabs[1].url]);
-    expect(entry.controller.tabs[2].lifecycle).toBe('suspended');
-  } finally {
-    await act(async () => {
-      await browserRegistry.close(LOCAL_BROWSER_RUNTIME_ID);
-      view?.unmount();
-    });
-  }
-});
-
-test('the browser menu opens Downloads and the library remains usable after the browser hides', async () => {
-  const { identity, runtime } = browserSession('downloads-menu');
-  let view!: ReactTestRenderer;
-  try {
-    await act(async () => {
-      view = create(<BrowserSurface runtimes={[runtime]} />);
-      browserRegistry.open(identity.sessionId);
-    });
-    await act(async () =>
-      view.root
-        .findByProps({ accessibilityLabel: 'Open browser menu' })
-        .props.onPress(),
-    );
-    await act(async () =>
-      view.root
-        .findByProps({ accessibilityLabel: 'Open downloads' })
-        .props.onPress(),
-    );
-    const screen = () =>
-      view.root.findByType('BrowserDownloadsScreen' as never);
-    expect(screen().props.visible).toBe(true);
-    await act(async () => browserRegistry.hide());
-    expect(screen().props.visible).toBe(true);
-    expect(
-      view.root.findByProps({
-        collapsable: false,
-        importantForAccessibility: 'auto',
-      }).props.pointerEvents,
-    ).toBe('auto');
-    await act(async () => screen().props.onClose());
-    expect(screen().props.visible).toBe(false);
-  } finally {
-    await act(async () => {
-      await browserRegistry.close(identity.sessionId);
-      view.unmount();
-    });
   }
 });
 
@@ -820,34 +647,6 @@ test('a tab becomes controllable when native layout arrives after the React comm
       view.unmount();
     });
     jest.mocked(prepareBrowserView).mockResolvedValue(undefined);
-  }
-});
-
-test('restored page source is committed before consumers acquire its driver', async () => {
-  const { identity, runtime, entry } = browserSession('source-before-driver');
-  const url = 'https://example.test/restored';
-  entry.controller.restoreTabs([{ url, title: 'Restored page' }], 0);
-  let observed: Promise<unknown> | undefined;
-  const unsubscribe = entry.controller.subscribe(() => {
-    const driver = entry.controller.tab().driver;
-    if (driver && !observed) observed = driver.documentState();
-  });
-  let view!: ReactTestRenderer;
-  try {
-    await act(async () => {
-      view = create(<BrowserSurface runtimes={[runtime]} />);
-      browserRegistry.open(identity.sessionId);
-    });
-    await layoutBrowserViews(view);
-    await act(async () => { await entry.controller.action('list_tabs'); });
-    expect(observed).toBeDefined();
-    await expect(observed).resolves.toMatchObject({ url });
-  } finally {
-    unsubscribe();
-    await act(async () => {
-      await browserRegistry.close(identity.sessionId);
-      view?.unmount();
-    });
   }
 });
 
@@ -1496,7 +1295,7 @@ test('restoring a suspended renderer leaves native history in control of its sou
   }
 });
 
-describe('browser QR scanning and recent searches', () => {
+describe('browser QR scanning and address entry', () => {
   let view: ReactTestRenderer;
   let session: ReturnType<typeof browserSession>;
   let navigate: jest.SpyInstance;
@@ -1508,7 +1307,6 @@ describe('browser QR scanning and recent searches', () => {
   beforeEach(async () => {
     Platform.OS = 'ios';
     mockCameraPermission = { granted: true, canAskAgain: true };
-    mockRecentSearches = [];
     mockRequestCameraPermission.mockImplementation(
       async () => mockCameraPermission,
     );
@@ -1558,7 +1356,6 @@ describe('browser QR scanning and recent searches', () => {
     );
     expect(view.root.findAllByType('CameraView' as never)).toHaveLength(0);
     expect(mockMounted).toBe(mounts);
-    expect(browserSearchHistory.record).not.toHaveBeenCalled();
   });
 
   test('unsafe QR links stay in the scanner and a subsequent valid scan works', async () => {
@@ -1636,56 +1433,10 @@ describe('browser QR scanning and recent searches', () => {
     expect(view.root.findAllByType('CameraView' as never)).toHaveLength(0);
   });
 
-  test('recent searches can be filtered, edited, rerun with the selected engine, and cleared', async () => {
-    const input = () => control('Browser address or search');
+  test('Back dismisses address entry while retaining the current browser tab', async () => {
     await act(async () => {
-      input().props.onChangeText('proot ubuntu');
-    });
-    await act(async () => input().props.onSubmitEditing());
-    expect(browserSearchHistory.record).toHaveBeenCalledWith('proot ubuntu');
-    await act(async () => browserSearchHistory.record('tradingview'));
-    await act(async () => input().props.onFocus());
-    expect(control('Search again: proot ubuntu')).toBeDefined();
-    expect(control('Search again: tradingview')).toBeDefined();
-    await act(async () => input().props.onChangeText('PROOT'));
-    expect(
-      view.root.findAllByProps({
-        accessibilityLabel: 'Search again: tradingview',
-      }),
-    ).toHaveLength(0);
-    await press('Edit search: proot ubuntu');
-    expect(input().props.value).toBe('proot ubuntu');
-    await act(async () => browserPreferences.set({ searchEngine: 'brave' }));
-    expect(input().props.placeholder).toBe('Search or type URL');
-    await press('Search again: proot ubuntu');
-    expect(navigate).toHaveBeenLastCalledWith('navigate', {
-      url: 'https://search.brave.com/search?q=proot%20ubuntu',
-      tab_id: session.entry.controller.selectedTabId,
-    });
-    expect(
-      view.root.findAllByProps({
-        accessibilityLabel: 'Search again: proot ubuntu',
-      }),
-    ).toHaveLength(0);
-    await act(async () => input().props.onFocus());
-    await press('Clear search history');
-    expect(
-      view.root.findAllByProps({
-        accessibilityLabel: 'Search again: proot ubuntu',
-      }),
-    ).toHaveLength(0);
-    const saved = jest.mocked(browserSearchHistory.record).mock.calls.length;
-    await act(async () => input().props.onChangeText('https://example.test/'));
-    await act(async () => input().props.onSubmitEditing());
-    expect(browserSearchHistory.record).toHaveBeenCalledTimes(saved);
-  });
-
-  test('Back dismisses recent searches while retaining the current browser tab', async () => {
-    await act(async () => {
-      await browserSearchHistory.record('whip');
       control('Browser address or search').props.onFocus();
     });
-    expect(control('Search again: whip')).toBeDefined();
     const back = jest
       .mocked(BackHandler.addEventListener)
       .mock.calls.at(-1)![1];
@@ -1693,27 +1444,7 @@ describe('browser QR scanning and recent searches', () => {
       expect(back({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(true);
     });
     expect(browserRegistry.visibleId).toBe(session.identity.sessionId);
-    expect(
-      view.root.findAllByProps({ accessibilityLabel: 'Search again: whip' }),
-    ).toHaveLength(0);
     expect(Keyboard.dismiss).toHaveBeenCalled();
-  });
-
-  test('holding a recent search removes it without navigating', async () => {
-    await act(async () => {
-      await browserSearchHistory.record('remove me');
-      control('Browser address or search').props.onFocus();
-    });
-    await act(async () =>
-      control('Search again: remove me').props.onLongPress(),
-    );
-    expect(browserSearchHistory.remove).toHaveBeenCalledWith('remove me');
-    expect(navigate).not.toHaveBeenCalled();
-    expect(
-      view.root.findAllByProps({
-        accessibilityLabel: 'Search again: remove me',
-      }),
-    ).toHaveLength(0);
   });
 
   test('the bottom engine icon changes the provider and closes its menu', async () => {
@@ -1900,21 +1631,12 @@ describe('browser QR scanning and recent searches', () => {
     expect(browserRegistry.visibleId).toBeNull();
   });
 
-  test('a bookmark write failure stays in the menu and can be retried', async () => {
-    await act(async () => {
-      session.entry.controller.tab().url = 'https://example.test/docs';
-      browserRegistry.changed();
-    });
-    jest.mocked(browserLibrary.bookmark).mockRejectedValueOnce(new Error('disk full'));
+  test('the menu offers external browsing without a saved library', async () => {
     await press('Open browser menu');
-    await press('Bookmark current page');
-    expect(view.root.findByProps({ accessibilityRole: 'alert' }).children).toContain(
-      'Could not save bookmark.',
-    );
-    expect(control('Bookmark current page')).toBeDefined();
-    await press('Bookmark current page');
-    expect(control('Search bookmarks')).toBeDefined();
-    expect(view.root.findAllByProps({ accessibilityRole: 'alert' })).toHaveLength(0);
+    expect(control('Open in browser ↗')).toBeDefined();
+    for (const label of ['Bookmark current page', 'Open bookmarks', 'Open browsing history', 'Open downloads']) {
+      expect(view.root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+    }
   });
 
   test('system browser opens the original page URL and retains the in-app tab', async () => {
@@ -1926,21 +1648,21 @@ describe('browser QR scanning and recent searches', () => {
       browserRegistry.changed();
     });
     await press('Open browser menu');
-    await press('Open in system browser');
+    await press('Open in browser ↗');
     expect(Linking.openURL).toHaveBeenCalledWith(remote);
     expect(browserRegistry.visibleId).toBe(session.identity.sessionId);
     expect(session.entry.controller.tab()).toBe(tab);
     expect(
       view.root.findAllByProps({
-        accessibilityLabel: 'Open in system browser',
+        accessibilityLabel: 'Open in browser ↗',
       }),
     ).toHaveLength(0);
   });
 
   test('system browser action is disabled on a new blank tab', async () => {
     await press('Open browser menu');
-    expect(control('Open in system browser').props.disabled).toBe(true);
-    await press('Open in system browser');
+    expect(control('Open in browser ↗').props.disabled).toBe(true);
+    await press('Open in browser ↗');
     expect(Linking.openURL).not.toHaveBeenCalled();
   });
 
@@ -1953,8 +1675,8 @@ describe('browser QR scanning and recent searches', () => {
       .mocked(Linking.openURL)
       .mockRejectedValueOnce(new Error('No browser available'));
     await press('Open browser menu');
-    await press('Open in system browser');
-    expect(control('Open in system browser')).toBeDefined();
+    await press('Open in browser ↗');
+    expect(control('Open in browser ↗')).toBeDefined();
     expect(
       view.root.findAllByProps({ accessibilityRole: 'alert' })[0].props
         .children,

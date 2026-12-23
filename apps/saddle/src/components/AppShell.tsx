@@ -254,12 +254,7 @@ export function AppShell({
             .catch(error => hosts.setError(String(error)));
         }}
         onEditHost={hosts.openEditor}
-        onOpenBrowser={() =>
-          reportBackgroundFailure(
-            browserRegistry.openLocal(),
-            'browser-open-local',
-          )
-        }
+        onOpenBrowser={() => browserRegistry.openLocal()}
         onOpenSettings={() => navigation.selectTab('more')}
         onCreateWorkspace={sessions.createWorkspace}
         onCloseTab={sessions.closeTab}

@@ -163,7 +163,7 @@ const demoTelemetry = new Map(Object.entries({
 }]));
 
 // Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
-export function MainJourneys({ singleHost = false, initialSettings = false }: { singleHost?: boolean; initialSettings?: boolean }) {
+export function MainJourneys({ singleHost = false, initialSettings = false, onOpenBrowser = ignore }: { singleHost?: boolean; initialSettings?: boolean; onOpenBrowser?: () => void }) {
   const [hosts, setHosts] = useState(() => initialHosts.map(host =>
     host.id === 'build' ? { ...host, lastConnectedAt: new Date(Date.now() - 83 * 60_000).toISOString() } : host,
   ));
@@ -232,7 +232,7 @@ export function MainJourneys({ singleHost = false, initialSettings = false }: { 
         agentCommand="codex"
         getLauncherRemote={() => demoRemote}
         onConnectSavedHost={connect}
-        onOpenBrowser={ignore}
+        onOpenBrowser={onOpenBrowser}
         onOpenSettings={() => setPage('settings')}
         onCreateWorkspace={(hostId, cwd) => {
           setTerminalTab({ tab: cwd.split('/').pop() || 'Shell', hostId, cwd });

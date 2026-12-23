@@ -7,9 +7,8 @@ jest.mock('../src/services/appStorage', () => ({
 }));
 import { BrowserSettings } from '../src/browser/BrowserSettings';
 import { BrowserTunnelingSetting } from '../src/browser/BrowserTunnelingSetting';
-import { browserLibrary } from '../src/browser/library';
+import { browserTunnels } from '../src/browser/tunnelPreferences';
 import { browserRegistry, connectedBrowserRuntimes, type BrowserRuntime } from '../src/browser/registry';
-import { browserSearchHistory } from '../src/browser/searchHistory';
 import {
   browserPreferences,
   DEFAULT_BROWSER_PREFERENCES,
@@ -31,14 +30,6 @@ jest.mock('react-native', () => ({
 jest.mock('react-native-svg/css', () => ({ LocalSvg: 'LocalSvg' }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: mockBrowserI18n.t }),
-}));
-jest.mock('../src/browser/searchHistory', () => ({
-  browserSearchHistory: {
-    subscribe: () => () => undefined,
-    getSnapshot: () => 0,
-    suggestions: jest.fn(() => []),
-    clear: jest.fn(async () => undefined),
-  },
 }));
 jest.mock('../src/components/GlassSurface', () => ({
   GlassSurface: 'GlassSurface',
@@ -84,15 +75,14 @@ void mockBrowserI18n.init({
 const mockTunneledHosts = new Set<string>();
 const mockLibraryListeners = new Set<() => void>();
 let mockLibraryRevision = 0;
-jest.mock('../src/browser/library', () => ({
-  browserLibrary: {
+jest.mock('../src/browser/tunnelPreferences', () => ({
+  browserTunnels: {
     subscribe: (listener: () => void) => {
       mockLibraryListeners.add(listener);
       return () => { mockLibraryListeners.delete(listener); };
     },
     getSnapshot: () => mockLibraryRevision,
     load: jest.fn(async () => undefined),
-    history: () => [],
     tunneling: (hostId: string) => mockTunneledHosts.has(hostId),
     setTunneling: jest.fn(async (hostId: string, enabled: boolean) => {
       if (enabled) mockTunneledHosts.add(hostId);
@@ -100,7 +90,6 @@ jest.mock('../src/browser/library', () => ({
       mockLibraryRevision++;
       for (const listener of mockLibraryListeners) listener();
     }),
-    clearHistory: jest.fn(async () => undefined),
   },
 }));
 const input = (label: string) =>
@@ -168,7 +157,7 @@ test('terminal and browser controls share the saved host setting across reconnec
   await act(async () => view.update(screen()));
   expect(controls('A')).toHaveLength(2);
   await act(async () => controls('A')[0].props.onCheckedChange(true));
-  expect(browserLibrary.setTunneling).toHaveBeenCalledWith('saved-a', true);
+  expect(browserTunnels.setTunneling).toHaveBeenCalledWith('saved-a', true);
   expect(controls('A').map(node => node.props.checked)).toEqual([true, true]);
   expect(controls('B')[0].props.checked).toBe(false);
   expect(configureBrowserProxy).toHaveBeenLastCalledWith(hosts.a.runtimeId, 9001);
@@ -193,7 +182,7 @@ test('both controls disable tunneling when the native proxy is unsupported', asy
   const controls = view.root.findAllByProps({ accessibilityLabel: 'Tunneling through A' });
   expect(controls).toHaveLength(2);
   expect(controls.map(node => node.props.disabled)).toEqual([true, true]);
-  expect(browserLibrary.setTunneling).not.toHaveBeenCalled();
+  expect(browserTunnels.setTunneling).not.toHaveBeenCalled();
 });
 
 test('iOS enables available tunneling and explains direct fallback and session lifetime', async () => {
@@ -210,7 +199,7 @@ test('iOS enables available tunneling and explains direct fallback and session l
   expect(textContent()).toContain('reconnecting clears that session');
   expect(textContent()).not.toContain('Route all HTTP and HTTPS traffic');
   await act(async () => control.props.onCheckedChange(true));
-  expect(browserLibrary.setTunneling).toHaveBeenCalledWith('saved-a', true);
+  expect(browserTunnels.setTunneling).toHaveBeenCalledWith('saved-a', true);
   expect(configureBrowserProxy).toHaveBeenLastCalledWith(a.runtimeId, 9001);
 });
 
@@ -321,7 +310,6 @@ test('cookie domains filter without case sensitivity and deletion targets only t
   expect(clearBrowserDomainCookies).toHaveBeenCalledTimes(1);
   expect(clearBrowserDomainCookies).toHaveBeenCalledWith('github.com');
   expect(clearBrowserSiteData).not.toHaveBeenCalled();
-  expect(browserSearchHistory.clear).not.toHaveBeenCalled();
 });
 
 test('Clear All requires confirmation, cancellation leaves cookies intact, and empty stores disable it', async () => {
@@ -339,7 +327,6 @@ test('Clear All requires confirmation, cancellation leaves cookies intact, and e
   });
   await act(async () => confirmation().props.onConfirm());
   expect(clearBrowserSiteData).toHaveBeenCalledTimes(1);
-  expect(browserSearchHistory.clear).toHaveBeenCalledTimes(1);
   expect(input('Clear all browser data').props.disabled).toBe(true);
   expect(confirmation().props.visible).toBe(false);
 });

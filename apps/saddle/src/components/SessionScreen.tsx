@@ -45,7 +45,7 @@ import { browserRegistry } from '../browser/registry';
 import { supportsBrowserControl } from '../browser/native';
 import { OpenBrowserButton } from '../browser/OpenBrowserButton';
 import { BrowserTunnelingSetting } from '../browser/BrowserTunnelingSetting';
-import { browserLibrary } from '../browser/library';
+import { browserTunnels } from '../browser/tunnelPreferences';
 import {
   orderByAgentStatusPriority,
   tabAgentStateChangeSequence,
@@ -902,9 +902,8 @@ function SessionContent({
     ? browserWebView.current?.goBack()
     : leaveBrowser();
 
-  const openNativeBrowser = async () => {
+  const openNativeBrowser = () => {
     if (!supportsBrowserControl() || !client) return undefined;
-    await browserRegistry.loadArchive();
     const shared = browserRegistry.forPane(client.native.runtimeId, activePane?.pane_id);
     const sessionId = shared?.identity.sessionId || 'manual-' + hostSessionId + '-' + (activePane?.terminal_id || 'shell');
     const entry = shared || browserRegistry.ensure({
@@ -924,14 +923,14 @@ function SessionContent({
     setLinksError(null);
     try {
       const target = terminalWebLinkTarget(value);
-      const entry = await openNativeBrowser();
+      const entry = openNativeBrowser();
       if (entry) {
         await browserRegistry.openLink(entry.identity.sessionId, target.url);
         return;
       }
       setLinksOpen(true);
-      await browserLibrary.load();
-      if (browserLibrary.tunneling(hostId)) {
+      await browserTunnels.load();
+      if (browserTunnels.tunneling(hostId)) {
         throw new Error(t('browser.tunnelingUnavailable'));
       }
       if (request !== browserRequestRef.current) return;
@@ -2308,6 +2307,13 @@ function SessionContent({
                     </Text>
                   </View>
                   <Button
+                    accessibilityLabel="Open in browser ↗"
+                    variant="ghost"
+                    onPress={() => reportBackgroundFailure(Linking.openURL(browserDisplayUrl), 'browser-external')}
+                  >
+                    <Text>Open in browser ↗</Text>
+                  </Button>
+                  <Button
                     accessibilityLabel={t('terminal.closeBrowser')}
                     className="h-12 w-12 rounded-none px-0"
                     variant="ghost"
@@ -2322,6 +2328,8 @@ function SessionContent({
                       browserWebView.current = value;
                     }}
                     source={{ uri: browserUrl }}
+                    incognito
+                    cacheEnabled={false}
                     allowsBackForwardNavigationGestures
                     javaScriptEnabled
                     onLoadStart={() => setBrowserLoading(true)}
@@ -2371,9 +2379,9 @@ function SessionContent({
                     <Button
                       accessibilityLabel={t('terminal.openBrowser')}
                       variant="secondary"
-                      onPress={async () => {
+                      onPress={() => {
                         try {
-                          await openNativeBrowser();
+                          openNativeBrowser();
                         } catch (reason) {
                           setLinksError(reason instanceof Error ? reason.message : 'Could not open browser.');
                         }

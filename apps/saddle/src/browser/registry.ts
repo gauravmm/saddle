@@ -1,3 +1,4 @@
+import { endBrowserSession } from './native';
 import {
   reportBackgroundFailure,
 } from '../services/backgroundOperations';
@@ -15,12 +16,6 @@ import {
   type BrowserTab,
   type PreviewTransport,
 } from './controller';
-import {
-  browserArchive,
-  type BrowserArchive,
-  type SavedBrowserSession,
-} from './archive';
-
 const localBrowserTransport: PreviewTransport = {
   startWebPreview: () =>
     Promise.reject(
@@ -77,7 +72,6 @@ const runtimeHosts = new WeakMap<BrowserRuntime, BrowserHost>();
 export interface BrowserEntry {
   identity: BrowserSessionIdentity;
   controller: BrowserController;
-  restored: boolean;
   unsubscribe: () => void;
 }
 
@@ -90,11 +84,10 @@ export class BrowserRegistry {
   private readonly reconnectingRoutes = new Set<string>();
   private viewQueue: Promise<void> = Promise.resolve();
   private linkQueue: Promise<unknown> = Promise.resolve();
-  private archiveLoading: Promise<void> | null = null;
   readonly routing?: BrowserRouting;
   constructor(
-    private readonly archive?: BrowserArchive,
     routeNetworks = false,
+    private readonly endSession?: () => void,
   ) {
     if (routeNetworks)
       this.routing = new BrowserRouting(
@@ -125,34 +118,6 @@ export class BrowserRegistry {
   async dispose() {
     await Promise.all([...this.entries.keys()].map(id => this.close(id)));
   }
-  loadArchive = (): Promise<void> => {
-    if (!this.archiveLoading)
-      this.archiveLoading = (async () => {
-        const loading = this.archive?.load() || Promise.resolve();
-        reportBackgroundFailure(loading, 'browser-archive-load');
-        await Promise.allSettled([loading]);
-        this.restoreAvailableSessions();
-      })();
-    return this.archiveLoading;
-  };
-  private restoreAvailableSessions() {
-    for (const record of this.archive?.list() || []) {
-      if (this.entries.has(record.id) || !this.canRestore(record)) continue;
-      const runtime =
-        record.runtimeId === LOCAL_BROWSER_RUNTIME_ID
-          ? localBrowserTransport
-          : this.runtimes.get(record.runtimeId)!;
-      this.ensure(
-        {
-          runtimeId: record.runtimeId,
-          sessionId: record.id,
-          paneId: record.paneId,
-          terminalId: record.terminalId,
-        },
-        runtime,
-      );
-    }
-  }
   registerRuntimes(runtimes: readonly BrowserRuntime[]) {
     const changed =
       runtimes.length !== this.runtimes.size ||
@@ -162,7 +127,6 @@ export class BrowserRegistry {
     this.runtimes.clear();
     for (const runtime of runtimes)
       this.runtimes.set(runtime.runtimeId, runtime);
-    this.restoreAvailableSessions();
     for (const runtime of runtimes) {
       const id = runtime.runtimeId;
       if (runtimeConnectivity.get(runtime) === false) {
@@ -188,55 +152,6 @@ export class BrowserRegistry {
       }
     }
     if (changed) this.changed();
-  }
-  canRestore = (record: SavedBrowserSession) =>
-    record.runtimeId === LOCAL_BROWSER_RUNTIME_ID ||
-    this.runtimes.has(record.runtimeId);
-  async restore(record: SavedBrowserSession) {
-    if (this.entries.has(record.id)) {
-      this.open(record.id);
-      return;
-    }
-    const runtime =
-      record.runtimeId === LOCAL_BROWSER_RUNTIME_ID
-        ? localBrowserTransport
-        : this.runtimes.get(record.runtimeId);
-    if (!runtime)
-      throw new Error('Connect to this host to restore its browser tabs.');
-    const entry = this.ensure(
-      {
-        runtimeId: record.runtimeId,
-        sessionId: 'restored-' + record.id,
-        paneId: '',
-        terminalId: '',
-      },
-      runtime,
-    );
-    try {
-      entry.controller.restoreTabs(record.tabs, record.selected);
-      this.open(entry.identity.sessionId);
-      this.archive?.remove(record.id);
-    } catch (error) {
-      await this.close(entry.identity.sessionId);
-      throw error;
-    }
-  }
-  private save(entry: BrowserEntry) {
-    // Preview servers and ports are ephemeral; never restore a dead address.
-    const tabs = entry.controller.tabs.filter(tab => !tab.htmlPreview);
-    this.archive?.save({
-      id: entry.identity.sessionId,
-      runtimeId: entry.identity.runtimeId,
-      paneId: entry.identity.paneId,
-      terminalId: entry.identity.terminalId,
-      selected: Math.max(0, tabs.findIndex(
-        tab => tab.id === entry.controller.selectedTabId,
-      )),
-      tabs: tabs.map(tab => ({
-        url: tab.url,
-        title: tab.title,
-      })),
-    });
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -329,33 +244,19 @@ export class BrowserRegistry {
         : undefined,
       tab => this.activateView(controller, tab),
     );
-    const saved = this.archive
-      ?.list()
-      .find(
-        record =>
-          record.id === identity.sessionId &&
-          record.runtimeId === identity.runtimeId &&
-          record.paneId === identity.paneId &&
-          record.terminalId === identity.terminalId,
-      );
-    // Hydrate before subscribing so blank placeholders cannot overwrite disk.
-    if (saved) controller.restoreTabs(saved.tabs, saved.selected);
     const entry: BrowserEntry = {
       identity,
       controller,
-      restored: !!saved,
       unsubscribe: () => undefined,
     };
     entry.unsubscribe = controller.subscribe(() => {
-      this.save(entry);
       this.changed();
     });
     this.entries.set(identity.sessionId, entry);
     this.changed();
     return entry;
   }
-  async openLocal() {
-    await this.loadArchive();
+  openLocal() {
     const entry =
       [...this.entries.values()].find(
         candidate => candidate.identity.runtimeId === LOCAL_BROWSER_RUNTIME_ID,
@@ -442,12 +343,17 @@ export class BrowserRegistry {
     return operation;
   }
   hide() {
+    const id = this.visibleId;
+    // Manual previews end here. A running agent still owns its browser session.
+    if (id && (id === LOCAL_BROWSER_RUNTIME_ID || id.startsWith('manual-'))) {
+      reportBackgroundFailure(this.close(id), 'browser-close');
+      return;
+    }
     this.visibleId = null;
     this.changed();
   }
   async close(id: string) {
     const entry = this.entries.get(id);
-    this.archive?.remove(id);
     if (!entry) return;
     this.entries.delete(id);
     entry.unsubscribe();
@@ -455,6 +361,7 @@ export class BrowserRegistry {
       this.visibleId = null;
     }
     this.changed();
+    if (!this.entries.size) this.endSession?.();
     await entry.controller.dispose();
   }
   async closeTerminal(runtimeId: string, terminalId: string) {
@@ -490,4 +397,4 @@ export class BrowserRegistry {
       await this.routing.activate(visible.identity.runtimeId);
   }
 }
-export const browserRegistry = new BrowserRegistry(browserArchive, true);
+export const browserRegistry = new BrowserRegistry(true, endBrowserSession);

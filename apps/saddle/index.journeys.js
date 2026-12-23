@@ -17,7 +17,7 @@ function Recorder() {
   const [loaded, error] = useFonts(guiFontAssets);
   const [flow, setFlow] = useState(null);
   useEffect(() => {
-    Linking.getInitialURL().then(url => setFlow(url?.split('/').pop() || 'hosts'));
+    Linking.getInitialURL().then(url => setFlow(url?.split('/').pop() || 'main'));
   }, []);
   useEffect(() => {
     if (flow && (loaded || error)) NativeModules.WhipLaunchScreen.hide();

@@ -71,8 +71,8 @@ jest.mock('../src/browser/native', () => ({
   configureBrowserProxy: jest.fn(async () => undefined),
 }));
 const mockTunneledHosts = new Set<string>();
-jest.mock('../src/browser/library', () => ({
-  browserLibrary: {
+jest.mock('../src/browser/tunnelPreferences', () => ({
+  browserTunnels: {
     load: jest.fn(async () => undefined),
     tunneling: (hostId: string) => mockTunneledHosts.has(hostId),
   },
@@ -1265,7 +1265,6 @@ test.each(['terminal', 'terminal links'])('%s opens a new tab or focuses the mat
     const tab = entry.controller.newTab();
     entry.controller.navigation(tab.id, { url, title: 'Docs', canGoBack: true, canGoForward: false });
     entry.controller.select(original.id);
-    browserRegistry.hide();
   });
   await openLink();
 

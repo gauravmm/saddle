@@ -275,8 +275,9 @@ const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_SLOP = 24;
 const nativeComposerCommands = () => codegenNativeCommands<{
   focus: (input: TextInputInstance) => void;
+  blur: (input: TextInputInstance) => void;
   setTextAndSelection: (input: TextInputInstance, eventCount: number, value: string, start: number, end: number) => void;
-}>({ supportedCommands: ['focus', 'setTextAndSelection'] });
+}>({ supportedCommands: ['focus', 'blur', 'setTextAndSelection'] });
 const TERMINAL_CONTROL_LONG_PRESS_MS = 450;
 
 const TERMINAL_KEYS: Partial<Record<TerminalControlId, TerminalKeyDefinition>> =
@@ -1050,7 +1051,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         if (input && refocusBubbleRef.current) nativeComposerCommands().focus(input);
       } else renderer.current?.setKeyboardEnabled(keysActive);
       refocusBubbleRef.current = false;
-    }, [activeTarget?.key, composeInput, keysActive, ready]);
+    }, [activeTarget?.key, composeInput, composeOpen, keysActive, ready]);
 
     // Ask for the keyboard once on entering keys and once on each return to the
     // window. In between, a keyboard the system hid stays hidden until a tap.
@@ -1299,8 +1300,11 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       } else if (mode === 'keys' && composeOpen && ready && !searchOpen) {
         setHandOverFrom(composerContext);
       } else if (composeOpen) {
-        // Unmounting a focused editor does not reliably take its keyboard along.
-        composeInput()?.blur();
+        // A rapid second tap can beat Android's focus event. The JS blur()
+        // would then skip the command just before the editor unmounts.
+        const input = composeInput();
+        if (input && Platform.OS === 'android') nativeComposerCommands().blur(input);
+        else input?.blur();
       }
       if (chatViewEnabled) {
         setSearchOpen(false);

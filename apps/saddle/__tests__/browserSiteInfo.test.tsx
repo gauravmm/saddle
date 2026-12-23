@@ -27,15 +27,6 @@ jest.mock('lucide-react-native/icons/lock', () => ('Lock'));
 jest.mock('lucide-react-native/icons/rotate-ccw-clock', () => ('History'));
 jest.mock('lucide-react-native/icons/shield-alert', () => ('ShieldAlert'));
 jest.mock('lucide-react-native/icons/sliders-horizontal', () => ('SlidersHorizontal'));
-jest.mock('../src/browser/library', () => ({
-  browserLibrary: {
-    subscribe: () => () => undefined,
-    getSnapshot: () => 0,
-    history: () => [
-      { url: 'https://example.test/previous', visitedAt: BigInt(Date.now()) },
-    ],
-  },
-}));
 const info: SiteInfo = {
   url: 'https://example.test/page',
   secure: true,
@@ -50,7 +41,6 @@ let controller: BrowserController;
 let read: jest.Mock;
 let clear: jest.Mock;
 const reload = jest.fn();
-const history = jest.fn();
 const control = (label: string) =>
   view.root.findByProps({ accessibilityLabel: label });
 const press = async (label: string) =>
@@ -90,7 +80,6 @@ const render = async () =>
       <BrowserSiteInfo
         tab={controller.tabs[0]}
         onReload={reload}
-        onOpenHistory={history}
       />,
     );
   });
@@ -124,8 +113,6 @@ test('site rows show verified HTTPS, actual cookie policy, permissions and last 
   await press('Permissions');
   await press('Open app permission settings');
   expect(Linking.openSettings).toHaveBeenCalled();
-  await press('Last visited today');
-  expect(history).toHaveBeenCalled();
 });
 
 test('site data deletion requires confirmation and reloads only after native deletion', async () => {

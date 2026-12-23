@@ -45,7 +45,8 @@ it.each([
   expect(disclosure().props.accessibilityState.expanded).toBe(true);
   expect(view.root.findByProps({ children: platform })).toBeDefined();
   expect(view.root.findAllByProps({ children: otherPlatform })).toHaveLength(0);
-  expect(view.root.findByProps(downloads).findByProps({ children: downloadsValue })).toBeDefined();
+  expect(view.root.findAllByProps(downloads)).toHaveLength(0);
+  expect(view.root.findByProps({ accessibilityLabel: `Browser settings, ${platform} Yes` })).toBeDefined();
   expect(view.root.findByProps({ accessibilityLabel: `Saved host SSH credentials, ${platform} ${credentials}` })).toBeDefined();
   const recoveryNote = view.root.findAllByProps({ children: en['backup.credentialRecovery'] });
   expect(recoveryNote.length > 0).toBe(os === 'android');

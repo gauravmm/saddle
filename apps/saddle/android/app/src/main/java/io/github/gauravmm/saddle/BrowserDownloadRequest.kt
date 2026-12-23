@@ -27,9 +27,6 @@ internal class BrowserDownloadRequest {
     private set
   var mimeType = "application/octet-stream"
     private set
-  var filename = "download"
-    private set
-
   fun cancel() {
     cancelled.set(true)
     connection?.disconnect()
@@ -37,21 +34,9 @@ internal class BrowserDownloadRequest {
   }
 
   fun fetch(directory: File, address: String, maxBytes: Long, cookies: CookieManager,
-            userAgent: String, proxy: Proxy, progress: (Long, Long) -> Unit = { _, _ -> },
+            userAgent: String, proxy: Proxy,
             routeCurrent: () -> Boolean) {
     require(maxBytes in 1..MAX_BYTES)
-    transfer(directory, address, maxBytes, cookies, userAgent, proxy, progress, null, routeCurrent)
-  }
-
-  fun fetchUser(directory: File, address: String, cookies: CookieManager,
-                userAgent: String, proxy: Proxy, progress: (Long, Long) -> Unit = { _, _ -> },
-                storage: BrowserDownloadStorage = BrowserDownloadStorage(), routeCurrent: () -> Boolean) {
-    transfer(directory, address, Long.MAX_VALUE, cookies, userAgent, proxy, progress, storage, routeCurrent)
-  }
-
-  private fun transfer(directory: File, address: String, maxBytes: Long, cookies: CookieManager,
-                       userAgent: String, proxy: Proxy, progress: (Long, Long) -> Unit,
-                       storage: BrowserDownloadStorage?, routeCurrent: () -> Boolean) {
     fun active() {
       if (cancelled.get()) throw BrowserDownloadFailure.CANCELLED.exception()
       if (!routeCurrent()) throw BrowserDownloadFailure.INTERRUPTED.exception()
@@ -102,14 +87,7 @@ internal class BrowserDownloadRequest {
         if (length > maxBytes) throw BrowserDownloadFailure.SIZE_LIMIT.exception()
         mimeType = request.contentType?.substringBefore(';')?.trim()
           ?.takeIf { it.length in 1..256 && it.none(Char::isISOControl) } ?: mimeType
-        filename = android.webkit.URLUtil.guessFileName(current.toString(), request.getHeaderField("Content-Disposition"), mimeType)
-          .substringAfterLast('/').substringAfterLast('\\').filterNot(Char::isISOControl).take(180)
-          .trimEnd { Character.isHighSurrogate(it) }
-          .takeUnless { it.isBlank() || it == "." || it == ".." } ?: "download"
-        progress(0, length)
-        var budget = storage?.budget(directory, length.coerceAtLeast(0)) ?: Long.MAX_VALUE
         if (!directory.isDirectory && !directory.mkdirs()) throw BrowserDownloadFailure.WRITE.exception()
-        var nextStorageCheck = BrowserDownloadStorage.CHECK_INTERVAL_BYTES
         val output = write { File.createTempFile("download-", ".tmp", directory) }
         file = output
         active()
@@ -122,19 +100,12 @@ internal class BrowserDownloadRequest {
               val count = input.read(buffer)
               if (count < 0) break
               if (count > maxBytes - bytes) throw BrowserDownloadFailure.SIZE_LIMIT.exception()
-              if (storage != null && (bytes >= nextStorageCheck || count > budget)) {
-                budget = storage.budget(directory, maxOf(count.toLong(), length - bytes))
-                nextStorageCheck = bytes + BrowserDownloadStorage.CHECK_INTERVAL_BYTES
-              }
               write { stream.write(buffer, 0, count) }
               bytes += count
-              budget -= count
-              progress(bytes, length)
             }
           } finally { write { stream.close() } }
         }
         if (length >= 0 && bytes != length) throw BrowserDownloadFailure.NETWORK.exception()
-        storage?.budget(directory, 0)
         active()
         return
       }

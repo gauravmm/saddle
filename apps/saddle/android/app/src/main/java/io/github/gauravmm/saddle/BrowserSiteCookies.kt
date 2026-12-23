@@ -1,33 +1,21 @@
 package io.github.gauravmm.saddle
 
-import android.content.SharedPreferences
 import android.net.Uri
 import android.webkit.CookieManager
 import androidx.webkit.CookieManagerCompat
 import androidx.webkit.WebViewFeature
-import org.json.JSONArray
 
 /** Native-only cookie values. React receives domain names and availability only. */
 internal class BrowserSiteCookies(
-  private val preferences: SharedPreferences,
   private val cookies: CookieManager = CookieManager.getInstance(),
 ) {
   companion object {
-    private const val URLS_KEY = "visited_urls"
     private const val MAX_VISITED_URLS = 500
     private const val MAX_URL_LENGTH = 8192
     private const val EXPIRED = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
   }
 
   private val urls = linkedSetOf<String>()
-
-  init {
-    try {
-      val saved = JSONArray(preferences.getString(URLS_KEY, "[]"))
-      for (index in 0 until minOf(saved.length(), MAX_VISITED_URLS))
-        cleanUrl(saved.optString(index))?.let { urls.add(it) }
-    } catch (_: Exception) { /* Discard corrupt history without logging URLs. */ }
-  }
 
   private fun cleanUrl(value: String): String? {
     if (value.length > MAX_URL_LENGTH) return null
@@ -42,7 +30,6 @@ internal class BrowserSiteCookies(
     if (urls.contains(url)) return
     urls.add(url)
     while (urls.size > MAX_VISITED_URLS) urls.remove(urls.first())
-    preferences.edit().putString(URLS_KEY, JSONArray(urls.toList()).toString()).apply()
   }
 
   fun domains(): List<String> = urls.mapNotNull { Uri.parse(it).host?.lowercase() }.distinct().sorted()

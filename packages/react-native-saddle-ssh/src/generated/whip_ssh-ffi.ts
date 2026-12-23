@@ -188,22 +188,6 @@ interface NativeModuleInterface {
     ptr: bigint,
     uniffi_out_err: UniffiRustCallStatus,
   ): void;
-  ubrn_uniffi_whip_ssh_fn_clone_browserlibrary(
-    ptr: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): bigint;
-  ubrn_uniffi_whip_ssh_fn_free_browserlibrary(
-    ptr: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_clone_browsersearchhistory(
-    ptr: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): bigint;
-  ubrn_uniffi_whip_ssh_fn_free_browsersearchhistory(
-    ptr: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
   ubrn_uniffi_whip_ssh_fn_clone_chatsearchindex(
     ptr: bigint,
     uniffi_out_err: UniffiRustCallStatus,
@@ -1108,116 +1092,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_fn_method_appcore_wait_session_initialization(
     uniffiSelf: bigint,
   ): bigint;
-  ubrn_uniffi_whip_ssh_fn_constructor_browserlibrary_new(
-    snapshot: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): bigint;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_add_shortcut(
-    uniffiSelf: bigint,
-    url: Uint8Array,
-    title: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_bookmark(
-    uniffiSelf: bigint,
-    url: Uint8Array,
-    title: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_bookmarks(
-    uniffiSelf: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): Uint8Array;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_clear_history(
-    uniffiSelf: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_downloads(
-    uniffiSelf: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): Uint8Array;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_history(
-    uniffiSelf: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): Uint8Array;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_record_download(
-    uniffiSelf: bigint,
-    json: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_remove_bookmark(
-    uniffiSelf: bigint,
-    url: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_remove_download(
-    uniffiSelf: bigint,
-    id: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_remove_history(
-    uniffiSelf: bigint,
-    url: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_remove_shortcut(
-    uniffiSelf: bigint,
-    url: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_set_tunneling(
-    uniffiSelf: bigint,
-    hostId: Uint8Array,
-    enabled: number,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_shortcuts(
-    uniffiSelf: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): Uint8Array;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_snapshot(
-    uniffiSelf: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): Uint8Array;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_tunneling(
-    uniffiSelf: bigint,
-    hostId: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): number;
-  ubrn_uniffi_whip_ssh_fn_method_browserlibrary_visit(
-    uniffiSelf: bigint,
-    url: Uint8Array,
-    title: Uint8Array,
-    visitedAt: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_constructor_browsersearchhistory_new(
-    snapshot: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): bigint;
-  ubrn_uniffi_whip_ssh_fn_method_browsersearchhistory_clear(
-    uniffiSelf: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browsersearchhistory_record(
-    uniffiSelf: bigint,
-    query: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browsersearchhistory_remove(
-    uniffiSelf: bigint,
-    query: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): void;
-  ubrn_uniffi_whip_ssh_fn_method_browsersearchhistory_snapshot(
-    uniffiSelf: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): Uint8Array;
-  ubrn_uniffi_whip_ssh_fn_method_browsersearchhistory_suggestions(
-    uniffiSelf: bigint,
-    query: Uint8Array,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): Uint8Array;
   ubrn_uniffi_whip_ssh_fn_constructor_chatsearchindex_for_saved(
     namespace: Uint8Array,
     agent: Uint8Array,
@@ -2532,29 +2406,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_checksum_method_appcore_view(): number;
   ubrn_uniffi_whip_ssh_checksum_method_appcore_wait_connection(): number;
   ubrn_uniffi_whip_ssh_checksum_method_appcore_wait_session_initialization(): number;
-  ubrn_uniffi_whip_ssh_checksum_constructor_browserlibrary_new(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_add_shortcut(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_bookmark(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_bookmarks(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_clear_history(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_downloads(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_history(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_record_download(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_remove_bookmark(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_remove_download(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_remove_history(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_remove_shortcut(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_set_tunneling(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_shortcuts(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_snapshot(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_tunneling(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browserlibrary_visit(): number;
-  ubrn_uniffi_whip_ssh_checksum_constructor_browsersearchhistory_new(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browsersearchhistory_clear(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browsersearchhistory_record(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browsersearchhistory_remove(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browsersearchhistory_snapshot(): number;
-  ubrn_uniffi_whip_ssh_checksum_method_browsersearchhistory_suggestions(): number;
   ubrn_uniffi_whip_ssh_checksum_constructor_chatsearchindex_for_saved(): number;
   ubrn_uniffi_whip_ssh_checksum_method_chatsearchindex_navigate(): number;
   ubrn_uniffi_whip_ssh_checksum_method_chatsearchindex_search(): number;
@@ -2860,14 +2711,6 @@ interface NativeModuleInterface {
     uniffi_out_err: UniffiRustCallStatus,
   ): UniffiGcObject;
   ubrn_uniffi_internal_fn_method_appcore_ffi__bless_pointer(
-    pointer: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): UniffiGcObject;
-  ubrn_uniffi_internal_fn_method_browserlibrary_ffi__bless_pointer(
-    pointer: bigint,
-    uniffi_out_err: UniffiRustCallStatus,
-  ): UniffiGcObject;
-  ubrn_uniffi_internal_fn_method_browsersearchhistory_ffi__bless_pointer(
     pointer: bigint,
     uniffi_out_err: UniffiRustCallStatus,
   ): UniffiGcObject;

@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Alert,
   BackHandler,
   findNodeHandle,
   Keyboard,
@@ -29,15 +30,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import WebView from 'react-native-webview';
 import { EdgeBackGesture } from '../components/EdgeBackGesture';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
-import Bookmark from 'lucide-react-native/icons/bookmark';
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
-import ArrowUpLeft from 'lucide-react-native/icons/arrow-up-left';
 import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
-import Download from 'lucide-react-native/icons/download';
 import ExternalLink from 'lucide-react-native/icons/external-link';
 import Globe from 'lucide-react-native/icons/globe';
-import History from 'lucide-react-native/icons/rotate-ccw-clock';
 import MoreVertical from 'lucide-react-native/icons/ellipsis-vertical';
 import Plus from 'lucide-react-native/icons/plus';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
@@ -62,6 +59,7 @@ import {
   nativeBrowserDriver,
   prepareBrowserView,
   supportsBrowserControl,
+  supportsBrowserProxy,
   recordBrowserSite,
 } from './native';
 import {
@@ -75,18 +73,12 @@ import { BrowserQrScanner } from './BrowserQrScanner';
 import { BrowserAddressActions } from './BrowserAddressActions';
 import { BrowserFavicon } from './BrowserFavicon';
 import { SearchEngineIcon } from './SearchEngineIcon';
-import { BROWSER_SEARCH_ENGINES, browserSearchUrl } from './search';
-import { browserSearchHistory } from './searchHistory';
+import { BROWSER_SEARCH_ENGINES } from './search';
 import { BrowserSettings } from './BrowserSettings';
 import { BrowserStartPage } from './BrowserStartPage';
-import { BrowserLibraryScreen } from './BrowserLibraryScreen';
-import { BrowserDownloadsScreen } from './BrowserDownloadsScreen';
-import { BrowserDownloadIndicator } from './BrowserDownloadIndicator';
-import { useBrowserDownloads } from './useBrowserDownloads';
 import { BrowserSiteInfo } from './BrowserSiteInfo';
 import { browserDisplayAddress } from './siteInfo';
-import { browserLibrary } from './library';
-import { runBrowserDeletion } from './runBrowserDeletion';
+import { browserTunnels } from './tunnelPreferences';
 import { usePresentationSize } from '../hooks/usePresentationSize';
 import { fitViewport, presentationId } from '../lib/presentationViewport';
 import { terminalWebLinkTarget } from '../lib/terminalLinks';
@@ -99,7 +91,7 @@ import {
   reportBackgroundFailure,
 } from '../services/backgroundOperations';
 
-const SYSTEM_BROWSER_LABEL = 'Open in system browser';
+const SYSTEM_BROWSER_LABEL = 'Open in browser ↗';
 const ANDROID_RAIL_GAP_REDUCTION = 12;
 
 const TabRenderer = memo(function BrowserTabRenderer({
@@ -156,7 +148,7 @@ const TabRenderer = memo(function BrowserTabRenderer({
         prepareBrowserView(
           nativeTag,
           entry.identity.runtimeId,
-          browserLibrary.tunneling(
+          browserTunnels.tunneling(
             browserRegistry.host(entry.identity.runtimeId)?.id || '',
           )
             ? browserRegistry.host(entry.identity.runtimeId)?.id
@@ -285,9 +277,11 @@ const TabRenderer = memo(function BrowserTabRenderer({
     >
       <WebView
         ref={ref}
+        cacheEnabled={false}
+        incognito={!supportsBrowserProxy()}
         whipBrowserRoute={JSON.stringify([
           entry.identity.runtimeId,
-          browserLibrary.tunneling(
+          browserTunnels.tunneling(
             browserRegistry.host(entry.identity.runtimeId)?.id || '',
           )
             ? browserRegistry.host(entry.identity.runtimeId)?.id
@@ -337,17 +331,13 @@ const TabRenderer = memo(function BrowserTabRenderer({
           if (current()) finishRecovery();
         }}
         onLoadEnd={() => {
-          if (current()) {
-            entry.controller.loadEnd(tab.id);
-            if (!tab.loadError && tab.url !== 'about:blank')
-              reportBackgroundFailure(
-                browserLibrary.visit(tab.url, tab.title),
-                'browser-history-write',
-              );
-          }
+          if (current()) entry.controller.loadEnd(tab.id);
         }}
         onFileDownload={() => {
-          if (current()) entry.controller.loadEnd(tab.id);
+          if (current()) {
+            entry.controller.loadEnd(tab.id);
+            Alert.alert('Open in browser to download files');
+          }
         }}
         onError={event => {
           // Keep the native view available for retry and back navigation while
@@ -387,8 +377,6 @@ enum BrowserPanel {
   Tabs = 'tabs',
   Menu = 'menu',
   Settings = 'settings',
-  Bookmarks = 'bookmarks',
-  BrowsingHistory = 'browsing-history',
   SiteInfo = 'site-info',
 }
 
@@ -405,26 +393,16 @@ export function BrowserSurface({
     browserRegistry.subscribe,
     browserRegistry.getSnapshot,
   );
-  useSyncExternalStore(browserLibrary.subscribe, browserLibrary.getSnapshot);
+  useSyncExternalStore(browserTunnels.subscribe, browserTunnels.getSnapshot);
   useEffect(() => {
-    reportBackgroundFailure(browserLibrary.load(), 'browser-library-load');
+    reportBackgroundFailure(browserTunnels.load(), 'browser-tunnels-load');
   }, []);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [address, setAddress] = useState('');
   const addressInput = useRef<TextInputInstance>(null);
   const [panel, setPanel] = useState<BrowserPanel | null>(null);
-  const [downloadsVisible, setDownloadsVisible] = useState(false);
-  const openDownloads = useCallback(() => {
-    setPanel(null);
-    setDownloadsVisible(true);
-  }, []);
-  useBrowserDownloads(openDownloads);
   const addressFocused = panel === BrowserPanel.Address;
-  useSyncExternalStore(
-    browserSearchHistory.subscribe,
-    browserSearchHistory.getSnapshot,
-  );
   const [error, setError] = useState<string | null>(null);
   const [scannerTarget, setScannerTarget] = useState<{
     entry: BrowserEntry;
@@ -435,11 +413,6 @@ export function BrowserSurface({
     browserPreferences.getSnapshot,
   );
   const [nativeAgent, setNativeAgent] = useState<string>();
-  const recentSearches = addressFocused
-    ? browserSearchHistory.suggestions(address)
-    : [];
-  const hasSearchHistory =
-    addressFocused && browserSearchHistory.suggestions('').length > 0;
   const window = useWindowDimensions();
   const [size, setSize] = useState({
     width: window.width,
@@ -480,10 +453,7 @@ export function BrowserSurface({
     Keyboard.dismiss();
   }, [tab?.url]);
   const viewingSite = !!tab && tab.url !== 'about:blank' && !addressFocused;
-  const fullScreenPanel =
-    panel === BrowserPanel.Settings ||
-    panel === BrowserPanel.Bookmarks ||
-    panel === BrowserPanel.BrowsingHistory;
+  const fullScreenPanel = panel === BrowserPanel.Settings;
   const keyboardVisible = useKeyboardState(state => state.isVisible);
   useEffect(() => {
     if (entry && browserRegistry.routing)
@@ -502,30 +472,18 @@ export function BrowserSurface({
     scannerTarget.entry === entry &&
     scannerTarget.tabId === tab?.id;
   const projectPage = !!display && !!tab && tab.url !== 'about:blank' &&
-    !tab.loadError && !panel && !downloadsVisible && !scannerVisible;
+    !tab.loadError && !panel && !scannerVisible;
   useEffect(() => {
     if (!scannerVisible) setScannerTarget(null);
   }, [scannerVisible]);
   useEffect(() => {
     if (!supportsBrowserControl()) return;
-    let cancelled = false;
-    reportBackgroundFailure(
-      browserRegistry.loadArchive().then(() => {
-        if (cancelled) return;
-        browserRegistry.registerRuntimes(runtimes);
-        const live = new Set(runtimes.map(runtime => runtime.runtimeId));
-        for (const owned of browserRegistry.entries.values()) {
-          if (!live.has(owned.identity.runtimeId))
-            bestEffortCleanup(
-              browserRegistry.closeHost(owned.identity.runtimeId),
-            );
-        }
-      }),
-      'browser-runtime-restore',
-    );
-    return () => {
-      cancelled = true;
-    };
+    browserRegistry.registerRuntimes(runtimes);
+    const live = new Set(runtimes.map(runtime => runtime.runtimeId));
+    for (const owned of browserRegistry.entries.values()) {
+      if (!live.has(owned.identity.runtimeId))
+        bestEffortCleanup(browserRegistry.closeHost(owned.identity.runtimeId));
+    }
   }, [runtimes]);
   useEffect(() => {
     reportBackgroundFailure(browserRegistry.trimViews(), 'browser-view-budget');
@@ -578,11 +536,6 @@ export function BrowserSurface({
       browserPreferences.load(),
       'browser-preferences-load',
     );
-    reportBackgroundFailure(browserRegistry.loadArchive(), 'browser-archive-load');
-    reportBackgroundFailure(
-      browserSearchHistory.load(),
-      'browser-search-history-load',
-    );
     reportBackgroundFailure(
       defaultBrowserUserAgent().then(setNativeAgent),
       'browser-default-user-agent',
@@ -620,12 +573,6 @@ export function BrowserSurface({
     if (!value.trim() || !entry || !tab) return;
     try {
       const url = browserOmniboxAddress(value, settings.searchEngine);
-      if (url === browserSearchUrl(value.trim(), settings.searchEngine)) {
-        reportBackgroundFailure(
-          browserSearchHistory.record(value),
-          'browser-search-history-write',
-        );
-      }
       setAddress(value.trim());
       setPanel(null);
       Keyboard.dismiss();
@@ -661,24 +608,20 @@ export function BrowserSurface({
   };
   return (
     <EdgeBackGesture
-      enabled={!!entry && !downloadsVisible && !scannerVisible}
+      enabled={!!entry && !scannerVisible}
       onBack={edgeBack}
       preferWebHistory={!panel}
       collapsable={false}
-      pointerEvents={entry || downloadsVisible ? 'auto' : 'none'}
-      accessibilityElementsHidden={!entry && !downloadsVisible}
+      pointerEvents={entry ? 'auto' : 'none'}
+      accessibilityElementsHidden={!entry}
       importantForAccessibility={
-        entry || downloadsVisible ? 'auto' : 'no-hide-descendants'
+        entry ? 'auto' : 'no-hide-descendants'
       }
       style={[
         styles.surface,
-        !entry && !downloadsVisible && styles.hidden,
+        !entry && styles.hidden,
       ]}
     >
-      <BrowserDownloadsScreen
-        visible={downloadsVisible}
-        onClose={() => setDownloadsVisible(false)}
-      />
       <KeyboardAvoidingView
         style={styles.fill}
         behavior="padding" automaticOffset
@@ -688,7 +631,6 @@ export function BrowserSurface({
             : 0
         }
       >
-        {entry && <BrowserDownloadIndicator onOpen={openDownloads} />}
         {error && (
           <Text
             accessibilityRole="alert"
@@ -832,13 +774,7 @@ export function BrowserSurface({
             (!browserRegistry.routing ||
               browserRegistry.routing.allows(entry.identity.runtimeId)) && (
               <View style={styles.suggestions}>
-                <BrowserStartPage
-                  key={tab.viewGeneration}
-                  runtimeId={entry.identity.runtimeId}
-                  onOpen={url => {
-                    void action('navigate', { url, tab_id: tab.id });
-                  }}
-                />
+                <BrowserStartPage />
               </View>
             )}
           {tab?.loading && (
@@ -901,10 +837,6 @@ export function BrowserSurface({
                         ? 'Tabs'
                         : panel === BrowserPanel.Settings
                           ? 'Browser settings'
-                          : panel === BrowserPanel.Bookmarks
-                            ? 'Bookmarks'
-                            : panel === BrowserPanel.BrowsingHistory
-                              ? 'History'
                               : panel === BrowserPanel.SiteInfo && tab
                                 ? new URL(tab.url).host
                                 : 'Browser menu'}
@@ -929,9 +861,6 @@ export function BrowserSurface({
                         setPanel(null);
                         void action('reload', { tab_id: tab.id });
                       }}
-                      onOpenHistory={() =>
-                        setPanel(BrowserPanel.BrowsingHistory)
-                      }
                     />
                   )}
                   {panel === BrowserPanel.Engines &&
@@ -1074,35 +1003,9 @@ export function BrowserSurface({
                         </Button>
                       </View>
                       <Button
-                        accessibilityLabel="Bookmark current page"
-                        disabled={!tab || tab.url === 'about:blank'}
-                        variant="ghost"
-                        className="h-14 justify-start px-3"
-                        onPress={async () => {
-                          if (!tab || tab.url === 'about:blank') return;
-                          setError(null);
-                          try {
-                            await browserLibrary.bookmark(
-                              tab.url,
-                              tab.title || new URL(tab.url).hostname,
-                            );
-                            setPanel(current =>
-                              current === BrowserPanel.Menu
-                                ? BrowserPanel.Bookmarks
-                                : current,
-                            );
-                          } catch {
-                            setError(t('browser.saveBookmarkFailed'));
-                          }
-                        }}
-                      >
-                        <Bookmark size={20} color={colors.text} />
-                        <Text>Bookmark this page</Text>
-                      </Button>
-                      <Button
                         accessibilityLabel={SYSTEM_BROWSER_LABEL}
                         disabled={!tab || tab.url === 'about:blank'}
-                        variant="ghost"
+                        variant="secondary"
                         className="h-14 justify-start px-3"
                         onPress={() => {
                           void openInSystemBrowser();
@@ -1110,33 +1013,6 @@ export function BrowserSurface({
                       >
                         <ExternalLink size={20} color={colors.text} />
                         <Text>{SYSTEM_BROWSER_LABEL}</Text>
-                      </Button>
-                      <Button
-                        accessibilityLabel="Open bookmarks"
-                        variant="ghost"
-                        className="h-14 justify-start px-3"
-                        onPress={() => setPanel(BrowserPanel.Bookmarks)}
-                      >
-                        <Bookmark size={20} color={colors.text} />
-                        <Text>Bookmarks</Text>
-                      </Button>
-                      <Button
-                        accessibilityLabel="Open browsing history"
-                        variant="ghost"
-                        className="h-14 justify-start px-3"
-                        onPress={() => setPanel(BrowserPanel.BrowsingHistory)}
-                      >
-                        <History size={20} color={colors.text} />
-                        <Text>History</Text>
-                      </Button>
-                      <Button
-                        accessibilityLabel="Open downloads"
-                        variant="ghost"
-                        className="h-14 justify-start px-3"
-                        onPress={openDownloads}
-                      >
-                        <Download size={20} color={colors.text} />
-                        <Text>Downloads</Text>
                       </Button>
                       <Button
                         accessibilityLabel="Open browser settings"
@@ -1161,101 +1037,9 @@ export function BrowserSurface({
                   {panel === BrowserPanel.Settings && (
                     <BrowserSettings runtimeId={entry.identity.runtimeId} />
                   )}
-                  {(panel === BrowserPanel.Bookmarks ||
-                    panel === BrowserPanel.BrowsingHistory) && (
-                    <BrowserLibraryScreen
-                      kind={
-                        panel === BrowserPanel.Bookmarks
-                          ? 'bookmarks'
-                          : 'history'
-                      }
-                      onOpen={url => {
-                        setPanel(null);
-                        void action('navigate', { url });
-                      }}
-                    />
-                  )}
                 </ScrollView>
               </View>
             </View>
-          )}
-          {entry && tab && addressFocused && (
-            <ScrollView
-              style={styles.suggestions}
-              className="bg-background"
-              keyboardShouldPersistTaps="always"
-              contentContainerClassName="px-3 pb-4 pt-2"
-            >
-              <View className="mb-2 flex-row items-center justify-between px-3">
-                <Text className="text-base font-semibold text-muted-foreground">
-                  Recent searches
-                </Text>
-                {hasSearchHistory && (
-                  <Button
-                    accessibilityLabel="Clear search history"
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => {
-                      void runBrowserDeletion(
-                        () => browserSearchHistory.clear(),
-                        t('browser.clearHistoryFailed'),
-                        t,
-                      );
-                    }}
-                  >
-                    <Text className="text-sm text-muted-foreground">Clear</Text>
-                  </Button>
-                )}
-              </View>
-              <View className="overflow-hidden rounded-3xl bg-muted">
-                {recentSearches.map((query, index) => (
-                  <View
-                    key={query}
-                    className={`flex-row items-center px-2 ${index ? 'border-t border-border' : ''}`}
-                  >
-                    <Button
-                      accessibilityLabel={`Search again: ${query}`}
-                      accessibilityHint="Touch and hold to remove from history"
-                      variant="ghost"
-                      className="min-h-16 min-w-0 flex-1 justify-start px-3"
-                      onPress={() => {
-                        void submitAddress(query);
-                      }}
-                      onLongPress={() => {
-                        void runBrowserDeletion(
-                          () => browserSearchHistory.remove(query),
-                          t('browser.removeEntryFailed'),
-                          t,
-                        );
-                      }}
-                    >
-                      <History size={20} color={colors.text} />
-                      <Text numberOfLines={1} className="flex-1 text-base">
-                        {query}
-                      </Text>
-                    </Button>
-                    <Button
-                      accessibilityLabel={`Edit search: ${query}`}
-                      variant="ghost"
-                      size="icon"
-                      onPress={() => {
-                        setAddress(query);
-                        addressInput.current?.focus();
-                      }}
-                    >
-                      <ArrowUpLeft size={22} color={colors.text} />
-                    </Button>
-                  </View>
-                ))}
-              </View>
-              {recentSearches.length === 0 && (
-                <Text className="px-3 py-4 text-sm text-muted-foreground">
-                  {address.trim()
-                    ? 'No matching recent searches'
-                    : 'Your searches will appear here.'}
-                </Text>
-              )}
-            </ScrollView>
           )}
         </View>
         {!fullScreenPanel && (

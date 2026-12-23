@@ -1,8 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Cookie from 'lucide-react-native/icons/cookie';
-import History from 'lucide-react-native/icons/rotate-ccw-clock';
 import Lock from 'lucide-react-native/icons/lock';
 import ShieldAlert from 'lucide-react-native/icons/shield-alert';
 import SlidersHorizontal from 'lucide-react-native/icons/sliders-horizontal';
@@ -11,7 +10,6 @@ import type {
   BrowserPermissionState,
   BrowserSiteInfo as SiteInfo,
 } from './siteInfo';
-import { browserLibrary } from './library';
 import { Button } from '../components/ui/button';
 import { Text } from '../components/ui/text';
 import { ConfirmationPopup } from '../components/ConfirmationPopup';
@@ -33,13 +31,10 @@ const PERMISSION_LABELS: Record<BrowserPermissionState, string> = {
 export function BrowserSiteInfo({
   tab,
   onReload,
-  onOpenHistory,
 }: {
   tab: BrowserTab;
   onReload: () => void;
-  onOpenHistory: () => void;
 }) {
-  useSyncExternalStore(browserLibrary.subscribe, browserLibrary.getSnapshot);
   const { colors } = useTheme();
   const [info, setInfo] = useState<SiteInfo>();
   const [error, setError] = useState('');
@@ -88,16 +83,6 @@ export function BrowserSiteInfo({
           : info || error
             ? 'Connection could not be verified'
             : 'Checking connection…';
-  const visited = browserLibrary
-    .history()
-    .find(site => new URL(site.url).origin === origin);
-  const date = visited ? new Date(Number(visited.visitedAt)) : null;
-  const lastVisit =
-    date && !Number.isNaN(date.getTime())
-      ? date.toDateString() === new Date().toDateString()
-        ? 'Last visited today'
-        : `Last visited ${date.toLocaleDateString()}`
-      : 'No visits saved';
   const cookies =
     info?.thirdPartyCookiesAllowed === false
       ? 'Third-party cookies blocked'
@@ -269,14 +254,6 @@ export function BrowserSiteInfo({
             <Text>Open app settings</Text>
           </Button>
         </View>
-      )}
-      {row(
-        lastVisit,
-        date && !Number.isNaN(date.getTime())
-          ? date.toLocaleTimeString()
-          : undefined,
-        History,
-        onOpenHistory,
       )}
       {!info && !error && (
         <ActivityIndicator className="py-3" color={colors.text} />

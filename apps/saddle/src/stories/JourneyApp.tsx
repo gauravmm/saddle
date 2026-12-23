@@ -1,3 +1,5 @@
+import { BrowserSurface } from '../browser/BrowserSurface';
+import { browserRegistry } from '../browser/registry';
 import { MainJourneys } from './MainJourneys';
 import { Terminal } from './TerminalJourney';
 import { XrPresentation } from './XrPresentationJourney';
@@ -15,6 +17,13 @@ export default function JourneyApp({ flow }: { flow: string }) {
       return <MainJourneys singleHost />;
     case 'terminal':
       return <Terminal />;
+    case 'browser':
+      return (
+        <>
+          <MainJourneys onOpenBrowser={() => browserRegistry.openLocal()} />
+          <BrowserSurface runtimes={[]} />
+        </>
+      );
     case 'xr':
       return <XrPresentation initialLayout="phone" simulateTilt />;
     default:

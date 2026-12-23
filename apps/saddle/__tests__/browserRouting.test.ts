@@ -2,7 +2,7 @@ import {
   BrowserRouting,
   LOCAL_BROWSER_RUNTIME_ID,
 } from '../src/browser/routing';
-import { browserLibrary } from '../src/browser/library';
+import { browserTunnels } from '../src/browser/tunnelPreferences';
 import { configureBrowserProxy } from '../src/browser/native';
 import {
   BrowserRegistry,
@@ -12,8 +12,8 @@ import {
 
 const mockTunnels = new Set<string>();
 let mockSupportsProxy = true;
-jest.mock('../src/browser/library', () => ({
-  browserLibrary: {
+jest.mock('../src/browser/tunnelPreferences', () => ({
+  browserTunnels: {
     load: jest.fn(async () => undefined),
     tunneling: (id: string) => mockTunnels.has(id),
     setTunneling: jest.fn(async (id: string, enabled: boolean) => {
@@ -96,7 +96,7 @@ test('host removal while native setup is pending retires the newly configured ro
 test('tunneling is saved per stable host and blocks the old route before switching', async () => {
   const { routing, a, b } = fixture();
   await routing.setTunneling(a.runtimeId, true);
-  expect(browserLibrary.setTunneling).toHaveBeenCalledWith('saved-a', true);
+  expect(browserTunnels.setTunneling).toHaveBeenCalledWith('saved-a', true);
   expect(configureBrowserProxy).toHaveBeenNthCalledWith(1, '', -1);
   expect(configureBrowserProxy).toHaveBeenNthCalledWith(2, a.runtimeId, 9001);
   expect(routing.runtimeId).toBe(a.runtimeId);
@@ -144,7 +144,7 @@ test('host removal during proxy startup closes the port and keeps browsing block
 
 test('a retained launch restores its SSH browser proxy after reconnect without direct fallback', async () => {
   const { a } = fixture();
-  const registry = new BrowserRegistry(undefined, true);
+  const registry = new BrowserRegistry(true);
   const runtimes = (status: 'ready' | 'reconnecting') =>
     connectedBrowserRuntimes(
       [{ id: a.runtimeId, connectionStatus: status, hostId: 'saved-a' }],
@@ -193,7 +193,7 @@ test('the Hosts browser uses the phone network and switches away from an SSH tun
   expect(configureBrowserProxy).toHaveBeenLastCalledWith('*', 0);
   expect(routing.allows(LOCAL_BROWSER_RUNTIME_ID)).toBe(true);
   expect(routing.allows(a.runtimeId)).toBe(false);
-  expect(browserLibrary.setTunneling).not.toHaveBeenCalledWith(
+  expect(browserTunnels.setTunneling).not.toHaveBeenCalledWith(
     'saved-a',
     false,
   );

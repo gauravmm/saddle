@@ -51,6 +51,7 @@ jest.mock('react', () => ({ ...jest.requireActual('react'), lazy: () => 'VoiceCh
 jest.mock('react-native', () => ({
   codegenNativeCommands: () => ({
     focus: (input: typeof mockComposerHandle) => input.focus(),
+    blur: (input: typeof mockComposerHandle) => mockNativeComposerBlur(input),
     setTextAndSelection: (input: typeof mockComposerHandle, _version: number, text: string, start: number, end: number) => {
       input.setNativeProps({ text });
       input.setSelection(start, end);
@@ -190,6 +191,7 @@ jest.mock('../src/services/operationalDiagnostics', () => ({
   operationalErrorDetails: () => ({}),
 }));
 
+const mockNativeComposerBlur = jest.fn();
 const mockComposerHandle = { focus: jest.fn(), blur: jest.fn(), isFocused: jest.fn(() => true), clear: jest.fn(), setNativeProps: jest.fn(), setSelection: jest.fn() };
 const mockVolumeKeyListeners = new Set<(key: 'up' | 'down') => void>();
 const mockAppStateListeners = { change: new Set<(state: string) => void>(), focus: new Set<(state: string) => void>() };
@@ -379,6 +381,7 @@ function scrollEvent(offset: number) {
 }
 
 beforeEach(() => {
+  Platform.OS = 'android';
   props.composerStore = new TerminalComposerStore();
   jest.useFakeTimers();
   jest.clearAllMocks();
@@ -880,7 +883,7 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
     jest.mocked(Keyboard.dismiss).mockClear();
 
     // The toolbar uses this same registry, including the phone-local browser.
-    await act(async () => { await browserRegistry.openLocal(); });
+    await act(async () => { browserRegistry.openLocal(); });
     expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
     expect(renderer.root.findAll(node => String(node.type) === 'Modal' && node.props.visible)).toHaveLength(0);
     const controls = byTestID('terminal-input-compose')[0];
@@ -919,7 +922,7 @@ describe.each(['android', 'ios'] as const)('browser foreground on %s', platform 
     mount({ targets });
     await enter('compose');
     act(() => { ui('MessageComposer').props.onChangeText('first pane'); ui('MessageComposer').props.actions.onExpand(); });
-    await act(async () => { await browserRegistry.openLocal(); });
+    await act(async () => { browserRegistry.openLocal(); });
     jest.mocked(Keyboard.dismiss).mockClear();
     mockComposerHandle.focus.mockClear();
     select(other);
@@ -1973,7 +1976,7 @@ describe('input modes', () => {
       expect(shownMode()).toBe(mode);
       expect(byTestID('terminal-mode-toggle')).toHaveLength(1);
       expect(modeButton().props.accessibilityLabel).toBe(label);
-      const contents = modeButton().findAll(node => glyphs.includes(String(node.type)) || node.type === 'Text');
+      const contents = modeButton().findAll(node => glyphs.includes(String(node.type)) || String(node.type) === 'Text');
       expect(contents.map(node => node.type)).toEqual([glyph]);
       await cycleMode();
     }
@@ -2007,7 +2010,7 @@ describe('input modes', () => {
     act(() => { ui('MessageComposer').props.onChangeText('unsent'); });
     await enter('hidden');
     expect(shownMode()).toBe('hidden');
-    expect(mockComposerHandle.blur).toHaveBeenCalled();
+    expect(mockNativeComposerBlur).toHaveBeenCalledWith(mockComposerHandle);
     await enter('compose');
     expect(shownMode()).toBe('compose');
     expect(ui('MessageComposer').props.initialValue).toBe('unsent');
@@ -2346,6 +2349,16 @@ describe('input modes', () => {
       expect(ui('MessageComposer').props.autoFocus).toBe(true);
     });
 
+    test('hiding before Android reports focus still blurs the native editor', async () => {
+      mount({}, 'keys');
+      emitKeyboard(true);
+      await enter('compose');
+      mockComposerHandle.isFocused.mockReturnValue(false);
+      mockNativeComposerBlur.mockClear();
+      await enter('hidden');
+      expect(mockNativeComposerBlur).toHaveBeenCalledWith(mockComposerHandle);
+    });
+
     test('switching back before the hand-over ends keeps the bubble and focuses it again', async () => {
       mockXrSize = { width: 640, height: 360 };
       mount();
@@ -2393,9 +2406,9 @@ describe('input modes', () => {
 
     test('taps before a redraw advance from the latest stored mode', async () => {
       mount();
-      const press = modeButton().props.onPress;
+      const cycle = modeButton().props.onPress;
       await act(async () => {
-        for (let i = 0; i < 5; i++) press(nextTap(30));
+        for (let i = 0; i < 5; i++) cycle(nextTap(30));
       });
       expect(shownMode()).toBe('compose');
       expect(ui('MessageComposer').props.autoFocus).toBe(true);

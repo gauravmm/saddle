@@ -166,10 +166,6 @@ export {
   renderMarkdownSvg,
   HerdrAgentKind,
   type AgentControlView,
-  BrowserSearchHistory,
-  BrowserLibrary,
-  type BrowserSite,
-  type BrowserSavedDownload,
 } from './generated-entry';
 
 export interface HerdrBridgeEvent {

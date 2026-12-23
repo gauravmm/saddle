@@ -1,4 +1,4 @@
-import { browserLibrary } from './library';
+import { browserTunnels } from './tunnelPreferences';
 import { configureBrowserProxy, supportsBrowserProxy } from './native';
 import type { BrowserRuntime } from './registry';
 
@@ -31,15 +31,15 @@ export class BrowserRouting {
     if (this.runtimeId) return this.runtimeId === runtimeId;
     if (runtimeId === LOCAL_BROWSER_RUNTIME_ID) return true;
     const owner = this.lookup(runtimeId);
-    return !!owner && !browserLibrary.tunneling(owner.host.id);
+    return !!owner && !browserTunnels.tunneling(owner.host.id);
   }
   activate(runtimeId: string): Promise<void> {
     const operation = this.queue.then(async () => {
-      await browserLibrary.load();
+      await browserTunnels.load();
       const owner = this.lookup(runtimeId);
       const local = runtimeId === LOCAL_BROWSER_RUNTIME_ID;
       if (!owner && !local) throw new Error('Connect to this host to browse.');
-      const enabled = !!owner && browserLibrary.tunneling(owner.host.id);
+      const enabled = !!owner && browserTunnels.tunneling(owner.host.id);
       if (enabled && !this.available(runtimeId))
         throw new Error('SSH browser connection is reconnecting.');
       if (!supportsBrowserProxy()) {
@@ -107,7 +107,7 @@ export class BrowserRouting {
   async setTunneling(runtimeId: string, enabled: boolean) {
     const owner = this.lookup(runtimeId);
     if (!owner) throw new Error('Host disconnected.');
-    await browserLibrary.setTunneling(owner.host.id, enabled);
+    await browserTunnels.setTunneling(owner.host.id, enabled);
     await this.activate(runtimeId);
   }
   disconnect(runtimeId: string): Promise<void> {

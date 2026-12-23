@@ -1,7 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { OpenBrowserButton } from '../src/browser/OpenBrowserButton';
 import { browserRegistry } from '../src/browser/registry';
-import { browserArchive } from '../src/browser/archive';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
@@ -38,22 +37,10 @@ test('Open Browser appears only for its own pane and closes with its session', a
     );
   });
   expect(view.toJSON()).toBeNull();
-  browserArchive.save({
-    id: identity.sessionId,
-    runtimeId: identity.runtimeId,
-    paneId: identity.paneId,
-    terminalId: identity.terminalId,
-    selected: 0,
-    tabs: [{ url: 'https://example.com/', title: 'Saved page' }],
-  });
   await act(async () => {
     browserRegistry.ensure(identity, transport);
   });
-  expect(
-    browserRegistry.forPane(identity.runtimeId, identity.paneId),
-  ).toMatchObject({
-    restored: true,
-  });
+  expect(browserRegistry.forPane(identity.runtimeId, identity.paneId)?.identity).toEqual(identity);
   expect(view.root.findByType('Globe2' as never).props.color).toBe('#A8C7FA');
   const button = view.root.findByProps({ accessibilityLabel: 'Open browser' });
   await act(async () => {

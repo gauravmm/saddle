@@ -19,7 +19,6 @@ const coverage = [
   ['browser', 'included', 'included'],
   ['usage', 'included', 'included'],
   ['backgrounds', 'included', 'included'],
-  ['downloads', 'records', 'filesAndRecords'],
   ['hostCredentials', 'encrypted', 'deviceOnly'],
   ['globalKeys', 'metadata', 'metadata'],
   ['chatCache', 'excluded', 'excluded'],

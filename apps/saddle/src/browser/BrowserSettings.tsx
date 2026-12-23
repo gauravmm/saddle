@@ -13,8 +13,6 @@ import {
   clampBrowserIdleMinutes,
   type BrowserPreferences,
 } from './preferences';
-import { browserArchive } from './archive';
-import { browserSearchHistory } from './searchHistory';
 import { browserRegistry } from './registry';
 import { SearchEngineSelect } from './SearchEngineSelect';
 import {
@@ -25,8 +23,6 @@ import {
   supportsBrowserControl,
   type BrowserSiteData,
 } from './native';
-import { browserLibrary } from './library';
-import { runBrowserDeletion } from './runBrowserDeletion';
 import { BrowserTunnelingSetting } from './BrowserTunnelingSetting';
 import { ConfirmationPopup } from '../components/ConfirmationPopup';
 import { Button } from '../components/ui/button';
@@ -52,13 +48,7 @@ export function BrowserSettings({
     browserPreferences.subscribe,
     browserPreferences.getSnapshot,
   );
-  useSyncExternalStore(browserArchive.subscribe, browserArchive.getSnapshot);
-  useSyncExternalStore(
-    browserSearchHistory.subscribe,
-    browserSearchHistory.getSnapshot,
-  );
   useSyncExternalStore(browserRegistry.subscribe, browserRegistry.getSnapshot);
-  useSyncExternalStore(browserLibrary.subscribe, browserLibrary.getSnapshot);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [nativeAgent, setNativeAgent] = useState<string>();
@@ -133,8 +123,6 @@ export function BrowserSettings({
           ),
         );
         await clearBrowserSiteData();
-        await browserSearchHistory.clear();
-        await browserLibrary.clearHistory();
       }
       setSites(await browserSiteData());
       setMessage(
@@ -452,64 +440,11 @@ export function BrowserSettings({
       <Button
         accessibilityLabel={t('browser.clearAllData')}
         variant="secondary"
-        disabled={
-          busy ||
-          (!sites.hasCookies &&
-            !browserSearchHistory.suggestions('').length &&
-            !browserLibrary.history().length)
-        }
+        disabled={busy || !sites.hasCookies}
         onPress={() => setConfirmClear(true)}
       >
         <Text>{t('browser.clearAll')}</Text>
       </Button>
-      {browserArchive.list().length > 0 && (
-        <View className="gap-2">
-          <Text className="text-sm text-muted-foreground">
-            {t('browser.savedSessions')}
-          </Text>
-          <Text className="text-xs text-muted-foreground">
-            {t('browser.savedSessionsHelp')}
-          </Text>
-          {browserArchive.list().map(record => (
-            <View
-              key={record.id}
-              className="gap-2 rounded-lg border border-border p-3"
-            >
-              <Text numberOfLines={1}>
-                {record.tabs[0]?.title || record.tabs[0]?.url}
-              </Text>
-              <Text className="text-xs text-muted-foreground">
-                {t('browser.tabCount', { count: record.tabs.length })}
-              </Text>
-              <View className="flex-row gap-2">
-                <Button
-                  variant="secondary"
-                  disabled={!browserRegistry.canRestore(record)}
-                  onPress={() => {
-                    void browserRegistry
-                      .restore(record)
-                      .catch(() => setMessage('browser.restoreTabsFailed'));
-                  }}
-                >
-                  <Text>{t('browser.openTabs')}</Text>
-                </Button>
-                <Button
-                  variant="ghost"
-                  onPress={() => {
-                    void runBrowserDeletion(
-                      () => browserArchive.forget(record.id),
-                      t('browser.removeEntryFailed'),
-                      t,
-                    );
-                  }}
-                >
-                  <Text>{t('browser.forget')}</Text>
-                </Button>
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
       <ConfirmationPopup
         visible={confirmClear}
         busy={busy}

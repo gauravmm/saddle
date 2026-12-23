@@ -68,6 +68,17 @@
     ]
   },
   {
+    "id": "browser",
+    "nav": "Browser",
+    "title": "Preview a page",
+    "goal": "Check a page inside Saddle or continue in the phone’s browser.",
+    "steps": [
+      {"action": "Open the preview", "tap": "Open browser", "expect": "Open browser menu", "description": "The address field opens a fresh tab. Closing the preview discards the tabs."},
+      {"action": "Find Open in browser", "tap": "Open browser menu", "expect": "Close browser", "description": "Open in browser ↗ becomes available once the tab has a web address. The phone’s browser handles downloads and bookmarks."},
+      {"action": "Return to the feed", "tap": "Close browser", "expect": "Settings", "description": "Closing returns to the same hosts and sessions."}
+    ]
+  },
+  {
     "id": "xr",
     "nav": "Glasses",
     "title": "Read earlier output with a head tilt",
