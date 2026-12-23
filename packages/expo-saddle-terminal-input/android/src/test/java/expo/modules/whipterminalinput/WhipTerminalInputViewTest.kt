@@ -62,7 +62,7 @@ class WhipTerminalInputViewTest {
     val info = EditorInfo()
     assertNotNull(view.onCreateInputConnection(info))
     assertEquals(InputType.TYPE_CLASS_TEXT, info.inputType and InputType.TYPE_MASK_CLASS)
-    assertEquals(InputType.TYPE_TEXT_VARIATION_NORMAL, info.inputType and InputType.TYPE_MASK_VARIATION)
+    assertEquals(InputType.TYPE_TEXT_VARIATION_FILTER, info.inputType and InputType.TYPE_MASK_VARIATION)
     assertEquals(0, info.inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
     assertTrue(info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0)
     assertTrue(info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
@@ -135,9 +135,35 @@ class WhipTerminalInputViewTest {
     assertEquals("x" + "\u007f".repeat(8) + "z", writes.joinToString(""))
   }
 
+  @Test fun directTypingNeverRequestsCapsAndPreservesExplicitShift() {
+    val editor = connection()
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { writes.add(it["data"] as String) }
+    val modes = InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+    assertEquals(0, editor.getCursorCapsMode(modes))
+    assertTrue(editor.commitText("aB", 1))
+    assertEquals(0, editor.getCursorCapsMode(modes))
+    assertEquals(listOf("aB"), writes)
+  }
+
+  @Test fun keyRepeatsCrossFromLiveCompositionIntoRemoteTextWithoutRefocusing() {
+    val editor = connection()
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { writes.add(it["data"] as String) }
+    assertTrue(editor.commitText("ab", 1))
+    assertTrue(editor.setComposingText("c😀", 1))
+    repeat(73) {
+      assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
+      assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL)))
+    }
+    assertEquals("", editor.getTextBeforeCursor(100, 0).toString())
+    assertEquals(0, editor.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)!!.startOffset)
+    assertTrue(editor.commitText("z", 1))
+    assertEquals("abc😀" + "\u007f".repeat(73) + "z", writes.joinToString(""))
+  }
+
   @Test fun imeKeyEventsRetirePreeditBeforeNavigationOrInterrupt() {
     val keys = listOf(
-      KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL),
       KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB),
       KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP),
       KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_C, 0, KeyEvent.META_CTRL_ON),

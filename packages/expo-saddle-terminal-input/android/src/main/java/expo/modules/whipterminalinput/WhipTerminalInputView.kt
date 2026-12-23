@@ -62,7 +62,7 @@ internal class WhipTerminalInputView(
     connection?.retire()
     // Commands, not prose: the composer is where the keyboard may correct text.
     outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
-      InputType.TYPE_TEXT_FLAG_MULTI_LINE
+      InputType.TYPE_TEXT_VARIATION_FILTER or InputType.TYPE_TEXT_FLAG_MULTI_LINE
     outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION or
       EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
     outAttrs.initialSelStart = 0
@@ -153,8 +153,12 @@ internal class WhipTerminalInputView(
     val data = keys.encode(event) ?: return false
     pressedKeys.add(event.keyCode)
     if (data.isEmpty()) return true // A hardware dead key waits for its next key.
-    // Gboard can send one key event per repeat. Restarting an empty editor
-    // here would reject the next key while the IME still has this connection.
+    // A keyboard may switch from composing text to DEL events mid-word.
+    // Keep the connection alive for repeats, even past the local boundary.
+    val editor = connection
+    if (editor != null && event.keyCode == KeyEvent.KEYCODE_DEL && data == TerminalInputConnection.BACKSPACE) {
+      return editor.deleteSurroundingTextInCodePoints(1, 0)
+    }
     if ((event.keyCode == KeyEvent.KEYCODE_DEL || event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL)
       && connection?.editable?.isEmpty() == true) {
       emit(data = data)

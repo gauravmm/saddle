@@ -37,6 +37,10 @@ internal class TerminalInputConnection(
 
   init { Selection.setSelection(buffer, 0) }
 
+  // A blank preedit is not the start of a sentence. Some IMEs query this
+  // independently of the capitalization flags supplied in EditorInfo.
+  override fun getCursorCapsMode(reqModes: Int): Int = 0
+
   override fun getEditable(): Editable = buffer
 
   fun retire() {
@@ -160,7 +164,11 @@ internal class TerminalInputConnection(
       val cursor = terminalCursor
       val data = StringBuilder()
       if (before > knownBefore) {
-        data.append(moveCursor(0)).append(BACKSPACE.repeat(before - knownBefore))
+        val remoteDeletes = before - knownBefore
+        // Keep the reported caret moving back through discarded commits.
+        // At zero the remote shell still owns whatever preceded this session.
+        contextOffset = (contextOffset - remoteDeletes).coerceAtLeast(0)
+        data.append(moveCursor(0)).append(BACKSPACE.repeat(remoteDeletes))
       }
       if (after > knownAfter) {
         data.append(moveCursor(codePointCount(0, buffer.length)))
