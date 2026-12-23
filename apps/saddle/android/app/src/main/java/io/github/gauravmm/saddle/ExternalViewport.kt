@@ -32,7 +32,10 @@ internal class ExternalViewport(private val activity: Activity) :
     status = next
     if (wasStreaming != streaming) publishSize()
   }
-  private val crop = { bottomAnchoredCrop(tracker.pitchDegrees(), bottomAngle.toFloat(), sensitivity) }
+  private val bottomCrop = { bottomAnchoredCrop(tracker.pitchDegrees(), bottomAngle.toFloat(), sensitivity) }
+  private val topCrop = { topAnchoredCrop(tracker.pitchDegrees(), bottomAngle.toFloat(), sensitivity) }
+
+  private val sources = mapOf(TOP_VIEWPORT to topCrop, TALL_VIEWPORT to bottomCrop, VIEWPORT to null)
 
   private fun isAir() = presentation?.display?.name?.contains("Air 2 Pro", ignoreCase = true) == true
 
@@ -136,7 +139,7 @@ internal class ExternalViewport(private val activity: Activity) :
       }
       publishSize()
       dirty = true
-      ReactFindViewUtil.addViewsListener(mounted, setOf(VIEWPORT, TALL_VIEWPORT))
+      ReactFindViewUtil.addViewsListener(mounted, sources.keys)
       root.viewTreeObserver.addOnGlobalLayoutListener(layout)
       root.viewTreeObserver.addOnPreDrawListener(this)
       root.postInvalidateOnAnimation()
@@ -156,10 +159,11 @@ internal class ExternalViewport(private val activity: Activity) :
     if (dirty || (current != null && (!current.isAttachedToWindow ||
         current.getTag(com.facebook.react.R.id.view_tag_native_id) != sourceId))) {
       dirty = false
-      val tall = ReactFindViewUtil.findView(root, TALL_VIEWPORT)
-      sourceId = if (tall != null) TALL_VIEWPORT else VIEWPORT
-      source = tall ?: ReactFindViewUtil.findView(root, VIEWPORT)
-      presentation?.setViewport(source, if (tall != null) crop else null)
+      sourceId = VIEWPORT
+      source = sources.keys.firstNotNullOfOrNull { id ->
+        ReactFindViewUtil.findView(root, id)?.also { sourceId = id }
+      }
+      presentation?.setViewport(source, crop = sources[sourceId], outline = sourceId == TOP_VIEWPORT)
     }
     return true
   }
@@ -179,6 +183,7 @@ internal class ExternalViewport(private val activity: Activity) :
   }
 
   private companion object {
+    const val TOP_VIEWPORT = "whip-top-panning-viewport"
     const val TALL_VIEWPORT = "whip-panning-viewport"
     const val VIEWPORT = "whip-external-viewport"
   }

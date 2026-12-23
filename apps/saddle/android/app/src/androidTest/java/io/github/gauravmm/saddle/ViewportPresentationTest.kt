@@ -98,6 +98,33 @@ class ViewportPresentationTest {
             webViewport.scaleY = 0.5f
           }
           awaitFrame(reader, Color.YELLOW, "The scaled handset preview should fill the external display", full = true)
+          // A single live browser page spans two fields of view. Pitch changes
+          // which pixels we see, while scrolling the WebView moves the document.
+          var pitch = 0f
+          onMain {
+            webViewport.layoutParams = FrameLayout.LayoutParams(WIDTH, HEIGHT * 2)
+            web.loadDataWithBaseURL(
+              null,
+              """<meta name="viewport" content="width=device-width, initial-scale=1">
+                <style>body{margin:0}div{height:50vh}</style>
+                <div style="background:red"></div><div style="background:lime"></div>
+                <div style="background:blue"></div><div style="background:black"></div>""",
+              "text/html", "UTF-8", null,
+            )
+            presentation.setViewport(webViewport, outline = true) { topAnchoredCrop(pitch, 0f, 100) }
+          }
+          awaitFrame(reader, Color.RED, "At rest the glasses show the page top", full = true)
+          onMain { pitch = -25f }
+          awaitFrame(reader, Color.GREEN, "Looking down reveals the second band", full = true)
+          onMain {
+            assertTrue("Pitch must never scroll the browser", web.scrollY == 0)
+            web.scrollBy(0, HEIGHT)
+          }
+          awaitFrame(reader, Color.BLUE, "Scrolling moves the page at the current pitch", full = true)
+          onMain { pitch = 0f }
+          awaitFrame(reader, Color.GREEN, "Returning to rest preserves the new scroll position", full = true)
+          onMain { assertTrue(web.scrollY == HEIGHT) }
+
           // Move only the crop, without a new layout or redraw on the phone.
           var offset = 0f
           val tall = onMain {

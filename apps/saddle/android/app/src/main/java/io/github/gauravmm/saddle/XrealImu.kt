@@ -15,6 +15,11 @@ internal fun bottomAnchoredCrop(pitch: Float?, bottom: Float, sensitivity: Int):
   return (1f - effectivePitch * (sensitivity / 100f) / 22.58f).coerceIn(0f, 1f)
 }
 
+// The same resting pitch reveals the top of a document. Looking down exposes
+// the rest of its fixed viewport without generating any scroll input.
+internal fun topAnchoredCrop(pitch: Float?, rest: Float, sensitivity: Int): Float =
+  1f - bottomAnchoredCrop(pitch?.unaryMinus(), -rest, sensitivity)
+
 /** XREAL Air 2 Pro, IMU interface only. Wire format and worn axes from
  * https://halone.dev/hardware/xreal-hid. Sensor reports have no usable checksum. */
 internal class XrealImu {

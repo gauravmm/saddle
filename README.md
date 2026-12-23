@@ -36,6 +36,8 @@ Codex tabs keep a steady name while the agent works. Herd shows the reported act
 
 Show the active terminal or chat on a compatible external display and adjust its font size independently. With supported XREAL glasses, you can enable head tracking, set a comfortable resting angle and look up to read earlier output. The glasses screenshot above uses the built-in simulator.
 
+Open a webpage in Saddle to see the active tab on the display. The address bar and controls stay on the phone. With tracking on, look down from your resting angle to read the lower half of the preview. An outline on the phone shows what you see through the glasses. Swipe on the phone to scroll further.
+
 ## Build and test
 
 Follow the [build guide](docs/README.build.md) for the Android SDK, JDK, Rust and Node.js prerequisites. Saddle uses native modules and requires a custom build.

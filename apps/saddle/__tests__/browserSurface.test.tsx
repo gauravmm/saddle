@@ -34,6 +34,10 @@ import {
   DEFAULT_BROWSER_PREFERENCES,
 } from '../src/browser/preferences';
 
+let mockDisplay: { width: number; height: number; tracking?: boolean } | null = null;
+jest.mock('../src/hooks/usePresentationSize', () => ({
+  usePresentationSize: () => mockDisplay,
+}));
 let mockMounted = 0;
 let mockDownloads: BrowserSavedDownload[] = [];
 jest.mock('../src/browser/useBrowserDownloads', () => ({
@@ -924,6 +928,76 @@ test('native preparation failure releases a waiting action and reload retries th
       view.unmount();
     });
     diagnostic.mockRestore();
+  }
+});
+
+test('XR projects only the selected webpage, drops covered pages and keeps the same tab on disconnect', async () => {
+  await browserPreferences.set(DEFAULT_BROWSER_PREFERENCES);
+  const { identity, runtime, entry } = browserSession('xr');
+  let view!: ReactTestRenderer;
+  const runtimes = [runtime];
+  const render = () => <BrowserSurface runtimes={runtimes} />;
+  const projected = () => view.root.findAll(node =>
+    node.type === ('View' as never) && !!node.props.nativeID?.endsWith('-viewport'),
+  );
+  const connect = async (display: typeof mockDisplay) => {
+    mockDisplay = display;
+    await act(async () => view.update(render()));
+  };
+  try {
+    browserRegistry.open(identity.sessionId);
+    await act(async () => { view = create(render()); });
+    await layoutBrowserViews(view);
+    const first = entry.controller.tab();
+    const web = view.root.findByType('BrowserWebView' as never);
+    const page = view.root.find(node =>
+      node.props.collapsable === false && typeof node.props.onLayout === 'function',
+    );
+    await connect({ width: 640, height: 720, tracking: true });
+    expect(projected()).toHaveLength(0); // Start page
+    await act(async () => {
+      entry.controller.navigation(first.id, {
+        url: 'https://example.com/docs', title: 'Docs', canGoBack: false, canGoForward: false,
+      });
+    });
+    expect(projected()).toHaveLength(1);
+    expect(projected()[0]).toBe(page);
+    expect(page.props.nativeID).toBe('whip-top-panning-viewport');
+    expect(page.props.style).toMatchObject({
+      width: 1280, height: 1440, transform: [{ scale: 390 / 1280 }],
+    });
+    await act(async () => view.root.findByProps({ accessibilityLabel: 'Open browser tabs' }).props.onPress());
+    expect(projected()).toHaveLength(0);
+    await act(async () => view.root.findByType(EdgeBackGesture).props.onBack());
+    expect(projected()).toHaveLength(1);
+    expect(projected()[0]).toBe(page);
+    await act(async () => { entry.controller.newTab(); });
+    await layoutBrowserViews(view);
+    expect(projected()).toHaveLength(0);
+    await act(async () => entry.controller.select(first.id));
+    expect(projected()).toHaveLength(1);
+    expect(projected()[0]).toBe(page);
+    await connect({ width: 640, height: 360 });
+    expect(page.props.nativeID).toBe('whip-external-viewport');
+    expect(page.props.style).toMatchObject({ width: 1280, height: 720 });
+    await act(async () => browserPreferences.set({ viewport: { width: 820, height: 1180 } }));
+    expect(page.props.style).toMatchObject({ width: 820, height: 1180 });
+    await act(async () => browserPreferences.set({ viewport: null }));
+    await connect(null);
+    expect(projected()).toHaveLength(0);
+    expect(page.props.style).toMatchObject({ width: 390, height: 844 });
+    await connect({ width: 640, height: 720, tracking: true });
+    await act(async () => browserRegistry.hide());
+    expect(projected()).toHaveLength(0);
+    expect(entry.controller.tab()).toBe(first);
+    expect(view.root.findAllByType('BrowserWebView' as never).includes(web)).toBe(true);
+  } finally {
+    mockDisplay = null;
+    await act(async () => {
+      await browserRegistry.close(identity.sessionId);
+      view?.unmount();
+      await browserPreferences.set(DEFAULT_BROWSER_PREFERENCES);
+    });
   }
 });
 

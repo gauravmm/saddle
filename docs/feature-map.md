@@ -80,12 +80,13 @@ ______________________________________________________________________
 
 - **User stories:**
   - Mirror the active SSH terminal or chat onto an attached Android `FLAG_PRESENTATION` display (e.g., XREAL Air 2 Pro at 1920×1080) without screen-recording permission or a second SSH session, resizing the terminal PTY to the glasses while keeping the keyboard/composer on the phone.
+  - Show the active browser tab at desktop width or its configured viewport size. Head tracking pans down from the top at rest. A phone-only outline follows the visible region. Swiping the WebView scrolls the page. Opening browser panels clears the external display.
   - Tune independent **XR · Font size** (8–24 px) via settings or pinch-to-zoom without disturbing phone pane zoom; dismiss the IME and return to Herd on Android Back while staying connected.
   - Opt in to XREAL Air 2 Pro USB HID IMU head-tracking (`3318:0432`, interface 3) to pan vertically across a double-height terminal canvas with configurable bottom angle, dead zone, and sensitivity.
   - Record offline Android emulator user-journey storyboards (`artifacts/journeys/index.html`) simulating phone/glasses layouts and head pitch.
 - **Key files & scripts:**
   - Native Android: `ExternalViewport.kt`, `ViewportPresentation.kt`, `XrealTracker.kt`, `XrealImu.kt`, `MainActivity.kt`, `SaddleDeviceModule.kt`
-  - UI & Hooks: `TerminalScreen.tsx`, `TerminalRendererHost.tsx`, `SettingsScreen.tsx`, `src/hooks/usePresentationSize.ts`, `src/services/devicePreferences.ts`
+  - UI & Hooks: `TerminalScreen.tsx`, `TerminalRendererHost.tsx`, `SettingsScreen.tsx`, `src/browser/BrowserSurface.tsx`, `src/lib/presentationViewport.ts`, `src/hooks/usePresentationSize.ts`, `src/services/devicePreferences.ts`
   - QA: `apps/saddle/index.journeys.js`, `apps/saddle/src/stories/JourneyApp.tsx`, `tools/{build-android-xr.sh, build-android-journeys.sh, record-android-journeys.py, xr-journeys.json, xr_journey_report.py, test-android-xr-ui.py}`
 
 ______________________________________________________________________
@@ -115,7 +116,7 @@ ______________________________________________________________________
   - Custom native keyboard/IME input (`packages/expo-saddle-terminal-input`): **2,050 LOC**
   - WebView xterm.js asset generator & bundled HTML (`tools/sync-terminal-assets.ts` + 9 helper modules + generated HTML): **~5,908 LOC**
 - **Why it is complex:** Bounded Rust→WebView direct byte delivery (JNI bypassing RN JS), self-contained generated xterm.js HTML with CJK/symbol font-range fixes, custom Android `InputConnection` workarounds, warm WebView LRU pool, and offline scrollback replay.
-- **Trade-off if dropped:** Saves ~20–23k LOC of high-maintenance plumbing, **but** you lose plain SSH shells, non-agent panes, TUI apps (`vim`, `htop`, interactive `sudo`, Herdr install shell), and **Android XR glasses presentation** (`TerminalScreen.tsx` is currently the only component exposing `whip-external-viewport` / `whip-panning-viewport`; XR would have to be re-targeted to Chat View).
+- **Trade-off if dropped:** Saves ~20–23k LOC of high-maintenance plumbing, **but** you lose plain SSH shells, non-agent panes, TUI apps (`vim`, `htop`, interactive `sudo`, Herdr install shell), and terminal presentation on Android XR. Chat and browser presentation share the Android viewport independently of the terminal renderer.
 
 ### 2. In-App Browser
 

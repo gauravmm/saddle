@@ -5,7 +5,9 @@ import android.app.Presentation
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Log
 import android.view.Display
@@ -15,14 +17,15 @@ import android.view.Window
 import android.view.WindowManager.LayoutParams
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import kotlin.math.roundToInt
 
 /** Displays the marked handset viewport using its existing native view hierarchy. */
 internal class ViewportPresentation(activity: Activity, display: Display) :
   Presentation(activity, display) {
   private val viewport = ViewportView(context)
 
-  fun setViewport(source: View?, crop: (() -> Float)? = null) {
-    viewport.setSource(source, crop)
+  fun setViewport(source: View?, outline: Boolean = false, crop: (() -> Float)? = null) {
+    viewport.setSource(source, crop, outline)
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,6 +56,37 @@ internal class ViewportPresentation(activity: Activity, display: Display) :
     private var sourceObserver: ViewTreeObserver? = null
     private var crop: (() -> Float)? = null
     private var position = 0.5f
+    private var showOutline = false
+    private var outlineParent: View? = null
+    private val outlineBounds = RectF()
+    private val previewOutline = GradientDrawable().apply {
+      setColor(Color.TRANSPARENT)
+    }
+
+    // The parent overlay follows the phone's transformed preview, receives no
+    // touches, and is outside the subtree drawn onto the glasses.
+    private fun updateOutline(view: View, visibleHeight: Float) {
+      val parent = view.parent as? View ?: return
+      val top = (view.height - visibleHeight) * position
+      val rect = outlineBounds
+      rect.set(0f, top, view.width.toFloat(), top + visibleHeight)
+      view.matrix.mapRect(rect)
+      rect.offset(view.left.toFloat(), view.top.toFloat())
+      previewOutline.setBounds(rect.left.roundToInt(), rect.top.roundToInt(),
+        rect.right.roundToInt(), rect.bottom.roundToInt())
+      if (outlineParent !== parent) {
+        clearOutline()
+        previewOutline.setStroke((2 * parent.resources.displayMetrics.density).roundToInt(), 0xb34788ff.toInt())
+        parent.overlay.add(previewOutline)
+        outlineParent = parent
+      }
+    }
+
+    private fun clearOutline() {
+      outlineParent?.overlay?.remove(previewOutline)
+      outlineParent = null
+    }
+
     // Sample on the presentation display clock. No React renders or terminal
     // resizes per sample. Avoid redrawing a stationary terminal for sensor noise.
     private val pan = object : Runnable {
@@ -77,8 +111,9 @@ internal class ViewportPresentation(activity: Activity, display: Display) :
       importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun setSource(next: View?, nextCrop: (() -> Float)?) {
-      if (source === next && crop === nextCrop) return
+    fun setSource(next: View?, nextCrop: (() -> Float)?, outline: Boolean) {
+      if (source === next && crop === nextCrop && showOutline == outline) return
+      showOutline = outline
       crop = nextCrop
       position = crop?.invoke() ?: 0.5f
       stopWatchingSource()
@@ -125,11 +160,13 @@ internal class ViewportPresentation(activity: Activity, display: Display) :
       if (sourceWidth <= 0 || sourceHeight <= 0 || width <= 0 || height <= 0) return
 
       val widthScale = width.toFloat() / sourceWidth
-      val scale = if (crop != null) widthScale else minOf(widthScale, height.toFloat() / sourceHeight)
+      val panning = crop != null && sourceHeight * widthScale > height
+      val scale = if (panning) widthScale else minOf(widthScale, height.toFloat() / sourceHeight)
+      if (showOutline && panning) updateOutline(view, height / scale) else clearOutline()
       val checkpoint = canvas.save()
       var failed = false
       try {
-        canvas.translate((width - sourceWidth * scale) / 2f, (height - sourceHeight * scale) * position)
+        canvas.translate((width - sourceWidth * scale) / 2f, (height - sourceHeight * scale) * (if (panning) position else 0.5f))
         canvas.scale(scale, scale)
         canvas.clipRect(0, 0, sourceWidth, sourceHeight)
         view.draw(canvas)
@@ -154,6 +191,7 @@ internal class ViewportPresentation(activity: Activity, display: Display) :
     }
 
     private fun stopWatchingSource() {
+      clearOutline()
       removeCallbacks(pan)
       stopWatchingSourceDraws()
       source?.removeOnLayoutChangeListener(sourceLayoutListener)

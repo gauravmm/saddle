@@ -87,6 +87,8 @@ import { BrowserSiteInfo } from './BrowserSiteInfo';
 import { browserDisplayAddress } from './siteInfo';
 import { browserLibrary } from './library';
 import { runBrowserDeletion } from './runBrowserDeletion';
+import { usePresentationSize } from '../hooks/usePresentationSize';
+import { fitViewport, presentationId } from '../lib/presentationViewport';
 import { terminalWebLinkTarget } from '../lib/terminalLinks';
 import { useTheme } from '../theme';
 import { Button } from '../components/ui/button';
@@ -106,6 +108,7 @@ const TabRenderer = memo(function BrowserTabRenderer({
   viewGeneration,
   profile,
   viewportStyle,
+  presentation,
   loadFailed,
 }: {
   entry: BrowserEntry;
@@ -113,6 +116,7 @@ const TabRenderer = memo(function BrowserTabRenderer({
   viewGeneration: number;
   profile: BrowserProfile;
   viewportStyle: ViewStyle;
+  presentation?: string;
   loadFailed: boolean;
 }) {
   const ref = useRef<WebView>(null);
@@ -270,6 +274,7 @@ const TabRenderer = memo(function BrowserTabRenderer({
   return (
     <View
       ref={containerRef}
+      nativeID={prepared ? presentation : undefined}
       collapsable={false}
       style={viewportStyle}
       pointerEvents={loadFailed ? 'none' : 'auto'}
@@ -449,26 +454,20 @@ export function BrowserSurface({
   );
   const requestedViewport = settings.viewport;
   const viewportProfile = settings.userAgent;
-  const viewportStyle = useMemo<ViewStyle>(() => {
-    const viewport = browserViewport(
-      { viewport: requestedViewport, userAgent: viewportProfile },
-      size,
-    );
-    const scale = Math.min(
-      size.width / viewport.width,
-      size.height / viewport.height,
-      1,
-    );
+  const display = usePresentationSize();
+  // Give only the selected tab a desktop layout. Changing the user agent
+  // would reload the page. Resizing the phone preview must not resize XR.
+  const { viewportStyle, externalStyle } = useMemo(() => {
+    function preview(available: typeof size, mode: typeof viewportProfile) {
+      const viewport = browserViewport({ viewport: requestedViewport, userAgent: mode }, available);
+      const { frame, scale } = fitViewport(viewport, size, 'center', 1);
+      return { ...frame, transform: [{ scale }] };
+    }
     return {
-      position: 'absolute',
-      width: viewport.width,
-      height: viewport.height,
-      left: (size.width - viewport.width * scale) / 2,
-      top: (size.height - viewport.height * scale) / 2,
-      transform: [{ scale }],
-      transformOrigin: 'top left',
+      viewportStyle: preview(size, viewportProfile),
+      externalStyle: display && preview(display, 'desktop'),
     };
-  }, [requestedViewport, viewportProfile, size]);
+  }, [display, requestedViewport, viewportProfile, size]);
   const entry = browserRegistry.visibleId
     ? browserRegistry.entries.get(browserRegistry.visibleId)
     : undefined;
@@ -502,6 +501,8 @@ export function BrowserSurface({
     !!scannerTarget &&
     scannerTarget.entry === entry &&
     scannerTarget.tabId === tab?.id;
+  const projectPage = !!display && !!tab && tab.url !== 'about:blank' &&
+    !tab.loadError && !panel && !downloadsVisible && !scannerVisible;
   useEffect(() => {
     if (!scannerVisible) setScannerTarget(null);
   }, [scannerVisible]);
@@ -743,7 +744,11 @@ export function BrowserSurface({
                       tab={itemTab}
                       viewGeneration={itemTab.viewGeneration}
                       profile={profile}
-                      viewportStyle={viewportStyle}
+                      viewportStyle={itemTab === tab && externalStyle ? externalStyle : viewportStyle}
+                      presentation={presentationId(
+                        projectPage && itemTab === tab,
+                        display?.tracking ? 'top' : 'fit',
+                      )}
                       loadFailed={!!itemTab.loadError}
                     />
                   ) : item === entry &&

@@ -1,3 +1,4 @@
+import { fitViewport, presentationId } from '../lib/presentationViewport';
 import { usePresentationSize } from '../hooks/usePresentationSize';
 import { ChatSearchBar } from './ChatSearchBar';
 import { FLOATING_WARNING_BANNER_HEIGHT, FloatingWarningBanner, FloatingWarningOffsetContext } from './FloatingWarningBanner';
@@ -691,7 +692,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     }));
     const previewHeight = preview.height - controlBarHeight - keyboardOffset
       - (anyComposerVisible ? composerHeight : 0);
-    const previewScale = xr ? Math.max(0.01, Math.min(preview.width / xr.width, previewHeight / xr.height)) : 1;
+    const previewLayout = xr && fitViewport(xr, { width: preview.width, height: previewHeight }, 'top');
+    const previewScale = previewLayout?.scale ?? 1;
     const terminalCanvasStyle = useAnimatedStyle(() => xr ? {
       transform: [{ scale: previewScale }],
     } : ({
@@ -1992,8 +1994,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             const { width, height } = event.nativeEvent.layout;
             setPreview({ width, height });
           } : undefined}
-          nativeID={Platform.OS === 'android' && visible && session && chatViewEnabled
-            ? 'whip-external-viewport' : undefined}
+          nativeID={presentationId(visible && !!session && chatViewEnabled)}
         >
           {/* Move the full-size canvas; fitting it to the IME reflows the PTY. */}
           <Animated.View
@@ -2002,12 +2003,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             collapsable={false}
             className={xr ? undefined : "flex-1"}
             // Draw the canvas without the phone-only keyboard translation.
-            nativeID={Platform.OS === 'android' && terminalViewVisible && session
-              ? (xr?.tracking ? 'whip-panning-viewport' : 'whip-external-viewport') : undefined}
-            style={xr ? [terminalCanvasStyle, {
-              position: 'absolute', width: xr.width, height: xr.height,
-              transformOrigin: 'top left', left: (preview.width - xr.width * previewScale) / 2,
-            }] : terminalCanvasStyle}
+            nativeID={presentationId(terminalViewVisible && !!session, xr?.tracking ? 'bottom' : 'fit')}
+            style={previewLayout ? [terminalCanvasStyle, previewLayout.frame] : terminalCanvasStyle}
             testID="terminal-surface"
           >
             <TerminalRendererHost

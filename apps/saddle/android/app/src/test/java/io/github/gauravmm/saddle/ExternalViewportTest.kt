@@ -112,6 +112,23 @@ class ExternalViewportTest {
     assertEquals(emptyList<Presentation>(), showing())
   }
 
+  @Test fun coveringATopAnchoredPageClearsItEvenWhenTheTabStaysMounted() {
+    external("XREAL Air 2 Pro")
+    val content = activity.findViewById<ViewGroup>(android.R.id.content)
+    val tag = com.facebook.react.R.id.view_tag_native_id
+    val page = View(activity).apply { setTag(tag, "whip-top-panning-viewport") }
+    content.addView(page)
+    viewport.start()
+    val display = showing().single()
+    viewport.onPreDraw()
+    assertSame(page, mirroredSource(display))
+    page.setTag(tag, null)
+    viewport.onPreDraw()
+    assertNull(mirroredSource(display))
+    assertSame(content, page.parent)
+    viewport.stop()
+  }
+
   @Test fun reattachStartsAFreshPresentationWithoutThePreviousSessionSource() {
     external("XREAL Air 2 Pro")
     val content = activity.findViewById<ViewGroup>(android.R.id.content)
