@@ -146,9 +146,16 @@ test('Android can explicitly resume monitoring only when eligible, and iOS omits
     expect(buttons()[0].props.disabled).toBe(false);
     await act(async () => buttons()[0].props.onPress());
     expect(resume).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findAllByType('NativeSwitch' as never)).toHaveLength(0);
     Platform.OS = 'ios';
     await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable />));
     expect(buttons()).toHaveLength(0);
+    // The row owns the tap and accessibility action, including over the switch.
+    const switches = renderer.root.findAllByType('NativeSwitch' as never);
+    expect(switches.length).toBeGreaterThan(0);
+    for (const control of switches) {
+      expect(control.props).toMatchObject({ accessible: false, pointerEvents: 'none' });
+    }
   } finally {
     act(() => renderer?.unmount());
     Platform.OS = os;
