@@ -246,13 +246,7 @@ export function useSessionConnectionLifecycle({
           if (runtimeStateInvalidatesLiveHostLatency(event.state)) {
             recordLatencyOutage(sessionId);
           }
-          if (
-            event.state === 'reconnecting' ||
-            event.state === 'connecting' ||
-            event.state === 'failed'
-          ) {
-            commitAppCore(appCore.view());
-          }
+          commitAppCore(appCore.view());
           return;
         }
         if (event.type === 'reconnect-scheduled') {

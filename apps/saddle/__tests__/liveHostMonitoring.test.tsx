@@ -1,15 +1,18 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { AppState } from 'react-native';
+import type { AppSessionProjection } from 'react-native-saddle-ssh';
 import { useLiveHostMonitoring } from '../src/hooks/useLiveHostMonitoring';
 import {
   startBackgroundMonitoring,
   stopBackgroundMonitoring,
+  updateMonitoringCounts,
 } from '../src/services/backgroundMonitoring';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('../src/services/backgroundMonitoring', () => ({
   startBackgroundMonitoring: jest.fn(async () => {}),
   stopBackgroundMonitoring: jest.fn(async () => {}),
+  updateMonitoringCounts: jest.fn(async () => {}),
 }));
 jest.mock('../src/services/latencyDiagnostics', () => ({
   flushLatencyDiagnosticWrites: jest.fn(async () => {}),
@@ -32,7 +35,7 @@ test('FGS toggle and background/unmount send policy signals without destroying a
     });
   function Harness({ enabled }: { enabled: boolean }) {
     useLiveHostMonitoring({
-      liveHostCount: 1,
+      sessions: [{ connectionStatus: 'ready' } as AppSessionProjection],
       alertsEnabled: enabled,
       restoreComplete: true,
       hostsVisible: true,
@@ -47,7 +50,8 @@ test('FGS toggle and background/unmount send policy signals without destroying a
   await act(async () => {
     renderer = create(<Harness enabled />);
   });
-  expect(startBackgroundMonitoring).toHaveBeenCalledWith(1);
+  expect(startBackgroundMonitoring).toHaveBeenCalledTimes(1);
+  expect(updateMonitoringCounts).toHaveBeenCalledWith(1, 0, 0);
   await act(async () => {
     change('background');
   });
@@ -66,4 +70,41 @@ test('FGS toggle and background/unmount send policy signals without destroying a
   expect(disconnect).not.toHaveBeenCalled();
   expect(remove).toHaveBeenCalled();
   jest.restoreAllMocks();
+});
+
+test('notification counts follow connection and fresh blocked terminals without restarting monitoring', async () => {
+  jest.clearAllMocks();
+  const session = (connectionStatus: AppSessionProjection['connectionStatus'], fresh = true) => ({
+    connectionStatus,
+    hostState: {
+      freshness: fresh ? 'fresh' : 'stale',
+      snapshot: {
+        agents: [
+          { terminal_id: 'a', agent_status: 'blocked' },
+          { terminal_id: 'a', agent_status: 'blocked' },
+          { terminal_id: 'b', agent_status: 'done' },
+          { terminal_id: 'c', agent_status: 'working', agent: 'codex', terminal_title: '[ ! ] Action Required | Review' },
+        ],
+      },
+    },
+  } as AppSessionProjection);
+  function Harness({ sessions }: { sessions: AppSessionProjection[] }) {
+    useLiveHostMonitoring({
+      sessions, alertsEnabled: true, restoreComplete: true, hostsVisible: false,
+      setRuntimeMonitoringState: jest.fn(), onBackgroundMonitoringError: error => { throw error; },
+    });
+    return null;
+  }
+  let renderer!: ReactTestRenderer;
+  await act(async () => { renderer = create(<Harness sessions={[session('ready'), session('reconnecting')]} />); });
+  expect(updateMonitoringCounts).toHaveBeenLastCalledWith(1, 1, 2);
+  await act(async () => renderer.update(<Harness sessions={[session('disconnected'), session('error')]} />));
+  expect(updateMonitoringCounts).toHaveBeenLastCalledWith(0, 2, 0);
+  await act(async () => renderer.update(<Harness sessions={[session('connected', false)]} />));
+  expect(updateMonitoringCounts).toHaveBeenLastCalledWith(1, 0, 0);
+  expect(startBackgroundMonitoring).toHaveBeenCalledTimes(1);
+  expect(stopBackgroundMonitoring).not.toHaveBeenCalled();
+  await act(async () => renderer.update(<Harness sessions={[]} />));
+  expect(stopBackgroundMonitoring).toHaveBeenCalledTimes(1);
+  act(() => renderer.unmount());
 });

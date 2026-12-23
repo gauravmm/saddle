@@ -2,6 +2,8 @@ package io.github.gauravmm.saddle
 
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -29,7 +31,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Drives the offline fixture via Android input. No screen comparisons or UI assertions. */
+/** Drives the offline fixture via Android input and checks notification dismissal. */
 @RunWith(AndroidJUnit4::class)
 class JourneyRecorder {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -53,16 +55,22 @@ class JourneyRecorder {
       for (i in 0 until steps.length()) {
         val step = steps.getJSONObject(i)
         if (step.optBoolean("showBackgroundNotification")) {
+          instrumentation.runOnMainSync {
+            HerdrBackgroundService.updateCounts(2, 0, 0)
+          }
           val serviceIntent = Intent(context, HerdrBackgroundService::class.java)
             .setAction(HerdrBackgroundService.ACTION_START)
-            .putExtra(HerdrBackgroundService.EXTRA_HOST_COUNT, step.optInt("hostCount", 2))
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.startForegroundService(serviceIntent)
           } else {
             context.startService(serviceIntent)
           }
           startedNotificationService = true
-          SystemClock.sleep(900)
+          waitForMonitoringCard("2 hosts connected", "0 blocked sessions")
+          instrumentation.runOnMainSync {
+            HerdrBackgroundService.updateCounts(step.getInt("hostCount"), step.getInt("disconnected"), step.getInt("blocked"))
+          }
+          waitForMonitoringCard("1 host connected · 1 disconnected", "2 blocked sessions")
           instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
           SystemClock.sleep(step.optLong("settle", 1200))
         } else {
@@ -110,6 +118,9 @@ class JourneyRecorder {
         for ((id, label) in controls) visible.put(JSONObject().put("id", id).put("label", label))
         File(directory, "frame-$i.ui.json").writeText(JSONObject().put("visible", visible).toString())
       }
+      if (startedNotificationService && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        verifyMonitoringDismissal()
+      }
     } finally {
       if (startedNotificationService) {
         instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -117,6 +128,45 @@ class JourneyRecorder {
       }
       instrumentation.runOnMainSync { activity.finish() }
     }
+  }
+
+  private fun monitoringCard() = context.getSystemService(NotificationManager::class.java)
+    .activeNotifications.firstOrNull { it.notification.category == Notification.CATEGORY_SERVICE }?.notification
+
+  private fun waitForMonitoringCard(title: String, body: String) {
+    repeat(150) {
+      val extras = monitoringCard()?.extras
+      if (extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString() == title &&
+          extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == body) return
+      SystemClock.sleep(100)
+    }
+    val extras = monitoringCard()?.extras
+    error("Expected '$title' and '$body', found ${extras?.getCharSequence(Notification.EXTRA_TITLE)} and ${extras?.getCharSequence(Notification.EXTRA_TEXT)}")
+  }
+
+  private fun verifyMonitoringDismissal() {
+    val initial = checkNotNull(monitoringCard()) { "Monitoring card disappeared before swipe" }
+    check(initial.actions.isNullOrEmpty() && initial.deleteIntent != null)
+    val title = initial.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+    val bounds = Rect()
+    val node = instrumentation.uiAutomation.rootInActiveWindow.flatten()
+      .firstOrNull { it.text?.toString() == title } ?: error("Cannot find monitoring card '$title'")
+    node.getBoundsInScreen(bounds)
+    val width = context.resources.displayMetrics.widthPixels
+    val y = bounds.centerY()
+    val swipe = instrumentation.uiAutomation.executeShellCommand("input swipe ${width / 3} $y ${width - 1} $y 170")
+    android.os.ParcelFileDescriptor.AutoCloseInputStream(swipe).use { it.readBytes() }
+    repeat(40) {
+      SystemClock.sleep(100)
+      var active = true
+      instrumentation.runOnMainSync { active = HerdrBackgroundService.active }
+      if (!active && monitoringCard() == null) {
+        instrumentation.runOnMainSync { HerdrBackgroundService.updateCounts(2, 0, 0) }
+        check(monitoringCard() == null) { "A count update resumed monitoring" }
+        return
+      }
+    }
+    error("Dismissing the monitoring notification did not pause the service")
   }
 
   // Late layout, fades and the keyboard end at slightly different times in each run,

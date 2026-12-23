@@ -20,10 +20,7 @@ import { terminalRendererKey, type ChatAttentionTarget, type TerminalRenderTarge
 import type { PaneInfo } from '../types';
 import { shouldEnableAppGlass } from '../lib/appGlass';
 import { hostDisplayName } from '../lib/hostProfiles';
-import {
-  isLiveHostSshConnected,
-  visibleLiveHostLatency,
-} from '../lib/liveHostLatency';
+import { isLiveHostSshConnected, visibleLiveHostLatency } from '../lib/liveHostLatency';
 import { dismissAgentAlertsForTab, alertAgent } from '../services/alerts';
 import {
   ignoreExpectedCancellation,
@@ -196,8 +193,6 @@ export function AppShell({
 
   const getHerdPresentation = useMemo(() => {
     const prepare = () => {
-      const scopedSession = presentationSessions.length === 1 ? presentationSessions[0] : undefined;
-      const offline = Boolean(scopedSession && scopedSession.connectionStatus !== 'ready');
       const herdProjection = herdView(
         presentationSessions.map(session => ({
           sessionId: session.id,
@@ -211,14 +206,22 @@ export function AppShell({
         ))] as const,
       ));
       const herdQueues: HerdHostQueue[] = herdProjection.hosts.map(host => {
-        const profile = presentationSessions.find(session => session.id === host.id)?.host;
-        return { ...host, profileId: profile?.id, herdrEnabled: profile?.herdrEnabled !== false };
+        const session = presentationSessions.find(item => item.id === host.id);
+        const status = session?.connectionStatus;
+        const state = session?.hostState;
+        return {
+          ...host,
+          profileId: session?.host.id,
+          herdrEnabled: session?.host.herdrEnabled !== false,
+          pending: status === 'connecting' || status === 'reconnecting' ? status : undefined,
+          lastActivityMs: Math.max(state?.lastEventAtMs ?? 0, state?.lastSyncedAtMs ?? 0),
+        };
       });
       const agents = herdProjection.agents.map(item => ({
         ...item,
         terminalStatus: terminalStatuses.get(item.hostId)?.get(item.agent.terminal_id),
       }));
-      return { scopedSession, offline, herdQueues, agents };
+      return { herdQueues, agents };
     };
     // A hidden screen does not need a native projection until it is revealed.
     let prepared: ReturnType<typeof prepare> | undefined;
@@ -229,43 +232,15 @@ export function AppShell({
   }, [herdView, presentationSessions, sessionState, terminals]);
 
   const renderHerd = () => {
-    const { scopedSession, offline, herdQueues, agents } = getHerdPresentation();
-    const connectedHostIds = sessions.presentationSessions
-      .filter(session => isLiveHostSshConnected(session.connectionStatus))
-      .map(session => session.hostId);
-    const connectingHostIds = [
-      ...sessions.presentationSessions
-        .filter(session => session.connectionStatus === 'connecting')
-        .map(session => session.hostId),
-      ...sessions.connectingHostIds,
-    ];
-    const latencyMsByHostId = Object.fromEntries(
-      sessions.presentationSessions.map(session => [
-        session.hostId,
-        visibleLiveHostLatency(
-          session.connectionStatus,
-          telemetry.get(session.id).latencyMs,
-        ),
-      ]),
-    );
-    const latencyHistoryByHostId = Object.fromEntries(
-      sessions.presentationSessions.map(session => [
-        session.hostId,
-        telemetry.get(session.id).latencyHistory ?? [],
-      ]),
-    );
-
+    const { herdQueues, agents } = getHerdPresentation();
     return (
       <HerdScreen
         getClient={getClient}
         queues={herdQueues}
         agents={agents}
         savedHosts={hosts.hosts}
-        connectedHostIds={connectedHostIds}
-        connectingHostIds={connectingHostIds}
-        latencyMsByHostId={latencyMsByHostId}
-        latencyHistoryByHostId={latencyHistoryByHostId}
-        offline={offline}
+        connectingHostIds={sessions.connectingHostIds}
+        telemetry={telemetry.state}
         agentCommand={agentCommand}
         commandHistory={history.entries}
         onConnectSavedHost={host => {
@@ -281,7 +256,6 @@ export function AppShell({
           )
         }
         onOpenSettings={() => navigation.selectTab('more')}
-        onNewHost={hosts.openNewHost}
         onCreateWorkspace={sessions.createWorkspace}
         onRenameWorkspace={sessions.renameWorkspace}
         onCloseWorkspace={sessions.closeWorkspace}
@@ -289,11 +263,14 @@ export function AppShell({
         onRestartAgent={sessions.restartAgent}
         onCopyAgent={sessions.copyAgent}
         onRefresh={async () => {
-          if (offline && scopedSession) {
-            await sessions.connectSavedHost(scopedSession.host);
-            return;
-          }
-          await Promise.all(sessions.presentationSessions.map(session => sessions.refresh(session.id)));
+          await Promise.all(presentationSessions.map(async session => {
+            if (session.connectionStatus === 'disconnected' || session.connectionStatus === 'error') {
+              return sessions.connectSavedHost(session.host);
+            }
+            if (isLiveHostSshConnected(session.connectionStatus)) {
+              return sessions.refresh(session.id);
+            }
+          }));
         }}
         onOpenTerminal={sessions.openAgentTerminal}
         onSetAgentPinned={async (hostId, terminalId, pinned) => {
@@ -434,6 +411,10 @@ export function AppShell({
                     <ScreenUpdates active={navigation.state.tab === 'more'}>
                       {() => (
                         <MoreScreen
+                          onNewHost={() => {
+                            navigation.selectTab('herd');
+                            hosts.openNewHost();
+                          }}
                           onBack={() => navigation.selectTab('herd')}
                           alertsEnabled={alertsEnabled}
                           agentAlertLevel={agentAlertLevel}
@@ -475,9 +456,7 @@ export function AppShell({
                           }
                           onStartBackgroundMonitoring={async () => {
                             try {
-                              await startBackgroundMonitoring(
-                                sessions.presentationSessions.length,
-                              );
+                              await startBackgroundMonitoring();
                             } catch (error) {
                               hosts.setError(
                                 t('app.backgroundUnavailable', {

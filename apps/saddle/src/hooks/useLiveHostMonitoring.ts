@@ -1,5 +1,8 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useMemo } from 'react';
 import { AppState } from 'react-native';
+import type { AppSessionProjection } from 'react-native-saddle-ssh';
+import { isLiveHostSshConnected } from '../lib/liveHostLatency';
+import { paneDisplayStatus } from '../lib/agentChatSession';
 
 import { flushLatencyDiagnosticWrites } from '../services/latencyDiagnostics';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
@@ -7,10 +10,11 @@ import { recordNetworkDiagnostic } from '../services/networkDiagnostics';
 import {
   startBackgroundMonitoring,
   stopBackgroundMonitoring,
+  updateMonitoringCounts,
 } from '../services/backgroundMonitoring';
 
 interface LiveHostMonitoringOptions {
-  liveHostCount: number;
+  sessions: readonly AppSessionProjection[];
   alertsEnabled: boolean;
   restoreComplete: boolean;
   hostsVisible: boolean;
@@ -18,9 +22,26 @@ interface LiveHostMonitoringOptions {
   onBackgroundMonitoringError: (error: unknown) => void;
 }
 
+function monitoringCounts(sessions: readonly AppSessionProjection[]) {
+  let connected = 0;
+  let blocked = 0;
+  for (const session of sessions) {
+    if (!isLiveHostSshConnected(session.connectionStatus)) continue;
+    connected++;
+    // A terminal can be displayed in multiple panes. Ignore stale snapshots.
+    if (session.hostState?.freshness !== 'fresh') continue;
+    const waiting = new Set<string>();
+    for (const agent of session.hostState.snapshot?.agents ?? []) {
+      if (paneDisplayStatus(agent) === 'blocked') waiting.add(agent.terminal_id);
+    }
+    blocked += waiting.size;
+  }
+  return { connected, blocked };
+}
+
 /** UI visibility only. Android service lifecycle supplies background health policy directly. */
 export function useLiveHostMonitoring({
-  liveHostCount,
+  sessions,
   alertsEnabled,
   restoreComplete,
   hostsVisible,
@@ -30,14 +51,21 @@ export function useLiveHostMonitoring({
   const updateRuntimeMonitoring = useEffectEvent(setRuntimeMonitoringState);
   const reportBackgroundError = useEffectEvent(onBackgroundMonitoringError);
 
+  const liveHostCount = sessions.length;
+  const enabled = alertsEnabled && liveHostCount > 0;
+  const { connected, blocked } = useMemo(() => monitoringCounts(sessions), [sessions]);
+
+  useEffect(() => {
+    if (!restoreComplete || !enabled) return;
+    updateMonitoringCounts(connected, liveHostCount - connected, blocked).catch(reportBackgroundError);
+  }, [blocked, connected, enabled, liveHostCount, restoreComplete]);
+
+  // Changes to the notification contents must not resume a dismissed service.
   useEffect(() => {
     if (!restoreComplete) return;
-    const operation =
-      alertsEnabled && liveHostCount > 0
-        ? startBackgroundMonitoring(liveHostCount)
-        : stopBackgroundMonitoring();
+    const operation = enabled ? startBackgroundMonitoring() : stopBackgroundMonitoring();
     operation.catch(reportBackgroundError);
-  }, [alertsEnabled, liveHostCount, restoreComplete]);
+  }, [enabled, restoreComplete]);
 
   useEffect(() => {
     if (liveHostCount === 0) return;
@@ -66,9 +94,5 @@ export function useLiveHostMonitoring({
       // native background health policy or disconnect process-owned runtimes.
       updateRuntimeMonitoring(false, false);
     };
-  }, [hostsVisible, liveHostCount]);
-
-  useEffect(() => {
-    updateRuntimeMonitoring(AppState.currentState === 'active', hostsVisible);
   }, [hostsVisible, liveHostCount]);
 }

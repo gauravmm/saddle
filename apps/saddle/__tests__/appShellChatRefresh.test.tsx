@@ -479,3 +479,39 @@ test(
     }
   },
 );
+
+test('Herd uses the latest host event or sync and refreshes each machine according to its connection', async () => {
+  const { props: initial } = setup();
+  const presentationSessions = ['ready', 'disconnected', 'reconnecting'].map((connectionStatus, i) => ({
+    ...initial.sessions.activeSession!,
+    id: `session-${i}`, connectionStatus,
+    host: { id: `profile-${i}`, name: 'Host', host: 'host', username: 'user' },
+    hostState: { lastEventAtMs: 100 + i, lastSyncedAtMs: 101 },
+  }));
+  const refresh = jest.fn();
+  const connectSavedHost = jest.fn();
+  const herdView = () => ({
+    hosts: presentationSessions.map(session => ({ id: session.id, connected: session.connectionStatus === 'ready' })),
+    agents: [],
+  });
+  const props = {
+    ...initial,
+    sessions: { ...initial.sessions, presentationSessions, herdView, refresh, connectSavedHost },
+    navigation: { ...initial.navigation, state: { ...initial.navigation.state, tab: 'herd' }, mountedTabs: new Set(['herd']) },
+  } as unknown as Props;
+  let renderer!: ReactTestRenderer;
+  act(() => { renderer = create(<AppShell {...props} />); });
+  try {
+    const herd = renderer.root.findByType('HerdScreen' as never).props;
+    expect(herd.queues).toMatchObject([
+      { connected: true, lastActivityMs: 101 },
+      { connected: false, lastActivityMs: 101, profileId: 'profile-1' },
+      { connected: false, lastActivityMs: 102, pending: 'reconnecting' },
+    ]);
+    await act(async () => herd.onRefresh());
+    expect(refresh.mock.calls).toEqual([['session-0']]);
+    expect(connectSavedHost.mock.calls).toEqual([[presentationSessions[1].host]]);
+  } finally {
+    act(() => renderer.unmount());
+  }
+});

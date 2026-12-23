@@ -127,7 +127,8 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: jest.fn(() => ({ bottom: 0 })),
 }));
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, values?: { count?: number }) => key === 'herd.gitChanges'
+  useTranslation: () => ({ t: (key: string, values?: { count?: number; duration?: string }) => key === 'hosts.lastSeen'
+    ? `Last seen ${values?.duration} ago` : key === 'herd.gitChanges'
     ? `${values?.count} changed` : key === 'herd.gitClean' ? 'clean' : key }),
 }));
 jest.mock('@/src/herdQueue', () => jest.requireActual('../src/herdQueue'));
@@ -168,6 +169,8 @@ jest.mock(
       colors: {
         error: '#f00',
         primary: '#00f',
+        surfaceRaised: '#eee',
+        warning: '#a60',
         text: '#000',
         textSecondary: '#333',
         textTertiary: '#666',
@@ -222,6 +225,7 @@ function queue(workspaces: WorkspaceInfo[]): HerdHostQueue {
     id: 'host-1',
     label: 'Host 1',
     address: 'host-1.example.test',
+    connected: true,
     running: true,
     refreshing: false,
     agents: [],
@@ -236,7 +240,6 @@ function props(overrides: Record<string, unknown> = {}) {
     agents: [],
     agentCommand: 'codex',
     commandHistory: [],
-    onNewHost: jest.fn(),
     onCreateWorkspace: jest.fn(),
     onRenameWorkspace: jest.fn(),
     onCloseWorkspace: jest.fn(),
@@ -360,8 +363,57 @@ describe('Herd workspace selection intent', () => {
   });
 
   test('an offline feed cannot open a launcher', () => {
-    act(() => { renderer = create(<HerdScreen {...props()} offline />); });
-    expect(renderer.root.findByProps({ testID: 'herd-new-session' }).props.disabled).toBe(true);
+    act(() => { renderer = create(<HerdScreen {...props()} queues={[{ ...queue([]), connected: false }]} />); });
+    expect(renderer.root.findAllByProps({ testID: 'herd-new-session' })).toHaveLength(0);
+    expect(renderer.root.findByProps({ accessibilityLabel: 'status.disconnected' }).props.children).toBe('—');
+  });
+
+  test('reconnecting replaces stale RTT with a ticking age, leaving the other launcher available', () => {
+    jest.useFakeTimers();
+    try {
+      const healthy = queue([]);
+      const offline = { ...healthy, id: 'session-2', profileId: 'profile-2', label: 'Orchard',
+        connected: false, pending: 'reconnecting' as const, lastActivityMs: Date.now() - 75 * 60_000 };
+      const samples = new Map([[offline.id, {
+        latencyMs: 47, latencyHistory: [], lastSuccessMs: Date.now() - 59 * 60_000,
+      }]]);
+      const render = (host: HerdHostQueue) => <HerdScreen {...props({
+        queues: [healthy, host], telemetry: samples, savedHosts: [{ id: 'profile-2', name: 'Orchard' }],
+      })} />;
+      act(() => { renderer = create(render(offline)); });
+      expect(renderer.root.findAllByProps({ testID: 'herd-new-session' })).toHaveLength(1);
+      const tintedHeaders = () => renderer.root.findAll(node => node.props.style?.backgroundColor === '#a60');
+      expect(tintedHeaders()).toHaveLength(1);
+      expect(renderer.root.findAllByProps({ children: 'status.reconnecting' })).toHaveLength(0);
+      const timer = tintedHeaders()[0].findByProps({ children: 'Last seen 59m ago' });
+      expect(timer.props.accessibilityLabel).toBe('status.reconnecting, Last seen 59m ago');
+      expect(renderer.root.findAllByProps({ accessibilityLabel: 'hosts.connectTo' })).toHaveLength(0);
+      expect(renderer.root.findAllByType('Svg' as never)).toHaveLength(0);
+      act(() => jest.advanceTimersByTime(60_000));
+      expect(renderer.root.findByProps({ children: 'Last seen 1h 00m ago' })).toBeDefined();
+      act(() => renderer.update(render({ ...offline, connected: true, pending: undefined })));
+      expect(renderer.root.findAllByProps({ testID: 'herd-new-session' })).toHaveLength(2);
+      expect(tintedHeaders()).toHaveLength(0);
+      expect(renderer.root.findAllByProps({ children: 'Last seen 1h 00m ago' })).toHaveLength(0);
+      expect(renderer.root.findAllByType('Svg' as never)).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('an offline host without a snapshot offers reconnect and keeps saved hosts accessible', () => {
+    const onConnectSavedHost = jest.fn();
+    const cached = { ...queue([]), connected: false, running: false };
+    const host = { id: cached.id, name: cached.label, lastConnectedAt: 'invalid' };
+    const screenProps = props({ queues: [cached], onConnectSavedHost,
+      savedHosts: [host, { id: 'other', name: 'Other', lastConnectedAt: new Date().toISOString() }] });
+    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
+    expect(screenProps.onCheckHerdr).not.toHaveBeenCalled();
+    const connect = renderer.root.findAllByProps({ accessibilityLabel: 'hosts.connectTo' });
+    expect(connect).toHaveLength(2);
+    expect(renderer.root.findByProps({ children: 'Last seen <1m ago' })).toBeDefined();
+    act(() => { connect[0].props.onPress(); });
+    expect(onConnectSavedHost).toHaveBeenCalledWith(host);
   });
 
   test('keeps all sections visible when tapping a top chip', () => {
@@ -423,6 +475,19 @@ describe('Herd workspace selection intent', () => {
       ...overrides,
     });
   }
+
+  test('disconnected cached rows still open, with destructive actions restored only on reconnect', () => {
+    const tray = agentTray();
+    const row = () => renderer.root.find(node => String(node.type) === 'Pressable'
+      && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'));
+    const disconnected = { ...tray.queues[0], connected: false };
+    act(() => { renderer = create(<HerdScreen {...tray} queues={[disconnected]} />); });
+    expect(row().props.onLongPress).toBeUndefined();
+    act(() => { row().props.onPress(); });
+    expect(tray.onOpenTerminal).toHaveBeenCalledWith('host-1', tray.agents[0].agent);
+    act(() => renderer.update(<HerdScreen {...tray} />));
+    expect(row().props.onLongPress).toEqual(expect.any(Function));
+  });
 
   test('both Codex approval phases keep a focused row steady while the host still reports working', () => {
     const tray = agentTray();
@@ -637,7 +702,7 @@ describe('Herd workspace selection intent', () => {
   }
 
   test.each([0, 24, 34])(
-    'the queue can scroll its last card above the New button with a %i-pixel safe area',
+    'the last card is accessible without a floating Add host button with a %i-pixel safe area',
     bottom => {
       const insets = { top: 0, right: 0, bottom, left: 0 };
       jest.mocked(useSafeAreaInsets).mockReturnValueOnce(insets);
@@ -647,17 +712,8 @@ describe('Herd workspace selection intent', () => {
       });
 
       const list = findHost(renderer.root, 'FlatList');
-      // The bottom navigation is gone; the extended New button floats over the
-      // queue instead. It sits 12 pixels above max(bottom, 16) and is 48
-      // pixels tall. Preserve the queue's existing 32-pixel breathing room.
-      const fab = renderer.root.find(
-        node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'hosts.add',
-      );
-      const fabStyle = fab.props.style as { bottom: number };
-      expect(fabStyle.bottom).toBe(Math.max(bottom, 16) + 12);
-      expect(list.props.contentContainerStyle?.paddingBottom).toBe(
-        fabStyle.bottom + 48 + 32,
-      );
+      expect(renderer.root.findAllByProps({ accessibilityLabel: 'hosts.add' })).toHaveLength(0);
+      expect(list.props.contentContainerStyle?.paddingBottom).toBe(Math.max(bottom, 16) + 32);
       const lastCard = renderer.root.findAll(
         node => String(node.type) === 'Pressable' && node.props.onLongPress,
       ).at(-1)!;

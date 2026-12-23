@@ -1,10 +1,9 @@
-import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 
 interface HerdrBackgroundNativeModule {
-  start(hostCount: number): Promise<void>;
+  start(): Promise<void>;
+  updateCounts(connected: number, disconnected: number, blocked: number): Promise<void>;
   stop(): Promise<void>;
-  isRunning(): boolean;
-  setNotificationConsumerPulseInterval(intervalMs: number): void;
   armPersistentAlert(
     notificationIdentifier: string,
     channelId: string,
@@ -29,35 +28,12 @@ function nativeModule(includeIos = false): HerdrBackgroundNativeModule | null {
   return module;
 }
 
-export function backgroundMonitoringActive(): boolean {
-  // The notification can stop the service without a JS call.
-  return nativeModule()?.isRunning() ?? false;
+export async function updateMonitoringCounts(connected: number, disconnected: number, blocked: number): Promise<void> {
+  await nativeModule()?.updateCounts(connected, disconnected, blocked);
 }
 
-/** Android pauses RN's JS timers in background even with a foreground service.
- * This clock only wakes JS; permission/delivery/runtime checks still gate leases.
- */
-export function observeBackgroundNotificationPulses(
-  pulse: () => void,
-  intervalMs: number,
-): () => void {
-  const module = nativeModule();
-  if (!module) return () => {};
-  const subscription = DeviceEventEmitter.addListener('WhipNotificationConsumerPulse', pulse);
-  module.setNotificationConsumerPulseInterval(intervalMs);
-  let attached = true;
-  return () => {
-    if (!attached) return;
-    attached = false;
-    subscription.remove();
-    module.setNotificationConsumerPulseInterval(0);
-  };
-}
-
-export async function startBackgroundMonitoring(hostCount: number): Promise<void> {
-  const module = nativeModule();
-  if (!module) return;
-  await module.start(Math.max(1, Math.trunc(hostCount)));
+export async function startBackgroundMonitoring(): Promise<void> {
+  await nativeModule()?.start();
 }
 
 export async function stopBackgroundMonitoring(): Promise<void> {

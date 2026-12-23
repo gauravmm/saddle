@@ -21,14 +21,18 @@ jest.mock('../src/components/GlassSurface', () => ({ GlassSurface: 'GlassSurface
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('../src/components/ui/icon', () => ({ Icon: 'Icon' }));
 jest.mock('lucide-react-native/icons/arrow-left', () => 'ArrowLeft');
+jest.mock('lucide-react-native/icons/plus', () => 'Plus');
 
 test('switching away and back reuses settings while actions and changed preferences stay current', () => {
   const first = jest.fn();
   const latest = jest.fn();
-  const props = { alertsEnabled: true, onAlertsChange: first } as unknown as ComponentProps<typeof MoreScreen>;
+  const onNewHost = jest.fn();
+  const props = { alertsEnabled: true, onAlertsChange: first, onNewHost } as unknown as ComponentProps<typeof MoreScreen>;
   let view!: ReactTestRenderer;
   try {
     act(() => { view = create(<MoreScreen {...props} />); });
+    act(() => { view.root.findByProps({ accessibilityLabel: 'hosts.add' }).props.onPress(); });
+    expect(onNewHost).toHaveBeenCalledTimes(1);
     const settings = view.root.findByType('Settings' as never).props;
     act(() => { view.update(<MoreScreen {...props} onAlertsChange={latest} />); });
     expect(view.root.findByType('Settings' as never).props).toBe(settings);

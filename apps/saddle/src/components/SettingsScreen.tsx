@@ -94,7 +94,7 @@ import { Text } from './ui/text';
 const DOUBLE_TAP_MENU_EXPAND_DURATION = 280;
 const DOUBLE_TAP_MENU_COLLAPSE_DURATION = 220;
 
-export { DetailsTitle, SettingsDetailsProvider } from './SettingsDetails';
+export { SettingsDetailsProvider } from './SettingsDetails';
 
 export interface SettingsSectionProps {
   alertsEnabled: boolean;
@@ -292,7 +292,6 @@ export function SettingsSection(props: SettingsSectionProps) {
 
   return (
     <View className="px-4 py-5">
-      <Text accessibilityRole="header" className="mb-4 px-1 text-[22px] font-semibold leading-7">{t('settings.title')}</Text>
       <View className="gap-3">
       {Platform.OS === 'android' && motionDevice?.motionState && <XrSettings device={motionDevice} />}
       <CollapsibleSectionCard

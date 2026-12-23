@@ -37,7 +37,8 @@ export function useSectionExpansion(
     };
   }, [defaultExpanded, section, storageKey]);
 
-  const updateExpanded = useCallback((next: boolean) => {
+  const toggleExpanded = useCallback(() => {
+    const next = !expandedRef.current;
     expansionChanged.current = true;
     expandedRef.current = next;
     setExpanded(next);
@@ -46,7 +47,6 @@ export function useSectionExpansion(
       `${section}-expansion-persist`,
     );
   }, [section, storageKey]);
-  const toggleExpanded = () => updateExpanded(!expandedRef.current);
 
-  return { expanded, toggleExpanded, setExpanded: updateExpanded };
+  return { expanded, toggleExpanded };
 }

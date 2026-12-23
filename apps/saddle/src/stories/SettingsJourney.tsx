@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { SettingsHeader } from '../components/MoreScreen';
 import { ScrollView, View } from 'react-native';
 
 import {
@@ -42,7 +43,7 @@ const settings: SettingsSectionProps = {
   onTerminalPreferencesChange: ignore,
 };
 
-export default function SettingsJourney() {
+export default function SettingsJourney(props: ComponentProps<typeof SettingsHeader>) {
   // Two rows appear when their native state arrives, in either order, and the
   // order decides how later heights round to pixels. One new width once both
   // are in lays the page out again from the same state in every recording.
@@ -58,6 +59,7 @@ export default function SettingsJourney() {
         removeClippedSubviews={false}
         showsVerticalScrollIndicator={false}
       >
+        <SettingsHeader {...props} />
         {/* Allow scrolling without activating controls during long captures. */}
         <View pointerEvents="none" style={{ marginRight: settled ? 0 : 8 }}>
           <SettingsSection {...settings} />

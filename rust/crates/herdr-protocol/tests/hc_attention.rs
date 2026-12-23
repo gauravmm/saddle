@@ -99,9 +99,10 @@ fn shared_seen_preserves_status_priority_unknowns_and_missing_label_fallback() {
         (0, Some("0"), "idle", Status::Idle),
         (4, Some("5"), "done", Status::Idle),
         (4, None, "done", Status::Done),
-        (4, None, "idle", Status::Idle),
+        (4, None, "idle", Status::Done),
+        (0, None, "idle", Status::Idle),
         (4, Some("invalid"), "done", Status::Done),
-        (4, Some("-1"), "idle", Status::Idle),
+        (4, Some("-1"), "idle", Status::Done),
         (4, Some("4"), "blocked", Status::Blocked),
         (4, Some("4"), "error", Status::Blocked),
         (4, Some("4"), "working", Status::Working),
@@ -160,6 +161,30 @@ fn completed_turn_event_and_missed_snapshot_reconcile_cross_client_labels() {
 }
 
 #[test]
+fn seeing_work_does_not_acknowledge_the_result_of_that_turn() {
+    let mut viewing = Viewing::default();
+    viewing.set_terminal(Some("mac/t7".into()));
+    for status in ["working", "blocked"] {
+        assert!(
+            client(&terminal(1, None, status))
+                .completed_attention("mac/t7")
+                .is_none()
+        );
+    }
+    let result = terminal(1, None, "idle");
+    let completed = client(&result).completed_attention("mac/t7").unwrap();
+    assert_eq!(attention::status(&result), Status::Done);
+    viewing.set_terminal(None);
+    assert_eq!(viewing.observe(completed), None);
+    viewing.set_terminal(Some("mac/t7".into()));
+    assert_eq!(viewing.observe(completed), Some(1));
+    assert_eq!(
+        attention::status(&terminal(1, Some("1"), "done")),
+        Status::Idle
+    );
+}
+
+#[test]
 fn foreground_views_write_once_per_turn_and_respect_mark_unread_until_reentry() {
     let attention = Attention {
         turn: 2,
@@ -196,6 +221,8 @@ fn writes_use_fresh_remote_turns_and_seen_values_and_stop_when_covered() {
     let client = client(&initial);
     for remote in [
         terminal(3, Some("1"), "idle"),
+        terminal(2, Some("1"), "working"),
+        terminal(2, Some("1"), "blocked"),
         terminal(2, Some("3"), "idle"),
     ] {
         let io = Io::new([serde_json::to_value(remote).unwrap()]);

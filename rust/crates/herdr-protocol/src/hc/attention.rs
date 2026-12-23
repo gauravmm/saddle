@@ -42,24 +42,28 @@ pub fn status(terminal: &Terminal) -> HerdrAgentStatus {
     match reported {
         Some("blocked" | "error") => HerdrAgentStatus::Blocked,
         Some("working") => HerdrAgentStatus::Working,
-        _ => {
+        Some("idle" | "done") => {
             let attention = Attention::from_terminal(terminal);
-            match attention.seen {
-                Some(seen) if reported.is_some() => {
-                    if attention.turn > seen {
-                        HerdrAgentStatus::Done
-                    } else {
-                        HerdrAgentStatus::Idle
-                    }
-                }
-                _ => match reported {
-                    Some("done") => HerdrAgentStatus::Done,
-                    Some("idle") => HerdrAgentStatus::Idle,
-                    _ => HerdrAgentStatus::Unknown,
-                },
+            // A completed turn can predate the first client writing herdr.seen.
+            let unread = match attention.seen {
+                Some(seen) => attention.turn > seen,
+                None => attention.turn > 0 || reported == Some("done"),
+            };
+            if unread {
+                HerdrAgentStatus::Done
+            } else {
+                HerdrAgentStatus::Idle
             }
         }
+        _ => HerdrAgentStatus::Unknown,
     }
+}
+
+fn completed(terminal: &Terminal) -> bool {
+    matches!(
+        status(terminal),
+        HerdrAgentStatus::Done | HerdrAgentStatus::Idle
+    )
 }
 
 #[derive(Clone, Debug, Default)]
@@ -106,6 +110,14 @@ impl Client {
             .terminal(terminal)
             .map(Attention::from_terminal)
     }
+    /// Viewing a work in progress must not acknowledge a future result.
+    pub fn completed_attention(&self, terminal: &str) -> Option<Attention> {
+        self.state()
+            .snapshot
+            .terminal(terminal)
+            .filter(|record| completed(record))
+            .map(Attention::from_terminal)
+    }
     pub async fn update_attention<T: Transport>(
         &self,
         io: &T,
@@ -125,6 +137,9 @@ impl Client {
         else {
             return Err(Error::InvalidMessage("expected terminal.get".into()).into());
         };
+        if matches!(change, Change::Seen(_)) && !completed(&current) {
+            return Ok(());
+        }
         let current = Attention::from_terminal(&current);
         let (label, value) = match change {
             Change::Seen(turn)

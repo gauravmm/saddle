@@ -68,7 +68,7 @@ test('reviews the full command and website in a frosted glass popup before insta
 });
 
 test('Herd shows only installation status and opens the existing terminal on that host', async () => {
-  const queue: HerdHostQueue = { id: 'one', label: 'Host one', address: 'one.test', running: false, refreshing: false, agents: [], workspaces: [], tabs: [] };
+  const queue: HerdHostQueue = { id: 'one', label: 'Host one', address: 'one.test', connected: true, running: false, refreshing: false, agents: [], workspaces: [], tabs: [] };
   const onOpenInstallation = jest.fn();
   const onInstall = jest.fn();
   const onCheck = jest.fn();
@@ -89,7 +89,7 @@ test('Herd shows only installation status and opens the existing terminal on tha
 });
 
 test.each(['missing', 'installed', 'custom-command-missing'] as const)('only offers installation when the host probe reports %s', async status => {
-  const queue: HerdHostQueue = { id: 'one', label: 'Host one', address: 'one.test', running: false, refreshing: false, agents: [], workspaces: [], tabs: [] };
+  const queue: HerdHostQueue = { id: 'one', label: 'Host one', address: 'one.test', connected: true, running: false, refreshing: false, agents: [], workspaces: [], tabs: [] };
   const onInstall = jest.fn(async () => undefined);
   const onCheck = jest.fn(async () => ({ status, installCommand: 'official installer' }));
   await act(async () => { renderer = create(<HerdHostSetup queue={queue} onCheck={onCheck} onInstall={onInstall} onOpenInstallation={jest.fn()} onStart={jest.fn()} onOpenSsh={jest.fn()} />); });

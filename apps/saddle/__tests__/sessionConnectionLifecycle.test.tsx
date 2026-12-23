@@ -397,3 +397,22 @@ afterEach(async () => {
   jest.restoreAllMocks();
   AppState.currentState = originalAppState;
 });
+
+test('native disconnect and recovery reach the feed even without a snapshot event', () => {
+  const { core, stateRef } = setup();
+  const adapter = jest.mocked(sessionConnectionPlatform).mock.calls.at(-1)![0];
+  const runtime = adapter.createRuntime(profile.id, profile);
+  adapter.runtimesRef.current.set(profile.id, runtime);
+  const handler = mockClients[0].setRuntimeEventHandler.mock.calls[0][0] as (event: HostRuntimeLifecycleEvent) => void;
+  const ready = core.openSession(profile.id, profile.id);
+  const offline = { ...ready, sessions: [{ ...ready.sessions[0], connectionStatus: 'disconnected' as const }] };
+  jest.spyOn(core, 'view').mockReturnValueOnce(offline).mockReturnValueOnce(ready);
+  try {
+    act(() => handler({ type: 'connection-state', state: 'disconnected', generation: 1, reconnectAttempt: 0 }));
+    expect(stateRef.current.sessions[0].connectionStatus).toBe('disconnected');
+    act(() => handler({ type: 'connection-state', state: 'connected', generation: 2, reconnectAttempt: 0 }));
+    expect(stateRef.current.sessions[0].connectionStatus).toBe('ready');
+  } finally {
+    act(() => renderer.unmount());
+  }
+});

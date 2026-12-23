@@ -17,6 +17,7 @@ import X from 'lucide-react-native/icons/x';
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Modal,
   PanResponder,
@@ -49,6 +50,7 @@ import {
   LATENCY_HISTORY_WINDOW_MS,
   LATENCY_OUTAGE_GAP_MS,
   type LatencySample,
+  type LiveHostTelemetryState,
 } from '@/src/hooks/useLiveHostTelemetry';
 import {
   HIGH_LATENCY_RECOVERY_MS,
@@ -111,8 +113,6 @@ type FeedItem =
       kind: 'host-header';
       key: string;
       queue: HerdHostQueue;
-      latencyMs: number | null;
-      latencyHistory: readonly LatencySample[];
     }
   | {
       kind: 'agent';
@@ -138,12 +138,10 @@ interface Props {
     terminalId: string,
     label?: string,
   ) => Promise<void>;
-  offline?: boolean;
   queues: HerdHostQueue[];
   agents: HerdQueueAgent[];
   agentCommand: string;
   commandHistory: readonly string[];
-  onNewHost: () => void;
   onCreateWorkspace: (
     hostId: string,
     name: string,
@@ -173,10 +171,8 @@ interface Props {
   herdrInstallations: Readonly<Record<string, HerdrInstallProgress>>;
   onOpenSshShell: (hostId: string) => void;
   savedHosts?: readonly HostProfile[];
-  connectedHostIds?: readonly string[];
-  connectingHostIds?: readonly string[];
-  latencyMsByHostId?: Readonly<Record<string, number | null>>;
-  latencyHistoryByHostId?: Readonly<Record<string, readonly LatencySample[]>>;
+  connectingHostIds?: ReadonlySet<string>;
+  telemetry?: LiveHostTelemetryState;
   onConnectSavedHost?: (host: HostProfile) => void;
   onEditHost?: (host: HostProfile) => void;
   onOpenBrowser?: () => void;
@@ -193,12 +189,10 @@ const HerdScreenContent = memo(function HerdContent({
   onMarkAgentUnread,
   onRestartAgent,
   onCopyAgent,
-  offline = false,
   queues,
   agents,
   agentCommand,
   commandHistory,
-  onNewHost,
   onCreateWorkspace,
   onRenameWorkspace,
   onCloseWorkspace,
@@ -215,10 +209,8 @@ const HerdScreenContent = memo(function HerdContent({
   herdrInstallations,
   onOpenSshShell,
   savedHosts = [],
-  connectedHostIds = [],
-  connectingHostIds = [],
-  latencyMsByHostId = {},
-  latencyHistoryByHostId = {},
+  connectingHostIds,
+  telemetry,
   onConnectSavedHost,
   onEditHost,
   onOpenBrowser,
@@ -271,9 +263,10 @@ const HerdScreenContent = memo(function HerdContent({
   const [commandRunnerHostId, setCommandRunnerHostId] = useState<string | null>(null);
   const [targetWorkspaceId, setTargetWorkspaceId] = useState<string | null>(null);
   const [pickingWorkspace, setPickingWorkspace] = useState(false);
-  const targetQueue = queues.find(queue => queue.id === commandRunnerHostId);
+  const onlineIds = useMemo(() => new Set(queues.filter(queue => queue.connected).map(queue => queue.id)), [queues]);
+  const targetQueue = queues.find(queue => queue.id === commandRunnerHostId && queue.connected);
   const targetWorkspace = targetQueue?.workspaces.find(space => space.workspace_id === targetWorkspaceId);
-  const canLaunch = !offline && targetQueue?.running && !!targetWorkspace;
+  const canLaunch = targetQueue?.running && !!targetWorkspace;
 
   const [tabNameDraft, setTabNameDraft] = useState('');
   const [commandDraft, setCommandDraft] = useState('');
@@ -360,7 +353,7 @@ const HerdScreenContent = memo(function HerdContent({
   }, [showHerdrError]);
 
   const openCommandRunnerForHost = useCallback((queue: HerdHostQueue) => {
-    if (offline) return;
+    if (!queue.connected) return;
     if (!queue.running || (!queue.herdrEnabled && queue.workspaces.length === 0)) {
       onOpenSshShell(queue.id);
       return;
@@ -371,7 +364,7 @@ const HerdScreenContent = memo(function HerdContent({
     const space = queue.workspaces.find(item => item.focused) ?? queue.workspaces[0];
     setTargetWorkspaceId(space?.workspace_id ?? null);
     setPickingWorkspace(!space);
-  }, [agentCommand, offline, onOpenSshShell]);
+  }, [agentCommand, onOpenSshShell]);
 
   const closeCommandRunner = () => {
     if (workspaceBusy) return;
@@ -467,7 +460,7 @@ const HerdScreenContent = memo(function HerdContent({
   };
 
   const saveWorkspace = async () => {
-    if (offline || !targetQueue?.running) return;
+    if (!targetQueue?.running) return;
     const hostId = targetQueue.id;
     const succeeded = await runWorkspaceAction(async () => {
       if (workspaceEditorMode === 'create') {
@@ -483,7 +476,7 @@ const HerdScreenContent = memo(function HerdContent({
   };
 
   const closeWorkspace = async (workspace: WorkspaceInfo) => {
-    if (offline || !targetQueue?.running || workspaceBusy) return;
+    if (!targetQueue?.running || workspaceBusy) return;
     const succeeded = await runWorkspaceAction(() =>
       onCloseWorkspace(targetQueue.id, workspace.workspace_id),
     );
@@ -496,12 +489,7 @@ const HerdScreenContent = memo(function HerdContent({
     onOpenSpace(targetQueue.id, targetWorkspace.workspace_id).catch(showHerdrError);
   };
 
-  const connectedHostIdSet = useMemo(() => {
-    const ids = new Set<string>(connectedHostIds);
-    for (const q of queues) ids.add(q.profileId ?? q.id);
-    return ids;
-  }, [connectedHostIds, queues]);
-  const connectingHostIdSet = useMemo(() => new Set(connectingHostIds), [connectingHostIds]);
+  const listedHostIds = useMemo(() => new Set(queues.map(queue => queue.profileId ?? queue.id)), [queues]);
 
   const visibleSorted = useMemo(
     () =>
@@ -523,13 +511,13 @@ const HerdScreenContent = memo(function HerdContent({
     () =>
       savedHosts.filter(
         host =>
-          !connectedHostIdSet.has(host.id) &&
+          !listedHostIds.has(host.id) &&
           (!normalizedSearch ||
             [host.name, host.host, host.username].some(value =>
               value?.toLowerCase().includes(normalizedSearch),
             )),
       ),
-    [connectedHostIdSet, normalizedSearch, savedHosts],
+    [listedHostIds, normalizedSearch, savedHosts],
   );
 
   const blockedCount = useMemo(
@@ -549,8 +537,6 @@ const HerdScreenContent = memo(function HerdContent({
         kind: 'host-header',
         key: `host:${queue.id}`,
         queue,
-        latencyMs: latencyMsByHostId[queue.profileId ?? queue.id] ?? null,
-        latencyHistory: latencyHistoryByHostId[queue.profileId ?? queue.id] ?? [],
       });
       for (const group of herdDirectories(windows)) {
         const key = JSON.stringify([queue.id, group.path]);
@@ -583,7 +569,7 @@ const HerdScreenContent = memo(function HerdContent({
           kind: 'offline-host',
           key: `offline:${host.id}`,
           host,
-          connecting: connectingHostIdSet.has(host.id),
+          connecting: connectingHostIds?.has(host.id) ?? false,
           position: posOf(idx, disconnectedHosts.length),
         });
       });
@@ -592,10 +578,8 @@ const HerdScreenContent = memo(function HerdContent({
     return items;
   }, [
     collapsedGroups,
-    connectingHostIdSet,
+    connectingHostIds,
     disconnectedHosts,
-    latencyHistoryByHostId,
-    latencyMsByHostId,
     normalizedSearch,
     queues,
     visibleSorted,
@@ -689,35 +673,59 @@ const HerdScreenContent = memo(function HerdContent({
         );
       }
       if (item.kind === 'host-header') {
+        const { queue } = item;
+        const host = savedHosts.find(profile => profile.id === (queue.profileId ?? queue.id));
+        const samples = telemetry?.get(queue.id);
+        const latency = samples?.latencyMs ?? null;
+        const pending = queue.pending ?? (host && connectingHostIds?.has(host.id) ? 'connecting' : undefined);
         return (
-          <View className="mt-3.5 mb-1.5 flex-row items-center justify-between px-1">
+          <View
+            className="-mx-4 mt-3.5 mb-1.5 flex-row items-center justify-between px-5"
+            style={{ backgroundColor: queue.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30') }}
+          >
             <View className="min-w-0 flex-1 flex-row items-center gap-2">
-              <MachineIcon value={savedHosts.find(host => host.id === (item.queue.profileId ?? item.queue.id))?.machineIcon} />
-              <Text className="shrink text-[14px] font-semibold" numberOfLines={1}>
-                {item.queue.label}
+              <MachineIcon value={host?.machineIcon} />
+              <Text className="shrink text-[14px] font-semibold" numberOfLines={1} accessibilityRole="header">
+                {queue.label}
               </Text>
             </View>
-            <View className="flex-row items-center gap-2">
-              {item.latencyMs !== null ? (
-                <Text className="font-mono text-[11px] text-muted-foreground">
-                  {item.latencyMs}ms
-                </Text>
-              ) : null}
-              <LatencySparkline
-                samples={item.latencyHistory}
-                fallbackLatencyMs={item.latencyMs}
-              />
-              <Pressable
-                testID="herd-new-session"
-                disabled={offline}
-                accessibilityLabel={`New session on ${item.queue.label}`}
-                accessibilityRole="button"
-                className="size-7 items-center justify-center rounded-full"
-                onPress={hapticPress(() => openCommandRunnerForHost(item.queue))}
-              >
-                <Icon as={Plus} size={15} color={colors.textSecondary} />
-              </Pressable>
-            </View>
+            {queue.connected ? (
+              <View className="flex-row items-center gap-2">
+                {latency !== null && (
+                  <Text className="font-mono text-[11px] text-muted-foreground">
+                    {latency}ms
+                  </Text>
+                )}
+                <LatencySparkline samples={samples?.latencyHistory ?? []} fallbackLatencyMs={latency} />
+                <Pressable
+                  testID="herd-new-session"
+                  accessibilityLabel={`New session on ${queue.label}`}
+                  accessibilityRole="button"
+                  className="size-7 items-center justify-center rounded-full"
+                  hitSlop={10}
+                  onPress={hapticPress(() => openCommandRunnerForHost(queue))}
+                >
+                  <Icon as={Plus} size={15} color={colors.textSecondary} />
+                </Pressable>
+              </View>
+            ) : (
+              <View className="min-h-[34.25px] flex-row items-center gap-2">
+                <LastSeen
+                  status={pending ?? 'disconnected'}
+                  timestamp={Math.max(queue.lastActivityMs ?? 0, samples?.lastSuccessMs ?? 0, Date.parse(host?.lastConnectedAt ?? '') || 0)}
+                />
+                {!pending && host && onConnectSavedHost && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('hosts.connectTo', { host: queue.label })}
+                    className="min-h-12 justify-center px-2"
+                    onPress={hapticPress(() => onConnectSavedHost(host))}
+                  >
+                    <Text className="text-sm font-semibold">{t('common.connect')}</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
           </View>
         );
       }
@@ -726,7 +734,8 @@ const HerdScreenContent = memo(function HerdContent({
         const borderStyle = groupedLozengeBorder(item.position, colors.divider);
         return (
           <Pressable
-            accessibilityLabel={`Connect to ${item.host.name}`}
+            accessibilityLabel={t('hosts.connectTo', { host: item.host.name })}
+            disabled={item.connecting}
             accessibilityRole="button"
             className="relative flex-row items-center overflow-hidden px-3.5 py-2.5"
             style={[
@@ -753,6 +762,7 @@ const HerdScreenContent = memo(function HerdContent({
               >
                 {`${item.host.username}@${item.host.host}`}
               </Text>
+              <LastSeen timestamp={Date.parse(item.host.lastConnectedAt ?? '')} />
             </View>
             <View
               className="rounded-full px-3 py-1.5"
@@ -761,7 +771,7 @@ const HerdScreenContent = memo(function HerdContent({
               {item.connecting ? (
                 <ActivityIndicator size="small" color={colors.text} />
               ) : (
-                <Text className="text-[12px] font-medium">Connect</Text>
+                <Text className="text-[12px] font-medium">{t('common.connect')}</Text>
               )}
             </View>
           </Pressable>
@@ -778,7 +788,7 @@ const HerdScreenContent = memo(function HerdContent({
             preference={item.item.control}
             onOpenTerminal={onOpenTerminal}
             onOpenFiles={onOpenFiles}
-            readOnly={offline}
+            readOnly={!onlineIds.has(item.item.hostId)}
             closing={
               closingTabKey === `${item.item.hostId}:${item.item.agent.tab_id}`
             }
@@ -799,7 +809,9 @@ const HerdScreenContent = memo(function HerdContent({
       t,
       colors,
       getClient,
-      offline,
+      onlineIds,
+      telemetry,
+      connectingHostIds,
       onConnectSavedHost,
       onEditHost,
       onOpenFiles,
@@ -863,7 +875,7 @@ const HerdScreenContent = memo(function HerdContent({
             ) : null}
             {onOpenSettings ? (
               <Pressable
-                accessibilityLabel={t('nav.more')}
+                accessibilityLabel={t('settings.title')}
                 accessibilityRole="button"
                 className="size-9 items-center justify-center rounded-full"
                 onPress={hapticPress(onOpenSettings)}
@@ -880,7 +892,7 @@ const HerdScreenContent = memo(function HerdContent({
         className="flex-1"
         contentContainerClassName="px-4"
         contentContainerStyle={{
-          paddingBottom: Math.max(bottom, 16) + 92,
+          paddingBottom: Math.max(bottom, 16) + 32,
           minHeight:
             listViewportHeight > 0
               ? listViewportHeight + SEARCH_BAR_SLOT_HEIGHT
@@ -891,7 +903,7 @@ const HerdScreenContent = memo(function HerdContent({
             ? { x: 0, y: SEARCH_BAR_SLOT_HEIGHT }
             : undefined
         }
-        data={singleQueue && !singleQueue.running ? [] : feedItems}
+        data={feedItems}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         initialNumToRender={12}
@@ -1011,7 +1023,7 @@ const HerdScreenContent = memo(function HerdContent({
                 ) : null}
               </View>
             </View>
-            {singleQueue ? (
+            {singleQueue?.connected ? (
               <HerdHostSetup
                 key={singleQueue.id}
                 queue={singleQueue}
@@ -1026,50 +1038,24 @@ const HerdScreenContent = memo(function HerdContent({
           </View>
         }
         ListEmptyComponent={
-          singleQueue?.running === false ? undefined : (
-            <View className="min-h-[360px] items-center justify-center p-7">
-              <View className="size-16 items-center justify-center rounded-full bg-muted">
-                <Icon as={normalizedSearch ? Search : Sparkles} size={28} />
-              </View>
-              <Text className="mt-[18px] text-xl font-semibold leading-[26px]">
-                {t(
-                  normalizedSearch ? 'herd.noMatchingAgents' : 'herd.noAgents',
-                )}
-              </Text>
-              <Text className="mt-2 text-center text-sm leading-5 text-muted-foreground">
-                {normalizedSearch
-                  ? t('herd.noMatchingAgentsCopy')
-                  : offline
-                    ? t('cachedHost.empty')
-                    : singleQueue
-                      ? t('herd.noAgentsHost', { host: singleQueue.label })
-                      : t('herd.noAgentsMerged')}
-              </Text>
+          <View className="min-h-[360px] items-center justify-center p-7">
+            <View className="size-16 items-center justify-center rounded-full bg-muted">
+              <Icon as={normalizedSearch ? Search : Sparkles} size={28} />
             </View>
-          )
+            <Text className="mt-[18px] text-xl font-semibold leading-[26px]">
+              {t(
+                normalizedSearch ? 'herd.noMatchingAgents' : 'herd.noAgents',
+              )}
+            </Text>
+            <Text className="mt-2 text-center text-sm leading-5 text-muted-foreground">
+              {normalizedSearch
+                ? t('herd.noMatchingAgentsCopy')
+                : t('herd.noAgentsMerged')}
+            </Text>
+          </View>
         }
       />
 
-      {/* M3 Extended FAB (+ New) */}
-      <Pressable
-        accessibilityLabel={t('hosts.add')}
-        accessibilityRole="button"
-        className="absolute right-4 flex-row items-center gap-2 rounded-2xl px-4 py-3.5"
-        style={{
-          bottom: Math.max(bottom, 16) + 12,
-          backgroundColor: colors.primary,
-          elevation: 4,
-        }}
-        onPress={hapticPress(onNewHost)}
-      >
-        <Icon as={Plus} size={18} color={colors.onPrimary} />
-        <Text
-          className="text-[14px] font-medium"
-          style={{ color: colors.onPrimary }}
-        >
-          New
-        </Text>
-      </Pressable>
       <Modal
         animationType="fade"
         onRequestClose={closeCommandRunner}
@@ -1123,7 +1109,7 @@ const HerdScreenContent = memo(function HerdContent({
                     label={space.label}
                     accessibilityLabel={space.label}
                     accessibilityState={{ selected: space.workspace_id === targetWorkspaceId }}
-                    disabled={workspaceBusy || offline || !targetQueue.running}
+                    disabled={workspaceBusy || !targetQueue.running}
                     variant="ghost"
                     className="h-12 justify-start"
                     actions={[
@@ -1138,7 +1124,7 @@ const HerdScreenContent = memo(function HerdContent({
                     <Text numberOfLines={1}>{space.label}</Text>
                   </RailItemButton>
                 ))}
-                <Button variant="ghost" disabled={workspaceBusy || offline || !targetQueue?.running} onPress={openNewWorkspace}>
+                <Button variant="ghost" disabled={workspaceBusy || !targetQueue?.running} onPress={openNewWorkspace}>
                   <Icon as={Plus} size={16} />
                   <Text>{t('rail.newWorkspace')}</Text>
                 </Button>
@@ -1338,7 +1324,7 @@ const HerdScreenContent = memo(function HerdContent({
                 onMarkAgentUnread(menuItem.hostId, menuItem.agent.terminal_id));
             }
           : undefined}
-        visible={!!menuItem && !offline}
+        visible={!!menuItem && onlineIds.has(menuItem.hostId)}
         label={menuItem ? herdAgentLabel(menuItem) : ''}
         kind={menuItem?.agent.agent}
         session={menuItem?.agent.agent_session}
@@ -1364,7 +1350,7 @@ const HerdScreenContent = memo(function HerdContent({
         }
       />
       <ResourceEditorSheet
-        visible={copyTarget !== null && !offline}
+        visible={copyTarget !== null && onlineIds.has(copyTarget.hostId)}
         title={t('herd.copyAgent')}
         context={copyTarget?.tabLabel}
         icon={Copy}
@@ -1397,7 +1383,7 @@ const HerdScreenContent = memo(function HerdContent({
         </ResourceEditorField>
       </ResourceEditorSheet>
       <ConfirmationPopup
-        visible={restartTarget !== null}
+        visible={restartTarget !== null && onlineIds.has(restartTarget.hostId)}
         title={t('herd.restartAgent')}
         copy={t('herd.restartBusyCopy')}
         confirmLabel={t('herd.restartNow')}
@@ -1414,6 +1400,52 @@ const HerdScreenContent = memo(function HerdContent({
     </View>
   );
 });
+
+function LastSeen({ timestamp, status }: {
+  timestamp: number;
+  status?: 'connecting' | 'reconnecting' | 'disconnected';
+}) {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(() => Date.now());
+  const known = timestamp > 0 && Number.isFinite(timestamp);
+  useEffect(() => {
+    if (!known) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      clearTimeout(timer);
+      const current = Date.now();
+      setNow(current);
+      timer = setTimeout(tick, 60_000 - Math.max(0, current - timestamp) % 60_000);
+    };
+    tick();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') tick();
+      else clearTimeout(timer);
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [known, timestamp]);
+
+  if (!known) {
+    return status ? (
+      <Text className="text-[11px] text-muted-foreground" accessibilityLabel={t(`status.${status}`)}>—</Text>
+    ) : null;
+  }
+  const minutes = Math.max(0, Math.floor((now - timestamp) / 60_000));
+  const duration = minutes < 1 ? '<1m' : minutes < 60 ? `${minutes}m`
+    : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+  const lastSeen = t('hosts.lastSeen', { duration });
+  return (
+    <Text
+      className="text-[11px] text-muted-foreground"
+      accessibilityLabel={status ? `${t(`status.${status}`)}, ${lastSeen}` : undefined}
+    >
+      {lastSeen}
+    </Text>
+  );
+}
 
 function commandSheetStyle(bottomInset: number) {
   return {

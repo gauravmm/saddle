@@ -1,0 +1,97 @@
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { Platform } from 'react-native';
+import type { SettingsSectionProps } from '../src/components/SettingsScreen';
+import { defaultDevicePreferences } from '../src/services/devicePreferences';
+
+jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
+jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('../src/i18n', () => ({ deviceLanguage: () => 'en' }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true, default: { View: 'AnimatedView' },
+  useSharedValue: (value: number) => ({ value }), useAnimatedStyle: () => ({}),
+  Easing: { inOut: jest.fn() }, cancelAnimation: jest.fn(), withTiming: jest.fn(),
+}));
+jest.mock('react-native', () => ({
+  View: 'View', Image: 'Image', Pressable: 'Pressable', Modal: 'Modal', ScrollView: 'ScrollView',
+  NativeModules: {}, Platform: { OS: 'android' }, StyleSheet: { create: (styles: object) => styles },
+  useColorScheme: () => 'light',
+}));
+jest.mock('@react-native-community/slider', () => 'Slider');
+jest.mock('../src/services/appStorage', () => ({ appStorage: { getItem: async () => null } }));
+jest.mock('../src/services/appBackground', () => ({}));
+jest.mock('../src/services/terminalBackground', () => ({}));
+jest.mock('../src/services/notificationSettings', () => ({}));
+jest.mock('../src/components/app-ui', () => ({ hapticPress: (fn: unknown) => fn, IconButton: 'IconButton' }));
+jest.mock('../src/components/GlassSurface', () => ({ GlassSurface: 'GlassSurface', useAppGlassEnabled: () => false }));
+jest.mock('../src/components/GlassControls', () => ({ GlassButton: 'GlassButton', GlassIconBadge: 'GlassIconBadge' }));
+jest.mock('../src/components/CollapsibleSectionCard', () => ({ CollapsibleSectionCard: 'Section' }));
+jest.mock('../src/components/ConfirmationPopup', () => ({ ConfirmationPopup: 'ConfirmationPopup' }));
+jest.mock('../src/components/ChatCacheSetting', () => ({ ChatCacheSetting: 'ChatCacheSetting' }));
+jest.mock('../src/components/DeviceBackupDetails', () => ({ DeviceBackupDetails: 'DeviceBackupDetails' }));
+jest.mock('../src/components/SettingsChoiceRow', () => ({ SettingsChoiceRow: 'SettingsChoiceRow' }));
+jest.mock('../src/components/ui/button', () => ({ Button: 'Button' }));
+jest.mock('../src/components/ui/switch', () => ({ Switch: 'Switch' }));
+jest.mock('../src/components/ui/input', () => ({ Input: 'Input' }));
+jest.mock('../src/components/ui/icon', () => ({ Icon: 'Icon' }));
+jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
+
+for (const icon of [
+  'bell-ring', 'bot', 'case-sensitive', 'check', 'chevron-down', 'chevron-right', 'chevron-up',
+  'code-xml', 'fingerprint-pattern', 'rotate-ccw-clock', 'image', 'image-plus', 'key-round', 'minus',
+  'monitor', 'moon', 'palette', 'play', 'plus', 'server', 'shield-check', 'square-terminal',
+  'sun', 'trash', 'volume-1', 'volume-2', 'x', 'info',
+]) jest.doMock(`lucide-react-native/icons/${icon}`, () => icon);
+const { SettingsSection } = jest.requireActual<typeof import('../src/components/SettingsScreen')>('../src/components/SettingsScreen');
+
+test('Android can explicitly resume monitoring only when eligible, and iOS omits the action', async () => {
+  const os = Platform.OS;
+  const resume = jest.fn(async () => {});
+  const props: SettingsSectionProps = {
+    ...defaultDevicePreferences,
+    terminalPreferences: defaultDevicePreferences.terminal,
+    terminalHistory: [],
+    globalKeyCount: 0,
+    knownHostCount: 0,
+    backgroundMonitoringAvailable: false,
+    onStartBackgroundMonitoring: resume,
+    onAlertsChange: jest.fn(),
+    onAgentAlertLevelChange: jest.fn(),
+    onPersistentAlertDurationChange: jest.fn(),
+    onTestAgentNotification: jest.fn(),
+    onBiometricForKeysChange: jest.fn(),
+    onManageGlobalKeychain: jest.fn(),
+    onManageKnownHosts: jest.fn(),
+    onAppearanceChange: jest.fn(),
+    onAppFontSizePercentChange: jest.fn(),
+    onFullscreenAppChange: jest.fn(),
+    onAppBackgroundImageChange: jest.fn(),
+    onAppBackgroundDimmingChange: jest.fn(),
+    onAppGlassEnabledChange: jest.fn(),
+    onDeveloperOptionsEnabledChange: jest.fn(),
+    onLanguageChange: jest.fn(),
+    onKeepScreenOnChange: jest.fn(),
+    onReopenTerminalOnLaunchChange: jest.fn(),
+    onAgentCommandChange: jest.fn(),
+    onDeleteTerminalHistory: jest.fn(),
+    onTerminalPreferencesChange: jest.fn(),
+  };
+  let renderer!: ReactTestRenderer;
+  const buttons = () => renderer.root.findAll(node => String(node.type) === 'Button' &&
+    node.findAllByProps({ children: 'settings.startForegroundService' }).length > 0);
+  try {
+    Platform.OS = 'android';
+    await act(async () => { renderer = create(<SettingsSection {...props} backgroundMonitoringAvailable={false} />); });
+    expect(buttons()[0].props.disabled).toBe(true);
+    await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable />));
+    expect(buttons()[0].props.disabled).toBe(false);
+    await act(async () => buttons()[0].props.onPress());
+    expect(resume).toHaveBeenCalledTimes(1);
+    Platform.OS = 'ios';
+    await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable />));
+    expect(buttons()).toHaveLength(0);
+  } finally {
+    act(() => renderer?.unmount());
+    Platform.OS = os;
+  }
+});

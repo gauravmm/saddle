@@ -1,39 +1,38 @@
-import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import {
-  backgroundMonitoringActive,
+  updateMonitoringCounts,
   dismissPersistentAgentAlert,
-  observeBackgroundNotificationPulses,
+  stopBackgroundMonitoring,
   prepareSpokenAgentAlert,
   startBackgroundMonitoring,
 } from '../src/services/backgroundMonitoring';
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'android' },
-  DeviceEventEmitter: { addListener: jest.fn(() => ({ remove: jest.fn() })) },
   NativeModules: {
     HerdrBackground: {
       start: jest.fn().mockResolvedValue(undefined),
-      isRunning: jest.fn().mockReturnValue(false),
+      updateCounts: jest.fn(),
+      stop: jest.fn(),
       dismissPersistentAlert: jest.fn().mockResolvedValue(undefined),
       prepareSpokenAlert: jest.fn().mockResolvedValue(undefined),
-      setNotificationConsumerPulseInterval: jest.fn(),
     },
   },
 }));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(NativeModules.HerdrBackground.isRunning).mockReturnValue(false);
   Platform.OS = 'android';
 });
 
-test('native notification stop withdraws background delivery readiness after JS started monitoring', async () => {
-  await startBackgroundMonitoring(1);
-  jest.mocked(NativeModules.HerdrBackground.isRunning).mockReturnValue(true);
-  expect(backgroundMonitoringActive()).toBe(true);
-
-  jest.mocked(NativeModules.HerdrBackground.isRunning).mockReturnValue(false);
-  expect(backgroundMonitoringActive()).toBe(false);
+test('zero connected hosts updates the notification without resuming a dismissed service', async () => {
+  await updateMonitoringCounts(0, 3, 0);
+  expect(NativeModules.HerdrBackground.updateCounts).toHaveBeenCalledWith(0, 3, 0);
+  expect(NativeModules.HerdrBackground.start).not.toHaveBeenCalled();
+  await startBackgroundMonitoring();
+  await stopBackgroundMonitoring();
+  expect(NativeModules.HerdrBackground.start).toHaveBeenCalledTimes(1);
+  expect(NativeModules.HerdrBackground.stop).toHaveBeenCalledTimes(1);
 });
 
 test('pairs notification audio with the Rust alert effect that owns its speech', async () => {
@@ -65,24 +64,10 @@ test('iOS dismisses its native atomic playback unit', async () => {
   ).toHaveBeenCalledWith('notification');
 });
 
-test('Android wake-ups execute the subscribed JS consumer and stop on detach', () => {
-  const pulse = jest.fn();
-  const detach = observeBackgroundNotificationPulses(pulse, 3_000);
-  expect(NativeModules.HerdrBackground.setNotificationConsumerPulseInterval).toHaveBeenCalledWith(3_000);
-  expect(pulse).not.toHaveBeenCalled();
-  jest.mocked(DeviceEventEmitter.addListener).mock.calls[0][1]();
-  expect(pulse).toHaveBeenCalledTimes(1);
-  detach();
-  detach();
-  expect(jest.mocked(DeviceEventEmitter.addListener).mock.results[0].value.remove).toHaveBeenCalledTimes(1);
-  expect(NativeModules.HerdrBackground.setNotificationConsumerPulseInterval).toHaveBeenCalledTimes(2);
-  expect(NativeModules.HerdrBackground.setNotificationConsumerPulseInterval).toHaveBeenLastCalledWith(0);
-});
-
-test('iOS never starts the Android notification wake-up clock', () => {
+test('iOS does not start or update the Android service', async () => {
   Platform.OS = 'ios';
-  const detach = observeBackgroundNotificationPulses(jest.fn(), 3_000);
-  expect(DeviceEventEmitter.addListener).not.toHaveBeenCalled();
-  expect(NativeModules.HerdrBackground.setNotificationConsumerPulseInterval).not.toHaveBeenCalled();
-  detach();
+  await updateMonitoringCounts(1, 1, 2);
+  await startBackgroundMonitoring();
+  expect(NativeModules.HerdrBackground.updateCounts).not.toHaveBeenCalled();
+  expect(NativeModules.HerdrBackground.start).not.toHaveBeenCalled();
 });

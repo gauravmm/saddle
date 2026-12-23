@@ -1,5 +1,6 @@
 import { KeyboardAwareScrollView as ScrollView } from 'react-native-keyboard-controller';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
+import Plus from 'lucide-react-native/icons/plus';
 import { memo } from 'react';
 import { useCommittedCallbacks } from '../hooks/useCommittedCallbacks';
 import { Pressable, View } from 'react-native';
@@ -20,6 +21,7 @@ import { Text } from './ui/text';
 
 type Props = SettingsSectionProps & {
   onOpenLicenses: () => void;
+  onNewHost: () => void;
   onBack?: () => void;
 };
 
@@ -27,26 +29,41 @@ export function MoreScreen(props: Props) {
   return <MoreScreenContent {...useCommittedCallbacks(props)} />;
 }
 
-const MoreScreenContent = memo(function MoreContent(props: Props) {
+export function SettingsHeader({ onBack, onNewHost }: Pick<Props, 'onBack' | 'onNewHost'>) {
   const { t } = useTranslation();
+  return (
+    <GlassSurface className="flex-row items-center gap-3 border-b border-border/60 px-4 py-3">
+      {onBack ? (
+        <Pressable
+          accessibilityLabel={t('common.back')}
+          accessibilityRole="button"
+          className="size-10 items-center justify-center rounded-full"
+          onPress={onBack}
+        >
+          <Icon as={ArrowLeft} size={20} />
+        </Pressable>
+      ) : null}
+      <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold leading-7">
+        {t('settings.title')}
+      </Text>
+      <Pressable
+        accessibilityLabel={t('hosts.add')}
+        accessibilityRole="button"
+        className="min-h-12 flex-row items-center gap-2 rounded-full bg-secondary px-4"
+        onPress={onNewHost}
+      >
+        <Icon as={Plus} size={18} />
+        <Text className="text-sm font-semibold">{t('hosts.add')}</Text>
+      </Pressable>
+    </GlassSurface>
+  );
+}
+
+const MoreScreenContent = memo(function MoreContent(props: Props) {
   return (
     <SettingsDetailsProvider>
       <ScrollView className="flex-1">
-        <GlassSurface className="flex-row items-center gap-3 border-b border-border/60 px-4 py-4">
-          {props.onBack ? (
-            <Pressable
-              accessibilityLabel={t('common.back')}
-              accessibilityRole="button"
-              className="size-10 items-center justify-center rounded-full"
-              onPress={props.onBack}
-            >
-              <Icon as={ArrowLeft} size={20} />
-            </Pressable>
-          ) : null}
-          <Text className="text-[22px] font-semibold leading-7">
-            {t('nav.more')}
-          </Text>
-        </GlassSurface>
+        <SettingsHeader onBack={props.onBack} onNewHost={props.onNewHost} />
         <AboutSection onOpenLicenses={props.onOpenLicenses} />
         <View className="px-4 py-2">
           <DownloadsSetting />

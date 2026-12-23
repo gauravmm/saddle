@@ -8,12 +8,14 @@ import {
   type HerdHostQueue,
   type HerdQueueAgent,
 } from '../herdQueue';
+import { initialLatencyWarningState } from '../lib/latencyWarning';
 import { LATENCY_HISTORY_WINDOW_MS, type LatencySample } from '../hooks/useLiveHostTelemetry';
 import type {
   AgentStatus,
   ConnectionProfile,
   HostProfile,
 } from '../types';
+import SettingsJourney from './SettingsJourney';
 import { Terminal } from './TerminalJourney';
 
 const ignore = () => undefined;
@@ -91,6 +93,7 @@ function queueFor(host: HostProfile): HerdHostQueue {
     id: host.id,
     label: host.name,
     address: host.host,
+    connected: true,
     running: true,
     refreshing: false,
     tabs,
@@ -132,34 +135,44 @@ function demoLatencyHistory(values: readonly (number | null)[]): readonly Latenc
   }));
 }
 
-const demoLatencyHistoryByHostId: Readonly<Record<string, readonly LatencySample[]>> = {
-  cherusci: demoLatencyHistory([13, 14, 13, 15, 16, 14, 13, 14, 15, 14, 13, 14]),
-  orchard: demoLatencyHistory([28, 30, 34, null, null, 39, 31, 29, 33, 36, 31, 32]),
-};
+const demoTelemetry = new Map(Object.entries({
+  cherusci: [13, 14, 13, 15, 16, 14, 13, 14, 15, 14, 13, 14],
+  orchard: [28, 30, 34, null, null, 39, 31, 29, 33, 36, 31, 32],
+}).map(([id, values]) => [id, {
+  latencyMs: values[values.length - 1],
+  latencyHistory: demoLatencyHistory(values),
+  latencyWarning: initialLatencyWarningState,
+}]));
 
 // Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
-export function MainJourneys({ singleHost = false }: { singleHost?: boolean }) {
-  const [hosts, setHosts] = useState(initialHosts);
+export function MainJourneys({ singleHost = false, initialSettings = false }: { singleHost?: boolean; initialSettings?: boolean }) {
+  const [hosts, setHosts] = useState(() => initialHosts.map(host =>
+    host.id === 'build' ? { ...host, lastConnectedAt: new Date(Date.now() - 83 * 60_000).toISOString() } : host,
+  ));
   const [connectedIds, setConnectedIds] = useState<string[]>(singleHost ? ['cherusci'] : ['cherusci', 'orchard']);
-  const [adding, setAdding] = useState(false);
+  const [lastSeen] = useState(() => Date.now() - 67 * 60_000);
+  const [page, setPage] = useState<'feed' | 'settings' | 'add'>(initialSettings ? 'settings' : 'feed');
   const [terminalTab, setTerminalTab] = useState<string | null>(null);
 
   const connect = (host: HostProfile) => {
     setConnectedIds(prev => (prev.includes(host.id) ? prev : [...prev, host.id]));
-    setAdding(false);
+    setPage('feed');
   };
 
-  if (adding) {
+  if (page === 'settings') {
+    return <SettingsJourney onBack={() => setPage('feed')} onNewHost={() => setPage('add')} />;
+  }
+  if (page === 'add') {
     return (
       <ConnectionScreen
         initialProfile={draft}
         hosts={hosts}
         connecting={false}
         error={null}
-        onCancel={() => setAdding(false)}
+        onCancel={() => setPage('feed')}
         onSave={host => {
           setHosts([host, ...hosts.filter(item => item.id !== host.id)]);
-          setAdding(false);
+          setPage('feed');
         }}
         onConnect={connect}
         onConfirmUnknownHost={() => Promise.resolve(false)}
@@ -172,7 +185,9 @@ export function MainJourneys({ singleHost = false }: { singleHost?: boolean }) {
 
   const queues = hosts
     .filter(host => connectedIds.includes(host.id))
-    .map(queueFor);
+    .map(host => host.id === 'orchard' && !singleHost
+      ? { ...queueFor(host), connected: false, pending: 'reconnecting' as const, lastActivityMs: lastSeen }
+      : queueFor(host));
   // In the app the native core orders this list.
   const agents: HerdQueueAgent[] = queues
     .flatMap(queue =>
@@ -195,15 +210,12 @@ export function MainJourneys({ singleHost = false }: { singleHost?: boolean }) {
         queues={queues}
         agents={agents}
         savedHosts={hosts}
-        connectedHostIds={connectedIds}
-        latencyMsByHostId={{ cherusci: 14, orchard: 32 }}
-        latencyHistoryByHostId={demoLatencyHistoryByHostId}
+        telemetry={demoTelemetry}
         agentCommand="npm run typecheck"
         commandHistory={['git status --short', 'npm test -- viewport']}
-        onNewHost={() => setAdding(true)}
         onConnectSavedHost={connect}
         onOpenBrowser={ignore}
-        onOpenSettings={ignore}
+        onOpenSettings={() => setPage('settings')}
         onCreateWorkspace={unavailable}
         onRenameWorkspace={complete}
         onCloseWorkspace={complete}

@@ -5,7 +5,7 @@ import type { AgentStatus, PaneInfo } from '../types';
 export type ChatAgent = RuntimeAgentKind;
 
 // A Codex approval can arrive while the host still reports "working".
-// Only reconcile the displayed state. Never drive notifications or mark a turn seen from OSC text.
+// Only reconcile displayed status and counts. Never trigger an alert or mark a turn seen from OSC text.
 export function paneDisplayStatus(pane: Pick<PaneInfo, 'agent' | 'agent_status' | 'terminal_title'>): AgentStatus {
   const status = pane.agent_status;
   if (pane.agent !== 'codex' || (status !== 'working' && status !== 'unknown')) return status;

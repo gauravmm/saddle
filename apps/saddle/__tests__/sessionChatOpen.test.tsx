@@ -32,6 +32,7 @@ jest.mock('react-native', () => ({
   AppState: {
     currentState: 'active',
     addEventListener: jest.fn((_event, listener) => {
+      if (_event !== 'change') return { remove: jest.fn() };
       mockAppStateListeners.add(listener);
       return { remove: () => mockAppStateListeners.delete(listener) };
     }),

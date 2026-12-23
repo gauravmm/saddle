@@ -236,7 +236,7 @@ export function useSessionRuntimeManager({
   });
 
   useLiveHostMonitoring({
-    liveHostCount: state.sessions.length,
+    sessions: state.sessions,
     alertsEnabled,
     restoreComplete,
     hostsVisible,

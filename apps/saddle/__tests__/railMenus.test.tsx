@@ -29,7 +29,7 @@ jest.mock('../src/theme', () => ({
   appGlassControlStyle: jest.fn(), statusColor: jest.fn(), sessionTabGlassStyle: jest.fn(), sessionTabStatusColor: jest.fn(),
 }));
 jest.mock('../src/components/app-ui', () => ({
-  AnimatedAgentStatusGlyph: 'AnimatedAgentStatusGlyph', AnimatedStatusIndicator: 'AnimatedStatusIndicator',
+  AnimatedAgentStatusGlyph: 'AnimatedAgentStatusGlyph',
   hapticPress: (handler: () => unknown) => handler,
 }));
 jest.mock('../src/components/GlassSurface', () => ({ GlassSurface: 'GlassSurface', useAppGlassEnabled: () => false }));

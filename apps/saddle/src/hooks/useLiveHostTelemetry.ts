@@ -17,6 +17,8 @@ export interface LatencySample {
 }
 
 export interface LiveHostTelemetry {
+  /** Retained even after retries have aged the last success out of the graph. */
+  lastSuccessMs?: number;
   latencyMs: number | null;
   latencyHistory: readonly LatencySample[];
   latencyWarning: LatencyWarningState;
@@ -70,7 +72,7 @@ export function recordLiveHostLatency(
     latencyMs,
   });
   const next = new Map(state);
-  next.set(sessionId, { latencyMs, latencyHistory, latencyWarning });
+  next.set(sessionId, { lastSuccessMs: timestampMs, latencyMs, latencyHistory, latencyWarning });
   return next;
 }
 
@@ -94,6 +96,7 @@ export function recordLiveHostLatencyOutage(
   });
   const next = new Map(state);
   next.set(sessionId, {
+    lastSuccessMs: current.lastSuccessMs,
     latencyMs: null,
     latencyHistory,
     latencyWarning: initialLatencyWarningState,

@@ -28,6 +28,7 @@ class App:
         phone.shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
         phone.device.run("reverse", f"tcp:{port}", f"tcp:{port}")
         phone.launch()
+        phone.tap(phone.by_label("Settings", CONNECT_TIMEOUT))
         phone.tap(phone.by_label("Add host", CONNECT_TIMEOUT))
         # The machine icon picker pushes these fields down. Dismiss each
         # keyboard before targeting the next field, even on the same row.

@@ -27,18 +27,6 @@ class HerdrBackgroundModule(
 ) : ReactContextBaseJavaModule(context) {
   private val notificationManager = context.getSystemService(NotificationManager::class.java)
   private val mainHandler = Handler(Looper.getMainLooper())
-  private var notificationConsumerPulseIntervalMs = 0L
-  private val notificationConsumerPulse = object : Runnable {
-    override fun run() {
-      if (notificationConsumerPulseIntervalMs <= 0) return
-      // Request proof from the JS consumer. Native execution alone must never
-      // renew a lease, because JS may have stopped handling local alerts.
-      val active = context.hasActiveReactInstance()
-      if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Notification consumer wake-up; reactActive=$active")
-      if (active) context.emitDeviceEvent(NOTIFICATION_CONSUMER_PULSE)
-      mainHandler.postDelayed(this, notificationConsumerPulseIntervalMs)
-    }
-  }
   private var activeAlertIdentifier: String? = null
   private var activeAlertChannelId: String? = null
   private var briefAlertIdentifier: String? = null
@@ -67,16 +55,6 @@ class HerdrBackgroundModule(
   }
 
   override fun getName(): String = "HerdrBackground"
-
-  @ReactMethod
-  fun setNotificationConsumerPulseInterval(intervalMs: Double) {
-    mainHandler.post {
-      mainHandler.removeCallbacks(notificationConsumerPulse)
-      notificationConsumerPulseIntervalMs = intervalMs.toLong().coerceAtLeast(0)
-      if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "Notification consumer clock interval=$notificationConsumerPulseIntervalMs")
-      if (notificationConsumerPulseIntervalMs > 0) mainHandler.post(notificationConsumerPulse)
-    }
-  }
 
   @ReactMethod fun beginDownloadExecution(id: String, name: String, promise: Promise) {
     SftpDownloadService.begin(context, id, name, promise)
@@ -122,11 +100,10 @@ class HerdrBackgroundModule(
   }
 
   @ReactMethod
-  fun start(hostCount: Double, promise: Promise) {
+  fun start(promise: Promise) {
     try {
       val intent = Intent(context, HerdrBackgroundService::class.java).apply {
         action = HerdrBackgroundService.ACTION_START
-        putExtra(HerdrBackgroundService.EXTRA_HOST_COUNT, hostCount.toInt().coerceAtLeast(1))
       }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         context.startForegroundService(intent)
@@ -139,8 +116,17 @@ class HerdrBackgroundModule(
     }
   }
 
-  @ReactMethod(isBlockingSynchronousMethod = true)
-  fun isRunning(): Boolean = HerdrBackgroundService.active
+  @ReactMethod
+  fun updateCounts(connected: Double, disconnected: Double, blocked: Double, promise: Promise) {
+    mainHandler.post {
+      try {
+        HerdrBackgroundService.updateCounts(connected.toInt(), disconnected.toInt(), blocked.toInt())
+        promise.resolve(null)
+      } catch (error: Exception) {
+        promise.reject("E_BACKGROUND_MONITORING_UPDATE", error)
+      }
+    }
+  }
 
   @ReactMethod
   fun stop(promise: Promise) {
@@ -230,8 +216,6 @@ class HerdrBackgroundModule(
 
   override fun invalidate() {
     mainHandler.post {
-      notificationConsumerPulseIntervalMs = 0
-      mainHandler.removeCallbacks(notificationConsumerPulse)
       preparedAlerts.clear()
       releaseAlertResources()
     }
@@ -419,7 +403,6 @@ class HerdrBackgroundModule(
   }
 
   companion object {
-    private const val NOTIFICATION_CONSUMER_PULSE = "WhipNotificationConsumerPulse"
     private const val TAG = "HerdrPersistentAlert"
     private const val EXPO_NOTIFICATION_ID = 0
     private const val SOUND_START_DELAY_MS = 800L

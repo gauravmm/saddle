@@ -97,6 +97,9 @@ impl Core {
     pub(crate) fn attention(&self, terminal: &str) -> Option<hc::attention::Attention> {
         self.model.get()?.attention(terminal)
     }
+    pub(crate) fn completed_attention(&self, terminal: &str) -> Option<hc::attention::Attention> {
+        self.model.get()?.completed_attention(terminal)
+    }
     pub(crate) async fn update_attention(
         &self,
         terminal: &str,

@@ -68,7 +68,7 @@ export function DetailsTitle({ title, copy, titleClassName = 'text-[15px] font-s
   );
 }
 
-export function DetailsInfoButton({ title, copy, onDetailsPress }: { title: string; copy: string; onDetailsPress?: () => void }) {
+function DetailsInfoButton({ title, copy, onDetailsPress }: { title: string; copy: string; onDetailsPress?: () => void }) {
   const { showDetails } = useContext(SettingsDetailsContext);
   const buttonRef = useRef<ViewInstance>(null);
   const { t } = useTranslation();

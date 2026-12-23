@@ -5,6 +5,9 @@ import type { AgentInfo, AgentStatus, TabInfo, WorkspaceInfo } from './types';
 
 export interface HerdHostQueue {
   profileId?: string;
+  connected: boolean;
+  pending?: 'connecting' | 'reconnecting';
+  lastActivityMs?: number;
   id: string;
   label: string;
   address: string;

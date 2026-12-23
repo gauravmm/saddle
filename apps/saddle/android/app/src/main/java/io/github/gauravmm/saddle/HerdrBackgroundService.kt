@@ -11,13 +11,11 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import androidx.core.content.edit
 import android.util.Log
 import com.whipssh.HostRuntimeMonitoring
 
 class HerdrBackgroundService : Service() {
   private var wakeLock: PowerManager.WakeLock? = null
-  private var hostCount = 1
 
   override fun onCreate() {
     super.onCreate()
@@ -27,19 +25,13 @@ class HerdrBackgroundService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent?.action == ACTION_STOP) {
-      active = false
+      running = null
       stopForeground(STOP_FOREGROUND_REMOVE)
       stopSelf()
       return START_NOT_STICKY
     }
-    val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-    hostCount = intent
-      ?.getIntExtra(EXTRA_HOST_COUNT, 0)
-      ?.takeIf { it > 0 }
-      ?: preferences.getInt(EXTRA_HOST_COUNT, 1)
-    preferences.edit { putInt(EXTRA_HOST_COUNT, hostCount) }
-    promoteToForeground(hostCount)
-    active = true
+    promoteToForeground()
+    running = this
     HostRuntimeMonitoring.setOwnerActive(this, true)
     Log.i(TAG, "Foreground monitoring enabled; SSH is process-owned")
     // Rust HostRuntime owns SSH connections; this service supplies foreground
@@ -51,7 +43,7 @@ class HerdrBackgroundService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onDestroy() {
-    active = false
+    running = null
     HostRuntimeMonitoring.setOwnerActive(this, false)
     Log.i(TAG, "Foreground monitoring disabled; SSH remains process-owned")
     wakeLock?.let { if (it.isHeld) it.release() }
@@ -72,8 +64,8 @@ class HerdrBackgroundService : Service() {
     getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
   }
 
-  private fun promoteToForeground(hostCount: Int) {
-    val notification = buildNotification(hostCount)
+  private fun promoteToForeground() {
+    val notification = buildNotification()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
       startForeground(
         NOTIFICATION_ID,
@@ -85,7 +77,7 @@ class HerdrBackgroundService : Service() {
     }
   }
 
-  private fun buildNotification(hostCount: Int): Notification {
+  private fun buildNotification(): Notification {
     val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
       ?: Intent(this, MainActivity::class.java)
     val contentIntent = PendingIntent.getActivity(
@@ -100,6 +92,9 @@ class HerdrBackgroundService : Service() {
       @Suppress("DEPRECATION")
       Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)
     }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
       // Android exempts colorized foreground-service cards from forced grouping.
       // Keep the default notification color so System UI supplies the palette.
@@ -108,17 +103,16 @@ class HerdrBackgroundService : Service() {
     val stopServiceIntent = Intent(this, HerdrBackgroundService::class.java).apply { action = ACTION_STOP }
     val stopService = PendingIntent.getService(this, STOP_SERVICE_REQUEST_ID, stopServiceIntent,
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    builder.addAction(Notification.Action.Builder(null,
-      getString(R.string.herdr_background_stop), stopService).build())
-    val title = resources.getQuantityString(R.plurals.herdr_background_hosts, hostCount, hostCount)
+    val title = resources.getQuantityString(R.plurals.herdr_background_hosts, connected, connected)
+    val offline = if (disconnected > 0) getString(R.string.herdr_background_disconnected, disconnected) else ""
     return builder
       .setSmallIcon(R.drawable.ic_notification_saddle)
-      .setContentTitle(title)
-      .setContentText(getString(R.string.herdr_background_subtitle))
+      .setContentTitle(title + offline)
+      .setContentText(resources.getQuantityString(R.plurals.herdr_background_blocked, blocked, blocked))
+      .setDeleteIntent(stopService)
       .setContentIntent(contentIntent)
       .setCategory(Notification.CATEGORY_SERVICE)
       .setGroup(CHANNEL_ID)
-      .setOngoing(true)
       .setOnlyAlertOnce(true)
       .setShowWhen(false)
       .build()
@@ -138,14 +132,27 @@ class HerdrBackgroundService : Service() {
 
   companion object {
     private const val TAG = "HerdrBackgroundService"
-    @Volatile var active = false
-      private set
+    private var running: HerdrBackgroundService? = null
+    val active: Boolean get() = running != null
+    private var connected = 0
+    private var disconnected = 0
+    private var blocked = 0
+
+    // Store the latest counts even while a start is pending. Status changes
+    // must never start a service the user dismissed.
+    @androidx.annotation.MainThread
+    fun updateCounts(online: Int, offline: Int, waiting: Int) {
+      if (connected == online && disconnected == offline && blocked == waiting) return
+      connected = online
+      disconnected = offline
+      blocked = waiting
+      running?.promoteToForeground()
+    }
+
     private const val ACTION_STOP = "io.github.gauravmm.saddle.action.STOP_BACKGROUND_MONITORING"
     private const val STOP_SERVICE_REQUEST_ID = 1939
     const val ACTION_START = "io.github.gauravmm.saddle.action.START_BACKGROUND_MONITORING"
-    const val EXTRA_HOST_COUNT = "host_count"
     private const val CHANNEL_ID = "herdr-background-monitoring"
     private const val NOTIFICATION_ID = 1937
-    private const val PREFERENCES = "herdr-background-monitoring"
   }
 }

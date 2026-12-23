@@ -56,7 +56,7 @@ pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
                         return Ok(());
                     }
                     let turn = core
-                        .attention(&terminal)
+                        .completed_attention(&terminal)
                         .and_then(|attention| state.viewing.observe(attention));
                     drop(state);
                     turn

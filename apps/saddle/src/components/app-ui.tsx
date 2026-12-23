@@ -1,6 +1,5 @@
 import Check from 'lucide-react-native/icons/check';
 import CircleIcon from 'lucide-react-native/icons/circle';
-import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import type { LucideIcon } from 'lucide-react-native';
 import {
   createContext,
@@ -26,7 +25,7 @@ import {
   statusMotionKind,
   statusTone,
 } from '@/src/lib/statusMotion';
-import { appGlassControlStyle, colorWithAlpha, useTheme } from '@/src/theme';
+import { appGlassControlStyle, useTheme } from '@/src/theme';
 import {
   operationalErrorDetails,
   recordOperationalDiagnostic,
@@ -34,7 +33,7 @@ import {
 import { hapticPress } from '../services/interactionFeedback';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { NativeAgentSpinner } from './NativeAgentSpinner';
-import { SPINNER_FRAMES_PER_SECOND, useDecorativeProgress } from '../hooks/useDecorativeProgress';
+import { useDecorativeProgress } from '../hooks/useDecorativeProgress';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Text } from './ui/text';
@@ -161,7 +160,7 @@ export function IconButton({
   );
 }
 
-export function StatusBadge({ status, label, agentStatus = false, showIndicator = true }: { status: string; label?: string; agentStatus?: boolean; showIndicator?: boolean }) {
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const { colors } = useTheme();
   const appGlassEnabled = useAppGlassEnabled();
   const { t } = useTranslation();
@@ -175,40 +174,9 @@ export function StatusBadge({ status, label, agentStatus = false, showIndicator 
       style={appGlassEnabled
         ? appGlassControlStyle(false, colors)
         : { borderColor: colors.divider }}>
-      {showIndicator && (agentStatus
-        ? <AnimatedAgentStatusGlyph status={status} color={indicatorColor} size={12} />
-        : <AnimatedStatusIndicator status={status} color={indicatorColor} />)}
+      <AnimatedAgentStatusGlyph status={status} color={indicatorColor} size={12} />
       <Text className={cn('text-xs font-semibold capitalize', textClass)}>{label || t(`status.${status}`, { defaultValue: status })}</Text>
     </Badge>
-  );
-}
-
-export function AnimatedStatusIndicator({ status, color, size = 7 }: { status: string; color: string; size?: number }) {
-  const animationsEnabled = useContext(AgentStatusAnimationContext);
-  const { motion, style, reduceMotion } = useStatusMotion(status);
-  const bloomStyle = useStatusBloom(status, reduceMotion, animationsEnabled);
-
-  if (motion === 'spin') {
-    const iconSize = Math.max(11, size);
-    return (
-      <Animated.View style={style}>
-        <RefreshCw size={iconSize} color={color} />
-      </Animated.View>
-    );
-  }
-
-  if (status === 'idle') {
-    return <Animated.View className="rounded-full" style={[{ width: size, height: size, backgroundColor: color }, style]} />;
-  }
-
-  const frameSize = size + 8;
-  return (
-    <View
-      className="items-center justify-center overflow-hidden rounded-full"
-      style={{ width: frameSize, height: frameSize }}>
-      <Animated.View style={[statusBloomStyle(color, size), bloomStyle]} />
-      <Animated.View className="rounded-full" style={[{ width: size, height: size, backgroundColor: color }, style]} />
-    </View>
   );
 }
 
@@ -224,7 +192,8 @@ export function AnimatedAgentStatusGlyph({
   const reduceMotion = useReducedMotion();
   const animationsEnabled = useContext(AgentStatusAnimationContext);
   const spins = status === 'working' || status === 'running';
-  const { style } = useStatusMotion(status, false, false);
+  const pulse = useDecorativeProgress(statusMotionKind(status) === 'pulse' && !reduceMotion, 700);
+  const style = useAnimatedStyle(() => ({ opacity: 1 - pulse.value * 0.45 }));
   const glyphBoxSize = size + 4;
   return (
     <Animated.View className="items-center justify-center" style={[{ width: glyphBoxSize, height: glyphBoxSize }, style]}>
@@ -260,74 +229,8 @@ function BlockedAgentStatusGlyph({ color, size }: { color: string; size: number 
   );
 }
 
-function useStatusMotion(
-  status: string,
-  rotateSpinning = true,
-  scalePulsing = true,
-) {
-  const motion = statusMotionKind(status);
-  const reduceMotion = useReducedMotion();
-  const progress = useDecorativeProgress(
-    !reduceMotion && motion !== 'static' && (motion !== 'spin' || rotateSpinning),
-    motion === 'spin' ? 900 : 700,
-    motion !== 'spin',
-    motion === 'spin' ? SPINNER_FRAMES_PER_SECOND : undefined,
-  );
-
-  const style = useAnimatedStyle(() => {
-    if (motion === 'spin' && rotateSpinning) {
-      return {
-        opacity: 1,
-        transform: [{ rotate: `${progress.value * 360}deg` }],
-      };
-    }
-    if (motion === 'pulse') {
-      return {
-        opacity: 1 - (progress.value * 0.45),
-        transform: [{ scale: scalePulsing ? 1 - (progress.value * 0.18) : 1 }],
-      };
-    }
-    return { opacity: 1, transform: [{ scale: 1 }] };
-  }, [motion, rotateSpinning, scalePulsing]);
-  return { motion, style, reduceMotion };
-}
-
 export function useReducedMotion() {
   return useContext(ReducedMotionContext);
-}
-
-function useStatusBloom(status: string, reduceMotion: boolean, animationsEnabled: boolean) {
-  const breathes = ['done', 'connected', 'active'].includes(status);
-  const progress = useDecorativeProgress(breathes && !reduceMotion, 1100);
-
-  return useAnimatedStyle(() => {
-    if (!animationsEnabled || !breathes || reduceMotion) {
-      return { opacity: 0.62, transform: [{ scale: 1 }] };
-    }
-    return {
-      opacity: 0.42 + (progress.value * 0.4),
-      transform: [{ scale: 0.78 + (progress.value * 0.3) }],
-    };
-  }, [animationsEnabled, breathes, reduceMotion]);
-}
-
-function statusBloomStyle(color: string, size: number) {
-  return {
-    position: 'absolute',
-    width: size,
-    height: size,
-    borderRadius: size / 2,
-    backgroundColor: colorWithAlpha(color, '38'),
-    boxShadow: [
-      {
-        offsetX: 0,
-        offsetY: 0,
-        blurRadius: Math.max(3, size * 0.5),
-        spreadDistance: 0,
-        color: colorWithAlpha(color, 'A3'),
-      },
-    ],
-  } as const;
 }
 
 export function ScreenHeader({ title, subtitle, left, right }: { title: string; subtitle?: string; left?: ReactNode; right?: ReactNode }) {
