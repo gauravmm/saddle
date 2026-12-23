@@ -12,7 +12,7 @@ a design honest against the platform. The second keeps it from looking like ever
 review you write carries both.
 
 The guidelines live in this skill as 123 Markdown pages in Apple's own wording, plus one curated
-guide; the plugin carries only the guide. They apply to native Apple apps and, as design principles, to Flutter, React Native,
+guide. They apply to native Apple apps and, as design principles, to Flutter, React Native,
 Tauri, and Electron. Translate vocabulary for the user's framework; never water down the principle.
 
 ## Modes at a glance
@@ -26,12 +26,12 @@ Tauri, and Electron. Translate vocabulary for the user's framework; never water 
 
 ## The references
 
-Everything lives under `references/` relative to this skill's directory; the plugin leaves the HIG
-pages out (see below). Every guideline page is named in the tables below, so
+Everything lives under `references/` relative to this skill's directory. Every guideline page is named in the tables below, so
 open a page straight from the table that routes you to it.
 
 | Path | What it is |
 | --- | --- |
+| `references/hig-lookup.md` | Index of the 123 local Apple guideline pages in `references/hig/` |
 | `references/hig/liquid-glass.md` | Curated guide to the Liquid Glass material with a review checklist and Flutter, Tauri, Electron, and React Native translation |
 | `references/cross-platform.md` | Apple's names in Flutter, React Native, Tauri, and Electron terms, plus the conventions to check in each |
 | `references/code-audit.md` | What to search for in source code: hand-drawn Apple Pay buttons and marks, Liquid Glass misuse, code that blocks iPhone Duo adaptation, and mouse handling that limits touch on a Mac, each with its citation and replacement |
