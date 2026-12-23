@@ -4,6 +4,8 @@
 
 This checkout combines the [Markdown plugin](https://github.com/dickwu/apple-design-skill/tree/1a49b2289d23e34be196334786c8d176827586a5/plugin/skills/apple-design) with the [guideline pages and lookup](https://github.com/dickwu/apple-design-skill/tree/1a49b2289d23e34be196334786c8d176827586a5/references) from the same revision. Apple retains copyright in the [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) and summaries. Each copied page links to its source. The MIT license excludes Apple's text.
 
+The local copy includes two optional read-only Node 18+ utilities from that revision. `scripts/contrast.mjs` checks WCAG color contrast. `scripts/check-refs.mjs` checks skill paths and heading citations, with one local change to treat the omitted HIG generator named in the lookup as optional. Neither utility is wired into the app or CI.
+
 ## Origin
 
 This skill merges two works:
