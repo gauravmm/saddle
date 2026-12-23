@@ -90,7 +90,7 @@ python3 tools/record-android-journeys.py --design-review
 
 This offline step writes `artifacts/journeys/index.html` from the saved captures, journey definitions and [review source](../tools/xr-design-review.html). It requires no simulator or SSH connection and fails if the Android images differ from the reviewed set. Findings retain their original IDs when resolved entries are deleted. The script reproduces the reviewed material. New design judgments and baseline approval remain manual.
 
-The iOS suite runs the shared SSH scenarios with XCUITest. The [parity test](../tools/tests/test_ios_e2e.py) lists the Android-only Back, IME dismissal, USB and ADB timing cases. Set `SADDLE_IOS_SHARDS` to split the suite across fresh iPhone simulators. The iOS double-tap test uses a fixed point inside both positions of the mode button. On the iPhone 17 simulator the suggestions bar moved the button up 27 points, enough for a second tap at the original center to miss. The test also reproduced a failure at the shared point. Two quick taps starting in Keys left the app in Compose with the keyboard visible. Check whether the second press reaches the replacement control during the transition.
+The iOS suite runs the shared SSH scenarios with XCUITest. The [parity test](../tools/tests/test_ios_e2e.py) lists the Android-only Back, IME dismissal, USB and ADB timing cases. Set `SADDLE_IOS_SHARDS` to split the suite across fresh iPhone simulators. The input tests select each mode directly. Two taps on Compose should keep Compose selected, even when the iOS suggestions bar moves the controls.
 
 To run just iOS after building the two test apps, use the following commands.
 

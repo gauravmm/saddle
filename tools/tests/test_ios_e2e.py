@@ -91,7 +91,13 @@ class IOSKeyboardTests(unittest.TestCase):
         driver = mock.Mock()
         driver.sim.return_value = "/unused"
         phone = ios.IPhone(driver)
-        for name in ("terminal-mode-toggle", "terminal-compose-send", "terminal-compose-expand"):
+        for name in (
+            "terminal-mode-hidden",
+            "terminal-mode-keys",
+            "terminal-mode-compose",
+            "terminal-compose-send",
+            "terminal-compose-expand",
+        ):
             original = ios.Node(name, "", "", (6, 530, 50, 566), False, False, False)
             settled = ios.Node(name, "", "", (6, 503, 50, 539), False, False, False)
             with (

@@ -11,7 +11,7 @@ import sys
 from typing import ClassVar
 import unittest
 
-from .app import CONTAINER, TOGGLE, App
+from .app import CONTAINER, MODE_BUTTON, App, Mode
 from .backend import Backend
 from .phone import AUTO_CORRECT, NO_SUGGESTIONS, HardwareKeyboard, Phone
 from .wait import wait_until
@@ -68,29 +68,36 @@ class Scenario(unittest.TestCase):
 class Harness(Scenario):
     """Proves the rig using the accessible names for each mode."""
 
+    def check_selection(self, mode: Mode) -> None:
+        self.app.expect_mode(mode)
+        selected = [node.id for node in self.phone.nodes() if node.id.startswith(MODE_BUTTON) and node.selected]
+        self.assertEqual(selected, [MODE_BUTTON + mode])
+
     def test_typing_on_the_real_keyboard_reaches_the_shell(self) -> None:
         with self.phone.transitions("show"):
-            self.phone.tap(self.phone.by_label("Keyboard off. Switch to direct typing"))
+            self.phone.tap(self.phone.by_label("Keys"))
+        self.check_selection("keys")
         mark = self.backend.mark()
         self.phone.type("whoami\n")
         self.backend.expect("t1", mark, b"whoami\r")
         self.assertEqual(self.backend.received("t2", mark), b"")
         with self.phone.transitions(settle=True):
-            self.phone.tap(self.phone.by_label("Direct typing. Switch to compose"))
+            self.phone.tap(self.phone.by_label("Compose"))
+        self.check_selection("compose")
         with self.phone.transitions("hide"):
-            self.phone.tap(self.phone.by_label("Composing. Hide keyboard"))
+            self.phone.tap(self.phone.by_label("Hide keyboard"))
+        self.check_selection("hidden")
 
 
 class ModeButtons(Scenario):
-    """Group 1: single taps and paths that pass through an intermediate mode."""
+    """Group 1: direct switches between all three modes."""
 
     def test_hidden_to_keys(self) -> None:
         with self.phone.transitions("show", settle=True):
-            self.app.cycle()
-        self.app.expect_mode("keys")
+            self.app.enter("keys")
         self.phone.by_id("terminal-key-row")
 
-    def test_keys_to_hidden_via_compose(self) -> None:
+    def test_keys_to_hidden(self) -> None:
         self.app.enter("keys")
         with self.phone.transitions("hide", settle=True):
             self.app.enter("hidden")
@@ -98,33 +105,31 @@ class ModeButtons(Scenario):
     def test_keys_to_compose(self) -> None:
         self.app.enter("keys")
         with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
-            self.app.cycle()
-        self.app.expect_mode("compose")
+            self.app.enter("compose")
         self.assertTrue(self.app.bubble().focused)
 
-    def test_compose_to_keys_via_hidden(self) -> None:
+    def test_compose_to_keys(self) -> None:
         self.app.enter("compose")
-        with self.phone.transitions("hide", "show", settle=True):
+        with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
             self.app.enter("keys")
 
     def test_compose_to_hidden(self) -> None:
         self.app.enter("compose")
         with self.phone.transitions("hide", settle=True):
-            self.app.cycle()
-        self.app.expect_mode("hidden")
+            self.app.enter("hidden")
 
-    def test_hidden_to_compose_via_keys(self) -> None:
+    def test_hidden_to_compose(self) -> None:
         with self.phone.transitions("show", settle=True):
             self.app.enter("compose")
-        self.app.expect_toggle_above_keyboard()
+        self.app.expect_modes_above_keyboard()
 
-    def test_ten_cycles_keep_the_toggle_in_reach(self) -> None:
+    def test_ten_rounds_keep_the_mode_buttons_in_reach(self) -> None:
         for _ in range(10):
             with self.phone.transitions("show", "hide"):
                 self.app.enter("keys")
-                self.app.expect_toggle_above_keyboard(hold=1)
+                self.app.expect_modes_above_keyboard(hold=1)
                 self.app.enter("compose")
-                self.app.expect_toggle_above_keyboard(hold=1)
+                self.app.expect_modes_above_keyboard(hold=1)
                 self.app.enter("hidden")
 
 
@@ -430,30 +435,30 @@ class RapidToggling(Scenario):
     """Group 8: taps faster than the keyboard can animate."""
 
     def test_switching(self) -> None:
-        # The button stays put between keys and compose. Once hidden it moves
-        # down with the keyboard, so locate it again for the next cycle.
+        # Tap two distinct targets while the keyboard is still up.
         for gap in ("", "sleep 0.03; ", "sleep 0.1; "):
             with self.subTest(gap=gap):
                 self.app.enter("keys")
-                self.app.expect_toggle_above_keyboard()
-                x, y = self.phone.by_id(TOGGLE).center
+                self.app.expect_modes_above_keyboard()
+                x, y = self.phone.by_id(MODE_BUTTON + "compose").center
+                hide_x, hide_y = self.phone.by_id(MODE_BUTTON + "hidden").center
                 with self.phone.transitions("hide", settle=True):
-                    self.phone.shell(f"input tap {x} {y}; {gap}input tap {x} {y}")
+                    self.phone.shell(f"input tap {x} {y}; {gap}input tap {hide_x} {hide_y}")
                 self.app.expect_mode("hidden")
         self.app.enter("keys")
         mark = self.backend.mark()
         self.phone.type("ok")
         self.backend.expect("t1", mark, b"ok")
 
-    def test_double_tapping_advances_twice(self) -> None:
+    def test_double_tapping_compose_stays_in_compose(self) -> None:
         for gap_ms in (60, 150, 250):
             with self.subTest(gap_ms=gap_ms):
                 self.app.enter("keys")
-                self.app.expect_toggle_above_keyboard()
-                x, y = self.phone.by_id(TOGGLE).center
-                with self.phone.transitions("hide", settle=True):
+                self.app.expect_modes_above_keyboard()
+                x, y = self.phone.by_id(MODE_BUTTON + "compose").center
+                with self.phone.transitions(settle=True):
                     self.phone.double_tap_at(x, y, gap_ms)
-                self.app.expect_mode("hidden")
+                self.app.expect_mode("compose")
 
 
 class HardwareKeys(Scenario):

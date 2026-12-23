@@ -14,7 +14,7 @@ import unittest
 
 from ios_driver import APP, BUNDLE, IOSDriver
 from keyboard_e2e import scenarios
-from keyboard_e2e.app import CONNECT_TIMEOUT, App
+from keyboard_e2e.app import CONNECT_TIMEOUT, MODE_BUTTON, App
 from keyboard_e2e.backend import USERNAME, Backend, build_image
 from keyboard_e2e.phone import KEYBOARD_TIMEOUT, UI_TIMEOUT, Keyboard, Phone
 from keyboard_e2e.screen import Node
@@ -59,7 +59,7 @@ class IPhone(Phone):
     def tap(self, node: Node) -> None:
         # iOS moves the toolbar as suggestions appear and the draft resizes.
         # Wait for two stable readings before tapping near the keyboard.
-        if node.id in {"terminal-mode-toggle", "terminal-compose-expand", "terminal-compose-send"}:
+        if node.id.startswith(MODE_BUTTON) or node.id in {"terminal-compose-expand", "terminal-compose-send"}:
 
             def stationary() -> bool:
                 nonlocal node
@@ -226,8 +226,7 @@ class ModeButtons(scenarios.ModeButtons):
     def test_keys_to_compose(self) -> None:
         self.app.enter("keys")
         with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
-            self.app.cycle()
-        self.app.expect_mode("compose")
+            self.app.enter("compose")
         # XCUI's hasFocus reports directional focus. Prove editor focus by typing
         # without touching the field, then undo the edit for the next case.
         self.phone.type("z")
@@ -269,7 +268,7 @@ class Typing(scenarios.Typing):
 class Returning(scenarios.Returning):
     def test_compose_keeps_the_draft_and_leaves_the_keyboard_alone(self) -> None:
         # iPhone has no keyboard dismissal control. Test restoration from
-        # the background with the composer open and from the feed after cycling off.
+        # the background with the composer open and from the feed after hiding the keyboard.
         for route, (leave, come_back) in self.away_and_back().items():
             with self.subTest(route=route):
                 self.app.enter("compose")
@@ -288,26 +287,26 @@ class Returning(scenarios.Returning):
 
 
 class RapidToggling(scenarios.Scenario):
-    def test_double_tapping_advances_twice(self) -> None:
+    def test_double_tapping_compose_stays_in_compose(self) -> None:
         # XCUITest controls double-tap timing itself.
-        # The suggestions bar moves the 36 pt toggle upward by 27 pt on
+        # The suggestions bar moves the toolbar upward by 27 pt on
         # iPhone 17. Measure both hit regions, then use one fixed point.
         self.app.enter("compose")
         time.sleep(0.35)
-        compose = self.phone.by_id("terminal-mode-toggle").bounds
+        compose = self.phone.by_id(MODE_BUTTON + "compose").bounds
         self.app.enter("keys")
-        self.app.expect_toggle_above_keyboard()
+        self.app.expect_modes_above_keyboard()
         time.sleep(0.35)
-        keys = self.phone.by_id("terminal-mode-toggle").bounds
+        keys = self.phone.by_id(MODE_BUTTON + "compose").bounds
         left, top = max(keys[0], compose[0]), max(keys[1], compose[1])
         right, bottom = min(keys[2], compose[2]), min(keys[3], compose[3])
         self.assertGreater(right, left, (keys, compose))
         self.assertGreater(bottom, top, (keys, compose))
         x, y = (left + right) // 2, (top + bottom) // 2
-        with self.phone.transitions("hide", settle=True):
+        with self.phone.transitions(settle=True):
             assert isinstance(self.phone, IPhone)
             self.phone.driver.call("double", x, y)
-        self.app.expect_mode("hidden")
+        self.app.expect_mode("compose")
         self.app.enter("keys")
         mark = self.backend.mark()
         self.phone.type("ok")

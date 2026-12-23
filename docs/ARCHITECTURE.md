@@ -90,14 +90,14 @@ Loads and replacement owners advance a native generation. Queued work and read c
 
 ### Terminal input modes
 
-One button shows the current input mode. Each tap cycles from `hidden` to `keys` to `compose` and back to `hidden`. A pinned XR keyboard skips `hidden`. A dot marks an unsent draft while the composer is closed.
+Three linked buttons select Hide keyboard, Keys or Compose directly. The group scrolls with the other terminal keys. A pinned XR keyboard disables Hide keyboard. A dot on Compose marks an unsent draft while the composer is closed.
 
 `apps/saddle/src/lib/terminalInputMode.ts` owns the app-wide mode. The v1 storage format retains the last open mode for compatibility. Drafts stay per terminal. User input takes priority over late reads from disk. Keyboard visibility affects layout only.
 
 `TerminalScreen` reconciles native input with the mode:
 
 - **`keys`:** the native terminal input is enabled and asked for the keyboard once on entry, on each return to the screen or window, and on a stationary terminal tap. The system may hide the keyboard; the mode stays.
-- **`compose`:** the composer takes focus once when the user opens it. After that the user and Android control its keyboard, and returning to the screen does not raise it. `MainActivity` holds the window's soft input state at `stateUnchanged`, because Android otherwise may raise it for the focused field when the app is opened again from the launcher (how often this still happens is [not yet measured](README.build.md#open-problems-in-the-keyboard-tests)). The expanded composer is the same text field at full size, so expanding and collapsing keep its focus and keyboard.
+- **`compose`:** the composer takes focus once when the user opens it. After that the user and Android control its keyboard, and returning to the screen does not raise it. `MainActivity` holds the window's soft input state at `stateUnchanged`, because Android otherwise may raise it for the focused field when the app is opened again from the launcher (see [launcher regression results](README.build.md#open-problems-in-the-keyboard-tests)). The expanded composer is the same text field at full size, so expanding and collapsing keep its focus and keyboard.
 - **`hidden`:** native input is disabled. This is also what shows when there is no terminal, without changing the saved mode.
 
 Back closes `keys` in one press. Android would otherwise spend that press on the keyboard, so the native input takes Back first, only while `keys` owns input in the focused window: through a `PRIORITY_OVERLAY` back callback from Android 16, and from the key event before that. A Back key on Android 16 produces both, and the view swallows its key events. In `compose` the system hides the keyboard first; the next Back collapses an expanded composer or closes the bubble. An open Find bar or history sheet closes first. `TerminalScreen` registers that handler above app navigation.

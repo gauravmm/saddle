@@ -60,12 +60,12 @@
     "title": "Run a command, then draft a longer one",
     "goal": "I want to read recent output, type straight into the shell, and switch to an editor when a message needs more thought.",
     "steps": [
-      {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. The button shows the current mode. Each tap cycles from keyboard off to direct typing to composing and back."},
-      {"action": "Show the keys", "tap": "Keyboard off. Switch to direct typing", "settle": 1600, "description": "The key row and the Android keyboard open together. The prompt stays above them."},
+      {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. Three linked buttons in the scrolling key row let me hide the keyboard, type directly or compose a draft. The selected button shows the current mode."},
+      {"action": "Show the keys", "tap": "Keys", "settle": 1600, "description": "The Android keyboard opens below the key row. The prompt stays above them."},
       {"action": "Run pwd", "type": "pwd\n", "settle": 1200, "description": "Typing goes straight to the shell, which prints /home/dev/whip."},
-      {"action": "Switch to the composer", "tap": "Direct typing. Switch to compose", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
+      {"action": "Switch to the composer", "tap": "Compose", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
       {"action": "Draft a message", "field": "Message or command…", "text": "Run the viewport tests, then summarise any failures.", "description": "The up arrow sends the draft. I can review and edit it first."},
-      {"action": "Hide the keyboard and keep the draft", "tap": "Composing. Hide keyboard", "settle": 1600, "description": "The crossed-out keyboard shows that typing is off. The dot marks the unsent draft in this pane."}
+      {"action": "Hide the keyboard and keep the draft", "tap": "Hide keyboard", "settle": 1600, "description": "The crossed-out keyboard shows that typing is off. The dot marks the unsent draft in this pane."}
     ]
   },
   {

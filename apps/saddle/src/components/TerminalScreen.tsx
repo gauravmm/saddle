@@ -1219,6 +1219,11 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       const targetKey = composerContext.targetKey;
       if (!targetKey || !isComposerCurrent()) return;
       setHistoryOpen(false);
+      if (presentedTerminalInputMode(composerStore.inputMode.snapshot(), keyboardPinned) === mode) {
+        if (mode === 'keys' && keysOwnInput) renderer.current?.focus();
+        if (mode === 'compose') composeInput()?.focus();
+        return;
+      }
       if (mode === 'compose') {
         // Keys may have been requested but not rendered yet. Cancel that
         // hand-over without blurring or replacing the still-mounted editor.
@@ -1237,14 +1242,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       }
       composerStore.setExpanded(targetKey, false);
       dispatchInput(mode);
-    };
-
-    const cycleInputMode = () => {
-      // Count each tap even when several land before the next render.
-      const current = presentedTerminalInputMode(composerStore.inputMode.snapshot(), keyboardPinned);
-      if (current === 'keys') changeInputMode('compose');
-      else if (current === 'compose' && !keyboardPinned) changeInputMode('hidden');
-      else changeInputMode('keys');
     };
 
     const enqueueComposeMessage = (
@@ -1621,20 +1618,29 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     };
 
     const hasDraft = !sendsEnter(composer);
-    const modeButton = (ModeIcon: LucideIcon, label: string) => {
-      const marked = hasDraft && !composeOpen;
+    const modeButton = (mode: TerminalInputMode, ModeIcon: LucideIcon, label: string) => {
+      const marked = mode === 'compose' && hasDraft && !composeOpen;
+      const selected = inputMode === mode;
+      const disabled = keyboardPinned && mode === 'hidden';
       return (
         <TerminalControlButton
-          testID="terminal-mode-toggle"
+          testID={`terminal-mode-${mode}`}
           accessibilityLabel={label}
+          accessibilityState={{ selected, disabled }}
           accessibilityValue={marked ? { text: t('terminal.unsentDraft') } : undefined}
-          className={TERMINAL_ICON_CONTROL_CLASS}
+          disabled={disabled}
+          className={cn(
+            TERMINAL_ICON_CONTROL_CLASS,
+            mode === 'hidden' ? 'rounded-r-none' : 'rounded-l-none border-l-0',
+            mode === 'keys' && 'rounded-r-none',
+            selected && 'border-primary bg-primary active:bg-primary/90',
+          )}
           size="icon"
           variant="secondary"
-          onPress={cycleInputMode}
+          onPress={() => changeInputMode(mode)}
         >
           <View pointerEvents="none" className={TERMINAL_ICON_BOX_CLASS}>
-            <ModeIcon size={TERMINAL_ICON_SIZE} color={appColors.text} />
+            <ModeIcon size={TERMINAL_ICON_SIZE} color={selected ? appColors.onPrimary : appColors.text} />
             {marked && (
               <View
                 testID="terminal-draft-marker"
@@ -1644,15 +1650,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           </View>
         </TerminalControlButton>
       );
-    };
-
-    const renderModeButton = () => {
-      if (!activeTarget) return null;
-      switch (inputMode) {
-        case 'hidden': return modeButton(KeyboardOff, t('terminal.modeHidden'));
-        case 'keys': return modeButton(KeyboardIcon, t('terminal.modeKeys'));
-        case 'compose': return modeButton(MessageCircle, t(keyboardPinned ? 'terminal.modeComposePinned' : 'terminal.modeCompose'));
-      }
     };
 
     const calibrationKey = xr?.tracking && (
@@ -2139,29 +2136,33 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           {!normalComposerVisible && uploadRows}
           <View pointerEvents="box-none" className="flex-row items-center"
             style={{ paddingTop: 7, paddingBottom: 7 + bottomSafeAreaInset }}>
-            <View className="flex-row items-center pl-1.5">{renderModeButton()}</View>
-            {inputMode === 'hidden' && sessionControls}
-            {(inputMode !== 'hidden' || xr?.tracking) && (
-              <View className="ml-1 flex-1 flex-row items-center border-l border-border">
-                <ScrollView
-                  {...controlScroll}
-                  testID={inputMode === 'keys' ? 'terminal-key-row' : undefined}
-                  horizontal
-                  keyboardShouldPersistTaps="always"
-                  showsHorizontalScrollIndicator={false}
-                  className="flex-1"
-                  contentContainerClassName="items-center gap-[5px] px-[5px]"
-                >
-                  {!xr?.calibrated && calibrationKey}
-                  {controlOrder
-                    .filter(control => terminalControlIsVisible(control, inputMode))
-                    .map(renderTerminalControl)}
-                  {xr?.calibrated && calibrationKey}
-                </ScrollView>
-                <Text accessible={false} pointerEvents="none" className="w-3.5 text-center text-xl text-muted-foreground">
-                  {canScrollRight ? '›' : ''}
-                </Text>
-              </View>
+            <ScrollView
+              {...controlScroll}
+              testID={inputMode === 'keys' ? 'terminal-key-row' : undefined}
+              horizontal
+              keyboardShouldPersistTaps="always"
+              showsHorizontalScrollIndicator={false}
+              className="flex-1"
+              contentContainerClassName="items-center gap-[5px] px-[5px]"
+            >
+              {activeTarget && (
+                <View className="flex-row items-center">
+                  {modeButton('hidden', KeyboardOff, t('terminal.modeHidden'))}
+                  {modeButton('keys', KeyboardIcon, t('terminal.modeKeys'))}
+                  {modeButton('compose', MessageCircle, t('terminal.modeCompose'))}
+                </View>
+              )}
+              {inputMode === 'hidden' && sessionControls}
+              {!xr?.calibrated && calibrationKey}
+              {controlOrder
+                .filter(control => terminalControlIsVisible(control, inputMode))
+                .map(renderTerminalControl)}
+              {xr?.calibrated && calibrationKey}
+            </ScrollView>
+            {canScrollRight && (
+              <Text accessible={false} pointerEvents="none" className="w-3.5 text-center text-xl text-muted-foreground">
+                ›
+              </Text>
             )}
           </View>
         </Animated.View>

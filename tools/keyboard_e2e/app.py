@@ -10,7 +10,7 @@ from .wait import wait_until
 
 Mode = Literal["hidden", "keys", "compose"]
 CONTAINER = "terminal-input-"
-TOGGLE = "terminal-mode-toggle"
+MODE_BUTTON = "terminal-mode-"
 MODES: tuple[Mode, ...] = ("hidden", "keys", "compose")
 CONNECT_TIMEOUT = 90.0
 
@@ -104,34 +104,30 @@ class App:
         wait_until(f"the input mode is {mode}", reached, UI_TIMEOUT, lambda: f"it is {seen[0]}")
         self.phone.trace.append(f"mode:{mode}")
 
-    def cycle(self) -> None:
-        self.phone.tap(self.phone.by_id(TOGGLE))
-
-    def expect_toggle_above_keyboard(self, hold: float = 0) -> None:
-        """The toggle is in reach above the keyboard and stays there for `hold` seconds."""
+    def expect_modes_above_keyboard(self, hold: float = 0) -> None:
+        """All three mode buttons stay above the keyboard for `hold` seconds."""
         self.phone.expect_keyboard(True)
         top = self.phone.keyboard_top()
 
         def above() -> bool:
             bottoms = {node.id: node.bounds[3] for node in self.phone.nodes() if node.visible}
-            return bottoms.get(TOGGLE, top + 1) <= top
+            return all(bottoms.get(MODE_BUTTON + mode, top + 1) <= top for mode in MODES)
 
-        wait_until(f"the toggle is above the keyboard at y={top}", above, UI_TIMEOUT)
+        wait_until(f"all mode buttons are above the keyboard at y={top}", above, UI_TIMEOUT)
         until = time.monotonic() + hold
         while time.monotonic() < until:
             if not above():
-                raise AssertionError(f"the toggle moved out of reach above the keyboard at y={top}")
+                raise AssertionError(f"a mode button moved out of reach above the keyboard at y={top}")
 
     def enter(self, mode: Mode) -> None:
-        """Follow the cycle from the current mode, waiting for each step to finish."""
+        """Select a mode directly without visiting an intermediate editor."""
         current = self.mode()
         if current is None:
             raise AssertionError("No unique terminal input mode")
-        while current != mode:
-            self.cycle()
-            current = MODES[(MODES.index(current) + 1) % len(MODES)]
-            self.expect_mode(current)
-            self.phone.expect_keyboard(current != "hidden")
+        if current != mode:
+            self.phone.tap(self.phone.by_id(MODE_BUTTON + mode))
+            self.expect_mode(mode)
+            self.phone.expect_keyboard(mode != "hidden")
 
     def tap_terminal(self) -> None:
         """An empty part of the terminal, clear of the keyboard and the composer."""

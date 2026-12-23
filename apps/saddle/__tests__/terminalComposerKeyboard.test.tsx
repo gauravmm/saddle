@@ -300,15 +300,10 @@ function nextTap(gapMs = 1000) {
   return tap(clock);
 }
 
-const modeButton = () => byTestID('terminal-mode-toggle')[0];
+const modeButton = (mode: TerminalInputMode) => byTestID(`terminal-mode-${mode}`)[0];
 
-async function cycleMode(touch = nextTap()) {
-  await act(async () => modeButton().props.onPress(touch));
-}
-
-/** Any mode is at most two presses away. Pinned XR has just two modes. */
-async function enter(mode: TerminalInputMode) {
-  for (let taps = 0; taps < 2 && shownMode() !== mode; taps++) await cycleMode();
+async function enter(mode: TerminalInputMode, touch = nextTap()) {
+  await act(async () => modeButton(mode).props.onPress(touch));
   expect(shownMode()).toBe(mode);
 }
 
@@ -1052,7 +1047,7 @@ test('motion mode crops the shell only and offers bottom calibration', () => {
     mount();
     expect(ui('TerminalRendererHost').parent!.props.nativeID).toBe('whip-panning-viewport');
     const keyLabels = () => byTestID('terminal-key-row')[0]
-      .findAll(node => String(node.type) === 'Button').map(node => node.props.accessibilityLabel);
+      .findAll(node => String(node.type) === 'Button' && !node.props.testID?.startsWith('terminal-mode-')).map(node => node.props.accessibilityLabel);
     expect(keyLabels()[0]).toBe('Set bottom here');
     mockXrSize = { ...mockXrSize, calibrated: true };
     act(() => renderer.update(<TerminalScreen {...props} visible />));
@@ -1097,7 +1092,7 @@ test('XR fits the actual display, refocuses after IME dismissal and restores pho
     expect(host().props.xrActive).toBe(true);
     expect(host().props.visualViewport.insets).toEqual({ top: 0, bottom: 0 });
     expect(host().parent!.props.style[1]).toMatchObject(mockXrSize);
-    expect(modeButton().props.accessibilityLabel).toBe('terminal.modeKeys');
+    expect(modeButton('keys').props.accessibilityState.selected).toBe(true);
     act(() => jest.advanceTimersByTime(200));
     expect(terminalHandle.focus).toHaveBeenCalled();
     emitKeyboard(true);
@@ -1108,7 +1103,7 @@ test('XR fits the actual display, refocuses after IME dismissal and restores pho
     mockXrSize = null;
     act(() => renderer.update(<TerminalScreen {...props} visible />));
     expect(host().props.xrActive).toBe(false);
-    expect(modeButton().props.accessibilityLabel).toBe('terminal.modeHidden');
+    expect(modeButton('hidden').props.accessibilityState.selected).toBe(true);
   } finally {
     mockXrSize = null;
   }
@@ -1520,7 +1515,7 @@ test('reconnection preserves the visible keyboard without dismissing or refittin
     const nextTarget = { ...target, client: target.client, session: { ...target.session, status } };
     act(() => renderer.update(<TerminalScreen {...props} activeTarget={nextTarget} targets={[nextTarget]} />));
     expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(true);
-    expect(modeButton().props.accessibilityLabel).toBe('terminal.modeKeys');
+    expect(modeButton('keys').props.accessibilityState.selected).toBe(true);
   }
   expect(Keyboard.dismiss).not.toHaveBeenCalled();
   expect(terminalHandle.fit).not.toHaveBeenCalled();
@@ -1561,7 +1556,7 @@ describe('input modes', () => {
     expect(shownMode()).toBe('hidden');
     const bar = () => byTestID(`terminal-input-${shownMode()}`)[0];
     const buttons = () => bar().findAll(node => String(node.type) === 'Button');
-    expect(buttons().map(node => node.props.testID)).toEqual(['terminal-mode-toggle']);
+    expect(buttons().map(node => node.props.testID)).toEqual(['terminal-mode-hidden', 'terminal-mode-keys', 'terminal-mode-compose']);
     expect(byTestID('terminal-key-row')).toHaveLength(0);
     expect(byTestID('terminal-surface')).toHaveLength(1);
 
@@ -1569,7 +1564,6 @@ describe('input modes', () => {
     expect(shownMode()).toBe('keys');
     expect(byTestID('terminal-key-row')).toHaveLength(1);
     expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
-    expect(byTestID('terminal-mode-toggle')).toHaveLength(1);
 
     await enter('compose');
     expect(shownMode()).toBe('compose');
@@ -1585,38 +1579,40 @@ describe('input modes', () => {
     }
   });
 
-  test('one tap advances the mode and only its current glyph is shown', async () => {
+  test('linked glyphs share the scrolling key row and select any mode directly', async () => {
     mount();
     const glyphs = ['KeyboardOff', 'Keyboard', 'MessageCircle'];
-    for (const [mode, glyph, label] of [
-      ['hidden', 'KeyboardOff', 'terminal.modeHidden'],
-      ['keys', 'Keyboard', 'terminal.modeKeys'],
-      ['compose', 'MessageCircle', 'terminal.modeCompose'],
-    ]) {
-      expect(shownMode()).toBe(mode);
-      expect(byTestID('terminal-mode-toggle')).toHaveLength(1);
-      expect(modeButton().props.accessibilityLabel).toBe(label);
-      const contents = modeButton().findAll(node => glyphs.includes(String(node.type)) || String(node.type) === 'Text');
-      expect(contents.map(node => node.type)).toEqual([glyph]);
-      await cycleMode();
+    for (const selected of ['compose', 'keys', 'hidden'] as const) {
+      await enter(selected);
+      const rail = byTestID(`terminal-input-${selected}`)[0].find(node => String(node.type) === 'ScrollView' && node.props.horizontal);
+      for (const [mode, glyph, label] of [
+        ['hidden', 'KeyboardOff', 'terminal.modeHidden'],
+        ['keys', 'Keyboard', 'terminal.modeKeys'],
+        ['compose', 'MessageCircle', 'terminal.modeCompose'],
+      ] as const) {
+        const control = modeButton(mode);
+        expect(rail.findAll(node => node === control)).toHaveLength(1);
+        expect(control.props.accessibilityLabel).toBe(label);
+        expect(control.props.accessibilityState.selected).toBe(mode === selected);
+        const contents = control.findAll(node => glyphs.includes(String(node.type)) || String(node.type) === 'Text');
+        expect(contents.map(node => node.type)).toEqual([glyph]);
+      }
     }
-    expect(shownMode()).toBe('hidden');
   });
 
-  test('the draft dot stays on the mode button until the unsent text is cleared', async () => {
+  test('only the inactive Compose button marks an unsent draft', async () => {
     mount({}, 'keys');
     const marker = () => byTestID('terminal-draft-marker');
-    const originalSize = modeButton().props.className;
+    const originalSize = modeButton('compose').props.className;
     expect(marker()).toHaveLength(0);
     await enter('compose');
     act(() => { ui('MessageComposer').props.onChangeText('unsent'); });
-    await cycleMode();
-    expect(shownMode()).toBe('hidden');
+    expect(marker()).toHaveLength(0);
+    await enter('hidden');
     expect(marker()).toHaveLength(1);
-    expect(modeButton().props.className).toBe(originalSize);
-    expect(modeButton().props.accessibilityValue.text).toContain('terminal.unsentDraft');
-    await cycleMode();
-    expect(shownMode()).toBe('keys');
+    expect(modeButton('compose').props.className).toBe(originalSize);
+    expect(modeButton('compose').props.accessibilityValue.text).toContain('terminal.unsentDraft');
+    await enter('keys');
     expect(marker()).toHaveLength(1);
     await enter('compose');
     act(() => { ui('MessageComposer').props.onChangeText(''); });
@@ -1662,23 +1658,17 @@ describe('input modes', () => {
     expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
   });
 
-  test('rapid taps on the same button each advance one mode', async () => {
+  test('rapid repeated presses stay on the chosen mode', async () => {
     mount();
-    await cycleMode(tap(1000));
-    expect(shownMode()).toBe('keys');
-    await cycleMode(tap(1070));
-    expect(shownMode()).toBe('compose');
-    await cycleMode(tap(1140));
-    expect(shownMode()).toBe('hidden');
+    await enter('compose', tap(1000));
+    await enter('compose', tap(1070));
+    await enter('keys', tap(1140));
+    await enter('keys', tap(1210));
   });
 
-
-  test('a press without a touch, as a screen reader makes it, always counts', async () => {
+  test('a screen reader press selects its destination without touch coordinates', async () => {
     mount();
-    const click = { nativeEvent: {} } as ReturnType<typeof tap>;
-    await cycleMode(click);
-    await cycleMode(click);
-    expect(shownMode()).toBe('compose');
+    await enter('compose', { nativeEvent: {} } as ReturnType<typeof tap>);
   });
 
   test('typing in keys never refocuses', async () => {
@@ -1977,7 +1967,7 @@ describe('input modes', () => {
       // The blur of the hand-over is late: the user has already left keys.
       const lateBlur = first.props.onBlur;
       await act(async () => {
-        modeButton().props.onPress(nextTap());
+        modeButton('compose').props.onPress(nextTap());
         lateBlur();
       });
       expect(ui('MessageComposer')).toBe(first);
@@ -2004,33 +1994,29 @@ describe('input modes', () => {
       const first = ui('MessageComposer');
       mockComposerHandle.blur.mockClear();
       await act(async () => {
-        modeButton().props.onPress(nextTap(30));
-        modeButton().props.onPress(nextTap(30));
+        modeButton('keys').props.onPress(nextTap(30));
+        modeButton('compose').props.onPress(nextTap(30));
       });
       expect(mockComposerHandle.blur).not.toHaveBeenCalled();
       expect(ui('MessageComposer')).toBe(first);
     });
 
-    test('taps before a redraw advance from the latest stored mode', async () => {
+    test('the last selection before redraw wins', async () => {
       mount();
-      const cycle = modeButton().props.onPress;
       await act(async () => {
-        for (let i = 0; i < 5; i++) cycle(nextTap(30));
+        for (const mode of ['keys', 'hidden', 'compose'] as const) modeButton(mode).props.onPress(nextTap(30));
       });
       expect(shownMode()).toBe('compose');
       expect(ui('MessageComposer').props.autoFocus).toBe(true);
-      await cycleMode();
-      expect(shownMode()).toBe('hidden');
+      await enter('hidden');
     });
 
-    test('the glyph never intercepts touches on the button', async () => {
+    test('the glyph never intercepts touches on the button', () => {
       mount();
-      for (const mode of ['hidden', 'keys', 'compose']) {
-        expect(shownMode()).toBe(mode);
-        const { children } = modeButton();
+      for (const mode of ['hidden', 'keys', 'compose'] as const) {
+        const { children } = modeButton(mode);
         expect(children).toHaveLength(1);
         expect((children[0] as ReactTestInstance).props.pointerEvents).toBe('none');
-        await cycleMode();
       }
     });
 
@@ -2050,7 +2036,8 @@ describe('input modes', () => {
     try {
       mount();
       expect(shownMode()).toBe('keys');
-      expect(modeButton().props.accessibilityLabel).toBe('terminal.modeKeys');
+      expect(modeButton('keys').props.accessibilityState.selected).toBe(true);
+      expect(modeButton('hidden').props.accessibilityState.disabled).toBe(true);
       expect(pressBack()).toBe(false);
       mockXrSize = null;
       render();
