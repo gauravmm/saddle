@@ -86,3 +86,19 @@ class IOSKeyboardTests(unittest.TestCase):
             phone.transitions("show"),
         ):
             pass
+
+    def test_tap_waits_for_the_composer_controls_to_stop_moving(self) -> None:
+        driver = mock.Mock()
+        driver.sim.return_value = "/unused"
+        phone = ios.IPhone(driver)
+        for name in ("terminal-mode-toggle", "terminal-compose-send", "terminal-compose-expand"):
+            original = ios.Node(name, "", "", (6, 530, 50, 566), False, False, False)
+            settled = ios.Node(name, "", "", (6, 503, 50, 539), False, False, False)
+            with (
+                self.subTest(name=name),
+                mock.patch.object(phone, "by_id", side_effect=[settled, settled]) as query,
+                mock.patch.object(ios.time, "sleep"),
+            ):
+                phone.tap(original)
+                self.assertEqual(query.call_count, 2)
+                driver.call.assert_called_with("tap", *settled.center)

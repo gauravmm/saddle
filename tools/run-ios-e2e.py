@@ -57,11 +57,18 @@ class IPhone(Phone):
         return items
 
     def tap(self, node: Node) -> None:
-        # iOS inserts the suggestion row after an editor gains focus. A stale
-        # toggle position then lands on the first suggested word.
-        if node.id == "terminal-mode-toggle":
-            time.sleep(0.35)
-            node = self.by_id(node.id)
+        # iOS moves the toolbar as suggestions appear and the draft resizes.
+        # Wait for two stable readings before tapping near the keyboard.
+        if node.id in {"terminal-mode-toggle", "terminal-compose-expand", "terminal-compose-send"}:
+
+            def stationary() -> bool:
+                nonlocal node
+                previous = node.bounds
+                time.sleep(0.35)
+                node = self.by_id(node.id)
+                return node.bounds == previous
+
+            wait_until(f"{node.id} to settle", stationary, UI_TIMEOUT)
         self.tap_at(*node.center)
         self.tapped_controls.add((node.id, node.label))
         self.trace.append("tap:" + (node.id or node.label))

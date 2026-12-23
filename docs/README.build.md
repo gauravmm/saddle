@@ -173,25 +173,18 @@ To run them on an Apple Silicon Mac instead, build with `SADDLE_ANDROID_ABI=arm6
 
 #### Open problems in the keyboard tests
 
-Counts are failures of attempts on arm64 emulators on a fast machine.
+Run these Android checks offline on `fervir` with the arm64 build from `gewisse`. Standard CI does not start emulators.
 
-**Android raises the keyboard on return from the launcher, in `compose` with the keyboard left down.** `Returning.test_compose_keeps_the_draft_and_leaves_the_keyboard_alone` then reports an unexpected `show`, and the log gives the reason as `SHOW_AUTO_EDITOR_FORWARD_NAV`.
+**Investigate first — Compose can reopen behind the keyboard.** With the keyboard up, press Home and immediately reopen Saddle. The keyboard can cover the draft and its buttons. The existing return scenario dismisses the keyboard before leaving, so it misses this case.
 
-- *Measured:* before any change, 3 of 40 scenario runs and 10 of 60 bare returns. With `stateUnchanged` in the manifest, 4 of 48 and 4 of 60, so that did not fix it and was dropped. The current code, in `MainActivity.onWindowAttributesChanged`, has not been looped.
-- *Ruled out:* the app asking for the keyboard; the logged request is Android's own.
-- *Best hypothesis:* the window's soft input state was unspecified. `react-native-keyboard-controller` sets the whole soft input mode at runtime, which removed the state given in the manifest. With the current code, `dumpsys window windows` shows `state=unchanged` on the running window.
-- *Next:* repeat the scenario at least 40 times, and at least 60 bare returns, on the current build. If `SHOW_AUTO_EDITOR_FORWARD_NAV` still appears, check the window's mode at the moment of return.
+- In up to 15 quick returns per emulator, the bug appeared on all 4 emulators before any change and on 3 of 4 with the manifest change. One log showed about 50 ms in the background. Longer absences were unmeasured.
+- [`useKeyboardInset`](../apps/saddle/src/hooks/useKeyboardInset.ts) clears the keyboard height on backgrounding and again on return. If the keyboard stays visible and no fresh event arrives after activation, the inset may stay at zero. This is a hypothesis.
+- Add a regression case that returns immediately and after 0.5 and 1.5 seconds. Record keyboard events and actual window insets. Check that the draft survives, the composer and Send button sit above any visible keyboard, and Send delivers the draft to the SSH fixture. Confirm current visibility before restoring an inset, since a missed hide can leave a stale height.
 
-**`Back.test_compose_first_loses_the_keyboard_then_closes` stays in `keys` during set-up.** It timed out in CI waiting for `hidden`. It was the first scenario of the run, and the screenshot shows a comma typed in the shell.
+**Verify the launcher fix with the keyboard dismissed.** Android sometimes raised the keyboard on return to Compose. The logged request came from Android (`SHOW_AUTO_EDITOR_FORWARD_NAV`). `Returning.test_compose_keeps_the_draft_and_leaves_the_keyboard_alone` passed in the latest full Android run, but a single pass cannot establish whether the intermittent failure is fixed.
 
-- *Measured:* no failure in 32 runs under CPU load. With the keyboard process restarted and throttled, and the tap delayed until the keyboard had arrived, the same set-up failed 7 of 40 times with the same comma. With the current harness it failed 0 of 40.
-- *Ruled out:* the launcher problem above; this failure comes before the scenario leaves the terminal.
-- *Best hypothesis:* the harness took the position of Hide before a slow first keyboard was drawn, and tapped the comma key that then covered it. `Phone.tap` now waits for the keyboard to be drawn and clear of the target.
-- *Next:* watch CI, since the failure was reproduced only by forcing the delay. If it returns, look for a stray character in the screenshot first.
+- Before the change, 3 of 40 scenario runs and 10 of 60 bare returns failed. Setting `stateUnchanged` in the manifest still produced 4 failures in 48 runs and 4 in 60 bare returns. That change was dropped.
+- `react-native-keyboard-controller` replaces the window’s soft input mode at runtime. `MainActivity.onWindowAttributesChanged` now preserves `SOFT_INPUT_STATE_UNCHANGED`, and `dumpsys window windows` showed `state=unchanged` on the running window.
+- On the current build, repeat the scenario at least 40 times and perform at least 60 bare Home-and-return cycles with the keyboard dismissed. If the unexpected show recurs, capture the window mode at the moment of return.
 
-**The composer is behind the keyboard after a very quick return from the launcher.** In `compose` with the keyboard up, going home and reopening the app at once can leave the keyboard on screen, covering the composer and its buttons.
-
-- *Measured:* up to 15 such returns in a row on each of 4 emulators hit it on all 4 before any change, and on 3 of 4 with the manifest change. In the log examined, the app was in the background for about 50 ms. No scenario in the suite covers it.
-- *Ruled out:* the changes above as the cause, since the unchanged app does it too. Longer absences were not measured.
-- *Best hypothesis:* `useKeyboardInset` discards the last keyboard state on going to the background and waits for a new keyboard event. On a quick return the keyboard never went away, so no event comes and the inset stays 0.
-- *Next:* repeat with absences of 0, 0.5 and 1.5 s and log keyboard events around the return. If none arrives, read the window's actual keyboard insets on return.
+**Closed investigation — Back during slow keyboard startup.** Keep `Back.test_compose_first_loses_the_keyboard_then_closes` in the offline regression suite. It passed in the latest Android run. The original setup stayed in Keys and typed a comma, consistent with the arriving keyboard covering the intended tap target. There were no failures in 32 runs under CPU load. Restarting and throttling the keyboard process and delaying the tap reproduced the failure 7 times in 40 attempts. `Phone.tap` now waits for the target to settle clear of the keyboard, with 0 failures in 40 attempts under the same conditions. If it recurs, inspect the screenshot for a stray character.
