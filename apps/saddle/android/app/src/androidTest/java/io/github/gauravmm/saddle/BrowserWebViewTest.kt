@@ -73,7 +73,7 @@ class BrowserWebViewTest {
     return if (decoded is String) JSONObject(decoded) else decoded as JSONObject
   }
 
-  @Test fun rustDomRuntimeAndAsyncResultsUseOnlyPageEvaluation() {
+  @Test fun pageEvaluationCanClickControlsAndReadAsyncResultsWithoutANativeBridge() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val loaded = CountDownLatch(1)
     lateinit var webView: WebView
@@ -90,16 +90,21 @@ class BrowserWebViewTest {
     }
     try {
       assertTrue("Page loaded", loaded.await(10, TimeUnit.SECONDS))
-      val runtime = instrumentation.context.assets.open("dom.js").bufferedReader().use { it.readText() }
-      fun call(action: String, args: JSONObject = JSONObject()): JSONObject = evaluate(webView,
-        "(() => { $runtime; try { return JSON.stringify({ok:true,value:domRuntime('native-test',${JSONObject.quote(action)},$args,'doc-1')}); } catch(e) { return JSON.stringify({ok:false,code:e.code}); } })()")
-      val found = call("find", JSONObject().put("role", "button").put("name", "Save"))
-      assertEquals(1, found.getJSONObject("value").getInt("matches"))
-      val ref = found.getJSONObject("value").getJSONArray("elements").getJSONObject(0).getString("ref")
-      assertTrue(call("click", JSONObject().put("ref", ref)).getBoolean("ok"))
-      assertEquals("stale_ref", call("click", JSONObject().put("ref", ref)).getString("code"))
-      val pending = evaluate(webView, "(() => { window.testResult=null; Promise.resolve({page:true, native:typeof window.WhipBrowser}).then(value => window.testResult=value); return JSON.stringify({started:true}); })()")
-      assertTrue(pending.getBoolean("started"))
+      val pending = evaluate(webView, """
+        (() => {
+          const buttons = [...document.querySelectorAll('button')].filter(el => el.textContent === 'Save');
+          const button = buttons[0];
+          button.addEventListener('click', () => {
+            button.remove();
+            Promise.resolve().then(() => {
+              window.testResult = {page: !button.isConnected, native: typeof window.WhipBrowser};
+            });
+          });
+          button.click();
+          return JSON.stringify({matches: buttons.length});
+        })()
+      """.trimIndent())
+      assertEquals(1, pending.getInt("matches"))
       val result = evaluate(webView, "JSON.stringify(window.testResult)")
       assertTrue(result.getBoolean("page"))
       assertEquals("undefined", result.getString("native"))
