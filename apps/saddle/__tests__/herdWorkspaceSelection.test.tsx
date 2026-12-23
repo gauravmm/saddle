@@ -442,6 +442,21 @@ describe('Herd feed and new sessions', () => {
     }
   });
 
+  test('outages are shaded without a second baseline or a disconnected endpoint', () => {
+    const host = queue([]);
+    const latencyHistory = [42, 46, null, 45, 43, null].map((latencyMs, index) => ({
+      timestampMs: index * 1000, latencyMs,
+    }));
+    act(() => { renderer = create(<HerdScreen {...props({
+      queues: [host], savedHosts: [{ id: host.id, name: host.label }],
+      telemetry: new Map([[host.id, { latencyMs: 43, latencyHistory, lastSuccessMs: 4000 }]]),
+    })} />); });
+    const graph = findHost(renderer.root, 'Svg');
+    expect(graph.findAllByType('Rect' as never)).toHaveLength(2);
+    expect(graph.findAllByType('Line' as never)).toHaveLength(1);
+    expect(graph.findAllByType('Circle' as never)).toHaveLength(0);
+  });
+
   test('the server bar keeps its height with latency, a timer or a Connect button', () => {
     const host = queue([]);
     const render = (current: HerdHostQueue) => <HerdScreen {...props({
@@ -797,6 +812,20 @@ describe('Herd feed and new sessions', () => {
     expect(backing.props.style.width).toBe(actionWidth + radius);
     swipe(90);
     expect(backing.props.style.width).toBe(0);
+  });
+
+  test('a swiped first row only extends the backing beneath its rounded top corner', () => {
+    const tray = agentTray();
+    const item = tray.agents[0];
+    const second = { ...item, agent: { ...item.agent, terminal_id: 'second', pane_id: 'second', tab_id: 'tab-2' } };
+    act(() => { renderer = create(<HerdScreen {...tray} agents={[item, second]} />); });
+    const rows = renderer.root.findAll(node => String(node.type) === 'AnimatedView' && node.props.onPanResponderGrant);
+    act(() => { rows[0].props.onPanResponderRelease(null, { dx: -100, vx: 0 }); });
+    const backing = closeButton().parent!.parent!;
+    const radius = rows[0].props.style[0].borderTopRightRadius;
+    const fills = backing.findAll(node => node.props.className?.includes('bg-destructive'));
+    expect(fills.map(fill => fill.props.style)).toEqual([{ left: radius }, { width: radius, height: radius }]);
+    expect(fills[1].props.className).toContain('top-0');
   });
 
   test('a fling or full swipe only reveals Close until an idle tab is explicitly closed', async () => {

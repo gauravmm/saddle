@@ -11,7 +11,7 @@ import SettingsIcon from 'lucide-react-native/icons/settings';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import TerminalIcon from 'lucide-react-native/icons/terminal';
 import X from 'lucide-react-native/icons/x';
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -1246,13 +1246,6 @@ const LatencySparkline = memo(function LatencySparklineComponent({
   }
 
   const lastSample = visible[visible.length - 1];
-  const lastX = xForTime(lastSample.timestampMs);
-  const lastY =
-    lastSample.latencyMs !== null
-      ? yForLatency(lastSample.latencyMs)
-      : LATENCY_SPARKLINE_HEIGHT - 1;
-  const endpointColor =
-    lastSample.latencyMs === null ? colors.blocked : strokeColor;
   const outageBandFill = colorWithAlpha(colors.blocked, '30');
 
   return (
@@ -1281,25 +1274,15 @@ const LatencySparkline = memo(function LatencySparklineComponent({
           LATENCY_SPARKLINE_WIDTH - LATENCY_SPARKLINE_PAD_X - bandWidth,
         );
         return (
-          <Fragment key={`outage-${index}`}>
-            <Rect
-              x={bandX}
-              y={1}
-              width={bandWidth}
-              height={LATENCY_SPARKLINE_HEIGHT - 2}
-              rx={1}
-              fill={outageBandFill}
-            />
-            <Line
-              x1={bandX}
-              y1={LATENCY_SPARKLINE_HEIGHT - 1}
-              x2={bandX + bandWidth}
-              y2={LATENCY_SPARKLINE_HEIGHT - 1}
-              stroke={colors.blocked}
-              strokeWidth={1.5}
-              strokeLinecap="round"
-            />
-          </Fragment>
+          <Rect
+            key={`outage-${index}`}
+            x={bandX}
+            y={1}
+            width={bandWidth}
+            height={LATENCY_SPARKLINE_HEIGHT - 2}
+            rx={1}
+            fill={outageBandFill}
+          />
         );
       })}
       {segments.map((segment, index) =>
@@ -1328,7 +1311,9 @@ const LatencySparkline = memo(function LatencySparklineComponent({
           />
         ),
       )}
-      <Circle cx={lastX} cy={lastY} r={1.8} fill={endpointColor} />
+      {lastSample.latencyMs !== null && (
+        <Circle cx={xForTime(lastSample.timestampMs)} cy={yForLatency(lastSample.latencyMs)} r={1.8} fill={strokeColor} />
+      )}
     </Svg>
   );
 });
@@ -1461,11 +1446,20 @@ const AgentRow = memo(
     return (
         <View className="relative overflow-hidden" style={radiusStyle}>
           <Animated.View
-            className="absolute inset-y-0 right-0 overflow-hidden bg-destructive"
+            className="absolute inset-y-0 right-0 overflow-hidden"
             style={revealStyle}
             accessibilityElementsHidden={!revealed}
             importantForAccessibility={revealed ? 'yes' : 'no-hide-descendants'}
           >
+            {/* Only back the curved corners. A full-height overlap can bleed
+                through a square separator when Android rounds the row height. */}
+            <View className="absolute inset-y-0 right-0 bg-destructive" style={{ left: radii.md }} />
+            {radiusStyle.borderTopRightRadius > 0 && (
+              <View className="absolute left-0 top-0 bg-destructive" style={{ width: radii.md, height: radii.md }} />
+            )}
+            {radiusStyle.borderBottomRightRadius > 0 && (
+              <View className="absolute left-0 bottom-0 bg-destructive" style={{ width: radii.md, height: radii.md }} />
+            )}
             <View
               className="absolute inset-y-0 right-0 items-center justify-center"
               style={{ width: HERD_TAB_ACTION_WIDTH }}
