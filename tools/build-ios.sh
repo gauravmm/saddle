@@ -51,7 +51,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "error: select a Mac with --host <ssh-host> or SADDLE_IOS_HOST" >&2
   exit 1
 fi
-export PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/opt/zerobrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 export LANG=en_US.UTF-8
 if [[ -n "${SADDLE_IOS_WORKER:-}" ]]; then
   deps="$(shasum -a 256 package-lock.json package.json patches/* | shasum -a 256)"
