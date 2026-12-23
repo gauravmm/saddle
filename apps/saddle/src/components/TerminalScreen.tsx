@@ -1293,16 +1293,18 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         : presentedTerminalInputMode(composerStore.inputMode.snapshot(), keyboardPinned);
       if (mode === current || (mode === 'hidden' && keyboardPinned)) return;
       setHistoryOpen(false);
-      if (mode === 'keys' && composeOpen && ready && !searchOpen) {
+      if (mode === 'compose') {
+        // Keys may have been requested but not rendered yet. Cancel that
+        // hand-over without blurring or replacing the still-mounted editor.
+        setHandOverFrom(null);
+        composeFocusRef.current = true;
+        refocusBubbleRef.current = bubbleHandingOver;
+        if (!composeOpen && !bubbleHandingOver) setComposeVisit(visit => visit + 1);
+      } else if (mode === 'keys' && composeOpen && ready && !searchOpen) {
         setHandOverFrom(composerContext);
       } else if (composeOpen) {
         // Unmounting a focused editor does not reliably take its keyboard along.
         composeInput()?.blur();
-      } else {
-        composeFocusRef.current = true;
-        setHandOverFrom(null);
-        refocusBubbleRef.current = bubbleHandingOver;
-        if (!bubbleHandingOver) setComposeVisit(visit => visit + 1);
       }
       if (chatViewEnabled) {
         setSearchOpen(false);

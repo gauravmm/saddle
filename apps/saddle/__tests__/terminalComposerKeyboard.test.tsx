@@ -2374,6 +2374,20 @@ describe('input modes', () => {
       expect(calls).toEqual(['native focus']);
     });
 
+    test('returning to compose before the keys render keeps the focused editor mounted', async () => {
+      mount();
+      await enter('compose');
+      emitKeyboard(true);
+      const first = ui('MessageComposer');
+      mockComposerHandle.blur.mockClear();
+      await act(async () => {
+        byTestID('terminal-mode-keys')[0].props.onPress(nextTap(30));
+        byTestID('terminal-mode-compose')[0].props.onPress(nextTap(30));
+      });
+      expect(mockComposerHandle.blur).not.toHaveBeenCalled();
+      expect(ui('MessageComposer')).toBe(first);
+    });
+
     test('the last explicit selection wins even before React redraws', async () => {
       mount({}, 'keys');
       for (const final of ['keys', 'compose', 'hidden'] as const) {
