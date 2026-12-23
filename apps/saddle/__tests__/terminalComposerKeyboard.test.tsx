@@ -2006,6 +2006,16 @@ describe('input modes', () => {
     expect(shownMode()).toBe('hidden');
   });
 
+  test('a second tap on Hide cannot hit Back to Herd as the toolbar changes', async () => {
+    mount();
+    await pressMode('show', tap(1000));
+    await pressMode('hide', tap(2000, 77));
+    const capture = byTestID('terminal-input-hidden')[0].props.onStartShouldSetResponderCapture;
+    expect(capture(tap(2060, 77))).toBe(true);
+    expect(capture(tap(2100, 28))).toBe(false);
+    expect(capture(tap(2500, 77))).toBe(false);
+  });
+
   test('a double-tap in Chat neither opens and closes the composer nor closes and opens it', async () => {
     mount({ chatViewEnabled: true });
     await pressMode('show', tap(1000));

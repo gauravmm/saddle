@@ -1304,14 +1304,20 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     // A mode button can be replaced by another at the same place between the taps of
     // a double-tap, and the second tap was not meant for that one. The times are those
     // of the touches themselves, so how late the app handles them does not matter.
-    const pressModeButton = (event: ModeButton, { nativeEvent }: GestureResponderEvent) => {
+    const isReplacementTap = (event: ModeButton, { nativeEvent }: GestureResponderEvent) => {
       const { pageX: x, pageY: y, timestamp: time } = nativeEvent;
       const last = lastModeTapRef.current;
       if (last && last.event !== event && time - last.time < DOUBLE_TAP_MS
         && Math.hypot(x - last.x, y - last.y) < DOUBLE_TAP_SLOP) {
         last.time = time; // a third tap still belongs to the first
-        return;
+        return true;
       }
+      return false;
+    };
+
+    const pressModeButton = (event: ModeButton, press: GestureResponderEvent) => {
+      if (isReplacementTap(event, press)) return;
+      const { pageX: x, pageY: y, timestamp: time } = press.nativeEvent;
       lastModeTapRef.current = { event, x, y, time };
       changeInputMode(event);
     };
@@ -2270,6 +2276,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           collapsable={false}
           testID={`terminal-input-${inputMode}`}
           pointerEvents="box-none"
+          // Back to Herd takes the place of Hide while the keyboard is sliding down.
+          onStartShouldSetResponderCapture={inputMode === 'hidden'
+            ? touch => isReplacementTap('show', touch)
+            : undefined}
           className="absolute inset-x-0 bottom-0 z-30"
           style={controlBarStyle}
           onLayout={event => {
