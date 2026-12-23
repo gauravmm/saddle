@@ -343,7 +343,7 @@ const HerdScreenContent = memo(function HerdContent({
   });
 
   const pendingClose = closeTarget && onlineIds.has(closeTarget.hostId)
-    ? agents.find(item => herdAgentKey(item) === herdAgentKey(closeTarget) &&
+    ? agents.find(item => herdPaneKey(item) === herdPaneKey(closeTarget) &&
         herdTabKey(item) === herdTabKey(closeTarget) && !item.coreHierarchy?.delegated)
     : null;
   useEffect(() => {
@@ -354,7 +354,7 @@ const HerdScreenContent = memo(function HerdContent({
     async (item: HerdQueueAgent, action: () => Promise<void>) => {
       try {
         return await runWithInFlightGuard(agentActionInFlight, async () => {
-          setAgentActionKey(herdAgentKey(item));
+          setAgentActionKey(herdPaneKey(item));
           try {
             await action();
           } finally {
@@ -393,10 +393,9 @@ const HerdScreenContent = memo(function HerdContent({
       agents.filter(
         item =>
           closingTabKey !== herdTabKey(item) &&
-          !(item.coreHierarchy?.delegated && item.coreHierarchy.parentTerminalId) &&
           (!normalizedSearch ||
             [item.tabLabel, item.workspaceLabel, item.hostLabel, item.agent.cwd, item.agent.foreground_cwd,
-              ...(item.coreHierarchy ? [herdAgentLabel(item), item.agent.terminal_id] : []),
+              herdAgentLabel(item), item.agent.terminal_id, item.paneLabel,
             ].some(
               value => value?.toLowerCase().includes(normalizedSearch),
             )),
@@ -446,7 +445,7 @@ const HerdScreenContent = memo(function HerdContent({
         if (expanded) group.items.forEach((item, idx) => {
           items.push({
             kind: 'agent',
-            key: `agent:${herdAgentKey(item)}`,
+            key: `agent:${herdPaneKey(item)}`,
             item,
             position: posOf(idx, group.items.length),
           });
@@ -519,7 +518,7 @@ const HerdScreenContent = memo(function HerdContent({
 
   const totalCount = visibleSorted.length + disconnectedHosts.length;
   const menuItem = agentMenuTarget
-    ? agents.find(item => herdAgentKey(item) === herdAgentKey(agentMenuTarget))
+    ? agents.find(item => herdPaneKey(item) === herdPaneKey(agentMenuTarget))
     : undefined;
   const menuPreference = menuItem?.control;
   const { viewableKeys, onViewableItemsChanged } = useViewableKeys();
@@ -694,7 +693,7 @@ const HerdScreenContent = memo(function HerdContent({
             onOpenFiles={onOpenFiles}
             readOnly={!onlineIds.has(item.item.hostId)}
             onCloseTab={requestClose}
-            busy={agentActionKey === herdAgentKey(item.item)}
+            busy={agentActionKey === herdPaneKey(item.item)}
             actionPending={agentActionKey !== null || closingTabKey !== null}
             onActions={setAgentMenuTarget}
           />
@@ -1670,6 +1669,7 @@ const AgentRow = memo(
     previous.item.hostLabel === next.item.hostLabel &&
     previous.item.workspaceLabel === next.item.workspaceLabel &&
     previous.item.tabLabel === next.item.tabLabel &&
+    previous.item.paneLabel === next.item.paneLabel &&
     previous.item.corePinned === next.item.corePinned &&
     previous.item.coreHierarchy === next.item.coreHierarchy &&
     previous.position === next.position &&
@@ -1686,11 +1686,17 @@ function herdTabKey(item: HerdQueueAgent): string {
   return `${item.hostId}:${item.agent.tab_id}`;
 }
 
-function herdAgentKey(item: HerdQueueAgent): string {
-  return `${item.hostId}:${item.agent.terminal_id}`;
+function herdPaneKey(item: HerdQueueAgent): string {
+  return JSON.stringify([item.hostId, item.agent.pane_id]);
 }
 
 function herdAgentLabel(item: HerdQueueAgent): string {
+  const label = herdTabLabel(item);
+  return item.paneLabel
+    ? label + HERD_AGENT_LABEL_SEPARATOR + item.paneLabel : label;
+}
+
+function herdTabLabel(item: HerdQueueAgent): string {
   const { agent } = item;
   if (agent.agent === 'codex') {
     if (item.coreHierarchy?.delegated) return agent.name || agent.terminal_title_stripped || agent.terminal_id;

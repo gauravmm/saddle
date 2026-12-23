@@ -866,7 +866,21 @@ describe('Herd feed and new sessions', () => {
     expect(tray.onCloseTab).not.toHaveBeenCalled();
   });
 
-  test('directories collapse independently and surface delegated work on the main window', () => {
+  test('two panes sharing a terminal have distinct rows and open exactly the tapped pane', () => {
+    const tray = agentTray();
+    const first = { ...tray.agents[0], paneLabel: '1/2' };
+    const second = { ...first, paneLabel: '2/2', agent: { ...first.agent, pane_id: 'second' } };
+    act(() => { renderer = create(<HerdScreen {...tray} agents={[first, second]} />); });
+    const list = findHost(renderer.root, 'FlatList').props.data as { kind: string; key: string }[];
+    expect(new Set(list.filter(row => row.kind === 'agent').map(row => row.key)).size).toBe(2);
+    const target = renderer.root.findByProps({ children: 'tab-1 · 2/2' });
+    const row = renderer.root.find(node => String(node.type) === 'Pressable' &&
+      node.props.accessibilityRole === 'button' && node.findAll(child => child === target).length > 0);
+    act(() => { row.props.onPress(); });
+    expect(tray.onOpenTerminal).toHaveBeenCalledWith('host-1', second.agent);
+  });
+
+  test('delegates are individually visible, searchable and counted with their own pane status', () => {
     const screenProps = agentTray();
     const template = screenProps.agents[0];
     const parent = {
@@ -889,14 +903,14 @@ describe('Herd feed and new sessions', () => {
     const directory = () => renderer.root.find(node => String(node.type) === 'Pressable'
       && node.props.accessibilityState?.expanded !== undefined && node.props.accessibilityHint === undefined
       && node.props.accessibilityState?.disabled === false);
-    expect(list()).toEqual([parent]);
-    expect(rowStatusLabels(renderer.root)).toEqual(['Blocked']);
+    expect(list()).toEqual([child, parent, grandchild]);
+    expect(rowStatusLabels(renderer.root)).toEqual(['Blocked', 'Idle', 'Unknown']);
     act(() => { directory().props.onPress(); });
     expect(list()).toEqual([]);
     expect(directory().props.accessibilityState.expanded).toBe(false);
     expect(directory().findAll(node => node.props.children === 'herd.directoryBlocked').length).toBeGreaterThan(0);
     act(() => { renderer.root.find(node => String(node.type) === 'TextInput' && node.props.accessibilityLabel === 'herd.searchAgents').props.onChangeText(parent.tabLabel); });
-    expect(list()).toEqual([parent]);
+    expect(list()).toEqual([child, parent, grandchild]);
     act(() => { renderer.root.find(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.closeSearch').props.onPress(); });
     expect(list()).toEqual([]);
     act(() => { directory().props.onPress(); });

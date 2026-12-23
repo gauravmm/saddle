@@ -198,7 +198,7 @@ The attention surface combines every live host. Host shortcuts scroll to their s
 
 ### Workspaces
 
-Tap a feed row to resume a terminal. The feed includes plain Herdr terminals alongside agents. Plain terminals stay out of agent notifications. The plus on a connected Herdr host opens that machine’s home directory. Browse folders, choose Shell or a known agent and start a new session in the displayed directory. The launcher saves the last choice per host and caches executable checks for seven days. Selecting a dimmed agent probes again. The path travels as the working directory of a new workspace. An agent replaces its initial shell in the same pane.
+Tap a feed row to resume a terminal. Each Herdr pane gets a feed row, including delegated agents, shells, editors and multiple views of one terminal. Split panes show their position in the tab. Agent notifications still use the native agent list. The plus on a connected Herdr host opens that machine’s home directory. Browse folders, choose Shell or a known agent and start a new session in the displayed directory. The launcher saves the last choice per host and caches executable checks for seven days. Selecting a dimmed agent probes again. The path travels as the working directory of a new workspace. An agent replaces its initial shell in the same pane.
 
 Native workspace, tab, and pane navigation replaces the corresponding Herdr TUI chrome. `AppCore` owns and reconciles durable client selection; React may show a transient optimistic choice while an explicit focus operation changes server focus. Closing a tab takes effect immediately, while other destructive operations require confirmation.
 

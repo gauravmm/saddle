@@ -14,7 +14,7 @@ import type { useApplicationSecurity } from '../hooks/useApplicationSecurity';
 import type { useLiveHostTelemetry } from '../hooks/useLiveHostTelemetry';
 import type { useTerminalHistory } from '../hooks/useTerminalHistory';
 import type { useTerminalSessions } from '../hooks/useTerminalSessions';
-import { shellRows, type HerdHostQueue } from '../herdQueue';
+import { paneRows, type HerdHostQueue } from '../herdQueue';
 import { PRIORITY_CHAT_VIEWPORT_CAPACITY } from '../lib/chatViewportState';
 import { terminalRendererKey, type ChatAttentionTarget, type TerminalRenderTarget } from '../lib/terminalRenderer';
 import type { PaneInfo } from '../types';
@@ -217,11 +217,12 @@ export function AppShell({
           lastActivityMs: Math.max(state?.lastEventAtMs ?? 0, state?.lastSyncedAtMs ?? 0),
         };
       });
-      const shells = herdQueues.flatMap(host => {
+      const rows = herdQueues.flatMap(host => {
         const session = presentationSessions.find(item => item.id === host.id);
-        return session ? shellRows(host, session.snapshot.panes) : [];
+        const hostAgents = herdProjection.agents.filter(item => item.hostId === host.id);
+        return paneRows(host, session?.snapshot.panes ?? [], hostAgents);
       });
-      const agents = [...herdProjection.agents, ...shells].map(item => ({
+      const agents = rows.map(item => ({
         ...item,
         terminalStatus: terminalStatuses.get(item.hostId)?.get(item.agent.terminal_id),
       }));

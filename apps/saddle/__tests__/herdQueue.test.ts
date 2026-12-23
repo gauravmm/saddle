@@ -1,6 +1,6 @@
 import {
   orderByAgentStatusPriority,
-  shellRows,
+  paneRows,
   tabAgentStateChangeSequence,
 } from '../src/herdQueue';
 import type { AgentInfo, TabInfo } from '../src/types';
@@ -43,7 +43,7 @@ test('uses the newest matching agent state change for an aggregate tab', () => {
   ])).toBe(379);
 });
 
-test('plain terminals are reachable once without duplicating agents or mutating the host agent list', () => {
+test('every pane is reachable, even when programs share a terminal or tab metadata is missing', () => {
   const shell = {
     tab_id: 'tab', terminal_id: 't1', pane_id: 'pane', workspace_id: 'space',
     agent_status: 'idle', focused: true, revision: 1,
@@ -52,12 +52,23 @@ test('plain terminals are reachable once without duplicating agents or mutating 
   const host = {
     id: 'machine', address: 'server', label: 'Machine', connected: true,
     running: true, refreshing: false, agents: [agent], workspaces: [],
-    tabs: [{ ...shell, number: 1, label: 'Project', pane_count: 2 }],
+    tabs: [{ ...shell, number: 1, label: 'Project', pane_count: 4 }],
   };
-  const result = shellRows(host, [
+  const ranked = {
+    hostId: host.id, hostLabel: host.label, workspaceLabel: 'space', primaryLabel: 'Project',
+    tabLabel: 'Project', agent, corePinned: true,
+  };
+  const result = paneRows(host, [
     agent, shell, { ...shell, pane_id: 'second-view' },
-    { ...shell, pane_id: 'missing', terminal_id: 'orphan', tab_id: 'gone' },
+    { ...agent, pane_id: 'another-view' },
+    { ...shell, pane_id: 'missing', terminal_id: 'orphan', tab_id: 'gone', label: 'vim' },
+  ], [ranked]);
+  expect(result.map(row => [row.agent.pane_id, row.tabLabel, row.paneLabel, row.corePinned])).toEqual([
+    ['other', 'Project', '1/4', true],
+    ['pane', 'Project', '2/4', undefined],
+    ['second-view', 'Project', '3/4', undefined],
+    ['another-view', 'Project', '4/4', true],
+    ['missing', 'vim', undefined, undefined],
   ]);
-  expect(result).toEqual([expect.objectContaining({ hostId: 'machine', tabLabel: 'Project', agent: shell })]);
   expect(host.agents).toEqual([agent]);
 });

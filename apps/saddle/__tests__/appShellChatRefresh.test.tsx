@@ -330,13 +330,15 @@ test('returning from a shell reuses the unfiltered Herd view and joins terminal 
   const session = {
     ...initial.sessions.activeSession!,
     host: { name: 'Host', host: 'host', username: 'user' },
-    snapshot: { ...initial.sessions.activeSession!.snapshot, workspaces: [], tabs: [] },
+    snapshot: { ...initial.sessions.activeSession!.snapshot, workspaces: [], tabs: [], panes: [] },
   };
   const agents = ['terminal-1', 'terminal-2'].map(terminalId => ({
     hostId: session.id,
-    agent: { terminal_id: terminalId, agent_status: 'idle' },
+    agent: { pane_id: 'pane-' + terminalId, terminal_id: terminalId, agent_status: 'idle' },
   }));
-  const herdView = jest.fn(() => ({ hosts: [], agents }));
+  const herdView = jest.fn(() => ({
+    hosts: [{ id: session.id, tabs: [], workspaces: [] }], agents,
+  }));
   const get = jest.fn((_hostId: string, view?: Props['sessions']['state']) => {
     if (!view) throw new Error('Rendering must use the committed terminal state');
     return { activeTerminalId: 'terminal-1', sessions: [

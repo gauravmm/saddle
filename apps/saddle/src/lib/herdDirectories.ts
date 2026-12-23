@@ -3,9 +3,9 @@ import { agentStatusPriority } from './agentStatusPriority';
 import { paneDisplayStatus } from './agentChatSession';
 
 export function herdStatus(item: HerdQueueAgent) {
-  const group = item.coreHierarchy?.groupStatus;
-  const pane = paneDisplayStatus(item.agent);
-  return pane === 'blocked' || !group || group === item.agent.agent_status ? pane : group;
+  // Delegates have their own rows. Counting the group again on a parent
+  // would report one blocked pane twice.
+  return paneDisplayStatus(item.agent);
 }
 
 function compare(a: HerdQueueAgent, b: HerdQueueAgent) {
