@@ -1,15 +1,14 @@
 <section id="review" aria-labelledby="review-title">
   <small>Material Design 3 · 23 December 2026</small>
   <h2 id="review-title">Design review</h2>
-  <p class="intro">Start with the controls that can hide a way out, close a tab or send input unexpectedly.
-    Each finding links to the full Android capture. Select Prominence to review how the space given to each control compares with its likely use.</p>
+  <p class="intro">Four fixes are ready to review. The launcher change is on hold. Select a finding to inspect its Android capture, or filter by Prominence to compare visual emphasis with likely use.</p>
   <details class="method">
     <summary>Evidence, usage assumptions and design guidance</summary>
-    <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The review combines 30 emulator captures, their accessibility labels and the
-      <a href="https://github.com/gauravmm/saddle/tree/9be4f636/apps/saddle/src">app source at 9be4f636</a>.
+    <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The original review used 30 emulator captures. This follow-up shows 33 captures, their accessibility labels and the
+      <a href="https://github.com/gauravmm/saddle/tree/837ad34d/apps/saddle/src">app source at 837ad34d</a>.
       Sessions use sample data. The screenshots show the light app theme, including the dark terminal.</p>
     <p><b>How often?</b> Returning to a shell, checking blocked work and switching input modes are recurring tasks in these workflows. Adding a host and calibrating glasses are setup tasks. These are hypotheses about use. No production analytics were collected.</p>
-    <p>Of 32 scripted keyboard scenarios, 30 tapped Show, 20 switched input mode, 10 used Open space and 4 added a host. Setup runs once per emulator and several scenarios repeat the same steps. Those counts describe test coverage only. Check the proposed ordering with people who use SSH, agents and glasses before moving controls.</p>
+    <p>Of 33 scripted keyboard scenarios, 31 tapped Show, 22 switched input mode, 10 used Open space and 4 added a host. Setup runs once per emulator and several scenarios repeat the same steps. Those counts describe test coverage only. Check the proposed ordering with people who use SSH, agents and glasses before moving controls.</p>
     <p>Verify on hardware with TalkBack, large type, dark mode and a wide window. The captures cannot establish spoken output, gesture conflicts or the behavior of a physical display.</p>
     <p><b>Guidance</b> · <a href="https://developer.android.com/develop/ui/compose/components/button">Action emphasis</a> ·
       <a href="https://developer.android.com/develop/ui/compose/components/chip">Chips</a> ·
@@ -20,30 +19,54 @@
   </details>
   <div id="categories" role="group" aria-label="Filter design findings"></div>
   <div id="findings">
-    <article id="R01" data-principle="Non-text contrast" data-group="Fix first" data-frames="terminal-01 main-04 launcher-05" data-crop="1940 460">
-      <h3>Back and Shells disappear against the terminal</h3>
-      <p>Both buttons sit to the right of the keyboard icon. Their icons measure about <b>1.00:1</b> against the canvas (#1A1C1E on #1A1B26). Someone switching shells can easily miss both exits.</p>
-      <p>Use the terminal theme’s icon color on a compact shared background. Verify at least 3:1 contrast in both themes, including over a custom background.</p>
+    <article id="R01" data-principle="Non-text contrast" data-group="Fixed" data-frames="terminal-01 main-04 launcher-05" data-crop="1940 460">
+      <h3>Back and Shells stay visible over the terminal</h3>
+      <p>The icons previously blended into the dark canvas when the app used its light theme. Both now share an opaque surface beside the keyboard button.</p>
+      <p>The icons measure <b>12.1:1</b> against that surface (#E8EAED on #24283B). Both themes use the same pair, independent of the terminal wallpaper.</p>
     </article>
-    <article id="R02" data-principle="Error prevention" data-group="Fix first" data-frames="main-01 search-02" data-crop="555 440">
-      <h3>A quick swipe can close active work</h3>
-      <p>On a connected, swipe-enabled tab, a fast 24 dp swipe to the left can request a remote close on release. The red × appears during the drag. The production code requires no confirmation. The demo cannot close a real session.</p>
-      <p>Reveal a labelled Close action on swipe. Ask before closing a working or blocked tab, and name the host and tab in the confirmation.</p>
+    <article id="R02" data-principle="Error prevention" data-group="Fixed" data-frames="search-03 search-04 search-05 search-02" data-crop="485 400">
+      <h3>A swipe reveals Close and leaves the tab open</h3>
+      <p>Tap the row or swipe right to hide Close. If any pane in the tab is working or blocked, tapping Close brings up a confirmation naming the tab and host.</p>
+      <p>Compare the prompt in search-04 with the restored task in search-05 after Cancel. Screen reader actions use the same confirmation.</p>
     </article>
-    <article id="R03" data-principle="Predictable actions" data-group="Fix first" data-frames="terminal-04 terminal-05" data-crop="1100 430">
-      <h3>The same arrow sends a draft or presses Enter</h3>
-      <p>An empty terminal composer still has an active Send button. With no draft or attachment, it sends Enter to the remote program. That can accept an unseen prompt.</p>
-      <p>Use a return symbol and the accessible name “Send Enter” when empty. Reserve the up arrow for sending a draft or attachments. Preserve the one-tap shortcut.</p>
+    <article id="R03" data-principle="Predictable actions" data-group="Fixed" data-frames="terminal-04 terminal-05" data-crop="1160 435">
+      <h3>Enter and Send have distinct icons and names</h3>
+      <p>The return arrow sends a single Enter to the remote program. The up arrow sends a draft or attachment. Both controls keep the one-tap shortcut.</p>
+      <p>Compare the empty field with terminal-05. The accessible name changes from “Send Enter” to “Send to terminal.” The expanded composer also labels the action in text.</p>
     </article>
-    <article id="R04" data-principle="Action hierarchy" data-group="Fix first" data-frames="launcher-04 launcher-02 launcher-03" data-crop="1370 705">
+    <article id="R04" data-principle="Action hierarchy" data-group="On hold" data-frames="launcher-04 launcher-02 launcher-03" data-crop="1370 705">
       <h3>Running a command outranks opening the space</h3>
       <p>The dark play button runs a prefilled command. The quieter Open action resumes a space. The sheet omits the host, and the space picker has no visible checkmark. A mistaken tap can run the command on a remote machine.</p>
-      <p>Show the host and selected space together, mark the current choice and make “Open space” easy to spot. Label “Run command” explicitly and keep the draft intact when opening.</p>
+      <p>Keep Open existing space separate. Replace command history with a folder browser and show the agents detected on this host. Try Orchard to see the Shell fallback.</p>
+      <details id="launcher-preview">
+        <summary>Try the launcher proposal</summary>
+        <small>Sample data only · No remote actions</small>
+        <div class="sheet">
+          <label>New session
+            <select aria-label="Sample host" id="sample-host"><option>Cherusci</option><option>Orchard</option></select>
+          </label>
+          <label>Space
+            <select aria-label="Destination space" id="sample-space"></select>
+          </label>
+          <button id="sample-open">Open existing space</button>
+          <fieldset>
+            <legend>Start in</legend>
+            <div id="sample-path" aria-label="Directory breadcrumbs"></div>
+            <div id="sample-folders"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Run</legend>
+            <div id="sample-agents"></div>
+          </fieldset>
+          <button id="sample-launch"></button>
+          <output aria-live="polite" id="sample-result"></output>
+        </div>
+      </details>
     </article>
-    <article id="R05" data-principle="Visible states" data-group="Fix first" data-frames="add-01 settings-01" data-crop="265 410">
-      <h3>An enabled switch looks disabled</h3>
-      <p>Head tracking is off. Its track measures <b>1.25:1</b> against the row and the thumb about <b>1.31:1</b> against the track. The switch’s nominal touch area is about 44 × 44 dp, including extra padding.</p>
-      <p>Outline the off track and give the thumb a contrasting color. Aim for 3:1 on meaningful edges. Let the row toggle the setting, with a separate target for help.</p>
+    <article id="R05" data-principle="Visible states" data-group="Fixed" data-frames="add-01 settings-01 add-02" data-crop="275 655">
+      <h3>Off switches have a clear outline and thumb</h3>
+      <p>Head tracking is off and Agent notifications is on. The off thumb measures <b>6.1:1</b> against its track in this capture. The dark theme colors give 6.7:1.</p>
+      <p>Tap the setting name or switch to toggle it. The info button has a separate 48 dp target. Compare the disabled Glass Mode switch in settings-01.</p>
     </article>
     <article id="R06" data-principle="Task priority" data-group="Prominence" data-frames="launcher-01 main-01 search-01" data-crop="52 475">
       <h3>A healthy latency graph gets more room than New session</h3>
@@ -149,9 +172,11 @@ nav a:first-child:focus-visible{outline-color:#a6dcff}
 #findings p{font-size:.97rem;line-height:1.5}
 #findings p+p{color:var(--ink);margin-top:.7rem}
 #findings p+p:before{content:'Proposal  ';color:#075f58;font-weight:700;margin-right:.22rem}
+#findings [data-group="Fixed"] p+p:before{content:'Verify  '}
+#findings [data-group="Fixed"] .permalink{color:#075f58}
 .permalink{white-space:normal;padding:.2rem 0;border:none;border-radius:0;color:var(--blue);font-size:.8rem;letter-spacing:.03em}
 .permalink:hover{text-decoration:underline}
-#findings [data-group="Fix first"] .permalink{color:#a13717}
+#findings [data-group="On hold"] .permalink{color:#a13717}
 .evidence{padding:0;border-radius:.8rem;overflow:hidden;align-self:center;text-align:left;width:100%}
 .evidence span:not(.crop){display:flex;justify-content:space-between;gap:.6rem;padding:.65rem .75rem;background:#f5f8ff;
   font-size:.83rem;color:#1552a7;min-height:44px;align-items:center}
@@ -164,6 +189,29 @@ li .review-links{display:flex;flex-wrap:wrap;gap:.3rem}
 #review .reference{display:inline-block;padding:.5rem .25rem;border:0;background:transparent;text-decoration:underline;
   font-size:.86rem;color:var(--blue);white-space:normal}
 #review .other{font-size:.86rem;margin-top:.5rem;color:var(--quiet)}
+#launcher-preview{scroll-margin-top:5.5rem;margin-top:.75rem}
+#launcher-preview summary{padding:.75rem 0;font-size:1rem}
+#launcher-preview small{letter-spacing:.06em;font-size:.68rem}
+#launcher-preview .sheet{margin-top:.6rem;max-width:415px;padding:14px;border:1px solid #dcd8cf;border-radius:22px;background:#faf9f6;color:#1a1c1e}
+#launcher-preview div{border-bottom:none;padding:0}
+#launcher-preview label{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:1rem;font-weight:600}
+#launcher-preview select,#launcher-preview button{min-height:48px;border-radius:14px;padding:.45rem .75rem;color:inherit;background:transparent;border:1px solid transparent;font:600 .93rem system-ui}
+#launcher-preview select{min-width:0;max-width:60%;text-align:right;cursor:pointer}
+#launcher-preview button:hover,#launcher-preview select:hover{background:#eeeae2}
+#launcher-preview fieldset{border:0;margin:1rem 0;padding:0;min-width:0}
+#launcher-preview legend{font-weight:600;color:#575b60;margin-bottom:.35rem}
+#launcher-preview #sample-path,#launcher-preview #sample-agents{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#launcher-preview #sample-path{background:#eeeae2;border-radius:14px}
+#launcher-preview #sample-path button{font:600 .87rem monospace;padding:.45rem;min-width:34px}
+#launcher-preview #sample-folders button{display:flex;align-items:center;gap:.75rem;width:100%;border-bottom:1px solid #e7e3dc;border-radius:0;text-align:left;font-weight:500}
+#sample-folders button:before{content:'';width:20px;height:16px;background:#656c73;clip-path:polygon(0 0,39% 0,52% 18%,100% 18%,100% 100%,0 100%)}
+#sample-folders button:after{content:'›';margin-left:auto;font-size:1.3rem}
+#launcher-preview #sample-agents button,#launcher-preview #sample-open{border-color:#b8b6ae;border-radius:24px}
+#launcher-preview #sample-open,#launcher-preview #sample-launch{width:100%}
+#launcher-preview #sample-agents [aria-pressed=true]{background:#dbe4ea;border-color:#52606d}
+#sample-agents [aria-pressed=true]:before{content:'✓ '}
+#launcher-preview #sample-launch{border-radius:24px;background:#2d3236;color:white}
+#sample-result{display:block;margin-top:.65rem;color:#45525e}
 @media(max-width:780px){
   header{padding:1rem 0 .5rem;gap:0}
   nav{padding:.55rem 0}
@@ -182,6 +230,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const items = [...document.querySelectorAll('#findings article')];
   const groups = document.querySelector('#categories');
   const frames = new Map([...document.querySelectorAll('button.frame')].map(b => [b.dataset.name.slice(0,-4), b]));
+  function groupHash(group) {
+    return group === 'All' ? '#review' : '#' + group.toLowerCase().replaceAll(' ', '-');
+  }
   function filter(group) {
     for (const button of groups.children) button.setAttribute('aria-pressed', String(button.dataset.group === group));
     for (const item of items) item.hidden = group !== 'All' && item.dataset.group !== group;
@@ -194,7 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
     button.append(total);
     button.onclick = () => {
       filter(group);
-      history.replaceState(null, '', group === 'Prominence' ? '#prominence' : '#review');
+      history.replaceState(null, '', groupHash(group));
     };
     groups.append(button);
   }
@@ -262,11 +313,87 @@ document.addEventListener('DOMContentLoaded', () => {
     if (names.length > 1) copy.append(related);
     item.replaceChildren(copy, evidence);
   }
+  // A self-contained design sample. It has no connection to the app or a host.
+  const sample = id => document.querySelector('#sample-' + id);
+  const examples = [
+    { spaces: ['whip-xr', 'docs'], agents: ['Shell', 'Codex', 'Claude Code', 'Pi'] },
+    { spaces: ['docs', 'api-server'], agents: ['Shell'] },
+  ];
+  const folders = {
+    '~': ['projects', 'downloads'], '~/downloads': ['samples'],
+    '~/projects/whip-xr': ['apps', 'rust', 'tools'], '~/projects/docs': ['src', 'public'],
+    '~/projects/api-server': ['routes', 'tests'],
+  };
+  let path, agent;
+  function choice(text, choose) {
+    const button = document.createElement('button');
+    button.textContent = text;
+    button.setAttribute('aria-label', text);
+    button.onclick = choose;
+    return button;
+  }
+  function describeLaunch() {
+    sample('launch').textContent = (agent === 'Shell' ? 'Open shell' : 'Start ' + agent) + ' in ' + path.at(-1);
+    sample('result').textContent = '';
+  }
+  function browse(next) {
+    path = next;
+    const crumbs = sample('path');
+    crumbs.replaceChildren();
+    path.forEach((part, i) => {
+      if (i) crumbs.append(' / ');
+      const button = choice(part, () => browse(path.slice(0, i + 1)));
+      if (i === path.length - 1) button.setAttribute('aria-current', 'location');
+      crumbs.append(button);
+    });
+    const name = path.join('/');
+    const children = name === '~/projects' ? examples[sample('host').selectedIndex].spaces : folders[name] || [];
+    sample('folders').replaceChildren(...children.map(part => choice(part, () => browse([...path, part]))));
+    if (!children.length) sample('folders').textContent = 'No subfolders';
+    describeLaunch();
+  }
+  function selectSpace() {
+    browse(['~', 'projects', sample('space').value]);
+  }
+  function selectHost() {
+    const host = examples[sample('host').selectedIndex];
+    sample('space').replaceChildren(...host.spaces.map(space => new Option(space, space)));
+    agent = 'Shell';
+    const options = sample('agents');
+    options.replaceChildren(...host.agents.map(label => {
+      const button = choice(label, () => {
+        agent = label;
+        for (const item of options.children) item.setAttribute('aria-pressed', String(item === button));
+        describeLaunch();
+      });
+      button.setAttribute('aria-pressed', String(label === agent));
+      return button;
+    }));
+    if (host.agents.length === 1) options.append('No agents detected');
+    selectSpace();
+  }
+  sample('host').onchange = selectHost;
+  sample('space').onchange = selectSpace;
+  sample('open').onclick = () => {
+    sample('result').textContent = 'Would resume ' + sample('space').value + ' on ' + sample('host').value + ' without creating a tab.';
+  };
+  sample('launch').onclick = () => {
+    sample('result').textContent = 'Would start ' + agent + ' in ' + path.join('/') + ' on ' + sample('host').value + ' · ' + sample('space').value + ' space.';
+  };
+  selectHost();
   function reveal() {
+    if (location.hash === '#launcher-preview') {
+      filter('On hold');
+      const preview = document.querySelector('#launcher-preview');
+      preview.open = true;
+      preview.scrollIntoView();
+      return;
+    }
     const item = items.find(row => '#' + row.id === location.hash);
-    if (location.hash === '#prominence') {
-      filter('Prominence');
-      groups.scrollIntoView();
+    const category = [...groups.children].find(button => groupHash(button.dataset.group) === location.hash);
+    if (category) {
+      filter(category.dataset.group);
+      if (category.dataset.group !== 'All') groups.scrollIntoView();
       return;
     }
     if (!item) return;

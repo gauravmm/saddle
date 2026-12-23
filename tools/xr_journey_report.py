@@ -14,7 +14,7 @@ FLOW_ID = re.compile(r"[a-z0-9-]+")
 FLOW_TEXT = ("title", "goal")
 STEP_TEXT = ("action", "description")
 # The review cites pixels in a specific recording. Never attach it to different or partial frames.
-REVIEW_CAPTURE = "c9b3074afa9bad5671f6ae574b461454aa0808437e26d5e4ea292055d711be11"
+REVIEW_CAPTURE = "94e01f9a06bc0b48f7c92bfa8fab731844c01317865973ada0c5e5256bbb2482"
 
 
 def validate_flows(flows: object) -> list[dict[str, Any]]:
