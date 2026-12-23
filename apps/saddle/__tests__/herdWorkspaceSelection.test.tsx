@@ -428,7 +428,7 @@ describe('Herd feed and new sessions', () => {
       const tintedHeaders = () => renderer.root.findAll(node => node.props.style?.backgroundColor === '#a60');
       expect(tintedHeaders()).toHaveLength(1);
       expect(renderer.root.findAllByProps({ children: 'status.reconnecting' })).toHaveLength(0);
-      const timer = tintedHeaders()[0].findByProps({ children: 'Last seen 59m ago' });
+      const timer = tintedHeaders()[0].parent!.findByProps({ children: 'Last seen 59m ago' });
       expect(timer.props.accessibilityLabel).toBe('status.reconnecting, Last seen 59m ago');
       expect(renderer.root.findAllByProps({ accessibilityLabel: 'hosts.connectTo' })).toHaveLength(0);
       expect(renderer.root.findAllByType('Svg' as never)).toHaveLength(0);
@@ -442,6 +442,24 @@ describe('Herd feed and new sessions', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  test('the server bar keeps its height with latency, a timer or a Connect button', () => {
+    const host = queue([]);
+    const render = (current: HerdHostQueue) => <HerdScreen {...props({
+      queues: [current], savedHosts: [{ id: host.id, name: host.label }],
+      onConnectSavedHost: jest.fn(),
+      telemetry: new Map([[host.id, { latencyMs: 47, latencyHistory: [], lastSuccessMs: Date.now() }]]),
+    })} />;
+    act(() => { renderer = create(render(host)); });
+    const height = renderer.root.findByProps({ testID: 'herd-new-session' }).parent!.props.style.height;
+    const offlineBar = () => button('hosts.edit').parent!;
+    expect(height).toBe(48);
+    act(() => renderer.update(render({ ...host, connected: false, pending: 'reconnecting' })));
+    expect(offlineBar().props.style.height).toBe(height);
+    act(() => renderer.update(render({ ...host, connected: false })));
+    expect(offlineBar().findByProps({ accessibilityLabel: 'hosts.connectTo' })).toBeDefined();
+    expect(offlineBar().props.style.height).toBe(height);
   });
 
   test('an offline host without a snapshot offers reconnect and keeps saved hosts accessible', () => {
@@ -525,6 +543,43 @@ describe('Herd feed and new sessions', () => {
       ...overrides,
     });
   }
+
+  test('only server bars and the disconnected section stick after folding and filtering', () => {
+    const tray = agentTray();
+    const first = tray.agents[0];
+    const second = { ...first, hostId: 'host-2', hostLabel: 'Orchard', tabLabel: 'Second task' };
+    const screen = props({
+      queues: [queue([]), { ...queue([]), id: second.hostId, label: second.hostLabel, connected: false }],
+      savedHosts: [{ id: 'other', name: 'Other' }],
+      agents: [first, second],
+    });
+    act(() => { renderer = create(<HerdScreen {...screen} />); });
+    const sticky = () => findHost(renderer.root, 'FlatList').props.stickyHeaderIndices;
+    // Search occupies index zero. Each server has a directory and a pane.
+    expect(sticky()).toEqual([1, 4, 7]);
+    act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.directoryOnHost' })[0].props.onPress(); });
+    expect(sticky()).toEqual([1, 3, 6]);
+    act(() => { button('herd.searchAgents').props.onChangeText('Second task'); });
+    expect(feedAgents(renderer.root)).toEqual([second]);
+    expect(sticky()).toEqual([1]);
+    act(() => { button('herd.searchAgents').props.onChangeText('no matches'); });
+    expect(sticky()).toEqual([]);
+  });
+
+  test('a shell omits its unknown state from the row and its accessible name', () => {
+    const tray = agentTray();
+    const item = tray.agents[0];
+    const shell = { ...item.agent, agent: undefined, agent_status: 'unknown' as const };
+    const renderShell = (agent: AgentInfo) => (
+      <HerdScreen {...tray} agents={[{ ...item, control: undefined, agent }]} />
+    );
+    act(() => { renderer = create(renderShell(shell)); });
+    expect(rowStatusLabels(renderer.root)).toEqual([]);
+    expect(renderer.root.findByProps({ accessibilityLabel: 'herd.openAgentTerminal' })).toBeDefined();
+
+    act(() => renderer.update(renderShell({ ...shell, agent_status: 'idle' })));
+    expect(rowStatusLabels(renderer.root)).toEqual(['Idle']);
+  });
 
   test('disconnected cached rows still open, with destructive actions restored only on reconnect', () => {
     const tray = agentTray();

@@ -93,7 +93,7 @@ Loads and replacement owners advance a native generation. Queued work and read c
 
 ### Terminal input modes
 
-A single three-segment toggle selects `hidden`, `keys` or `compose` directly. Each segment keeps its position as the mode changes. Repeated taps on the same segment are idempotent. The bubble marks an unsent draft while the composer is closed.
+One button shows the current input mode. Each tap cycles from `hidden` to `keys` to `compose` and back to `hidden`. A pinned XR keyboard skips `hidden`. A dot marks an unsent draft while the composer is closed.
 
 `apps/saddle/src/lib/terminalInputMode.ts` owns the app-wide mode. The v1 storage format retains the last open mode for compatibility. Drafts stay per terminal. User input takes priority over late reads from disk. Keyboard visibility affects layout only.
 

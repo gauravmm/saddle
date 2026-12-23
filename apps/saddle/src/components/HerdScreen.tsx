@@ -85,6 +85,7 @@ import { HerdHostSetup } from './HerdHostSetup';
 
 const HERD_AGENT_LABEL_SEPARATOR = ' · ';
 const SEARCH_BAR_SLOT_HEIGHT = 60;
+const SERVER_HEADER_HEIGHT = 48;
 
 type GroupPos = 'only' | 'first' | 'middle' | 'last';
 
@@ -481,6 +482,23 @@ const HerdScreenContent = memo(function HerdContent({
     visibleSorted,
   ]);
 
+  // FlatList counts the search/setup header as child zero. The saved-host
+  // section also sticks so it pushes the last server out of the way.
+  const stickyHeaderIndices = useMemo(
+    () => feedItems.flatMap((item, index) =>
+      item.kind === 'host-header' || item.kind === 'section-header' ? [index + 1] : []),
+    [feedItems],
+  );
+
+  const scrollToFeedIndex = useCallback((index: number) => {
+    flatListRef.current?.scrollToIndex({
+      index,
+      animated: true,
+      // The Needs you chip targets a directory just below its pinned server.
+      viewOffset: feedItems[index]?.kind === 'directory' ? SERVER_HEADER_HEIGHT : 0,
+    });
+  }, [feedItems]);
+
   const jumpToSection = useCallback(
     (sectionId: string) => {
       setActiveSection(sectionId);
@@ -507,13 +525,9 @@ const HerdScreenContent = memo(function HerdContent({
         list.scrollToOffset({ offset: topFeedOffset, animated: true });
         return;
       }
-      list.scrollToIndex({
-        index: targetIndex,
-        animated: true,
-        viewPosition: 0,
-      });
+      scrollToFeedIndex(targetIndex);
     },
-    [feedItems, searchQuery],
+    [feedItems, scrollToFeedIndex, searchQuery],
   );
 
   const totalCount = visibleSorted.length + disconnectedHosts.length;
@@ -527,7 +541,10 @@ const HerdScreenContent = memo(function HerdContent({
     ({ item }: ListRenderItemInfo<FeedItem>) => {
       if (item.kind === 'section-header') {
         return (
-          <View className="mt-3.5 mb-1.5 flex-row items-center justify-between px-1">
+          <View
+            className="-mx-4 flex-row items-center justify-between bg-background px-5"
+            style={{ height: SERVER_HEADER_HEIGHT }}
+          >
             <Text className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {item.title}
             </Text>
@@ -576,17 +593,20 @@ const HerdScreenContent = memo(function HerdContent({
         const pending = queue.pending ?? (host && connectingHostIds?.has(host.id) ? 'connecting' : undefined);
         const edit = host && onEditHost ? hapticPress(() => onEditHost(host)) : undefined;
         return (
-          <View
-            className="-mx-4 mt-3.5 mb-1.5 flex-row items-center"
-            style={{ backgroundColor: queue.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30') }}
-          >
+          <View className="-mx-4 flex-row bg-background" style={{ height: SERVER_HEADER_HEIGHT }}>
+            {/* Keep the compact strip inside the full-height touch targets.
+                The opaque parent masks scrolling rows beneath the warning tint. */}
+            <View
+              pointerEvents="none"
+              className="absolute inset-x-0 inset-y-2.5"
+              style={{ backgroundColor: queue.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30') }}
+            />
             <Pressable
               className="min-w-0 flex-1 flex-row items-center justify-between px-5"
               testID={queue.connected ? 'herd-new-session' : undefined}
               accessibilityRole="button"
               accessibilityLabel={queue.connected ? `New session on ${queue.label}` : t('hosts.edit', { host: queue.label })}
               accessibilityHint={queue.connected && edit ? t('hosts.editHint') : undefined}
-              hitSlop={{ top: 8, bottom: 8 }}
               onPress={queue.connected ? hapticPress(() => openLauncher(queue)) : edit}
               onLongPress={edit}
             >
@@ -611,7 +631,7 @@ const HerdScreenContent = memo(function HerdContent({
               ) : null}
             </Pressable>
             {!queue.connected && (
-              <View className="min-h-[34.25px] flex-row items-center gap-2 pr-5">
+              <View className="flex-row items-center gap-2 pr-5">
                 <LastSeen
                   status={pending ?? 'disconnected'}
                   timestamp={Math.max(queue.lastActivityMs ?? 0, samples?.lastSuccessMs ?? 0, Date.parse(host?.lastConnectedAt ?? '') || 0)}
@@ -620,7 +640,7 @@ const HerdScreenContent = memo(function HerdContent({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('hosts.connectTo', { host: queue.label })}
-                    className="min-h-12 justify-center px-2"
+                    className="self-stretch justify-center px-2"
                     onPress={hapticPress(() => onConnectSavedHost(host))}
                   >
                     <Text className="text-sm font-semibold">{t('common.connect')}</Text>
@@ -804,13 +824,13 @@ const HerdScreenContent = memo(function HerdContent({
             : undefined
         }
         data={feedItems}
+        stickyHeaderIndices={stickyHeaderIndices}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         initialNumToRender={12}
         windowSize={7}
         maxToRenderPerBatch={8}
         updateCellsBatchingPeriod={50}
-        removeClippedSubviews={Platform.OS === 'android'}
         scrollEventThrottle={16}
         keyExtractor={item => item.key}
         viewabilityConfig={ANIMATION_VIEWABILITY_CONFIG}
@@ -865,11 +885,7 @@ const HerdScreenContent = memo(function HerdContent({
           }
           scrollRetryTimerRef.current = setTimeout(() => {
             scrollRetryTimerRef.current = null;
-            flatListRef.current?.scrollToIndex({
-              index: info.index,
-              animated: true,
-              viewPosition: 0,
-            });
+            scrollToFeedIndex(info.index);
           }, 120);
         }}
         renderItem={renderFeedItem}
@@ -1446,7 +1462,7 @@ const AgentRow = memo(
     const isBlocked = status === 'blocked';
     const rawState = busy
       ? t('herd.applyingAgentAction')
-      : agent.state_labels?.[status] || status;
+      : agent.state_labels?.[status] || (!agentLabel && status === 'unknown' ? '' : status);
     const stateLabel =
       rawState.length > 0
         ? rawState.charAt(0).toUpperCase() + rawState.slice(1)
@@ -1575,7 +1591,7 @@ const AgentRow = memo(
                   agent: rowLabel,
                   host: item.hostLabel,
                 }) +
-                `, ${stateLabel}` +
+                (stateLabel ? `, ${stateLabel}` : '') +
                 (subtitle ? `, ${subtitle}` : '')
               }
               accessibilityRole="button"
@@ -1648,17 +1664,19 @@ const AgentRow = memo(
                 ) : null}
               </View>
 
-              <View
-                className="items-end justify-center pl-1"
-                style={isBlocked ? { paddingTop: 6 } : undefined}
-              >
-                <Text
-                  className="text-[11px] font-semibold"
-                  style={{ color: tone }}
+              {stateLabel ? (
+                <View
+                  className="items-end justify-center pl-1"
+                  style={isBlocked ? { paddingTop: 6 } : undefined}
                 >
-                  {stateLabel}
-                </Text>
-              </View>
+                  <Text
+                    className="text-[11px] font-semibold"
+                    style={{ color: tone }}
+                  >
+                    {stateLabel}
+                  </Text>
+                </View>
+              ) : null}
             </Pressable>
           </Animated.View>
         </View>

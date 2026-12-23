@@ -59,23 +59,12 @@
     "title": "Run a command, then draft a longer one",
     "goal": "I want to read recent output, type straight into the shell, and switch to an editor when a message needs more thought.",
     "steps": [
-      {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. The three segments select reading, direct typing or composing a draft."},
-      {"action": "Show the keys", "tap": "Enable keyboard", "settle": 1600, "description": "The key row and the Android keyboard open together. The prompt stays above them."},
+      {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. The button shows the current mode. Each tap cycles from keyboard off to direct typing to composing and back."},
+      {"action": "Show the keys", "tap": "Keyboard off. Switch to direct typing", "settle": 1600, "description": "The key row and the Android keyboard open together. The prompt stays above them."},
       {"action": "Run pwd", "type": "pwd\n", "settle": 1200, "description": "Typing goes straight to the shell, which prints /home/dev/whip."},
-      {"action": "Switch to the composer", "tap": "Compose terminal input", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
+      {"action": "Switch to the composer", "tap": "Direct typing. Switch to compose", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
       {"action": "Draft a message", "field": "Message or command…", "text": "Run the viewport tests, then summarise any failures.", "description": "The up arrow sends the draft. I can review and edit it first."},
-      {"action": "Keep a draft while typing", "tap": "Enable keyboard", "settle": 1600, "description": "The keyboard segment sends input directly to the shell. The dot on the bubble shows that this pane still has an unsent draft."}
-    ]
-  },
-  {
-    "id": "chat",
-    "nav": "Chat",
-    "title": "Share notes with an agent",
-    "goal": "I want the agent to compare a file with the conversation so I don't have to paste the notes.",
-    "steps": [
-      {"action": "Open the conversation", "settle": 1600, "description": "The earlier messages explain the glasses viewport changes."},
-      {"action": "Attach the notes", "tap": "Attach sample file", "description": "The selected file appears above the draft. I can still remove it."},
-      {"action": "Send the attachment", "tap": "Send demo message", "settle": 1600, "description": "The message joins the conversation and the simulated agent replies about the saved angle."}
+      {"action": "Hide the keyboard and keep the draft", "tap": "Composing. Hide keyboard", "settle": 1600, "description": "The crossed-out keyboard shows that typing is off. The dot marks the unsent draft in this pane."}
     ]
   },
   {

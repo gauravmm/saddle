@@ -1288,10 +1288,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const changeInputMode = (mode: TerminalInputMode) => {
       const targetKey = composerContext.targetKey;
       if (!targetKey || !isComposerCurrent()) return;
-      // Consult the store even when two taps arrive before React redraws.
-      const current = chatViewEnabled ? inputMode
-        : presentedTerminalInputMode(composerStore.inputMode.snapshot(), keyboardPinned);
-      if (mode === current || (mode === 'hidden' && keyboardPinned)) return;
       setHistoryOpen(false);
       if (mode === 'compose') {
         // Keys may have been requested but not rendered yet. Cancel that
@@ -1315,7 +1311,15 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       dispatchInput(mode);
     };
 
-    // Chat alone replaces its open button with Close at the same position.
+    const cycleInputMode = () => {
+      // Count each tap even when several land before the next render.
+      const current = presentedTerminalInputMode(composerStore.inputMode.snapshot(), keyboardPinned);
+      if (current === 'keys') changeInputMode('compose');
+      else if (current === 'compose' && !keyboardPinned) changeInputMode('hidden');
+      else changeInputMode('keys');
+    };
+
+    // Only Chat suppresses accidental double taps. Each terminal tap advances the cycle.
     const pressChatMode = (mode: TerminalInputMode, { nativeEvent }: GestureResponderEvent) => {
       const { pageX: x, pageY: y, timestamp: time } = nativeEvent;
       const last = lastChatTapRef.current;
@@ -1749,27 +1753,20 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     };
 
     const hasDraft = !sendsEnter(composer);
-    const renderModeButton = (mode: TerminalInputMode, ModeIcon: LucideIcon, label: string) => {
-      const selected = mode === inputMode;
-      const disabled = mode === 'hidden' && keyboardPinned;
-      const marked = mode === 'compose' && hasDraft && !composeOpen;
+    const modeButton = (ModeIcon: LucideIcon, label: string) => {
+      const marked = hasDraft && !composeOpen;
       return (
         <TerminalControlButton
-          testID={`terminal-mode-${mode}`}
+          testID="terminal-mode-toggle"
           accessibilityLabel={label}
           accessibilityValue={marked ? { text: t('terminal.unsentDraft') } : undefined}
-          accessibilityState={chatViewEnabled ? { disabled } : { disabled, selected }}
-          className={chatViewEnabled ? TERMINAL_ICON_CONTROL_CLASS : cn(
-            'h-9 min-h-0 w-11 rounded-full p-0',
-            selected && 'border border-primary-foreground/60',
-          )}
+          className={TERMINAL_ICON_CONTROL_CLASS}
           size="icon"
-          disabled={disabled}
-          variant={chatViewEnabled ? 'secondary' : selected ? 'default' : 'ghost'}
-          onPress={chatViewEnabled ? press => pressChatMode(mode, press) : () => changeInputMode(mode)}
+          variant="secondary"
+          onPress={chatViewEnabled ? press => pressChatMode(composeOpen ? 'hidden' : 'compose', press) : cycleInputMode}
         >
           <View pointerEvents="none" className={TERMINAL_ICON_BOX_CLASS}>
-            <ModeIcon size={TERMINAL_ICON_SIZE} color={selected ? appColors.onPrimary : appColors.text} />
+            <ModeIcon size={TERMINAL_ICON_SIZE} color={appColors.text} />
             {marked && (
               <View
                 testID="terminal-draft-marker"
@@ -1780,20 +1777,19 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         </TerminalControlButton>
       );
     };
-    const renderModeButtons = () => {
+
+    const renderModeButton = () => {
       if (!activeTarget) return null;
       if (chatViewEnabled) {
         return composeOpen
-          ? renderModeButton('hidden', KeyboardOff, t('terminal.closeCompose'))
-          : renderModeButton('compose', MessageCircle, t('terminal.compose'));
+          ? modeButton(KeyboardOff, t('terminal.closeCompose'))
+          : modeButton(MessageCircle, t('terminal.compose'));
       }
-      return (
-        <View testID="terminal-mode-toggle" className="flex-row items-center rounded-full border border-border bg-card/90 p-0.5">
-          {renderModeButton('hidden', KeyboardOff, t('terminal.disableKeyboard'))}
-          {renderModeButton('keys', KeyboardIcon, t('terminal.enableKeyboard'))}
-          {renderModeButton('compose', MessageCircle, t('terminal.compose'))}
-        </View>
-      );
+      switch (inputMode) {
+        case 'hidden': return modeButton(KeyboardOff, t('terminal.modeHidden'));
+        case 'keys': return modeButton(KeyboardIcon, t('terminal.modeKeys'));
+        case 'compose': return modeButton(MessageCircle, t(keyboardPinned ? 'terminal.modeComposePinned' : 'terminal.modeCompose'));
+      }
     };
 
     const calibrationKey = xr?.tracking && (
@@ -2311,7 +2307,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           {!normalComposerVisible && uploadRows}
           <View pointerEvents="box-none" className="flex-row items-center"
             style={{ paddingTop: 7, paddingBottom: 7 + bottomSafeAreaInset }}>
-            <View className="flex-row items-center pl-1.5">{renderModeButtons()}</View>
+            <View className="flex-row items-center pl-1.5">{renderModeButton()}</View>
             {inputMode === 'hidden' && sessionControls}
             {(inputMode !== 'hidden' || chatViewEnabled || xr?.tracking) && (
               <View className="ml-1 flex-1 flex-row items-center border-l border-border">

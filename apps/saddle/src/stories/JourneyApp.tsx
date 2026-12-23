@@ -1,6 +1,3 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { AgentConversation } from './ChatJourney';
 import { MainJourneys } from './MainJourneys';
 import { Terminal } from './TerminalJourney';
 import { XrPresentation } from './XrPresentationJourney';
@@ -16,13 +13,6 @@ export default function JourneyApp({ flow }: { flow: string }) {
       return <MainJourneys />;
     case 'launcher':
       return <MainJourneys singleHost />;
-    case 'chat':
-      // The app's input bar pads itself; the fixture composer does not.
-      return (
-        <SafeAreaView className="flex-1" edges={['bottom']}>
-          <AgentConversation />
-        </SafeAreaView>
-      );
     case 'terminal':
       return <Terminal />;
     case 'xr':

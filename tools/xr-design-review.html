@@ -4,7 +4,7 @@
   <p class="intro">Only open findings are listed. Select a finding to inspect its Android capture, or filter by Prominence to compare visual emphasis with likely use.</p>
   <details class="method">
     <summary>Evidence, usage assumptions and design guidance</summary>
-    <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The original review used 30 emulator captures. This follow-up shows 39 captures, their accessibility labels and the
+    <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The original review used 30 emulator captures. This follow-up shows the current captures, their accessibility labels and the
       <a href="https://github.com/gauravmm/saddle/tree/47586e5a/apps/saddle/src">app source at 47586e5a</a>.
       Sessions use sample data. The screenshots show the light app theme, including the dark terminal.</p>
     <p><b>How often?</b> Returning to a shell, checking blocked work and switching input modes are recurring tasks in these workflows. Adding a host and calibrating glasses are setup tasks. These are hypotheses about use. No production analytics were collected.</p>
@@ -49,7 +49,7 @@
       <p>The search prompt says “spaces, hosts” while its accessible name says “tabs or paths.” The Settings back arrow exposes <b>common.back</b>. Chips are 32 dp tall, utility buttons 36 dp and Back 40 dp.</p>
       <p>Use one search description and “Back to Herd.” Keep compact icons inside distinct 48 dp touch areas. Check parent bounds, adjacent taps and spoken labels with TalkBack.</p>
     </article>
-    <article id="R17" data-principle="Touch separation" data-group="Clarity" data-frames="chat-02 chat-01 chat-03" data-crop="1180 690">
+    <article id="R17" data-principle="Touch separation" data-group="Clarity">
       <h3>Copy sits beside the scrollbar’s drag area</h3>
       <p>The narrow edge beside the outgoing message holds a small Copy icon and a tall scrollbar. The 40-unit drag region reaches the icon’s vicinity. Touch interception is a risk to test. The fixed purple bubble also draws more attention than the reply.</p>
       <p>Leave a dedicated margin for scrolling, give Copy a full touch target and hide the bar when almost nothing scrolls. Try a quieter theme-aware outgoing color while retaining alignment.</p>
@@ -60,7 +60,7 @@
       <p>Put the instruction above the controls. Enable simulated tilt only in Glasses mode.</p>
     </article>
   </div>
-  <a class="browse" href="#story-1">Browse all nine stories ↓</a>
+  <a class="browse" href="#story-1">Browse all stories ↓</a>
 </section>
 <style>
 :root{--quiet:#455974;--tint:#e4edff;--edge:#ced9e7}
@@ -145,14 +145,19 @@ document.addEventListener('DOMContentLoaded', () => {
     groups.append(button);
   }
   for (const item of items) {
-    const names = item.dataset.frames.split(' ');
-    const [top, height] = item.dataset.crop.split(' ').map(Number);
     const copy = document.createElement('div');
     const link = document.createElement('a');
     link.className = 'permalink';
     link.href = '#' + item.id;
     link.textContent = [item.id, item.dataset.group, item.dataset.principle].join('  /  ');
     copy.append(link, ...item.children);
+    if (!item.dataset.frames) {
+      copy.style.gridColumn = '1 / -1';
+      item.replaceChildren(copy);
+      continue;
+    }
+    const names = item.dataset.frames.split(' ');
+    const [top, height] = item.dataset.crop.split(' ').map(Number);
     const main = frames.get(names[0]);
     const evidence = document.createElement('button');
     evidence.className = 'evidence';
