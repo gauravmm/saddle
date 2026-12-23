@@ -954,8 +954,6 @@ extern "C" {
     RustBuffer uniffi_whip_ssh_fn_method_appcore_herd_view(
         /*handle*/ uint64_t ptr, 
         RustBuffer metadata, 
-        RustBuffer requested_host_id, 
-        RustBuffer requested_workspace_id, 
         RustCallStatus *uniffi_out_err
     );
     RustBuffer uniffi_whip_ssh_fn_method_appcore_open_pane_terminal(
@@ -15165,7 +15163,7 @@ NativeWhipSsh::NativeWhipSsh(
     props["ubrn_uniffi_whip_ssh_fn_method_appcore_herd_view"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_appcore_herd_view"),
-        4,
+        2,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_method_appcore_herd_view(rt, thisVal, args, count);
         }
@@ -23499,7 +23497,7 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_appcore_detach_runtime(j
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_appcore_herd_view(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_appcore_herd_view(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[3]), 
+        auto value = uniffi_whip_ssh_fn_method_appcore_herd_view(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
             &status
         );
         uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);

@@ -62,7 +62,7 @@ class FakeAdb:
         elif args[:3] == ["shell", "am", "instrument"]:
             out = self.instrument
         elif args[0] == "exec-out":
-            out = self.frame
+            out = b'{"visible":[]}' if args[-1].endswith(".ui.json") else self.frame
         elif args[0] == "install":
             out = "Success\n"
         else:

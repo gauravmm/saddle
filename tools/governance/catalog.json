@@ -111,6 +111,16 @@
       ]
     },
     {
+      "id": "dead-code",
+      "stage": "push",
+      "summary": "Knip checks app source reachability from the shipping app entry point.",
+      "risk": "Obsolete screens and helpers can survive through test-only imports.",
+      "tools": ["node", "npm", "node_modules"],
+      "steps": [
+        { "argv": ["npm", "run", "--silent", "check:dead-code"] }
+      ]
+    },
+    {
       "id": "rust-fmt",
       "stage": "push",
       "summary": "cargo fmt --check across the Rust workspace.",
@@ -180,11 +190,11 @@
     {
       "id": "jest-full",
       "stage": "ci",
-      "summary": "The full Jest suite in --ci mode, then the ci witness inventory check (no pending or todo tests anywhere in the run).",
+      "summary": "The full Jest suite with app coverage in --ci mode, then the ci witness inventory check (no pending or todo tests anywhere in the run).",
       "risk": "TypeScript and React Native behavioural regressions, and inventoried Jest witnesses that are missing, skipped, todo or failing.",
       "tools": ["node", "node_modules"],
       "steps": [
-        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "run-jest", "--all", "--output", "build/governance/jest-full.json"] },
+        { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "run-jest", "--all", "--output", "build/governance/jest-full.json", "--", "--coverage", "--maxWorkers=4"] },
         { "argv": ["node", "tools/governance/check-witness-inventory.cjs", "verify", "--stage", "ci", "--jest", "build/governance/jest-full.json"] }
       ]
     },

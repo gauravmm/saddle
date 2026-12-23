@@ -346,7 +346,7 @@ impl Coordinator {
             let handoff = app.sessions.is_empty()
                 && !app.restore_can_persist
                 && (awaiting_restore || !Weak::ptr_eq(&previous_core, &Arc::downgrade(&core)));
-            let herd = super::herd::project(&mut app, vec![], None, None);
+            let herd = super::herd::project(&mut app, vec![]);
             let mut hosts = app
                 .sessions
                 .iter()

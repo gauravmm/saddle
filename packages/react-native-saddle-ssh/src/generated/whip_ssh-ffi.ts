@@ -958,8 +958,6 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_fn_method_appcore_herd_view(
     uniffiSelf: bigint,
     metadata: Uint8Array,
-    requestedHostId: Uint8Array,
-    requestedWorkspaceId: Uint8Array,
     uniffi_out_err: UniffiRustCallStatus,
   ): Uint8Array;
   ubrn_uniffi_whip_ssh_fn_method_appcore_notification_runtime_current(

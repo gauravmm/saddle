@@ -33,14 +33,17 @@
     ]
   },
   {
-    "id": "hosts",
-    "nav": "Reconnect",
-    "title": "Get back to a disconnected session",
-    "goal": "I want to resume work on Orchard without entering my host details again.",
+    "id": "launcher",
+    "nav": "Spaces",
+    "title": "Choose a space without filtering the feed",
+    "goal": "I want to open a shell from one host and return to all its windows.",
     "steps": [
-      {"action": "Return to Orchard", "description": "The session is disconnected. I can go back to Herd or reconnect."},
-      {"action": "Tap Reconnect", "tap": "Reconnect", "description": "The first attempt times out. I can retry from this screen."},
-      {"action": "Try again", "tap": "Reconnect", "settle": 3000, "description": "Orchard comes back online and the shell shows my earlier commands."}
+      {"action": "Review one connected host", "start": "New session on Cherusci", "description": "The feed shows both directories with no extra filter bar."},
+      {"action": "Open the host launcher", "tap": "New session on Cherusci", "description": "The + button opens the command editor with the focused space selected."},
+      {"action": "Choose a destination", "tap": "Space", "description": "Workspace choices stay inside the launcher."},
+      {"action": "Select docs", "tap": "docs", "description": "The editor targets docs and keeps the draft command."},
+      {"action": "Open the space", "tap": "Open space", "settle": 3000, "description": "The shell opens without submitting the draft."},
+      {"action": "Return to the feed", "tap": "Back to herd", "description": "Both directories remain visible after leaving the shell."}
     ]
   },
   {

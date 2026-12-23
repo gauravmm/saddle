@@ -90,7 +90,11 @@ def record(device: Device, flow: dict[str, Any], output: Path) -> None:
         data = device.read("exec-out", "cat", remote)
         if not data.startswith(b"\x89PNG"):
             raise EmulatorError(f"Could not retrieve frame {i} from {remote}")
+        controls = device.read("exec-out", "cat", remote.removesuffix(".png") + ".ui.json")
+        if not isinstance(json.loads(controls).get("visible"), list):
+            raise EmulatorError(f"Invalid UI coverage for frame {i}")
         write_confined(output, step["image"], ".png", data)
+        write_confined(output, step["image"].removesuffix(".png") + ".ui.json", ".json", controls)
 
 
 def record_remotely(flows: list[dict[str, Any]]) -> None:
@@ -109,12 +113,13 @@ def record_remotely(flows: list[dict[str, Any]]) -> None:
 
 
 def check_destinations(output_dir: Path, flows: list[dict[str, Any]]) -> Path:
-    """Confine index.html and every PNG to the output directory before any ADB call or file write."""
+    """Confine index.html, PNGs and control reports to the output directory before any ADB call or file write."""
     output = output_root(output_dir)
     confined(output, "index.html", ".html")
     for flow in flows:
         for step in flow["steps"]:
             confined(output, step["image"], ".png")
+            confined(output, step["image"].removesuffix(".png") + ".ui.json", ".json")
     return output
 
 

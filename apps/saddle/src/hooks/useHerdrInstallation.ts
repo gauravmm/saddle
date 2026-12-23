@@ -16,7 +16,7 @@ export interface HerdrInstallProgress {
 export function useHerdrInstallation({ runtimesRef, terminals, navigation, select, t }: Pick<SessionRuntimeStore, 'runtimesRef'> & {
   terminals: ReturnType<typeof useTerminalSessions>;
   navigation: AppNavigationController;
-  select: (sessionId: string, tab: 'terminal') => void;
+  select: (sessionId: string) => void;
   t: TFunction;
 }) {
   const [installations, setInstallations] = useState<Readonly<Record<string, HerdrInstallProgress>>>({});
@@ -48,7 +48,7 @@ export function useHerdrInstallation({ runtimesRef, terminals, navigation, selec
     };
     update({ phase: 'installing', terminalId });
     navigation.selectPane(null);
-    select(sessionId, 'terminal');
+    select(sessionId);
     const operation = (async () => {
       try {
         const phase = await native.installHerdr(terminalId);
@@ -69,7 +69,7 @@ export function useHerdrInstallation({ runtimesRef, terminals, navigation, selec
     if (!terminals.get(sessionId).sessions.some(terminal => terminal.terminalId === progress.terminalId)) return;
     terminals.selectSshShell(sessionId, progress.terminalId);
     navigation.selectPane(null);
-    select(sessionId, 'terminal');
+    select(sessionId);
   }, [installations, runtimesRef, terminals, navigation, select]);
 
   const visibleInstallations = Object.fromEntries(Object.entries(installations).filter(

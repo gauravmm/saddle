@@ -49,7 +49,8 @@ class RecordMainTest(unittest.TestCase):
     def test_capture_writes_pngs_and_report(self) -> None:
         self.assertEqual(self.main([flow("main"), flow("add-host")], "--serial", "emulator-5554"), 0)
         self.assertEqual(
-            sorted(p.name for p in self.output.iterdir()), ["add-host-01.png", "index.html", "main-01.png"]
+            sorted(p.name for p in self.output.iterdir()),
+            ["add-host-01.png", "add-host-01.ui.json", "index.html", "main-01.png", "main-01.ui.json"],
         )
         instrument = self.adb.commands("shell", "am", "instrument")
         self.assertEqual([call[call.index("flow") + 1] for call in instrument], ["main", "add-host"])

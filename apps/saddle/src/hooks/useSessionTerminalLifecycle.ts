@@ -35,7 +35,7 @@ export function useSessionTerminalLifecycle({
 }: SessionRuntimeStore & {
   terminals: ReturnType<typeof useTerminalSessions>;
   navigation: AppNavigationController;
-  select: (sessionId: string, tab?: 'herd' | 'terminal') => void;
+  select: (sessionId: string) => void;
   scheduleReconnect: (sessionId: string, cause: unknown) => void;
   t: TFunction;
 }) {
@@ -113,36 +113,17 @@ export function useSessionTerminalLifecycle({
         const partial = error as { created?: TabCreationResult };
         if (partial.created) {
           terminals.openPane(sessionId, partial.created.root_pane);
-          select(sessionId, 'terminal');
+          select(sessionId);
         }
         throw error;
       }
       navigation.selectPane(null);
       terminals.openPane(sessionId, created.root_pane);
-      select(sessionId, 'terminal');
+      select(sessionId);
       publishControls();
       await preferencesStorage.current.save(hostId, runtime);
     },
     [navigation, prepareAgentPreferences, publishControls, select, terminals],
-  );
-
-  const exitTerminalToHerd = useCallback(
-    (sessionId: string) => {
-      // Return to the workspace of the terminal the user is viewing. Fetching
-      // native state here decodes every host twice before navigation can start.
-      const session = findLiveHostSession(state, sessionId);
-      const activeTerminalId = terminals.get(sessionId, state).activeTerminalId;
-      const pane =
-        session &&
-        sessionSnapshot(session).panes.find(
-          item => item.terminal_id === activeTerminalId,
-        );
-      navigation.showHerd(
-        sessionId,
-        pane?.workspace_id || session?.selection.workspaceId,
-      );
-    },
-    [navigation, state, terminals],
   );
 
   const activatePaneTerminal = useCallback(
@@ -154,7 +135,7 @@ export function useSessionTerminalLifecycle({
     (sessionId: string, pane: PaneInfo, focusAgent = false) => {
       navigation.selectPane(null);
       terminals.openPane(sessionId, pane);
-      select(sessionId, 'terminal');
+      select(sessionId);
       if (
         findLiveHostSession(getState(), sessionId)?.connectionStatus !== 'ready'
       )
@@ -191,7 +172,7 @@ export function useSessionTerminalLifecycle({
     (sessionId: string, title?: string) => {
       navigation.selectPane(null);
       terminals.openSshShell(sessionId, title?.trim() || t('terminal.sshShell'));
-      select(sessionId, 'terminal');
+      select(sessionId);
     },
     [navigation, select, t, terminals],
   );
@@ -213,16 +194,6 @@ export function useSessionTerminalLifecycle({
     [appCore, commitAppCore],
   );
 
-  const focusWorkspace = useCallback(
-    async (sessionId: string, workspaceId: string) => {
-      await requireRuntime(sessionId).client.native.requestHerdrApi({
-        method: 'workspace.focus',
-        params: { workspace_id: workspaceId },
-      });
-    },
-    [requireRuntime],
-  );
-
   const openWorkspace = useCallback(
     async (sessionId: string, workspaceId: string) => {
       selectWorkspace(sessionId, workspaceId);
@@ -230,7 +201,7 @@ export function useSessionTerminalLifecycle({
       if (!pane) throw new Error(t('session.emptyWorkspace'));
       navigation.selectPane(null);
       terminals.openPane(sessionId, pane);
-      select(sessionId, 'terminal');
+      select(sessionId);
     },
     [appCore, navigation, select, selectWorkspace, terminals, t],
   );
@@ -295,7 +266,7 @@ export function useSessionTerminalLifecycle({
         (created: TabCreationResult) => {
           navigation.selectPane(null);
           terminals.openPane(sessionId, created.root_pane);
-          select(sessionId, 'terminal');
+          select(sessionId);
         },
       );
       publishControls();
@@ -345,14 +316,11 @@ export function useSessionTerminalLifecycle({
   return useMemo(
     () => ({
       terminalTargets,
-      exitTerminalToHerd,
       activatePaneTerminal,
       openPaneTerminal,
       openAgentTerminal,
       openSshShell,
       closeTerminal,
-      selectWorkspace,
-      focusWorkspace,
       openWorkspace,
       createWorkspace,
       renameWorkspace,
@@ -369,8 +337,6 @@ export function useSessionTerminalLifecycle({
       closeTerminal,
       closeWorkspace,
       createWorkspace,
-      exitTerminalToHerd,
-      focusWorkspace,
       launchTab,
       restartAgent,
       copyAgent,
@@ -379,7 +345,6 @@ export function useSessionTerminalLifecycle({
       openSshShell,
       openWorkspace,
       renameWorkspace,
-      selectWorkspace,
       startServer,
       terminalTargets,
     ],

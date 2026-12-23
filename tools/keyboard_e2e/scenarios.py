@@ -5,6 +5,7 @@ moved and how often, its input type, and the bytes that reached the shell.
 """
 
 from collections.abc import Callable
+import json
 from pathlib import Path
 import sys
 from typing import ClassVar
@@ -44,7 +45,17 @@ class Scenario(unittest.TestCase):
 
     def run(self, result: unittest.TestResult | None = None) -> unittest.TestResult | None:
         before = len(result.failures) + len(result.errors) if result else 0
+        self.phone.visible_controls.clear()
+        self.phone.tapped_controls.clear()
         outcome = super().run(result)
+        # Include setup. Many app buttons have only an accessibility label.
+        coverage = {
+            kind: [{"id": test_id, "label": label} for test_id, label in sorted(controls)]
+            for kind, controls in (("visible", self.phone.visible_controls), ("tapped", self.phone.tapped_controls))
+        }
+        (self.output / f"{self.id().rpartition('scenarios.')[2]}.ui.json").write_text(
+            json.dumps(coverage, indent=2) + "\n"
+        )
         if result and len(result.failures) + len(result.errors) > before:
             # A failed scenario leaves an unknown state, so the next one starts from a fresh install.
             Scenario.seeded = False

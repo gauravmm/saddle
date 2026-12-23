@@ -1,5 +1,6 @@
 """xr_journey_report.write_report confines every read and write and escapes all text."""
 
+import json
 import os
 import tempfile
 import unittest
@@ -31,9 +32,13 @@ class ReportTest(unittest.TestCase):
         records = flows(title=hostile)
         records[0]["steps"][0]["description"] = '" onerror="alert(1)'
         records[0]["nav"] = "<b>nav</b>"
+        controls = {"visible": [{"id": "<id>", "label": hostile}]}
+        (self.out / "main-01.ui.json").write_text(json.dumps(controls))
         write_report(self.out, records)
         page = (self.out / "index.html").read_text(encoding="utf-8")
         self.assertIn("data:image/png;base64,", page)
+        self.assertIn("Visible controls (1)", page)
+        self.assertIn("&lt;id&gt;", page)
         self.assertIn("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;", page)
         self.assertIn("&lt;b&gt;nav&lt;/b&gt;", page)
         for raw in (hostile, '" onerror="', "<b>nav"):

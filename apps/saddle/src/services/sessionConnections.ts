@@ -91,7 +91,7 @@ export function sessionConnectionPlatform({
         const previous = runtimesRef.current.get(host.id);
         if (previous && event.inner.replaceRuntime) bind(permit, previous);
         sessionProfilesRef.current.set(host.id, host);
-        if (event.inner.showPlaceholder && navigate) navigation.showHerd(host.id);
+        if (event.inner.showPlaceholder && navigate) navigation.showHerd();
       } else if (event.tag === Presentation.Prepared) {
         const host = hostProfile(event.inner.host);
         sessionProfilesRef.current.set(host.id, host);
@@ -106,7 +106,7 @@ export function sessionConnectionPlatform({
         if (navigate) {
           navigation.selectPane(null);
           if (terminal) navigation.showTerminal(sessionId);
-          else navigation.showHerd(sessionId);
+          else navigation.showHerd();
         }
         if (event.inner.refresh) reportBackgroundFailure(refresh(sessionId), 'connection-selection-refresh');
       } else if (event.tag === Presentation.Ready) {
@@ -114,7 +114,7 @@ export function sessionConnectionPlatform({
         if (event.inner.navigate && navigate) {
           hosts.closeEditor();
           if (event.inner.terminal) navigation.showTerminal(event.inner.sessionId);
-          else navigation.showHerd(event.inner.sessionId);
+          else navigation.showHerd();
         }
       } else if (event.tag === Presentation.Failed) {
         recordNetworkDiagnostic('warn', 'connection-failed', { phase: event.inner.failure.phase, cause: event.inner.failure.kind });

@@ -52,7 +52,9 @@ class App:
 
     def open_terminal(self) -> None:
         """Herd to the terminals; also the way back after a cold start."""
-        self.phone.tap(self.phone.by_label("Open space", CONNECT_TIMEOUT))
+        self.expect_herd()
+        self.phone.tap(self.phone.by_id("herd-new-session"))
+        self.phone.tap(self.phone.by_label("Open space"))
         self.phone.by_id("terminal-surface")
 
     def open_tab(self, terminal: str) -> None:
@@ -72,7 +74,11 @@ class App:
         self.expect_herd()
 
     def expect_herd(self) -> None:
-        self.phone.by_label("Open space")
+        self.phone.by_id("herd-new-session", CONNECT_TIMEOUT)
+        retired = {"All spaces", "Open space", "Run command"}
+        for node in self.phone.nodes():
+            if node.visible and (node.label in retired or node.text in retired):
+                raise AssertionError("Workspace controls appeared outside the host launcher")
 
     # --- input modes --------------------------------------------------------
 

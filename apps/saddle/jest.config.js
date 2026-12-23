@@ -3,6 +3,9 @@ const workspaceRoot = path.resolve(__dirname, '../..');
 const projectBuildDirectories = require('../../tools/project-build-directories.cjs');
 
 module.exports = {
+  collectCoverageFrom: ['App.tsx', 'src/**/*.{ts,tsx}', '!src/**/*.d.ts', '!src/stories/**'],
+  coverageDirectory: path.join(workspaceRoot, 'artifacts/coverage/ui'),
+  coverageReporters: ['json-summary', 'html', 'text-summary'],
   modulePathIgnorePatterns: [
     ...projectBuildDirectories.map(directory => `${path.resolve(workspaceRoot, directory)}/`),
     '<rootDir>/.codex-',

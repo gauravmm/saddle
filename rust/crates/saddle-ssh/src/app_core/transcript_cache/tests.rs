@@ -410,7 +410,7 @@ fn native_app_core_ranking_is_unfiltered_and_shared_by_all_hosts() {
     }
     core.select_host(one.id.clone());
     let expected = core
-        .herd_view(vec![], None, None)
+        .herd_view(vec![])
         .agents
         .into_iter()
         .take(3)

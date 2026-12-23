@@ -60,18 +60,11 @@ pub struct CoreAgentHierarchy {
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct HerdView {
     pub revision: u64,
-    pub selected_host_id: Option<String>,
-    pub selected_workspace_id: Option<String>,
     pub hosts: Vec<HerdHostView>,
     pub agents: Vec<HerdAgentView>,
 }
 
-pub(super) fn project(
-    state: &mut AppCoreState,
-    metadata: Vec<HerdSessionMetadata>,
-    requested_host_id: Option<String>,
-    requested_workspace_id: Option<String>,
-) -> HerdView {
+pub(super) fn project(state: &mut AppCoreState, metadata: Vec<HerdSessionMetadata>) -> HerdView {
     state.reconcile_selections();
     let metadata = metadata
         .into_iter()
@@ -146,12 +139,7 @@ pub(super) fn project(
         )
     });
 
-    project_hosts(
-        state.revision,
-        hosts,
-        requested_host_id,
-        requested_workspace_id,
-    )
+    project_hosts(state.revision, hosts)
 }
 
 /// Shared agent membership for the Herd UI and application tools.
@@ -169,38 +157,9 @@ pub(crate) fn project_agents(
         .collect()
 }
 
-fn project_hosts(
-    revision: u64,
-    hosts: Vec<HerdHostView>,
-    requested_host_id: Option<String>,
-    requested_workspace_id: Option<String>,
-) -> HerdView {
-    let selected_host_id = if hosts.len() == 1 {
-        Some(hosts[0].id.clone())
-    } else {
-        requested_host_id.filter(|id| hosts.iter().any(|host| &host.id == id))
-    };
-    let selected_host = selected_host_id
-        .as_ref()
-        .and_then(|id| hosts.iter().find(|host| &host.id == id));
-    let selected_workspace_id = selected_host.and_then(|host| {
-        if host.workspaces.len() == 1 {
-            Some(host.workspaces[0].workspace_id.clone())
-        } else {
-            requested_workspace_id
-                .as_ref()
-                .filter(|id| {
-                    host.workspaces
-                        .iter()
-                        .any(|workspace| &workspace.workspace_id == *id)
-                })
-                .cloned()
-        }
-    });
-    let scoped_hosts =
-        selected_host.map_or_else(|| hosts.iter().collect::<Vec<_>>(), |host| vec![host]);
-    let mut agents = scoped_hosts
-        .into_iter()
+fn project_hosts(revision: u64, hosts: Vec<HerdHostView>) -> HerdView {
+    let mut agents = hosts
+        .iter()
         .flat_map(|host| {
             let hierarchy = host.core_backend.then(|| hierarchy::project(&host.agents));
             let tabs = host
@@ -219,11 +178,6 @@ fn project_hosts(
             });
             host.agents
                 .iter()
-                .filter(|agent| {
-                    selected_workspace_id
-                        .as_ref()
-                        .is_none_or(|id| grouping_workspace(hierarchy.as_ref(), agent) == id)
-                })
                 .map(|agent| {
                     let grouping_workspace = grouping_workspace(hierarchy.as_ref(), agent);
                     let workspace_label = workspaces
@@ -289,24 +243,22 @@ fn project_hosts(
             .iter()
             .map(|at| (agents[*at].agent.terminal_id.clone(), agents[*at].clone()))
             .collect::<HashMap<_, _>>();
-        let all = hierarchy::project(&host.agents);
-        let visible = hierarchy::project(
+        let hierarchy = hierarchy::project(
             &positions
                 .iter()
                 .map(|at| agents[*at].agent.clone())
                 .collect::<Vec<_>>(),
         );
-        for (at, terminal) in positions.into_iter().zip(&visible.order) {
+        for (at, terminal) in positions.into_iter().zip(&hierarchy.order) {
             if let (Some(mut row), Some(node)) =
-                (by_terminal.remove(terminal), visible.nodes.get(terminal))
+                (by_terminal.remove(terminal), hierarchy.nodes.get(terminal))
             {
-                let group = all.nodes.get(terminal).unwrap_or(node);
                 row.core_hierarchy = Some(CoreAgentHierarchy {
                     parent_terminal_id: node.parent.clone(),
                     ancestors: node.ancestors.clone(),
                     depth: node.depth,
-                    descendant_count: group.descendants,
-                    group_status: group.status,
+                    descendant_count: node.descendants,
+                    group_status: node.status,
                     delegated: node.delegated,
                 });
                 agents[at] = row;
@@ -315,14 +267,12 @@ fn project_hosts(
     }
     HerdView {
         revision,
-        selected_host_id,
-        selected_workspace_id,
         hosts,
         agents,
     }
 }
 
-pub(crate) fn grouping_workspace<'a>(
+fn grouping_workspace<'a>(
     hierarchy: Option<&'a hierarchy::Forest>,
     agent: &'a HerdrAgentInfo,
 ) -> &'a str {
@@ -459,15 +409,15 @@ mod tests {
     }
 
     #[test]
-    fn core_workspace_filter_inherits_only_unattached_child_locations_and_keeps_targets() {
+    fn core_delegation_inherits_only_unattached_child_locations_and_keeps_targets() {
         let core = delegation_host();
-        let view = project_hosts(1, vec![core.clone()], Some("core".into()), Some("a".into()));
+        let view = project_hosts(1, vec![core]);
         assert_eq!(
             view.agents
                 .iter()
                 .map(|row| row.agent.terminal_id.as_str())
                 .collect::<Vec<_>>(),
-            vec!["a-terminal", "fallback-terminal"]
+            vec!["a-terminal", "fallback-terminal", "b-terminal"]
         );
         let parent = &view.agents[0];
         assert_eq!(parent.agent.agent_status, HerdrAgentStatus::Idle);
@@ -491,15 +441,12 @@ mod tests {
             child.core_hierarchy.as_ref().map(|node| node.depth),
             Some(1)
         );
-        let view = project_hosts(2, vec![core], Some("core".into()), Some("b".into()));
-        assert_eq!(view.agents.len(), 1);
-        assert_eq!(view.agents[0].agent.terminal_id, "b-terminal");
+        let attached = &view.agents[2];
+        assert_eq!(attached.workspace_label, "b");
+        assert_eq!(attached.agent.workspace_id, "b");
         assert_eq!(
-            view.agents[0]
-                .core_hierarchy
-                .as_ref()
-                .map(|node| node.depth),
-            Some(0)
+            attached.core_hierarchy.as_ref().map(|node| node.depth),
+            Some(1)
         );
     }
 
@@ -514,8 +461,8 @@ mod tests {
         legacy.agents.push(duplicate.clone());
         let mut core = core;
         core.agents.push(duplicate);
-        let baseline = project_hosts(1, vec![legacy.clone()], None, None);
-        let mixed = project_hosts(2, vec![core, legacy], None, None);
+        let baseline = project_hosts(1, vec![legacy.clone()]);
+        let mixed = project_hosts(2, vec![core, legacy]);
         assert_eq!(
             mixed
                 .agents
@@ -563,7 +510,7 @@ mod tests {
             .into(),
         );
         let legacy = host("legacy", &["c", "d"]);
-        let view = project_hosts(1, vec![core, legacy], None, None);
+        let view = project_hosts(1, vec![core, legacy]);
         assert_eq!(
             view.agents
                 .iter()
@@ -595,56 +542,27 @@ mod tests {
     }
 
     #[test]
-    fn single_host_workspace_request_selects_and_filters() {
-        let view = project_hosts(
-            7,
-            vec![host("host-1", &["space-a", "space-b"])],
-            Some("host-1".to_owned()),
-            Some("space-b".to_owned()),
+    fn feed_includes_every_host_and_workspace_with_its_own_labels() {
+        let mut first = host("host-1", &["a", "b"]);
+        let mut extra_tab = tab("b");
+        extra_tab.tab_id = "other-tab".into();
+        first.tabs.push(extra_tab);
+        let mut second = host("host-2", &["a"]);
+        second.workspaces[0].label = "Shared name".into();
+        second.agents[0].agent_status = HerdrAgentStatus::Blocked;
+        let view = project_hosts(7, vec![first, second]);
+        assert_eq!(projected_agent_workspaces(&view), ["a", "a", "b"]);
+        assert_eq!(
+            view.agents
+                .iter()
+                .map(|row| (row.host_id.as_str(), row.primary_label.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("host-2", "Shared name"),
+                ("host-1", "a"),
+                ("host-1", "b · b tab")
+            ]
         );
-
-        assert_eq!(view.selected_host_id.as_deref(), Some("host-1"));
-        assert_eq!(view.selected_workspace_id.as_deref(), Some("space-b"));
-        assert_eq!(projected_agent_workspaces(&view), ["space-b"]);
-    }
-
-    #[test]
-    fn single_workspace_is_auto_selected_without_a_workspace_request() {
-        let view = project_hosts(7, vec![host("host-1", &["only-space"])], None, None);
-
-        assert_eq!(view.selected_host_id.as_deref(), Some("host-1"));
-        assert_eq!(view.selected_workspace_id.as_deref(), Some("only-space"));
-        assert_eq!(projected_agent_workspaces(&view), ["only-space"]);
-    }
-
-    #[test]
-    fn workspace_request_is_validated_against_the_selected_host() {
-        let view = project_hosts(
-            7,
-            vec![
-                host("host-1", &["space-a", "space-b"]),
-                host("host-2", &["space-c", "space-d"]),
-            ],
-            Some("host-2".to_owned()),
-            Some("space-b".to_owned()),
-        );
-
-        assert_eq!(view.selected_host_id.as_deref(), Some("host-2"));
-        assert_eq!(view.selected_workspace_id, None);
-        assert_eq!(projected_agent_workspaces(&view), ["space-c", "space-d"]);
-    }
-
-    #[test]
-    fn no_workspace_request_projects_all_agents_for_the_selected_host() {
-        let view = project_hosts(
-            7,
-            vec![host("host-1", &["space-a", "space-b"])],
-            Some("host-1".to_owned()),
-            None,
-        );
-
-        assert_eq!(view.selected_workspace_id, None);
-        assert_eq!(projected_agent_workspaces(&view), ["space-a", "space-b"]);
     }
 
     #[test]

@@ -24,6 +24,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +34,8 @@ import org.junit.runner.RunWith
 class JourneyRecorder {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val context = instrumentation.targetContext
+
+  private val controls = linkedSetOf<Pair<String, String>>()
 
   @Test fun record() {
     val args = InstrumentationRegistry.getArguments()
@@ -97,11 +100,15 @@ class JourneyRecorder {
             SystemClock.sleep(850)
           }
         }
+        controls.clear()
         val image = if (step.optBoolean("fullHeight")) capturePage(activity) else screenshot(activity)
         File(directory, "frame-$i.png").outputStream().use {
           image.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
         image.recycle()
+        val visible = JSONArray()
+        for ((id, label) in controls) visible.put(JSONObject().put("id", id).put("label", label))
+        File(directory, "frame-$i.ui.json").writeText(JSONObject().put("visible", visible).toString())
       }
     } finally {
       if (startedNotificationService) {
@@ -125,6 +132,14 @@ class JourneyRecorder {
       still = if (next.sameAs(image)) still + 1 else 0
       image.recycle()
       image = next
+    }
+    // A full-height page consists of several viewports. Keep each named control once per frame.
+    instrumentation.uiAutomation.rootInActiveWindow?.flatten()?.forEach { node ->
+      if (node.isVisibleToUser && node.packageName == context.packageName) {
+        val id = node.viewIdResourceName.orEmpty()
+        val label = (node.contentDescription ?: node.text?.takeIf { node.isClickable })?.toString().orEmpty()
+        if (id.isNotBlank() || label.isNotBlank()) controls.add(id to label)
+      }
     }
     return image
   }

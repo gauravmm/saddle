@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    "apps/saddle": {
+      "metro": false,
+      "entry": ["index.js!", "index.journeys.js"],
+      "project": ["App.tsx!", "src/**/*.{ts,tsx,js,jsx}!", "!src/stories/**"]
+    }
+  }
+}

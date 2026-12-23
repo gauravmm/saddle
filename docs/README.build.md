@@ -11,6 +11,7 @@ Build and validate Saddle from source. Run commands from the repository root unl
   - [App versions](#app-versions)
   - [Generated terminal assets](#generated-terminal-assets)
   - [Validation](#validation)
+  - [Finding unused UI and test gaps](#finding-unused-ui-and-test-gaps)
   - [Terminal keyboard end-to-end tests](#terminal-keyboard-end-to-end-tests)
 
 ## Development
@@ -85,6 +86,14 @@ The check verifies both rendered HTML and copied dependencies, fonts, and licens
 Run the governance gate before opening a pull request; see [Checks](../README.md#checks) for the stages and commands.
 
 The native core is maintained in [`packages/react-native-saddle-ssh`](../packages/react-native-saddle-ssh) and [`rust/crates/saddle-ssh`](../rust/crates/saddle-ssh). Both mobile platforms link the same Rust/Russh library and expose the same WhipSsh TurboModule; there is no second SSH native fallback.
+
+### Finding unused UI and test gaps
+
+1. Run `npm run check:dead-code` to find source files outside the import graph of the shipping app. Knip excludes test roots and Android journey fixtures. The push gate blocks new orphan files. Check native registration, asset generators and dynamic imports before removing a file.
+2. Run `npm run coverage:ui` and open `artifacts/coverage/ui/index.html`. Sort by uncovered lines or branches, then click a file to see missed paths. The report includes unimported app TypeScript files and excludes journey fixtures. CI saves the HTML and `coverage-summary.json` as `jest-ui-coverage`.
+3. Compare gaps with the [Android screenshots](e2e-remote-host.md#compare-with-the-accepted-frames) and the keyboard tests below. Expand **Visible controls** beneath a screenshot to see the accessibility labels and test IDs captured across the page. Each PNG has a matching `*.ui.json` file. For example, the settings journey renders the real settings controls even when Jest never mounts them. Add a test for an important missing interaction before deciding to retire it.
+
+Each Android keyboard scenario writes a `*.ui.json` file in `artifacts/keyboard-e2e/shard-*/`. CI saves them as `keyboard-ui-coverage`. The files pair test IDs with accessibility labels for controls visible to the emulator and those tapped through the test driver, including setup. Controls without either identifier, gestures and states between samples can be missed. These runs measure scripted interactions only. They collect no production usage data.
 
 ### Terminal keyboard end-to-end tests
 

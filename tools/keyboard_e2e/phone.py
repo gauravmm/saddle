@@ -83,6 +83,8 @@ class Phone:
     def __init__(self, device: Device, screen: Screen) -> None:
         self.device = device
         self.screen = screen
+        self.visible_controls: set[tuple[str, str]] = set()
+        self.tapped_controls: set[tuple[str, str]] = set()
         self._keys: dict[int, dict[str, tuple[int, int]]] = {}
 
     def shell(self, command: str, timeout: int = 60) -> str:
@@ -91,7 +93,11 @@ class Phone:
     # --- screen -----------------------------------------------------------
 
     def nodes(self) -> list[Node]:
-        return self.screen.nodes("active")
+        nodes = self.screen.nodes("active")
+        self.visible_controls.update(
+            (node.id, node.label) for node in nodes if node.visible and (node.id or node.label)
+        )
+        return nodes
 
     def wait_for(self, what: str, match: Callable[[Node], bool], timeout: float = UI_TIMEOUT) -> Node:
         found: list[Node] = []
@@ -130,6 +136,8 @@ class Phone:
 
         wait_until(f"{node.id or node.label or node.text} is at rest", still, UI_TIMEOUT)
         self.tap_at(*node.center)
+        if node.id or node.label:
+            self.tapped_controls.add((node.id, node.label))
 
     def _keyboard_will_cover(self, node: Node) -> bool:
         """A slow keyboard can be on its way before anything has moved. Then this is not where to tap."""

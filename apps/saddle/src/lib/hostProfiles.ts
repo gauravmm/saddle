@@ -46,15 +46,6 @@ export function hostDisplayName(profile: Pick<HostProfile, 'name' | 'host' | 'us
   return profile.host.trim() || 'New host';
 }
 
-export function legacyHostName(host: string): string {
-  const trimmed = host.trim();
-  if (!trimmed) return '';
-  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(trimmed)) {
-    return trimmed.split('.')[0];
-  }
-  return trimmed;
-}
-
 export function toHostProfile(profile: ConnectionProfile, previous?: HostProfile): NativeHostProfile {
   const now = new Date().toISOString();
   return profileNormalizer.normalizeProfile({

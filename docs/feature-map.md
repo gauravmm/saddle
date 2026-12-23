@@ -10,11 +10,10 @@ ______________________________________________________________________
 
 Paths below are relative to `apps/saddle/` unless they start with `rust/` or `packages/`.
 
-Top-level tabs (`src/components/AppShell.tsx`, `BottomNavigation.tsx`):
+The app routes these destinations through `src/components/AppShell.tsx`.
 
-- **Hosts** — Saved SSH hosts, connection setup, and session recovery.
-- **Herd** — Multi-host Herdr attention queue, spaces, and agent supervision.
-- **Terminal** — Immersive remote terminal and native agent chat view (hides bottom nav).
+- **Herd** — The Hosts and Herd routes share a feed for saved SSH hosts, connection setup, and agent supervision.
+- **Terminal** — Immersive remote terminal and native agent chat view.
 - **More** — Settings, preferences, XR options, browser library/downloads, and diagnostics.
 
 ______________________________________________________________________
@@ -31,7 +30,7 @@ ______________________________________________________________________
 - **Key files & crates:**
   - Rust: `rust/crates/saddle-ssh/src/{ssh/, ssh_workflows/, credential_transactions/, host_profiles.rs, public_keys.rs, app_database/}`, `rust/crates/saddle-ssh/src/host_runtime/{connection.rs, host_latency.rs, monitoring.rs}`
   - Native: `CredentialVaultModule.kt`, `OptionalCredentialBackup.kt`, `SaddleBackupAgent.kt`
-  - UI & TS: `HostsScreen.tsx`, `ConnectionScreen.tsx`, `JumpHostSelect.tsx`, `KnownHostsScreen.tsx`, `TrustHostSheet.tsx`, `GlobalKeychainScreen.tsx`, `InstallPublicKeySheet.tsx`, `SshKeyCopySheet.tsx`
+  - UI & TS: `HerdScreen.tsx`, `ConnectionScreen.tsx`, `JumpHostSelect.tsx`, `KnownHostsScreen.tsx`, `TrustHostSheet.tsx`, `GlobalKeychainScreen.tsx`, `InstallPublicKeySheet.tsx`, `SshKeyCopySheet.tsx`
 
 ### 2. Herdr Protocol & Multi-Host `AppCore` State
 
@@ -47,10 +46,10 @@ ______________________________________________________________________
 
 - **User stories:**
   - Monitor all connected hosts in a single actionable attention queue ordered by agent state (`blocked`, `done`, `working`, `idle`, `unknown`).
-  - Filter by host rail or space/workspace rail, search tabs by name or CWD, pin/unread items, swipe to close tabs.
+  - Jump to hosts in the combined feed, search tabs by name or working directory, pin or mark items unread and swipe to close tabs. Choose a workspace in the host’s + menu.
   - Launch or restart agents/commands with persistent history, and install/start/check Herdr on a remote host over SSH (`HerdrInstallPopup`).
 - **Key files & modules:**
-  - UI: `HerdScreen.tsx`, `HerdHostSetup.tsx`, `HerdrInstallPopup.tsx`, `LiveSessionRail.tsx`, `WorkspaceRail.tsx`, `AgentActionsPopup.tsx`, `AgentTypeIcon.tsx`, `PaneDetail.tsx`, `ResourceEditorSheet.tsx`
+  - UI: `HerdScreen.tsx`, `HerdHostSetup.tsx`, `HerdrInstallPopup.tsx`, `AgentActionsPopup.tsx`, `AgentTypeIcon.tsx`, `PaneDetail.tsx`, `ResourceEditorSheet.tsx`
   - Native module: `packages/saddle-native-spinner`
   - Logic/Rust: `src/herdQueue.ts`, `src/lib/agentStatus*.ts`, `src/hooks/useHerdrInstallation.ts`, `rust/crates/saddle-ssh/src/host_runtime/{agents.rs, agent_controls.rs, core_attention.rs, core_projection.rs, herdr_setup.rs}`
 
@@ -62,7 +61,7 @@ ______________________________________________________________________
   - Switch the input area between hidden, terminal keys and the composer; the choice is app-wide and survives restarts.
   - Type on mobile with the key rail (`Ctrl`/`Alt`/arrows/`PgUp`/`PgDn`), native key encoder, buffered `MessageComposer` with offline outbox queue, persistent command history, scrollback search, text selection ("Add to chat composer"), and offline read-only ANSI replay.
 - **Key files & modules:**
-  - UI: `LiveSessionView.tsx`, `SessionScreen.tsx`, `TerminalScreen.tsx`, `TerminalRendererHost.tsx`, `TerminalTabRail.tsx`, `MessageComposer.tsx`, `NativeTerminalInput.tsx`, `AnsiOutput.tsx`, `HostSessionRecoveryScreen.tsx`
+  - UI: `LiveSessionView.tsx`, `SessionScreen.tsx`, `TerminalScreen.tsx`, `TerminalRendererHost.tsx`, `TerminalTabRail.tsx`, `MessageComposer.tsx`, `NativeTerminalInput.tsx`, `AnsiOutput.tsx`
   - Native packages: `packages/expo-saddle-terminal-input`
   - Rust: `rust/crates/saddle-ssh/src/{terminal_delivery.rs, terminal_submissions/}`, `rust/crates/saddle-ssh/src/host_runtime/{terminal/, terminal_admission/, submissions.rs, shell_directory.rs}`
 
@@ -75,7 +74,7 @@ ______________________________________________________________________
 - **Key files & crates:**
   - Crates: `rust/crates/agent-transcript-core`, `rust/crates/agent-transcript-view` (MIT)
   - Rust: `rust/crates/saddle-ssh/src/{agent_sessions/, agent_transcript/, transcript_database/, chat_rows/, chat_search.rs, chat_capabilities.rs, prepared_markdown/, rich_text_html.rs, syntax_highlighting/, markdown_images.rs}`
-  - UI: `AgentChatView.tsx`, `ChatToolCard.tsx`, `ChatToolGroup.tsx`, `ChatFileDiff.tsx`, `ChatSearchBar.tsx`, `ChatAttachment*.tsx`, `ChatImageGalleryProvider.tsx`, `ChatSlashCommands.tsx`, `AgentInteractionControls.tsx`, `MarkdownText.tsx`, `MermaidPreview.tsx`, `SvgPreview.tsx`, `JsonOutputViewer.tsx`, `NativeCodeBlock.tsx`
+  - UI: `AgentChatView.tsx`, `ChatToolCard.tsx`, `ChatToolGroup.tsx`, `ChatFileDiff.tsx`, `ChatSearchBar.tsx`, `ChatAttachment*.tsx`, `ChatImageGalleryProvider.tsx`, `ChatSlashCommands.tsx`, `MarkdownText.tsx`, `MermaidPreview.tsx`, `SvgPreview.tsx`, `JsonOutputViewer.tsx`, `NativeCodeBlock.tsx`
 
 ### 6. Android XR / Glasses Viewport & Head Tracking
 
@@ -98,7 +97,7 @@ ______________________________________________________________________
 | **In-App Browser**                       | Open remote HTML files (serving parent directory over SSH local forward) and browse remote ports (`localhost:3000`, LAN IPs) through an SSH SOCKS5 `direct-tcpip` tunnel; manage tabs, bookmarks, cookies, and downloads. | `src/browser/`, `SaddleBrowserModule.kt`, `Browser*.kt`, `rust/crates/saddle-ssh/src/{browser_library.rs, browser_search_history.rs, remote_preview.rs, ssh/browser_proxy.rs}` |
 | **Remote File Browser**                  | Browse active terminal CWD over SFTP; upload, download (with progress/ETA), edit, swipe-delete, and preview text/code/Markdown/images/PDFs/media.                                                                         | `RemoteFileManager.tsx`, `RemoteTextPreview.tsx`, `SftpDownloadService.kt`, `rust/crates/saddle-ssh/src/remote_ops.rs`                                                         |
 | **Git Diff Review**                      | Inspect working-tree diffs via remote `git`, expand context, select lines, and send to chat composer ("Ask agent").                                                                                                       | `RemoteGitDiffPreview.tsx`, `RemoteGitRepositorySummary.tsx`, `rust/crates/saddle-ssh/src/git_review/`                                                                         |
-| **GitHub CLI (`gh`) Viewer**             | Browse/search Issues, PRs, Actions, Releases, and Commits; comment/review/merge PRs; view/rerun workflow logs via host `gh`.                                                                                              | `GithubDiscoveryPopup.tsx`, `rust/crates/saddle-ssh/src/github/`, `src/services/remoteGithubQueries.ts`                                                                        |
+| **GitHub repository discovery**          | Open the GitHub repository link for the active pane or SSH shell.                                                                                                                                                         | `SessionScreen.tsx`, `src/hooks/useGithubRepository.ts`, `src/services/remoteGithubQueries.ts`                                                                                 |
 | **Local Alerts & Background Service**    | Notify/vibrate on `blocked`/`done`; Android foreground service keeps SSH sessions alive in background.                                                                                                                    | `HerdrBackgroundService.kt`, `src/services/{alerts.ts, backgroundMonitoring.ts}`                                                                                               |
 | **Composer Attachments & Image Paste**   | Attach photos/files/clipboard images to prompts via atomic SFTP upload to `~/.whip/uploads`.                                                                                                                              | `AttachmentPasteSheet.tsx`, `ComposerUploadRows.tsx`, `ClipboardAttachmentModule.kt`                                                                                           |
 | **Settings, Themes, i18n & Volume Keys** | 5 themes, fullscreen mode, custom backgrounds, font scaling, English-only UI strings (`en`), volume-key terminal actions, diagnostics logs.                                                                               | `SettingsScreen.tsx`, `src/theme.ts`, `src/i18n.ts`, `HerdrVolumeKeysModule.kt`, `AppLogsScreen.tsx`                                                                           |

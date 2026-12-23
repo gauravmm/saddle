@@ -1243,7 +1243,7 @@ describe('native HostRuntime adapter', () => {
 });
 
 
-test('AppCore and Herd retain typed native agent controls in their projections', () => {
+test('Herd projects every host with native labels, hierarchy, pins and agent controls', () => {
   const control = {
     terminalId: 'terminal-1', kind: HerdrAgentKind.Codex, sessionId: 'conversation',
   };
@@ -1263,12 +1263,32 @@ test('AppCore and Herd retain typed native agent controls in their projections',
           terminalId: 'terminal-1', paneId: 'pane-1', workspaceId: 'workspace-1', tabId: 'tab-1',
           agent: 'codex', agentStatus: mockGenerated.HerdrAgentStatus.Idle, revision: 1, focused: false,
         },
-        control,
+        control, corePinned: true,
+        coreHierarchy: {
+          ancestors: [], depth: 0, descendantCount: 0,
+          groupStatus: mockGenerated.HerdrAgentStatus.Idle, delegated: false,
+        },
+      }, {
+        hostId: 'other', hostLabel: 'Other', workspaceLabel: 'Docs', tabLabel: 'Build', primaryLabel: 'Docs · Build',
+        agent: {
+          terminalId: 'terminal-1', paneId: 'pane-1', workspaceId: 'workspace-2', tabId: 'tab-1',
+          agent: 'codex', agentStatus: mockGenerated.HerdrAgentStatus.Working, revision: 1, focused: false,
+        },
       }],
     })),
   };
   mockGenerated.AppCore.mockImplementation(() => nativeCore);
   const core = new NativeAppCore();
   expect(core.view().sessions[0].agentControls[0]).toBe(control);
-  expect(core.herdView([]).agents[0].control).toBe(control);
+  const metadata = [
+    { sessionId: 'host', hostLabel: 'Host', address: 'one.example.test' },
+    { sessionId: 'other', hostLabel: 'Other', address: 'two.example.test' },
+  ];
+  const feed = core.herdView(metadata);
+  expect(nativeCore.herdView).toHaveBeenCalledWith(metadata);
+  expect(feed.agents).toMatchObject([
+    { hostId: 'host', corePinned: true, coreHierarchy: { groupStatus: 'idle' } },
+    { hostId: 'other', primaryLabel: 'Docs · Build', agent: { agent_status: 'working' } },
+  ]);
+  expect(feed.agents[0].control).toBe(control);
 });

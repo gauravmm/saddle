@@ -137,12 +137,6 @@ jest.mock(
 );
 jest.mock('@/src/lib/motion', () => ({ DEFAULT_SPRING_CONFIG: {} }));
 jest.mock(
-  '@/src/lib/herdrCreationFlows',
-  () => ({
-    createWorkspaceAndSelect: jest.fn(),
-  }),
-);
-jest.mock(
   '@/src/lib/inFlightSubmission',
   () => ({
     ...jest.requireActual('../src/lib/inFlightSubmission'),
@@ -182,7 +176,6 @@ jest.mock(
   }),
 );
 jest.mock('../src/components/app-ui', () => ({
-  AgentStatusMedallion: 'AgentStatusMedallion',
   StatusBadge: 'StatusBadge',
   HerdrMark: 'HerdrMark',
   hapticPress: (handler: () => void) => handler,
@@ -198,15 +191,13 @@ jest.mock('../src/components/GlassSurface', () => ({
   GlassSurface: 'GlassSurface',
   useAppGlassEnabled: () => false,
 }));
-jest.mock('../src/components/LiveSessionRail', () => ({
-  LiveSessionRail: 'LiveSessionRail',
-}));
 jest.mock('../src/components/ResourceEditorSheet', () => ({
   ResourceEditorField: 'ResourceEditorField',
   ResourceEditorSheet: 'ResourceEditorSheet',
 }));
-jest.mock('../src/components/WorkspaceRail', () => ({
-  WorkspaceRail: 'WorkspaceRail',
+jest.mock('../src/components/RailItemButton', () => ({
+  RailItemButton: 'RailItemButton',
+  RailAction: { Rename: 'rename', Close: 'close' },
 }));
 jest.mock('../src/components/ui/button', () => ({ Button: 'Button' }));
 jest.mock('../src/components/ui/icon', () => ({ Icon: 'Icon' }));
@@ -243,17 +234,9 @@ function props(overrides: Record<string, unknown> = {}) {
   return {
     queues: [queue([workspace('space-a', true), workspace('space-b')])],
     agents: [],
-    sessions: [],
-    selectedHostId: 'host-1',
-    workspaceFilterId: 'space-a',
     agentCommand: 'codex',
     commandHistory: [],
-    onSelectHost: jest.fn(),
-    onWorkspaceFilterChange: jest.fn(),
-    onCloseHost: jest.fn(),
     onNewHost: jest.fn(),
-    onSelectWorkspace: jest.fn(),
-    onFocusWorkspace: jest.fn().mockResolvedValue(undefined),
     onCreateWorkspace: jest.fn(),
     onRenameWorkspace: jest.fn(),
     onCloseWorkspace: jest.fn(),
@@ -300,96 +283,97 @@ describe('Herd workspace selection intent', () => {
     agentTranscriptService.reset();
   });
 
-  test.each(['space-a', 'space-b'])('closes %s directly and clears the filter only when closing the selected space', async workspaceId => {
+  function openLauncher() {
+    act(() => { renderer.root.findByProps({ testID: 'herd-new-session' }).props.onPress(); });
+  }
+
+  function chooseDestination() {
+    act(() => { renderer.root.findByProps({ accessibilityLabel: 'rail.space' }).props.onPress(); });
+  }
+
+  function workspaceAction(label: string, id: 'close' | 'rename') {
+    const space = renderer.root.findByProps({ accessibilityLabel: label });
+    return space.props.actions.find((action: { id: string }) => action.id === id).onPress;
+  }
+
+  test('workspace actions stay inside the host launcher even for a single host', async () => {
     const screenProps = props();
-    screenProps.onCloseWorkspace.mockResolvedValue(undefined);
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    const target = screenProps.queues[0].workspaces.find(item => item.workspace_id === workspaceId)!;
-    await act(async () => { await findHost(renderer.root, 'WorkspaceRail').props.onClose(target); });
-    expect(screenProps.onCloseWorkspace).toHaveBeenCalledWith('host-1', workspaceId);
-    expect(renderer.root.findAll(node => String(node.type) === 'ConfirmationPopup' && node.props.visible)).toHaveLength(0);
-    if (workspaceId === 'space-a') expect(screenProps.onWorkspaceFilterChange).toHaveBeenCalledWith('host-1', null);
-    else expect(screenProps.onWorkspaceFilterChange).not.toHaveBeenCalled();
+    const launcher = renderer.root.find(node =>
+      String(node.type) === 'Modal' && node.findAllByProps({ accessibilityLabel: 'herd.openSpace' }).length > 0,
+    );
+    expect(launcher.props.visible).toBe(false);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.openSpace' })).toHaveLength(1);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'space-a' })).toHaveLength(0);
+    openLauncher();
+    chooseDestination();
+    await act(async () => workspaceAction('space-b', 'close')());
+    expect(screenProps.onCloseWorkspace).toHaveBeenCalledWith('host-1', 'space-b');
   });
 
-  test('does not submit a second space close while the first close is pending', async () => {
+  test('a pending workspace close blocks a second submission and reports a failure', async () => {
     const screenProps = props();
-    let finish!: () => void;
-    screenProps.onCloseWorkspace.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
+    let fail!: (error: Error) => void;
+    screenProps.onCloseWorkspace.mockReturnValue(new Promise<void>((_, reject) => { fail = reject; }));
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    const rail = findHost(renderer.root, 'WorkspaceRail');
-    const close = rail.props.onClose;
-    act(() => {
-      void close(screenProps.queues[0].workspaces[0]);
-      void close(screenProps.queues[0].workspaces[1]);
-    });
+    openLauncher();
+    chooseDestination();
+    const close = workspaceAction('space-a', 'close');
+    act(() => { void close(); void close(); });
     expect(screenProps.onCloseWorkspace).toHaveBeenCalledTimes(1);
-    expect(findHost(renderer.root, 'WorkspaceRail').props.busy).toBe(true);
-    await act(async () => { finish(); });
-    expect(findHost(renderer.root, 'WorkspaceRail').props.busy).toBe(false);
-  });
-
-  test('reports a failed space close without clearing the selected space', async () => {
-    const screenProps = props();
-    screenProps.onCloseWorkspace.mockRejectedValue(new Error('Close failed'));
-    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    await act(async () => { await findHost(renderer.root, 'WorkspaceRail').props.onClose(screenProps.queues[0].workspaces[0]); });
-    expect(screenProps.onWorkspaceFilterChange).not.toHaveBeenCalled();
+    expect(renderer.root.findByProps({ accessibilityLabel: 'space-b' }).props.disabled).toBe(true);
+    await act(async () => { fail(new Error('Close failed')); });
     expect(findHost(renderer.root, 'AppAlertPopup').props.message).toContain('Close failed');
+    expect(renderer.root.findByProps({ accessibilityLabel: 'space-b' }).props.disabled).toBe(false);
   });
 
-  test.each(['offline', 'stopped'] as const)('does not close a space while the host is %s', state => {
-    const screenProps = props({ offline: state === 'offline' });
-    if (state === 'stopped') screenProps.queues[0].running = false;
+  test('the host menu creates a workspace with the entered directory', async () => {
+    const screenProps = props();
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    act(() => { void findHost(renderer.root, 'WorkspaceRail').props.onClose(screenProps.queues[0].workspaces[0]); });
-    expect(screenProps.onCloseWorkspace).not.toHaveBeenCalled();
-  });
-
-  test('a ready single host keeps its rail hidden and space actions available during refreshes', async () => {
-    const screenProps = props({
-      sessions: [{
-        hostId: 'host-1',
-        label: 'Host 1',
-        status: 'ready',
-        agentStatus: 'idle',
-        terminalCount: 1,
-      }],
+    openLauncher();
+    chooseDestination();
+    const newSpace = renderer.root.find(node =>
+      String(node.type) === 'Button' && node.findAllByProps({ children: 'rail.newWorkspace' }).length > 0,
+    );
+    act(() => { newSpace.props.onPress(); });
+    act(() => {
+      renderer.root.findByProps({ accessibilityLabel: 'herd.labelOptional' }).props.onChangeText('build');
+      renderer.root.findByProps({ accessibilityLabel: 'herd.workingDirectoryOptional' }).props.onChangeText('/project');
     });
-    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-
-    for (const refreshing of [true, false]) {
-      act(() => {
-        renderer.update(<HerdScreen
-          {...screenProps}
-          queues={screenProps.queues.map(host => ({ ...host, refreshing }))}
-        />);
-      });
-      expect(renderer.root.findAll(node => String(node.type) === 'LiveSessionRail')).toHaveLength(0);
-      expect(findHost(renderer.root, 'WorkspaceRail').props.busy).toBe(false);
-      await act(async () => {
-        findHost(renderer.root, 'WorkspaceRail').props.onSelect('space-b');
-      });
-    }
-    expect(screenProps.onFocusWorkspace).toHaveBeenCalledTimes(2);
-    expect(screenProps.onFocusWorkspace).toHaveBeenCalledWith('host-1', 'space-b');
+    await act(async () => renderer.root.findByProps({ title: 'rail.newWorkspace' }).props.onSave());
+    expect(screenProps.onCreateWorkspace).toHaveBeenCalledWith('host-1', 'build', '/project');
+    expect(renderer.root.findByProps({ title: 'rail.newWorkspace' }).props.visible).toBe(false);
   });
 
-  test('does not render the legacy LiveSessionRail and keeps all sections visible when tapping a top chip', () => {
+  test('rename targets the chosen space even when a different space is focused', async () => {
+    const screenProps = props();
+    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
+    openLauncher();
+    chooseDestination();
+    act(() => { workspaceAction('space-b', 'rename')(); });
+    const label = renderer.root.findByProps({ accessibilityLabel: 'herd.labelOptional' });
+    expect(label.props.value).toBe('space-b');
+    act(() => { label.props.onChangeText('renamed'); });
+    await act(async () => renderer.root.findByProps({ title: 'herd.renameSpace' }).props.onSave());
+    expect(screenProps.onRenameWorkspace).toHaveBeenCalledWith('host-1', 'space-b', 'renamed');
+    expect(screenProps.onLaunchTab).not.toHaveBeenCalled();
+  });
+
+  test('an offline feed cannot open a launcher', () => {
+    act(() => { renderer = create(<HerdScreen {...props()} offline />); });
+    expect(renderer.root.findByProps({ testID: 'herd-new-session' }).props.disabled).toBe(true);
+  });
+
+  test('keeps all sections visible when tapping a top chip', () => {
     const screenProps = props({
       queues: [
         { ...queue([workspace('space-a', true)]), id: 'host-1', label: 'Cherusci' },
         { ...queue([workspace('space-b', true)]), id: 'host-2', label: 'Orchard' },
       ],
-      sessions: [
-        { hostId: 'host-1', label: 'Cherusci', status: 'ready', agentStatus: 'idle', terminalCount: 1 },
-        { hostId: 'host-2', label: 'Orchard', status: 'connecting', agentStatus: 'idle', terminalCount: 1 },
-      ],
     });
     act(() => {
       renderer = create(<HerdScreen {...screenProps} />);
     });
-    expect(renderer.root.findAll(node => String(node.type) === 'LiveSessionRail')).toHaveLength(0);
     const orchardChip = renderer.root.find(
       node =>
         String(node.type) === 'Pressable' &&
@@ -581,7 +565,7 @@ describe('Herd workspace selection intent', () => {
   });
 
   test('cards keep tab names and show only their loaded conversation title at the bottom', () => {
-    const screenProps = agentTray({ selectedHostId: null, workspaceFilterId: null });
+    const screenProps = agentTray();
     const first = screenProps.agents[0];
     first.tabLabel = 'My manual tab';
     first.workspaceLabel = 'Project space';
@@ -1103,161 +1087,27 @@ describe('Herd workspace selection intent', () => {
     },
   );
 
-  test('a WorkspaceRail tap selects locally, focuses once, and does not open a terminal', async () => {
-    const calls: string[] = [];
-    let finishFocus: (() => void) | undefined;
-    const onWorkspaceFilterChange = jest.fn(() => calls.push('filter'));
-    const onSelectWorkspace = jest.fn(() => calls.push('select'));
-    const onFocusWorkspace = jest.fn(() => {
-      calls.push('focus');
-      return new Promise<void>(resolve => {
-        finishFocus = resolve;
-      });
-    });
-    const onOpenTerminal = jest.fn();
-    const onOpenSpace = jest.fn();
-    act(() => {
-      renderer = create(
-        <HerdScreen
-          {...props({
-            onWorkspaceFilterChange,
-            onSelectWorkspace,
-            onFocusWorkspace,
-            onOpenTerminal,
-            onOpenSpace,
-          })}
-        />,
-      );
-    });
-
-    await act(() =>
-      findHost(renderer.root, 'WorkspaceRail').props.onSelect('space-b'),
-    );
-
-    expect(calls).toEqual(['filter', 'select', 'focus']);
-    expect(onWorkspaceFilterChange).toHaveBeenCalledWith('host-1', 'space-b');
-    expect(onSelectWorkspace).toHaveBeenCalledWith('host-1', 'space-b');
-    expect(onFocusWorkspace).toHaveBeenCalledTimes(1);
-    expect(onFocusWorkspace).toHaveBeenCalledWith('host-1', 'space-b');
-    expect(onOpenTerminal).not.toHaveBeenCalled();
-    expect(onOpenSpace).not.toHaveBeenCalled();
-
-    await act(async () => {
-      finishFocus?.();
-      await Promise.resolve();
-    });
+  test('a disappearing destination cannot redirect a command to another host', async () => {
+    const screenProps = props();
+    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
+    openLauncher();
+    act(() => renderer.update(<HerdScreen {...screenProps} queues={[{ ...screenProps.queues[0], id: 'other' }]} />));
+    const submit = renderer.root.findByProps({ accessibilityLabel: 'herd.runCommand' });
+    expect(submit.props.disabled).toBe(true);
+    await act(async () => submit.props.onPress());
+    expect(screenProps.onLaunchTab).not.toHaveBeenCalled();
   });
 
-  test('All Spaces only clears the local workspace filter', () => {
-    const onWorkspaceFilterChange = jest.fn();
-    const onSelectWorkspace = jest.fn();
-    const onFocusWorkspace = jest.fn().mockResolvedValue(undefined);
-    const onOpenTerminal = jest.fn();
-    const onOpenSpace = jest.fn();
-    act(() => {
-      renderer = create(
-        <HerdScreen
-          {...props({
-            onWorkspaceFilterChange,
-            onSelectWorkspace,
-            onFocusWorkspace,
-            onOpenTerminal,
-            onOpenSpace,
-          })}
-        />,
-      );
-    });
-
-    act(() => {
-      findHost(renderer.root, 'WorkspaceRail').props.onSelect(null);
-    });
-
-    expect(onWorkspaceFilterChange).toHaveBeenCalledTimes(1);
-    expect(onWorkspaceFilterChange).toHaveBeenCalledWith('host-1', null);
-    expect(onSelectWorkspace).not.toHaveBeenCalled();
-    expect(onFocusWorkspace).not.toHaveBeenCalled();
-    expect(onOpenTerminal).not.toHaveBeenCalled();
-    expect(onOpenSpace).not.toHaveBeenCalled();
-  });
-
-  test('accepts the Rust-projected single-workspace selection without echoing it', () => {
-    const onSelectWorkspace = jest.fn();
-    const onFocusWorkspace = jest.fn().mockResolvedValue(undefined);
-    const onWorkspaceFilterChange = jest.fn();
-    act(() => {
-      renderer = create(
-        <HerdScreen
-          {...props({
-            queues: [queue([workspace('only-space', true)])],
-            workspaceFilterId: 'only-space',
-            onSelectWorkspace,
-            onFocusWorkspace,
-            onWorkspaceFilterChange,
-          })}
-        />,
-      );
-    });
-
-    expect(onWorkspaceFilterChange).not.toHaveBeenCalled();
-    expect(onSelectWorkspace).not.toHaveBeenCalled();
-    expect(onFocusWorkspace).not.toHaveBeenCalled();
-  });
-
-  test('a server-originated focus projection does not echo a focus command', () => {
-    const onFocusWorkspace = jest.fn().mockResolvedValue(undefined);
-    const initial = props({ onFocusWorkspace });
-    act(() => {
-      renderer = create(<HerdScreen {...initial} />);
-    });
-    act(() => {
-      renderer.update(
-        <HerdScreen
-          {...initial}
-          queues={[queue([workspace('space-a'), workspace('space-b', true)])]}
-          workspaceFilterId="space-b"
-        />,
-      );
-    });
-
-    expect(onFocusWorkspace).not.toHaveBeenCalled();
-  });
-
-  test('focus failure uses the existing Herdr command error presentation', async () => {
-    const onFocusWorkspace = jest
-      .fn()
-      .mockRejectedValue(new Error('focus denied'));
-    act(() => {
-      renderer = create(<HerdScreen {...props({ onFocusWorkspace })} />);
-    });
-
-    await act(async () => {
-      findHost(renderer.root, 'WorkspaceRail').props.onSelect('space-b');
-      await Promise.resolve();
-    });
-
-    expect(findHost(renderer.root, 'AppAlertPopup').props).toEqual(
-      expect.objectContaining({
-        message: 'Error: focus denied',
-        title: 'herd.commandFailed',
-        visible: true,
-      }),
-    );
-  });
-
-  test('Run keeps the single command field and submits its configured command', async () => {
+  test('Run submits the configured command to the focused workspace', async () => {
     const onLaunchTab = jest.fn().mockResolvedValue(undefined);
     act(() => {
-      renderer = create(<HerdScreen {...props({ onLaunchTab })} />);
+      renderer = create(<HerdScreen {...props({
+        onLaunchTab,
+        queues: [queue([workspace('space-b'), workspace('space-a', true)])],
+      })} />);
     });
 
-    const runButton = renderer.root.find(
-      node =>
-        String(node.type) === 'Button' &&
-        node.props.accessibilityLabel === 'herd.runCommand' &&
-        node.props.className.includes('px-4'),
-    );
-    await act(() => runButton.props.onPress());
-
+    openLauncher();
     const commandInput = renderer.root.find(
       node =>
         String(node.type) === 'Input' &&
@@ -1294,6 +1144,9 @@ describe('Herd workspace selection intent', () => {
       renderer = create(<HerdScreen {...props({ onOpenSpace })} />);
     });
 
+    openLauncher();
+    chooseDestination();
+    act(() => { renderer.root.findByProps({ accessibilityLabel: 'space-b' }).props.onPress(); });
     const openButton = renderer.root.find(
       node =>
         String(node.type) === 'Button' &&
@@ -1301,6 +1154,6 @@ describe('Herd workspace selection intent', () => {
     );
     await act(async () => openButton.props.onPress());
 
-    expect(onOpenSpace).toHaveBeenCalledWith('host-1', 'space-a');
+    expect(onOpenSpace).toHaveBeenCalledWith('host-1', 'space-b');
   });
 });

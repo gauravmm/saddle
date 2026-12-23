@@ -136,15 +136,6 @@ export const GENERATED_OPEN_SOURCE_LICENSES = [
     licenseAsset: require("../../assets/licenses/generated/6ce3a194c8346214.txt"),
   },
   {
-    id: "npm-rn-primitives-separator-1-5-2",
-    category: "npm",
-    projectName: "@rn-primitives/separator",
-    sourceUrl: "https://www.npmjs.com/package/@rn-primitives/separator",
-    attribution: "Direct npm dependency · version 1.5.2",
-    licenseName: "MIT",
-    licenseAsset: require("../../assets/licenses/generated/6ce3a194c8346214.txt"),
-  },
-  {
     id: "npm-rn-primitives-slot-1-5-2",
     category: "npm",
     projectName: "@rn-primitives/slot",

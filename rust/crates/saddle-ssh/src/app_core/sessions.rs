@@ -454,18 +454,8 @@ impl AppCore {
         self.state.lock().view()
     }
 
-    pub fn herd_view(
-        &self,
-        metadata: Vec<super::HerdSessionMetadata>,
-        requested_host_id: Option<String>,
-        requested_workspace_id: Option<String>,
-    ) -> super::HerdView {
-        super::herd::project(
-            &mut self.state.lock(),
-            metadata,
-            requested_host_id,
-            requested_workspace_id,
-        )
+    pub fn herd_view(&self, metadata: Vec<super::HerdSessionMetadata>) -> super::HerdView {
+        super::herd::project(&mut self.state.lock(), metadata)
     }
 
     pub fn open_session(&self, session_id: String, host_id: String, activate: bool) -> AppCoreView {
@@ -1136,12 +1126,7 @@ mod tests {
         assert_eq!(host_state.last_synced_at_ms, Some(5678));
         assert_eq!(session.selection.pane_id.as_deref(), Some("one"));
         assert_eq!(session.terminal_rail.terminals.len(), 2);
-        assert_eq!(
-            core.herd_view(Vec::new(), None, None).hosts[0]
-                .workspaces
-                .len(),
-            1
-        );
+        assert_eq!(core.herd_view(Vec::new()).hosts[0].workspaces.len(), 1);
     }
 
     #[test]
@@ -1162,7 +1147,7 @@ mod tests {
                 .iter()
                 .all(|terminal| { terminal.state == super::super::TerminalUiState::Disconnected })
         );
-        let herd = core.herd_view(Vec::new(), None, None);
+        let herd = core.herd_view(Vec::new());
         assert!(!herd.hosts[0].connected);
         assert!(herd.hosts[0].running);
         assert_eq!(herd.hosts[0].tabs.len(), 1);

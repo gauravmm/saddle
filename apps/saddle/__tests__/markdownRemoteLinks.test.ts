@@ -1,9 +1,10 @@
+import { normalizeMarkdown } from 'react-native-saddle-ssh';
+
 import {
   markdownImageTargets,
   resolveRemoteMarkdownPath,
   rewriteMarkdownImages,
 } from '../src/lib/markdownRemoteLinks';
-import { normalizeRichTextMarkdown } from '../src/lib/richTextMarkdown';
 
 jest.mock('react-native-saddle-ssh', () => require('../__mocks__/preparedMarkdown'));
 
@@ -88,7 +89,7 @@ describe('remote Markdown links', () => {
   });
 
   it('discovers and rewrites normalized HTML images without losing links or tables', () => {
-    const markdown = normalizeRichTextMarkdown([
+    const markdown = normalizeMarkdown([
       '<a href="./details.md"><img src="assets/icon.svg" alt="Icon"></a>',
       '<table><tr><td><img src="screens/app.png" alt="App"></td></tr></table>',
       '`<img src="example.png">`',

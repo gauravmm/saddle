@@ -70,6 +70,10 @@ jobs:
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
         run: node tools/governance-gate.cjs --check ts-lint
 
+      - name: Unreachable app files
+        if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
+        run: node tools/governance-gate.cjs --check dead-code
+
       - name: WebView assets, native patches and app version
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
         run: node tools/governance-gate.cjs --check assets-patches-version
@@ -85,6 +89,14 @@ jobs:
       - name: Full Jest suite and witness inventory
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
         run: node tools/governance-gate.cjs --check jest-full
+
+      - name: Save jest-ui-coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jest-ui-coverage
+          path: artifacts/coverage/ui
+          if-no-files-found: ignore
 
       - name: C++ terminal callback cleanup harness
         if: ${{ !cancelled() && steps.provisioned.outcome == 'success' }}
@@ -412,6 +424,14 @@ jobs:
       # Verification
       - name: Keyboard scenarios
         run: tools/run-keyboard-e2e.py
+
+      - name: Save keyboard-ui-coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: keyboard-ui-coverage
+          path: artifacts/keyboard-e2e/**/*.ui.json
+          if-no-files-found: ignore
 
       - name: Keep screenshots of failures
         if: ${{ failure() }}

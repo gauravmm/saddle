@@ -889,7 +889,7 @@ fn projected_status_changes_reach_herd_and_notification_transitions() {
             assert_eq!(snapshot.panes[0].agent_status, status);
             assert_eq!(snapshot.tabs[0].agent_status, status);
             assert_eq!(snapshot.workspaces[0].agent_status, status);
-            let herd = core.herd_view(Vec::new(), None, None);
+            let herd = core.herd_view(Vec::new());
             assert_eq!(herd.agents[0].agent.agent_status, status);
             assert_eq!(herd.hosts[0].agent_status, status);
             assert!(
@@ -1746,7 +1746,7 @@ fn typed_agent_controls_restore_through_app_core_and_herd_without_a_host_revisio
         );
         let control = &restored.sessions[0].agent_controls[0];
         assert_eq!(control.session_id.as_deref(), Some("original"));
-        let herd = core.herd_view(Vec::new(), None, None);
+        let herd = core.herd_view(Vec::new());
         assert_eq!(herd.agents[0].control.as_ref(), Some(control));
         assert_eq!(core.view().revision, restored.revision);
 
@@ -1760,7 +1760,7 @@ fn typed_agent_controls_restore_through_app_core_and_herd_without_a_host_revisio
 
         let detached = core.detach_runtime(inner.id.clone());
         assert!(detached.sessions[0].agent_controls.is_empty());
-        assert!(core.herd_view(Vec::new(), None, None).agents.is_empty());
+        assert!(core.herd_view(Vec::new()).agents.is_empty());
     }
     Ok(())
 }

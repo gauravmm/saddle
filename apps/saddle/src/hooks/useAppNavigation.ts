@@ -42,8 +42,6 @@ interface AppNavigationOptions {
 
 interface NavigationViewState {
   state: MobileNavigationState;
-  herdHostFilterId: string | null;
-  herdWorkspaceFilterIds: Record<string, string | null>;
   selectedPaneId: string | null;
   licensesOpen: boolean;
 }
@@ -51,18 +49,12 @@ interface NavigationViewState {
 type NavigationAction =
   | { type: 'tab-selected'; tab: AppTab }
   | { type: 'pane-selected'; paneId: string | null }
-  | { type: 'herd-host-selected'; sessionId: string | null }
-  | { type: 'workspace-selected'; sessionId: string; workspaceId: string | null }
   | { type: 'terminal-shown' }
-  | { type: 'herd-shown'; sessionId?: string; workspaceId?: string | null }
-  | { type: 'session-cleared'; sessionId: string }
   | { type: 'licenses-changed'; open: boolean }
   | { type: 'back' };
 
 const INITIAL_NAVIGATION: NavigationViewState = {
   state: initialMobileNavigation,
-  herdHostFilterId: null,
-  herdWorkspaceFilterIds: {},
   selectedPaneId: null,
   licensesOpen: false,
 };
@@ -77,35 +69,8 @@ function navigationReducer(current: NavigationViewState, action: NavigationActio
       return { ...current, state: selectMobileTab(current.state, action.tab) };
     case 'pane-selected':
       return { ...current, selectedPaneId: action.paneId };
-    case 'herd-host-selected':
-      return { ...current, herdHostFilterId: action.sessionId };
-    case 'workspace-selected':
-      return current.herdWorkspaceFilterIds[action.sessionId] === action.workspaceId ? current : {
-        ...current,
-        herdWorkspaceFilterIds: { ...current.herdWorkspaceFilterIds, [action.sessionId]: action.workspaceId },
-      };
     case 'terminal-shown':
       return { ...current, state: selectMobileTab(current.state, 'terminal'), selectedPaneId: null };
-    case 'herd-shown':
-      return {
-        ...current,
-        state: selectMobileTab(current.state, 'herd'),
-        herdHostFilterId: action.sessionId || current.herdHostFilterId,
-        herdWorkspaceFilterIds: action.sessionId && action.workspaceId &&
-          current.herdWorkspaceFilterIds[action.sessionId] !== action.workspaceId
-          ? { ...current.herdWorkspaceFilterIds, [action.sessionId]: action.workspaceId }
-          : current.herdWorkspaceFilterIds,
-      };
-    case 'session-cleared': {
-      const filters = { ...current.herdWorkspaceFilterIds };
-      delete filters[action.sessionId];
-      return {
-        ...current,
-        selectedPaneId: null,
-        herdHostFilterId: current.herdHostFilterId === action.sessionId ? null : current.herdHostFilterId,
-        herdWorkspaceFilterIds: filters,
-      };
-    }
     case 'licenses-changed':
       return { ...current, licensesOpen: action.open };
     case 'back':
@@ -124,25 +89,18 @@ export interface AppNavigationController {
   revision: () => number;
   state: MobileNavigationState;
   mountedTabs: ReadonlySet<AppTab>;
-  herdHostFilterId: string | null;
-  herdWorkspaceFilterIds: Readonly<Record<string, string | null>>;
   selectedPaneId: string | null;
   licensesOpen: boolean;
   selectTab: (tab: AppTab) => void;
   selectPane: (paneId: string | null) => void;
-  selectHerdHost: (sessionId: string | null) => void;
-  setHerdWorkspaceFilter: (
-    sessionId: string,
-    workspaceId: string | null,
-  ) => void;
   showTerminal: (sessionId?: string) => void;
-  showHerd: (sessionId?: string, workspaceId?: string | null) => void;
-  clearSessionView: (sessionId: string) => void;
+  showHerd: () => void;
+  clearSessionView: () => void;
   openLicenses: () => void;
   closeLicenses: () => void;
 }
 
-/** Owns application tab policy, mounted-tab retention, view filters, and Android back. */
+/** Owns application tab policy, mounted-tab retention, and Android back. */
 export function useAppNavigation({
   appReady,
   firstScreenLaidOut = false,
@@ -152,7 +110,7 @@ export function useAppNavigation({
   dismissTopOverlay,
   onFirstTabMounted,
 }: AppNavigationOptions): AppNavigationController {
-  const [{ state, herdHostFilterId, herdWorkspaceFilterIds, selectedPaneId, licensesOpen }, dispatch] =
+  const [{ state, selectedPaneId, licensesOpen }, dispatch] =
     useReducer(navigationReducer, INITIAL_NAVIGATION);
   const [mountedTabs, mountTab] = useReducer(mountedTabsReducer, undefined, () => new Set<AppTab>());
   const hydratedRef = useRef(false);
@@ -184,7 +142,6 @@ export function useAppNavigation({
   const startupTraceRef = useRef<AppPerformanceTrace | null>(null);
   const tabMountTracesRef = useRef(new Map<AppTab, AppPerformanceTrace>());
   const selectionTraceRef = useRef<{ tab: AppTab; trace: AppPerformanceTrace } | null>(null);
-  const workspaceTraceRef = useRef<{ sessionId: string; workspaceId: string | null; trace: AppPerformanceTrace } | null>(null);
   useLayoutEffect(() => {
     if (notificationDestination) notificationDestinationCommitted(notificationDestination.notificationId);
     else if (state.tab === 'terminal') notificationTerminalDestinationCommitted();
@@ -200,7 +157,6 @@ export function useAppNavigation({
     return () => {
       endAppPerformanceTrace(startupTraceRef.current);
       endAppPerformanceTrace(selectionTraceRef.current?.trace ?? null);
-      endAppPerformanceTrace(workspaceTraceRef.current?.trace ?? null);
       for (const trace of tabMountTraces.values()) {
         endAppPerformanceTrace(trace);
       }
@@ -252,14 +208,6 @@ export function useAppNavigation({
     selectionTraceRef.current = null;
   }, [mountedTabs, state]);
 
-  useLayoutEffect(() => {
-    const selection = workspaceTraceRef.current;
-    if (!selection) return;
-    if (herdWorkspaceFilterIds[selection.sessionId] !== selection.workspaceId) return;
-    endAppPerformanceTrace(selection.trace);
-    workspaceTraceRef.current = null;
-  }, [herdWorkspaceFilterIds]);
-
   useEffect(() => {
     if (!hydratedRef.current) return;
     recordLastTab(state.tab);
@@ -302,36 +250,20 @@ export function useAppNavigation({
     dispatch({ type: 'tab-selected', tab });
   }, [appReady, invalidateDestination]);
 
-  const setHerdWorkspaceFilter = useCallback(
-    (sessionId: string, workspaceId: string | null) => {
-      if (herdWorkspaceFilterIds[sessionId] !== workspaceId) {
-        endAppPerformanceTrace(workspaceTraceRef.current?.trace ?? null);
-        const trace = beginAppPerformanceTrace('Whip workspace selection to commit');
-        workspaceTraceRef.current = trace ? { sessionId, workspaceId, trace } : null;
-      }
-      dispatch({ type: 'workspace-selected', sessionId, workspaceId });
-    },
-    [herdWorkspaceFilterIds],
-  );
-
   const showTerminal = useCallback((_sessionId?: string) => {
     invalidateDestination();
     dispatch({ type: 'terminal-shown' });
   }, [invalidateDestination]);
 
-  const showHerd = useCallback(
-    (sessionId?: string, workspaceId?: string | null) => {
-      invalidateDestination();
-      dispatch({ type: 'herd-shown', sessionId, workspaceId });
-    },
-    [invalidateDestination],
-  );
+  const showHerd = useCallback(() => {
+    invalidateDestination();
+    dispatch({ type: 'tab-selected', tab: 'herd' });
+  }, [invalidateDestination]);
 
-  const clearSessionView = useCallback((sessionId: string) => {
-    dispatch({ type: 'session-cleared', sessionId });
+  const clearSessionView = useCallback(() => {
+    dispatch({ type: 'pane-selected', paneId: null });
   }, []);
   const selectPane = useCallback((paneId: string | null) => { invalidateDestination(); dispatch({ type: 'pane-selected', paneId }); }, [invalidateDestination]);
-  const selectHerdHost = useCallback((sessionId: string | null) => { invalidateDestination(); dispatch({ type: 'herd-host-selected', sessionId }); }, [invalidateDestination]);
   const openLicenses = useCallback(() => { invalidateDestination(); dispatch({ type: 'licenses-changed', open: true }); }, [invalidateDestination]);
   const closeLicenses = useCallback(() => dispatch({ type: 'licenses-changed', open: false }), []);
 
@@ -340,14 +272,10 @@ export function useAppNavigation({
       notificationDestination, beginNotification, notificationCurrent, failNotification, notificationPending, revision,
       state,
       mountedTabs,
-      herdHostFilterId,
-      herdWorkspaceFilterIds,
       selectedPaneId,
       licensesOpen,
       selectTab,
       selectPane,
-      selectHerdHost,
-      setHerdWorkspaceFilter,
       showTerminal,
       showHerd,
       clearSessionView,
@@ -358,16 +286,12 @@ export function useAppNavigation({
       notificationDestination, beginNotification, notificationCurrent, failNotification, notificationPending, revision,
       clearSessionView,
       closeLicenses,
-      herdHostFilterId,
-      herdWorkspaceFilterIds,
       licensesOpen,
       mountedTabs,
       openLicenses,
       selectTab,
       selectPane,
-      selectHerdHost,
       selectedPaneId,
-      setHerdWorkspaceFilter,
       showHerd,
       showTerminal,
       state,

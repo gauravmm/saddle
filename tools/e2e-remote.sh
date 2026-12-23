@@ -22,7 +22,7 @@ case "$suite" in
     remote=saddle-e2e/journeys
     results=artifacts/journeys
     apks=(artifacts/saddle-journeys.apk artifacts/saddle-journeys-test.apk)
-    fetch=(--include '*.png' --exclude '*') # keep the frames of flows this run left out
+    fetch=(--include '*.png' --include '*.ui.json' --exclude '*') # keep the frames of flows this run left out
     # The low port limit stops this adb server from adopting the other suite's emulators.
     command+=" SADDLE_E2E_SUITE=journeys SADDLE_E2E_HOME=\"\$E2E_ROOT/journeys/emulator\""
     command+=" ANDROID_ADB_SERVER_PORT=5137 ADB_LOCAL_TRANSPORT_MAX_PORT=5553"

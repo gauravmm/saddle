@@ -60,9 +60,6 @@ jest.mock('../src/components/AppBackground', () => ({
 jest.mock('../src/components/AppOverlays', () => ({
   AppOverlays: 'AppOverlays',
 }));
-jest.mock('../src/components/BottomNavigation', () => ({
-  BottomNavigation: 'BottomNavigation',
-}));
 jest.mock('../src/components/ConnectRequiredScreen', () => ({
   ConnectRequiredScreen: 'ConnectRequiredScreen',
 }));
@@ -71,9 +68,6 @@ jest.mock('../src/components/GlassSurface', () => ({
   GlassProvider: 'GlassProvider',
 }));
 jest.mock('../src/components/HerdScreen', () => ({ HerdScreen: 'HerdScreen' }));
-jest.mock('../src/components/HostsScreen', () => ({
-  HostsScreen: 'HostsScreen',
-}));
 jest.mock('../src/components/MoreScreen', () => ({ MoreScreen: 'MoreScreen' }));
 jest.mock('../src/components/AppPlatformBindings', () => ({
   StableStatusBar: 'StatusBar',
@@ -262,8 +256,7 @@ test('tab switches reuse Herd presentation until native session data changes', (
   let props = {
     ...initial,
     sessions: { ...initial.sessions, activeSession: session, presentationSessions: [session], herdView },
-    navigation: { ...initial.navigation, state: { ...initial.navigation.state, tab: 'herd' }, mountedTabs: new Set(['herd']),
-      herdHostFilterId: null, herdWorkspaceFilterIds: {} },
+    navigation: { ...initial.navigation, state: { ...initial.navigation.state, tab: 'herd' }, mountedTabs: new Set(['herd']) },
   } as unknown as Props;
   let renderer!: ReactTestRenderer;
   const herd = () => renderer.root.findByType('HerdScreen' as never).props;
@@ -332,7 +325,7 @@ test('an iOS test notification uses the selected regular alert level', () => {
   }
 });
 
-test('returning to the same Herd workspace reuses presentation and joins each host rail once', async () => {
+test('returning from a shell reuses the unfiltered Herd view and joins terminal status once', async () => {
   const { props: initial } = setup();
   const session = {
     ...initial.sessions.activeSession!,
@@ -365,23 +358,20 @@ test('returning to the same Herd workspace reuses presentation and joins each ho
   const herd = () => renderer.root.findByType('HerdScreen' as never).props;
   try {
     act(() => { renderer = create(<Harness />); });
-    act(() => navigation.showHerd(session.id, 'workspace-1'));
+    act(() => navigation.showHerd());
     expect(herd().agents.map((item: { terminalStatus: string }) => item.terminalStatus))
       .toEqual(['connected', 'error']);
     act(() => navigation.showTerminal(session.id));
     const preparedAgents = herd().agents;
     herdView.mockClear();
     get.mockClear();
-    act(() => navigation.showHerd(session.id, 'workspace-1'));
+    act(() => navigation.showHerd());
     expect(herd().agents).toBe(preparedAgents);
     expect(herdView).not.toHaveBeenCalled();
     expect(get).not.toHaveBeenCalled();
 
-    act(() => navigation.showHerd(session.id, 'workspace-2'));
-    expect(herdView).toHaveBeenCalledTimes(1);
-    expect(herdView).toHaveBeenLastCalledWith(expect.any(Array), session.id, 'workspace-2');
-    expect(get).toHaveBeenCalledTimes(1);
-    expect(herd().sessions[0].terminalCount).toBe(2);
+    // The shell we left cannot restrict the feed to one host or workspace.
+    expect(herd().agents).toHaveLength(2);
 
     act(() => navigation.showTerminal(session.id));
     props = { ...props, sessions: { ...props.sessions,
@@ -389,12 +379,13 @@ test('returning to the same Herd workspace reuses presentation and joins each ho
     } };
     act(() => { renderer.update(<Harness />); });
     herdView.mockClear();
-    act(() => navigation.showHerd(session.id, 'workspace-2'));
+    act(() => navigation.showHerd());
     expect(herdView).not.toHaveBeenCalled();
     await act(async () => {
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     });
     expect(herdView).toHaveBeenCalledTimes(1);
+    expect(herdView).toHaveBeenLastCalledWith(expect.any(Array));
     expect(herd().agents).not.toBe(preparedAgents);
   } finally { act(() => renderer?.unmount()); }
 });

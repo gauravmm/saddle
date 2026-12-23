@@ -2,10 +2,12 @@
 
 import json
 import unittest
+from unittest.mock import Mock
 
 import support  # noqa: F401  # pyright: ignore[reportUnusedImport]
-from keyboard_e2e.phone import NO_SUGGESTIONS, parse_keyboard, parse_transitions
-from keyboard_e2e.screen import parse_nodes
+from keyboard_e2e.app import App
+from keyboard_e2e.phone import NO_SUGGESTIONS, Phone, parse_keyboard, parse_transitions
+from keyboard_e2e.screen import Node, parse_nodes
 
 APP = "io.github.gauravmm.saddle.e2e"
 
@@ -50,6 +52,29 @@ class TransitionTest(unittest.TestCase):
 
 
 class ScreenTest(unittest.TestCase):
+    def test_herd_rejects_workspace_controls_before_opening_the_launcher(self) -> None:
+        phone = Mock()
+        app = App(phone, Mock())
+        node = Node("herd-new-session", "", "New session", (0, 0, 20, 20), False, False, False)
+        phone.nodes.return_value = [node]
+        app.expect_herd()
+        for label in ("All spaces", "Open space", "Run command"):
+            with self.subTest(label=label), self.assertRaises(AssertionError):
+                phone.nodes.return_value = [node, Node("", "", label, node.bounds, False, False, False)]
+                app.expect_herd()
+
+    def test_coverage_includes_visible_controls_with_only_a_label(self) -> None:
+        screen = Mock()
+        phone = Phone(Mock(), screen)
+        screen.nodes.return_value = [
+            Node("visible", "private text", "Button", (0, 0, 20, 20), False, False, False),
+            Node("", "private text", "Shells", (0, 0, 20, 20), False, False, False),
+            Node("covered", "", "", (0, 30, 20, 10), False, False, False),
+        ]
+        phone.nodes()
+        self.assertEqual(phone.visible_controls, {("visible", "Button"), ("", "Shells")})
+        self.assertFalse(phone.tapped_controls)
+
     def test_keyboard_state(self) -> None:
         keyboard = parse_keyboard(f"  inputType=0x80001 imeOptions=0x6\n  packageName={APP} x\n  mInputShown=true\n")
         self.assertTrue(keyboard.shown)

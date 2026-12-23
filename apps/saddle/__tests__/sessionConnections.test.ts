@@ -164,6 +164,8 @@ test('UI presentation maps native terminal decisions and localized failures', ()
   const { adapter, options } = setup(); const permit = lease();
   adapter.present(permit, new SessionConnectionPresentation.Ready({ sessionId: host.id, terminal: true, navigate: true }));
   expect(options.navigation.showTerminal).toHaveBeenCalledWith(host.id);
+  adapter.present(permit, new SessionConnectionPresentation.Ready({ sessionId: host.id, terminal: false, navigate: true }));
+  expect(options.navigation.showHerd).toHaveBeenCalledWith();
   adapter.present(permit, new SessionConnectionPresentation.Failed({ navigate: false, failure: { phase: Phase.Transport, kind: Kind.Authentication, hostId: host.id, host: host.host } }));
   expect(options.hosts.setError).toHaveBeenCalledWith('app.connectAuthenticationError');
 });

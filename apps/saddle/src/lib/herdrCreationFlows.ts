@@ -5,8 +5,6 @@ import type {
   RuntimeTabLaunchFailure,
 } from 'react-native-saddle-ssh';
 
-import type { WorkspaceInfo } from '../types';
-
 export type TabCreationResult = RuntimeTabCreationResult;
 export type TabLaunchIntent = RuntimeTabLaunch;
 
@@ -21,17 +19,6 @@ export class CommandLaunchPartialFailure extends Error {
     super(`Tab ${created.tab.label || created.tab.tab_id} was created, but ${action} failed: ${detail}`);
     this.name = 'CommandLaunchPartialFailure';
   }
-}
-
-export async function createWorkspaceAndSelect(
-  create: () => Promise<WorkspaceInfo>,
-  filter: (workspaceId: string) => void,
-  select: (workspaceId: string) => void,
-): Promise<WorkspaceInfo> {
-  const workspace = await create();
-  filter(workspace.workspace_id);
-  select(workspace.workspace_id);
-  return workspace;
 }
 
 /** Open the authoritative pane even when launch failed after tab.create. */

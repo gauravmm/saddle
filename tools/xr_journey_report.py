@@ -2,6 +2,7 @@
 
 from base64 import b64encode
 from html import escape
+import json
 import os
 from pathlib import Path
 import re
@@ -81,6 +82,15 @@ def read_confined(root: Path, name: str, suffix: str) -> bytes:
         return file.read()
 
 
+def control_list(root: Path, image: str) -> str:
+    name = image.removesuffix(".png") + ".ui.json"
+    if not confined(root, name, ".json").exists():
+        return ""  # Older recordings have screenshots only.
+    controls = json.loads(read_confined(root, name, ".json"))["visible"]
+    rows = "".join(f"<div>{escape(item['label'])} <code>{escape(item['id'])}</code></div>" for item in controls)
+    return f"<details><summary>Visible controls ({len(controls)})</summary>{rows}</details>"
+
+
 def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
     """Write index.html with the ordered steps and their full-resolution PNGs embedded."""
     validate_flows(flows)
@@ -113,6 +123,7 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
                   <img loading="lazy" alt="{description}" src="data:image/png;base64,{image}">
                   <span aria-hidden="true">{"Full page ↓" if tall else "⤢"}</span>
                 </button>
+                {control_list(root, name)}
               </li>""")
         sections.append(f"""
           <section id="story-{number}" data-id="{escape(flow["id"])}">
@@ -166,6 +177,9 @@ ol{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min
   gap:1.2rem;padding:0;margin:1.65rem 0 0}
 li{display:flex;flex-direction:column;gap:1.2rem;padding:1rem;max-width:435px;
   background:white;border:1px solid var(--edge);border-radius:1.2rem;box-shadow:0 3px 9px #14254406}
+details{font-size:.85rem;overflow-wrap:anywhere}
+summary{color:var(--blue);cursor:pointer;font-weight:600}
+details div{padding:.4rem 0;border-bottom:1px solid var(--edge)}
 .caption{display:flex;gap:.75rem}
 .caption p{font-size:.93rem;margin-top:.35rem}
 .number{flex:none;display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:50%;

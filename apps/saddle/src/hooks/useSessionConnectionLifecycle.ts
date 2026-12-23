@@ -370,7 +370,7 @@ export function useSessionConnectionLifecycle({
         destruction = destruction.then(() => disconnectHostRuntime(sessionId));
       }
       clearLatency(sessionId);
-      navigation.clearSessionView(sessionId);
+      navigation.clearSessionView();
       const view = appCore.closeSession(sessionId);
       commitAppCore(view);
       if (view.sessions.length === 0) navigation.selectTab('hosts');
@@ -453,11 +453,10 @@ export function useSessionConnectionLifecycle({
   );
 
   const select = useCallback(
-    (sessionId: string, tab: 'herd' | 'terminal' = 'terminal') => {
+    (sessionId: string) => {
       navigation.selectPane(null);
       commitAppCore(appCore.selectSession(sessionId));
-      if (tab === 'terminal') navigation.showTerminal(sessionId);
-      else navigation.showHerd(sessionId);
+      navigation.showTerminal(sessionId);
     },
     [appCore, commitAppCore, navigation],
   );
@@ -480,14 +479,12 @@ export function useSessionConnectionLifecycle({
       select,
       connect,
       connectSavedHost,
-      close,
       closeHostById,
       refresh,
       refreshSnapshot,
       scheduleReconnect,
     }),
     [
-      close,
       closeHostById,
       connect,
       connectingHostIds,

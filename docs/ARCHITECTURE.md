@@ -194,7 +194,7 @@ A saved-host list is the entry surface. It shows identity, address, last connect
 
 ### Herd
 
-The attention surface can scope the queue to one live host or merge every live host. It orders agents by actionable status: blocked, done, working, idle, unknown, while preserving host, workspace, and pane context for terminal attachment and host-specific actions.
+The attention surface combines every live host. Host shortcuts scroll to their sections and returning from a shell keeps the full feed visible. It orders agents by actionable status: blocked, done, working, idle, unknown, while preserving host, workspace, and pane context for terminal attachment and host-specific actions.
 
 ### Workspaces
 
@@ -227,7 +227,7 @@ Implemented:
 - structured Herdr snapshots and native management screens;
 - independent client-socket terminal controller per opened pane;
 - persistent Hosts, Herd, Terminal, and More navigation adapted to Android and iOS conventions;
-- a live-host rail plus nested Herdr workspace/tab/pane navigation;
+- a combined host feed with workspace actions in each host’s launcher and tab and pane navigation inside the session,
 - multiple mounted, switchable terminal sessions per host with Rust-owned bounded reconnect and same-host restoration using the last native geometry;
 - Rust-owned Codex Chat sessions from exact Herdr session identity and remote rollout JSONL, with incremental parsing, durable opaque checkpoints, typed normalized projections, source-generation guards, and reconnect-safe live following;
 - Rust-owned snapshot/event reconciliation with in-flight event replay, generation-guarded stale-response rejection, monotonic projections, and coalesced repair syncs;

@@ -1,6 +1,6 @@
 {
   "include": ["tools"],
-  "exclude": ["**/node_modules", "**/__pycache__"],
+  "exclude": ["**/node_modules", "**/__pycache__", "**/.venv"],
   "pythonVersion": "3.12",
   "typeCheckingMode": "strict",
   "executionEnvironments": [{ "root": "tools", "extraPaths": ["tools", "tools/tests"] }]

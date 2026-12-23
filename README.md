@@ -19,6 +19,8 @@ Add a host with its SSH address, username and password or private key. Check the
 
 Open a regular SSH shell, or use **Herd** to browse running Herdr sessions. The feed groups windows by machine and directory. Tap **Needs you** to find blocked work, or search by project path or task name.
 
+Tap **+** beside a host to run a command or open a shell. Tap the space name to change the destination or create a space. Hold a space name to rename or close it. Returning to Herd keeps every host in view.
+
 Codex tabs keep a steady name while the agent works. Herd shows the reported activity below the name. In chat, a single line shows the current tool, progress, or question. Tap that line while reading earlier messages to jump to the latest output.
 
 ## Work from the terminal or chat
@@ -48,6 +50,8 @@ The [feature map](docs/feature-map.md) points to the implementation of each work
 ## Checks
 
 Run `npm run gate -- --stage commit` for a quick check or `npm run gate -- --stage push` before sharing changes. Each stage includes the earlier checks. Run `npm run gate -- --list` to see what runs locally, in CI and before a release.
+
+Use `npm run check:dead-code` to find unreachable app files and `npm run coverage:ui` to see which branches the tests exercise. The [UI testing guide](docs/README.build.md#finding-unused-ui-and-test-gaps) explains how to compare these results with the controls seen on Android.
 
 The [keyboard tests](docs/README.build.md#terminal-keyboard-end-to-end-tests) check what reaches a real SSH server. The [Android journey recorder](docs/e2e-remote-host.md#record-the-user-journeys) produces the screenshots above from sample sessions.
 

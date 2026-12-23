@@ -11830,8 +11830,6 @@ const FfiConverterTypeHerdSessionMetadata = (() => {
 
 export type HerdView = {
   revision: bigint;
-  selectedHostId?: string;
-  selectedWorkspaceId?: string;
   hosts: Array<HerdHostView>;
   agents: Array<HerdAgentView>;
 };
@@ -11857,24 +11855,18 @@ const FfiConverterTypeHerdView = (() => {
     readFromCursor(c: UniffiCursor): TypeName {
       return {
         revision: FfiConverterUInt64.readFromCursor(c),
-        selectedHostId: FfiConverterOptionalString.readFromCursor(c),
-        selectedWorkspaceId: FfiConverterOptionalString.readFromCursor(c),
         hosts: FfiConverterSequenceTypeHerdHostView.readFromCursor(c),
         agents: FfiConverterSequenceTypeHerdAgentView.readFromCursor(c),
       };
     }
     writeIntoCursor(value: TypeName, c: UniffiCursor): void {
       FfiConverterUInt64.writeIntoCursor(value.revision, c);
-      FfiConverterOptionalString.writeIntoCursor(value.selectedHostId, c);
-      FfiConverterOptionalString.writeIntoCursor(value.selectedWorkspaceId, c);
       FfiConverterSequenceTypeHerdHostView.writeIntoCursor(value.hosts, c);
       FfiConverterSequenceTypeHerdAgentView.writeIntoCursor(value.agents, c);
     }
     allocationSize(value: TypeName): number {
       return (
         FfiConverterUInt64.allocationSize(value.revision) +
-        FfiConverterOptionalString.allocationSize(value.selectedHostId) +
-        FfiConverterOptionalString.allocationSize(value.selectedWorkspaceId) +
         FfiConverterSequenceTypeHerdHostView.allocationSize(value.hosts) +
         FfiConverterSequenceTypeHerdAgentView.allocationSize(value.agents)
       );
@@ -39675,11 +39667,7 @@ export interface AppCoreLike {
   connectingHosts(): Array<string>;
   connectionPending(hostId: string): boolean;
   detachRuntime(sessionId: string): AppCoreView;
-  herdView(
-    metadata: Array<HerdSessionMetadata>,
-    requestedHostId: string | undefined,
-    requestedWorkspaceId: string | undefined,
-  ): HerdView;
+  herdView(metadata: Array<HerdSessionMetadata>): HerdView;
   /**
    * A cached pane alone cannot authorize reuse. Check the saved endpoint and
    * the exact runtime attached by the authenticated connection transaction.
@@ -39963,25 +39951,13 @@ export class AppCore extends UniffiAbstractObject implements AppCoreLike {
     }
   }
 
-  herdView(
-    metadata: Array<HerdSessionMetadata>,
-    requestedHostId: string | undefined,
-    requestedWorkspaceId: string | undefined,
-  ): HerdView {
+  herdView(metadata: Array<HerdSessionMetadata>): HerdView {
     const __rb: Uint8Array = uniffiCaller.rustCall(
       /*caller:*/ callStatus => {
         return nativeModule().ubrn_uniffi_whip_ssh_fn_method_appcore_herd_view(
           uniffiTypeAppCoreObjectFactory.clonePointer(this),
           FfiConverterSequenceTypeHerdSessionMetadata.lower(
             metadata,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterOptionalString.lower(
-            requestedHostId,
-            nativeModule().rustbuffer_alloc,
-          ),
-          FfiConverterOptionalString.lower(
-            requestedWorkspaceId,
             nativeModule().rustbuffer_alloc,
           ),
           callStatus,
@@ -47340,7 +47316,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_appcore_herd_view() !==
-    30669
+    6730
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_appcore_herd_view',

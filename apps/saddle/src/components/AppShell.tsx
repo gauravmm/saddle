@@ -14,8 +14,7 @@ import type { useApplicationSecurity } from '../hooks/useApplicationSecurity';
 import type { useLiveHostTelemetry } from '../hooks/useLiveHostTelemetry';
 import type { useTerminalHistory } from '../hooks/useTerminalHistory';
 import type { useTerminalSessions } from '../hooks/useTerminalSessions';
-import { resolveHerdProjectionRequest, type HerdHostQueue } from '../herdQueue';
-import { aggregateAgentStatus } from '../lib/agentStatusAggregate';
+import type { HerdHostQueue } from '../herdQueue';
 import { PRIORITY_CHAT_VIEWPORT_CAPACITY } from '../lib/chatViewportState';
 import { terminalRendererKey, type ChatAttentionTarget, type TerminalRenderTarget } from '../lib/terminalRenderer';
 import type { PaneInfo } from '../types';
@@ -32,7 +31,6 @@ import {
 } from '../services/backgroundOperations';
 import { startBackgroundMonitoring } from '../services/backgroundMonitoring';
 import { useTheme } from '../theme';
-import type { LiveSessionRailItem } from './LiveSessionRail';
 import { AgentStatusAnimationProvider } from './app-ui';
 import { AppBackground } from './AppBackground';
 import { AppOverlays } from './AppOverlays';
@@ -196,17 +194,9 @@ export function AppShell({
     if (pane) remoteFiles.open(sessionId, pane.terminal_id);
   };
 
-  const { herdHostFilterId, herdWorkspaceFilterIds } = navigation;
   const getHerdPresentation = useMemo(() => {
     const prepare = () => {
-      const herdProjectionRequest = resolveHerdProjectionRequest(
-        presentationSessions.map(session => session.id),
-        herdHostFilterId,
-        herdWorkspaceFilterIds,
-      );
-      const scopedSession = presentationSessions.find(
-        session => session.id === herdProjectionRequest.hostId,
-      );
+      const scopedSession = presentationSessions.length === 1 ? presentationSessions[0] : undefined;
       const offline = Boolean(scopedSession && scopedSession.connectionStatus !== 'ready');
       const herdProjection = herdView(
         presentationSessions.map(session => ({
@@ -214,36 +204,12 @@ export function AppShell({
           hostLabel: hostDisplayName(session.host),
           address: session.host.host,
         })),
-        herdProjectionRequest.hostId ?? undefined,
-        herdProjectionRequest.workspaceId ?? undefined,
       );
-      const herdHostsById = new Map(herdProjection.hosts.map(host => [host.id, host]));
-      // Join each host's rail once, rather than rebuilding it for every agent.
-      const terminalStates = new Map(presentationSessions.map(session =>
-        [session.id, terminals.get(session.id, sessionState)] as const,
-      ));
-      const terminalStatuses = new Map([...terminalStates].map(([hostId, terminalState]) =>
-        [hostId, new Map(terminalState.sessions.map(terminal =>
+      const terminalStatuses = new Map(presentationSessions.map(session =>
+        [session.id, new Map(terminals.get(session.id, sessionState).sessions.map(terminal =>
           [terminal.terminalId, terminal.status] as const,
         ))] as const,
       ));
-      const railSessions: LiveSessionRailItem[] = presentationSessions.map(session => {
-        const herdHost = herdHostsById.get(session.id);
-        return {
-          hostId: session.id,
-          label: hostDisplayName(session.host),
-          status: session.connectionStatus,
-          // Herd defaults to idle without agents; the rail still summarizes
-          // workspaces in that case and defaults to unknown without workspaces.
-          agentStatus: herdHost && herdHost.agents.length > 0
-            ? herdHost.agentStatus
-            : aggregateAgentStatus(
-              session.snapshot.workspaces.map(workspace => workspace.agent_status),
-              'unknown',
-            ),
-          terminalCount: terminalStates.get(session.id)?.sessions.length ?? 0,
-        };
-      });
       const herdQueues: HerdHostQueue[] = herdProjection.hosts.map(host => {
         const profile = presentationSessions.find(session => session.id === host.id)?.host;
         return { ...host, profileId: profile?.id, herdrEnabled: profile?.herdrEnabled !== false };
@@ -252,7 +218,7 @@ export function AppShell({
         ...item,
         terminalStatus: terminalStatuses.get(item.hostId)?.get(item.agent.terminal_id),
       }));
-      return { herdProjectionRequest, scopedSession, offline, herdProjection, railSessions, herdQueues, agents };
+      return { scopedSession, offline, herdQueues, agents };
     };
     // A hidden screen does not need a native projection until it is revealed.
     let prepared: ReturnType<typeof prepare> | undefined;
@@ -260,10 +226,10 @@ export function AppShell({
       prepared ??= prepare();
       return prepared;
     };
-  }, [herdHostFilterId, herdWorkspaceFilterIds, herdView, presentationSessions, sessionState, terminals]);
+  }, [herdView, presentationSessions, sessionState, terminals]);
 
   const renderHerd = () => {
-    const { herdProjectionRequest, scopedSession, offline, herdProjection, railSessions, herdQueues, agents } = getHerdPresentation();
+    const { scopedSession, offline, herdQueues, agents } = getHerdPresentation();
     const connectedHostIds = sessions.presentationSessions
       .filter(session => isLiveHostSshConnected(session.connectionStatus))
       .map(session => session.hostId);
@@ -294,30 +260,14 @@ export function AppShell({
         getClient={getClient}
         queues={herdQueues}
         agents={agents}
-        sessions={railSessions}
         savedHosts={hosts.hosts}
         connectedHostIds={connectedHostIds}
         connectingHostIds={connectingHostIds}
         latencyMsByHostId={latencyMsByHostId}
         latencyHistoryByHostId={latencyHistoryByHostId}
-        selectedHostId={herdProjection.selectedHostId ?? null}
-        workspaceFilterId={herdProjection.selectedWorkspaceId ?? null}
         offline={offline}
         agentCommand={agentCommand}
         commandHistory={history.entries}
-        onSelectHost={sessionId => {
-          navigation.selectHerdHost(sessionId);
-          if (!sessionId) return;
-          const selected = sessions.presentationSessions.find(session => session.id === sessionId);
-          if (selected && selected.connectionStatus !== 'ready' && !sessions.getClient(sessionId)) {
-            reportBackgroundFailure(
-              sessions.connectSavedHost(selected.host),
-              'herd-host-connect',
-            );
-          } else {
-            sessions.select(sessionId, 'herd');
-          }
-        }}
         onConnectSavedHost={host => {
           sessions
             .connectSavedHost(host)
@@ -331,11 +281,7 @@ export function AppShell({
           )
         }
         onOpenSettings={() => navigation.selectTab('more')}
-        onWorkspaceFilterChange={navigation.setHerdWorkspaceFilter}
-        onCloseHost={sessions.close}
         onNewHost={hosts.openNewHost}
-        onSelectWorkspace={sessions.selectWorkspace}
-        onFocusWorkspace={sessions.focusWorkspace}
         onCreateWorkspace={sessions.createWorkspace}
         onRenameWorkspace={sessions.renameWorkspace}
         onCloseWorkspace={sessions.closeWorkspace}
@@ -347,10 +293,7 @@ export function AppShell({
             await sessions.connectSavedHost(scopedSession.host);
             return;
           }
-          const ids = herdProjectionRequest.hostId
-            ? [herdProjectionRequest.hostId]
-            : sessions.presentationSessions.map(session => session.id);
-          await Promise.all(ids.map(sessions.refresh));
+          await Promise.all(sessions.presentationSessions.map(session => sessions.refresh(session.id)));
         }}
         onOpenTerminal={sessions.openAgentTerminal}
         onSetAgentPinned={async (hostId, terminalId, pinned) => {
@@ -450,7 +393,7 @@ export function AppShell({
                   >
                     <WarmScreenReveal active={navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'}
                       contentKey={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd' || immersiveTerminal) && !overlaysVisible
-                        ? JSON.stringify([herdHostFilterId, herdWorkspaceFilterIds]) : null}>
+                        ? 'herd' : null}>
                       {deferRefresh => (
                         <AgentStatusAnimationProvider enabled={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd') && !overlaysVisible && !deferRefresh}>
                           <ScreenUpdates active={navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'} holdContent={deferRefresh}>
@@ -682,15 +625,13 @@ export function AppShell({
                           'tab-alert-dismiss',
                         );
                       }}
-                      onExit={() =>
-                        sessions.exitTerminalToHerd(viewportSession.id)
-                      }
+                      onExit={navigation.showHerd}
                       onRefresh={async sessionId => {
                         if (viewportSession.connectionStatus === 'ready') await sessions.refresh(sessionId);
                         else await sessions.connectSavedHost(viewportSession.host);
                       }}
                       onOpenPane={(sessionId, pane) => {
-                        sessions.select(sessionId, 'terminal');
+                        sessions.select(sessionId);
                         sessions.activatePaneTerminal(sessionId, pane);
                         navigation.selectPane(pane.pane_id);
                       }}

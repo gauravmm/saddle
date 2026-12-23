@@ -74,7 +74,6 @@ jest.mock('../src/components/ui/button', () => ({ Button: 'Button' }));
 jest.mock('../src/components/ui/icon', () => ({ Icon: 'Icon' }));
 jest.mock('../src/components/ui/input', () => ({ Input: 'Input' }));
 jest.mock('../src/components/ui/switch', () => ({ Switch: 'Switch' }));
-jest.mock('../src/components/ui/separator', () => ({ Separator: 'Separator' }));
 jest.mock('../src/components/MarkdownText', () => ({ MarkdownText: 'MarkdownText' }));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text', TextClassContext: require('react').createContext('') }));
 jest.mock('../src/components/app-ui', () => ({

@@ -15,14 +15,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
@@ -267,90 +260,6 @@ function BlockedAgentStatusGlyph({ color, size }: { color: string; size: number 
   );
 }
 
-export function AgentStatusMedallion({
-  accessibilityLabel,
-  status,
-  color,
-  connected = false,
-  icon: IconComponent,
-  children,
-  size = 44,
-  glyphSize = 24,
-}: {
-  accessibilityLabel: string;
-  status: string;
-  color: string;
-  connected?: boolean;
-  icon?: LucideIcon;
-  children?: ReactNode;
-  size?: number;
-  glyphSize?: number;
-}) {
-  const reduceMotion = useReducedMotion();
-  const animationsEnabled = useContext(AgentStatusAnimationContext);
-  const bloomStyle = useConnectedHostBloom(connected, reduceMotion, animationsEnabled);
-  const bloomSize = size + 4;
-  const glyph = () => children || (IconComponent
-    ? <IconComponent color={color} size={glyphSize} strokeWidth={2.25} />
-    : <AnimatedAgentStatusGlyph status={status} color={color} size={glyphSize} />);
-  return (
-    <View
-      accessible
-      accessibilityLabel={accessibilityLabel}
-      className="items-center justify-center"
-      style={{ width: bloomSize, height: bloomSize }}>
-      {connected ? (
-        <Animated.View
-          pointerEvents="none"
-          className="absolute rounded-full"
-          style={[statusBloomStyle(color, bloomSize), bloomStyle]}
-        />
-      ) : null}
-      <GlassSurface
-        className="items-center justify-center rounded-full border"
-        intensity={28}
-        style={{
-          width: size,
-          height: size,
-          borderColor: colorWithAlpha(color, '8F'),
-        }}>
-        {glyph()}
-      </GlassSurface>
-    </View>
-  );
-}
-
-export function AnimatedEntrance({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
-  const reduceMotion = useReducedMotion();
-  const progress = useSharedValue(reduceMotion ? 1 : 0);
-
-  useEffect(() => {
-    if (reduceMotion) {
-      cancelAnimation(progress);
-      progress.value = 1;
-      return;
-    }
-    progress.value = withDelay(delay, withTiming(1, {
-      duration: 220,
-      easing: Easing.out(Easing.cubic),
-    }));
-    return () => cancelAnimation(progress);
-  }, [delay, progress, reduceMotion]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ translateY: 8 * (1 - progress.value) }],
-  }));
-
-  return (
-    <Animated.View
-      className={className}
-      style={animatedStyle}>
-      {children}
-    </Animated.View>
-  );
-}
-
 function useStatusMotion(
   status: string,
   rotateSpinning = true,
@@ -400,15 +309,6 @@ function useStatusBloom(status: string, reduceMotion: boolean, animationsEnabled
       transform: [{ scale: 0.78 + (progress.value * 0.3) }],
     };
   }, [animationsEnabled, breathes, reduceMotion]);
-}
-
-function useConnectedHostBloom(connected: boolean, reduceMotion: boolean, animationsEnabled: boolean) {
-  const progress = useDecorativeProgress(connected && !reduceMotion, 1400);
-
-  return useAnimatedStyle(() => ({
-    opacity: !animationsEnabled || reduceMotion ? 0.62 : 0.32 + (progress.value * 0.5),
-    transform: [{ scale: !animationsEnabled || reduceMotion ? 1 : 0.9 + (progress.value * 0.16) }],
-  }), [animationsEnabled, reduceMotion]);
 }
 
 function statusBloomStyle(color: string, size: number) {

@@ -1156,8 +1156,6 @@ export type CoreAgentHierarchy = {
 
 export type HerdProjection = {
   revision: number;
-  selectedHostId?: string;
-  selectedWorkspaceId?: string;
   hosts: HerdHostProjection[];
   agents: HerdAgentProjection[];
 };
@@ -1168,8 +1166,6 @@ function herdProjection(value: NativeHerdView): HerdProjection {
   ]));
   return {
     revision: Number(value.revision),
-    selectedHostId: value.selectedHostId,
-    selectedWorkspaceId: value.selectedWorkspaceId,
     hosts: value.hosts.map(host => ({
       id: host.id,
       label: host.label,
@@ -3831,14 +3827,8 @@ export class NativeAppCore {
     return appCoreProjection(this.core.view());
   }
 
-  herdView(
-    metadata: HerdSessionMetadata[],
-    requestedHostId?: string,
-    requestedWorkspaceId?: string,
-  ): HerdProjection {
-    return herdProjection(
-      this.core.herdView(metadata, requestedHostId, requestedWorkspaceId),
-    );
+  herdView(metadata: HerdSessionMetadata[]): HerdProjection {
+    return herdProjection(this.core.herdView(metadata));
   }
 
   openSession(

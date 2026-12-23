@@ -85,24 +85,18 @@ export interface SessionRuntimeController {
   restoreComplete: boolean;
   terminalTargets: TerminalRenderTarget[];
   recentChatAttention: readonly ChatAttentionEvent[];
-  herdView: (
-    metadata: HerdSessionMetadata[],
-    selectedHostId?: string,
-    selectedWorkspaceId?: string,
-  ) => HerdProjection;
+  herdView: (metadata: HerdSessionMetadata[]) => HerdProjection;
   getState: () => AppCoreProjection;
   getClient: (sessionId: string) => HerdrClient | undefined;
-  select: (sessionId: string, tab?: 'herd' | 'terminal') => void;
+  select: (sessionId: string) => void;
   connect: (
     profile: ConnectionProfile,
     options?: ConnectOptions,
   ) => Promise<boolean>;
   connectSavedHost: (host: HostProfile) => Promise<void>;
-  close: (sessionId: string, recordDisconnect?: boolean) => Promise<void>;
   closeHostById: (hostId: string, recordDisconnect?: boolean) => Promise<void>;
   refresh: (sessionId: string) => Promise<void>;
   refreshSnapshot: (sessionId: string) => Promise<HerdrSnapshot | null>;
-  exitTerminalToHerd: (sessionId: string) => void;
   activatePaneTerminal: (sessionId: string, pane: PaneInfo) => void;
   openPaneTerminal: (
     sessionId: string,
@@ -112,8 +106,6 @@ export interface SessionRuntimeController {
   openAgentTerminal: (sessionId: string, agent: AgentInfo) => void;
   openSshShell: (sessionId: string, title?: string) => void;
   closeTerminal: (sessionId: string, terminalId: string) => void;
-  selectWorkspace: (sessionId: string, workspaceId: string) => void;
-  focusWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
   openWorkspace: (sessionId: string, workspaceId: string) => Promise<void>;
   createWorkspace: (
     sessionId: string,
@@ -175,8 +167,7 @@ export function useSessionRuntimeManager({
   const { state, project } = useAppCoreSessions(() => appCore.view());
   const getState = useCallback(() => appCore.view(), [appCore]);
   const herdView = useCallback<SessionRuntimeController['herdView']>(
-    (metadata, selectedHostId, selectedWorkspaceId) =>
-      appCore.herdView(metadata, selectedHostId, selectedWorkspaceId),
+    metadata => appCore.herdView(metadata),
     [appCore],
   );
   const runtimesRef = useRef(new Map<string, LiveRuntime>());
@@ -314,18 +305,14 @@ export function useSessionRuntimeManager({
       select: connection.select,
       connect: connection.connect,
       connectSavedHost: connection.connectSavedHost,
-      close: connection.close,
       closeHostById: connection.closeHostById,
       refresh: connection.refresh,
       refreshSnapshot: connection.refreshSnapshot,
-      exitTerminalToHerd: terminal.exitTerminalToHerd,
       activatePaneTerminal: terminal.activatePaneTerminal,
       openPaneTerminal: terminal.openPaneTerminal,
       openAgentTerminal: terminal.openAgentTerminal,
       openSshShell: terminal.openSshShell,
       closeTerminal: terminal.closeTerminal,
-      selectWorkspace: terminal.selectWorkspace,
-      focusWorkspace: terminal.focusWorkspace,
       openWorkspace: terminal.openWorkspace,
       createWorkspace: terminal.createWorkspace,
       renameWorkspace: terminal.renameWorkspace,

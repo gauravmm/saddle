@@ -9,7 +9,6 @@ import {
   type HerdQueueAgent,
 } from '../herdQueue';
 import { LATENCY_HISTORY_WINDOW_MS, type LatencySample } from '../hooks/useLiveHostTelemetry';
-import { aggregateAgentStatus } from '../lib/agentStatusAggregate';
 import type {
   AgentStatus,
   ConnectionProfile,
@@ -139,11 +138,9 @@ const demoLatencyHistoryByHostId: Readonly<Record<string, readonly LatencySample
 };
 
 // Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
-export function MainJourneys() {
+export function MainJourneys({ singleHost = false }: { singleHost?: boolean }) {
   const [hosts, setHosts] = useState(initialHosts);
-  const [connectedIds, setConnectedIds] = useState<string[]>(['cherusci', 'orchard']);
-  const [selectedHostId, setSelectedHostId] = useState<string | null>(null);
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [connectedIds, setConnectedIds] = useState<string[]>(singleHost ? ['cherusci'] : ['cherusci', 'orchard']);
   const [adding, setAdding] = useState(false);
   const [terminalTab, setTerminalTab] = useState<string | null>(null);
 
@@ -176,9 +173,8 @@ export function MainJourneys() {
   const queues = hosts
     .filter(host => connectedIds.includes(host.id))
     .map(queueFor);
-  // In the app the native core scopes and orders this list.
+  // In the app the native core orders this list.
   const agents: HerdQueueAgent[] = queues
-    .filter(queue => !selectedHostId || queue.id === selectedHostId)
     .flatMap(queue =>
       queue.agents.map((agent, i) => ({
         hostId: queue.id,
@@ -189,7 +185,6 @@ export function MainJourneys() {
         primaryLabel: queue.tabs[i].label,
       })),
     )
-    .filter(item => !workspaceId || item.agent.workspace_id === workspaceId)
     .sort((a, b) =>
       compareAgentStatusPriority(a.agent.agent_status, b.agent.agent_status),
     );
@@ -199,36 +194,16 @@ export function MainJourneys() {
       <HerdScreen
         queues={queues}
         agents={agents}
-        sessions={queues.map(queue => ({
-          hostId: queue.id,
-          label: queue.label,
-          status: 'ready',
-          agentStatus: aggregateAgentStatus(
-            queue.agents.map(agent => agent.agent_status),
-            'unknown',
-          ),
-          terminalCount: 0,
-        }))}
         savedHosts={hosts}
         connectedHostIds={connectedIds}
         latencyMsByHostId={{ cherusci: 14, orchard: 32 }}
         latencyHistoryByHostId={demoLatencyHistoryByHostId}
-        selectedHostId={selectedHostId}
-        workspaceFilterId={workspaceId}
         agentCommand="npm run typecheck"
         commandHistory={['git status --short', 'npm test -- viewport']}
-        onSelectHost={hostId => {
-          setSelectedHostId(hostId);
-          setWorkspaceId(null);
-        }}
-        onWorkspaceFilterChange={(_hostId, id) => setWorkspaceId(id)}
-        onCloseHost={ignore}
         onNewHost={() => setAdding(true)}
         onConnectSavedHost={connect}
         onOpenBrowser={ignore}
         onOpenSettings={ignore}
-        onSelectWorkspace={ignore}
-        onFocusWorkspace={complete}
         onCreateWorkspace={unavailable}
         onRenameWorkspace={complete}
         onCloseWorkspace={complete}
@@ -243,7 +218,11 @@ export function MainJourneys() {
         }
         onOpenFiles={ignore}
         onLaunchTab={complete}
-        onOpenSpace={complete}
+        onOpenSpace={(hostId, workspaceId) => {
+          const queue = queues.find(item => item.id === hostId);
+          setTerminalTab(queue?.tabs.find(tab => tab.workspace_id === workspaceId)?.label ?? 'Shell');
+          return complete();
+        }}
         onStartServer={complete}
         onCheckHerdr={unavailable}
         onInstallHerdr={complete}

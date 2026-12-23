@@ -26,14 +26,6 @@ export function isClaudePane(pane: PaneInfo | undefined): boolean {
   return chatAgentForPane(pane) === 'claude';
 }
 
-export function isCodexPane(pane: PaneInfo | undefined): boolean {
-  return chatAgentForPane(pane) === 'codex';
-}
-
-export function isOpenCodePane(pane: PaneInfo | undefined): boolean {
-  return chatAgentForPane(pane) === 'opencode';
-}
-
 export function chatAgentForPane(pane: ChatPane | undefined): ChatAgent | null {
   return pane?.chat?.agent ?? null;
 }

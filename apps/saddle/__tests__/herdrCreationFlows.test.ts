@@ -1,27 +1,14 @@
 import {
   CommandLaunchPartialFailure,
-  createWorkspaceAndSelect,
   launchTabAndOpenCreatedTab,
   type TabCreationResult,
 } from '../src/lib/herdrCreationFlows';
 import { runWithInFlightGuard } from '../src/lib/inFlightSubmission';
-import type { WorkspaceInfo } from '../src/types';
 
 jest.mock('react-native-saddle-ssh', () => ({
   __esModule: true,
   createHostRuntime: jest.fn(),
 }));
-
-const workspace = {
-  workspace_id: 'workspace-new',
-  number: 2,
-  label: 'New space',
-  focused: true,
-  pane_count: 1,
-  tab_count: 1,
-  active_tab_id: 'tab-new',
-  agent_status: 'idle',
-} as WorkspaceInfo;
 
 const created = {
   type: 'tab_created',
@@ -44,16 +31,6 @@ const created = {
     revision: 0,
   },
 } as TabCreationResult;
-
-test('workspace creation selects and filters by the returned workspace id', async () => {
-  const filter = jest.fn();
-  const select = jest.fn();
-
-  await expect(createWorkspaceAndSelect(async () => workspace, filter, select)).resolves.toBe(workspace);
-
-  expect(filter).toHaveBeenCalledWith('workspace-new');
-  expect(select).toHaveBeenCalledWith('workspace-new');
-});
 
 test('semantic tab launch opens the returned pane without requesting a snapshot', async () => {
   const client = {

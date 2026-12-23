@@ -61,7 +61,7 @@ test('runs independently on each host in one prepared SSH terminal tab', async (
   expect(terminals.openSshShell).toHaveBeenCalledTimes(1);
   expect(first.native.prepareHerdrInstallation).toHaveBeenCalledWith('shell-1');
   expect(first.native.installHerdr).toHaveBeenCalledWith('shell-1');
-  expect(select).toHaveBeenLastCalledWith('one', 'terminal');
+  expect(select).toHaveBeenLastCalledWith('one');
   act(() => navigate('two'));
   await act(async () => {
     expect(await controller.checkHerdr('two')).toEqual({ status: 'missing', installCommand: 'official installer' });
@@ -81,7 +81,7 @@ test('Open terminal selects the same tab without running the installer again', (
   act(() => navigate('two'));
   act(() => { controller.openHerdrInstallation('one'); });
   expect(terminals.selectSshShell).toHaveBeenCalledWith('one', 'shell-1');
-  expect(select).toHaveBeenLastCalledWith('one', 'terminal');
+  expect(select).toHaveBeenLastCalledWith('one');
   expect(terminals.openSshShell).toHaveBeenCalledTimes(1);
   expect(first.native.installHerdr).toHaveBeenCalledTimes(1);
 });

@@ -1,9 +1,7 @@
 import { CredentialCommand, CredentialResult_Tags, type CredentialResult } from 'react-native-saddle-ssh/src/credentialTransactions';
 import type { GlobalSshKey, GlobalSshKeyMaterial } from '../types';
-import { credentialTransactions, GLOBAL_SSH_KEYCHAIN_SERVICE } from './credentialTransactions';
+import { credentialTransactions } from './credentialTransactions';
 
-export { GLOBAL_SSH_KEYCHAIN_SERVICE };
-export const GLOBAL_SSH_KEYS_STORAGE_KEY = 'herdr.global-ssh-keys.v1';
 export interface SaveGlobalSshKeyInput {
   name: string;
   fingerprint: string;

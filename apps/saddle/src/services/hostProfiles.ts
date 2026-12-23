@@ -8,9 +8,6 @@ import type { ConnectionProfile, HostProfile } from '../types';
 import { CredentialTransactions, credentialTransactions, hostProfile, material, nativeHost } from './credentialTransactions';
 import { reportBackgroundFailure } from './backgroundOperations';
 
-export const CREDENTIAL_BACKUP_MIGRATION_KEY = 'herdr.credentials.backup-migration';
-export const CREDENTIAL_BACKUP_MIGRATION_VERSION = '1';
-
 export class HostProfilesUnavailableError extends Error {
   constructor() {
     super('Host profiles must be loaded successfully before they can be changed');
@@ -86,8 +83,4 @@ export async function loadConnectionProfile(host: HostProfile): Promise<Connecti
   const result = await credentialTransactions.run(new CredentialCommand.ReadHost({ host: nativeHost(host), strict: true }));
   if (result.tag !== CredentialResult_Tags.Material) throw new Error('Invalid native credential result');
   return { ...host, ...result.inner.credential };
-}
-export async function loadJumpHostConnectionProfiles(profiles: HostProfile[], profile: Pick<HostProfile, 'id' | 'jumpHostId'>): Promise<ConnectionProfile[]> {
-  const { resolveJumpHostChain } = await import('../lib/hostProfiles');
-  return Promise.all(resolveJumpHostChain(profiles, profile).map(host => loadConnectionProfile(host)));
 }

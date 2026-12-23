@@ -122,9 +122,6 @@ jest.mock('../src/components/TerminalScreen', () => {
 jest.mock('../src/components/AgentChatView', () => ({
   AgentChatView: 'AgentChatView',
 }));
-jest.mock('../src/components/GithubDiscoveryPopup', () => ({
-  GithubDiscoveryPopup: 'GithubDiscoveryPopup',
-}));
 const mockGithubDiscovery: ReturnType<typeof import('../src/hooks/useGithubRepository').useGithubRepository> = {
   status: 'inactive', repository: null, attempts: [], error: null,
   generation: undefined, retrying: false, retry: () => {},
