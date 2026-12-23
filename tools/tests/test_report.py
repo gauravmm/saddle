@@ -11,7 +11,7 @@ from unittest import mock
 
 from support import PNG
 
-from xr_journey_report import write_report
+from xr_journey_report import write_combined, write_report
 
 
 def flows(image: str = "main-01.png", title: str = "Main") -> list[dict[str, Any]]:
@@ -44,6 +44,44 @@ class ReportTest(unittest.TestCase):
         self.assertIn("&lt;b&gt;nav&lt;/b&gt;", page)
         for raw in (hostile, '" onerror="', "<b>nav"):
             self.assertNotIn(raw, page)
+
+    def test_combined_shares_step_names_but_scopes_the_review_to_android(self) -> None:
+        ios = self.tmp / "ios"
+        ios.mkdir()
+        (ios / "main-01.png").write_bytes(PNG)
+        with mock.patch("xr_journey_report.REVIEW_CAPTURE", sha256(b"main-01.png" + PNG).hexdigest()):
+            write_combined(self.out, flows(), ios, flows(title="iOS <script>"))
+        page = (self.out / "index.html").read_text()
+        self.assertEqual(page.count('<section id="review"'), 1)
+        self.assertIn('aria-controls="ios"', page)
+        self.assertIn('href="#ios-story-1"', page)
+        self.assertIn('href="#story-1"', page)
+        self.assertIn("iOS &lt;script&gt;", page)
+        self.assertEqual(page.count('data-name="main-01.png"'), 2)
+
+    def test_review_regeneration_preserves_ids_and_bytes_and_rejects_unreviewed_evidence(self) -> None:
+        ios = self.tmp / "ios"
+        ios.mkdir()
+        (ios / "main-01.png").write_bytes(PNG)
+        page = self.out / "index.html"
+        with mock.patch("xr_journey_report.REVIEW_CAPTURE", sha256(b"main-01.png" + PNG).hexdigest()):
+            write_combined(self.out, flows(), ios, flows(), require_review=True)
+            original = page.read_bytes()
+            review = Path(__file__).parents[1] / "xr-design-review.html"
+            self.assertIn(review.read_text().encode(), original)
+            page.unlink()
+            write_combined(self.out, flows(), ios, flows(), require_review=True)
+            self.assertEqual(original, page.read_bytes())
+        with self.assertRaisesRegex(ValueError, "reviewed frames"):
+            write_combined(self.out, flows(), ios, flows(), require_review=True)
+        self.assertEqual(original, page.read_bytes())
+
+    def test_combined_never_uses_android_as_a_missing_ios_recording(self) -> None:
+        with self.assertRaises(ValueError):
+            write_combined(self.out, flows(), self.out, flows())
+        with self.assertRaises(FileNotFoundError):
+            write_combined(self.out, flows(), self.tmp, flows())
+        self.assertFalse((self.out / "index.html").exists())
 
     def test_design_review_only_appears_with_its_recorded_frames(self) -> None:
         capture = sha256(b"main-01.png" + PNG).hexdigest()

@@ -1933,7 +1933,7 @@ function SessionContent({
                 <Button
                   accessibilityLabel={t('session.backToHerd')}
                   variant="ghost"
-                  className="size-11 rounded-full p-0 active:bg-terminal-raised dark:active:bg-terminal-raised"
+                  className="size-12 rounded-full p-0 active:bg-terminal-raised dark:active:bg-terminal-raised"
                   onPress={hapticPress(onExit)}
                 >
                   <ChevronLeft size={21} color={terminalColors.text} />

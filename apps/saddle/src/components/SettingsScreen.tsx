@@ -101,6 +101,7 @@ export { SettingsDetailsProvider } from './SettingsDetails';
 export interface SettingsSectionProps {
   alertsEnabled: boolean;
   agentAlertLevel: AgentAlertLevel;
+  backgroundMonitoringActive: boolean | null;
   backgroundMonitoringAvailable: boolean;
   persistentAlertDurationSeconds: number;
   biometricForKeys: boolean;
@@ -355,14 +356,26 @@ export function SettingsSection(props: SettingsSectionProps) {
           ))}
           divided
         /> : null}
-        {Platform.OS === 'android' ? <ActionRow
-          title={t('settings.startForegroundService')}
-          copy={t('settings.startForegroundServiceCopy')}
-          icon={Play}
-          disabled={!props.backgroundMonitoringAvailable}
-          onPress={props.onStartBackgroundMonitoring}
-          divided
-        /> : null}
+        {Platform.OS === 'android' && props.backgroundMonitoringActive !== null ? (
+          !props.backgroundMonitoringActive && props.backgroundMonitoringAvailable ? (
+            <ActionRow
+              title={t('settings.startForegroundService')}
+              copy={t('settings.startForegroundServiceCopy')}
+              icon={Play}
+              value={t('settings.monitoringPaused')}
+              onPress={props.onStartBackgroundMonitoring}
+              divided
+            />
+          ) : (
+            <View className="min-h-16 flex-row items-center border-t border-border px-3.5 py-2">
+              <SettingIcon icon={Monitor} />
+              <Text className="ml-3 flex-1 text-[15px] font-semibold">{t('settings.backgroundMonitoring')}</Text>
+              <Text className="text-sm text-muted-foreground">
+                {t(props.backgroundMonitoringActive ? 'settings.monitoringRunning' : 'settings.off')}
+              </Text>
+            </View>
+          )
+        ) : null}
         {supportsLocalAlerts ? <ActionRow
           title={t('settings.testAgentNotification')}
           copy={t('settings.testAgentNotificationCopy')}

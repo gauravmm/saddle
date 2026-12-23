@@ -1,4 +1,4 @@
-"""Render a portable storyboard from an Android journey run using only the standard library."""
+"""Render a portable storyboard from Android and iOS journey runs using only the standard library."""
 
 from base64 import b64encode
 from hashlib import sha256
@@ -14,7 +14,7 @@ FLOW_ID = re.compile(r"[a-z0-9-]+")
 FLOW_TEXT = ("title", "goal")
 STEP_TEXT = ("action", "description")
 # The review cites pixels in a specific recording. Never attach it to different or partial frames.
-REVIEW_CAPTURE = "0e06df9e91f6a24894affbccbe55ed80a0265fc9083f5790a74fe30186ecb182"
+REVIEW_CAPTURE = "6ad393bad0830436d29da321666a649e422148afec8246ed1c4fb2771e3d1fb4"
 
 
 def validate_flows(flows: object) -> list[dict[str, Any]]:
@@ -94,10 +94,14 @@ def control_list(root: Path, image: str) -> str:
     return f"<details><summary>Visible controls ({len(controls)})</summary>{rows}</details>"
 
 
-def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
+def platform_report(output_dir: Path, flows: list[dict[str, Any]], platform: str) -> str:
     """Write index.html with the ordered steps and their full-resolution PNGs embedded."""
     validate_flows(flows)
     root = output_root(output_dir)
+    if platform not in ("android", "ios"):
+        raise ValueError("Expected android or ios")
+    prefix = "ios-" if platform == "ios" else ""
+    device = "iOS Simulator" if platform == "ios" else "Android emulator"
     links: list[str] = []
     sections: list[str] = []
     count = 0
@@ -105,7 +109,7 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
     for number, flow in enumerate(flows, 1):
         title = escape(flow["title"])
         label = escape(flow.get("nav", flow["title"]))
-        links.append(f'<a href="#story-{number}">{number:02} &nbsp; {label}</a>')
+        links.append(f'<a href="#{prefix}story-{number}">{number:02} &nbsp; {label}</a>')
         cards: list[str] = []
         for index, step in enumerate(flow["steps"], 1):
             name = step["image"]
@@ -132,28 +136,54 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
                 {control_list(root, name)}
               </li>""")
         sections.append(f"""
-          <section id="story-{number}" data-id="{escape(flow["id"])}">
+          <section id="{prefix}story-{number}" data-id="{escape(flow["id"])}">
             <small>Story {number:02} &nbsp; / &nbsp; {len(cards)} {"step" if len(cards) == 1 else "steps"}</small>
             <h2>{title}</h2><p>{escape(flow["goal"])}</p>
             <ol>{"".join(cards)}</ol>
           </section>""")
     review = ""
-    if capture.hexdigest() == REVIEW_CAPTURE:
+    if platform == "android" and capture.hexdigest() == REVIEW_CAPTURE:
         review = Path(__file__).with_name("xr-design-review.html").read_text(encoding="utf-8")
         links.insert(0, '<a href="#review">Design review</a>')
-    page = (
-        HEAD
-        + f"""
+    return f"""
+      <div id="{platform}" class="platform">
         <header>
-          <small>Saddle XR &nbsp; / &nbsp; Android emulator</small>
-          <h1>User journeys</h1>
+          <small>{device}</small>
           <p>{len(flows)} stories · {count} screens · Simulated backend</p>
         </header>
         <nav aria-label="Jump to a story">{"".join(links)}</nav>
-        <main>{review}{"".join(sections)}</main>"""
-        + VIEWER
-    )
-    write_confined(root, "index.html", ".html", page.encode("utf-8"))
+        <main>{review}{"".join(sections)}</main>
+      </div>"""
+
+
+def write_report(output_dir: Path, flows: list[dict[str, Any]], platform: str = "android") -> None:
+    page = HEAD + platform_report(output_dir, flows, platform) + VIEWER
+    write_confined(output_root(output_dir), "index.html", ".html", page.encode())
+
+
+def write_combined(
+    android: Path,
+    flows: list[dict[str, Any]],
+    ios: Path,
+    ios_flows: list[dict[str, Any]],
+    *,
+    require_review: bool = False,
+) -> None:
+    """Embed both recordings in one offline page with independent frame and review scopes."""
+    if output_root(android) == output_root(ios):
+        raise ValueError("Each platform requires its own recording directory")
+    switch = """
+    <div class="switch" role="group" aria-label="Platform">
+      <button aria-controls="android" aria-pressed="true">Android</button>
+      <button aria-controls="ios" aria-pressed="false">iOS</button>
+    </div>"""
+    android_page = platform_report(android, flows, "android")
+    if require_review and '<section id="review"' not in android_page:
+        raise ValueError(
+            "The Android capture does not match the reviewed frames. Check the recording and review first."
+        )
+    page = HEAD + switch + android_page + platform_report(ios, ios_flows, "ios") + VIEWER
+    write_confined(output_root(android), "index.html", ".html", page.encode())
 
 
 HEAD = """<!doctype html>
@@ -166,7 +196,14 @@ HEAD = """<!doctype html>
 :root{--ink:#142544;--quiet:#50617a;--blue:#1456c3;--edge:#d6dfeb}
 body{margin:auto;padding:0 4vw 6rem;max-width:1580px;background:#f4f7fb;
   color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
-header{padding:2.4rem 0 1rem}
+.title{padding:2rem 0 .75rem}
+header{padding:1rem 0 0}
+.switch{display:flex;gap:.25rem;position:sticky;top:0;z-index:2;background:#f4f7fb;padding:.45rem 0}
+.switch~.platform nav{top:3.45rem}
+.switch~.platform :is(section,#findings article,#categories){scroll-margin-top:8.25rem}
+.switch button{min-width:7rem;background:white}
+.switch [aria-pressed=true]{background:var(--blue);color:white}
+.platform[hidden]{display:none}
 small{color:var(--blue);font-size:.74rem;font-weight:750;text-transform:uppercase;letter-spacing:.12em}
 h1,h2,h3,p{margin:0}
 h1,h2{letter-spacing:-.04em;line-height:1.12;margin:.32rem 0 .5rem}
@@ -229,7 +266,8 @@ button:disabled{opacity:.4;cursor:default}
   .frame{padding:0}
 }
 </style>
-<body>"""
+<body>
+<div class="title"><small>Saddle</small><h1>User journeys</h1></div>"""
 
 
 VIEWER = """
@@ -250,7 +288,37 @@ VIEWER = """
 </dialog>
 <script>
 const modal = document.querySelector('dialog');
-const cards = [...document.querySelectorAll('section[data-id] li')];
+const platforms = [...document.querySelectorAll('.platform')];
+const switches = [...document.querySelectorAll('.switch button')];
+let cards;
+function showPlatform(panel) {
+  for (const item of platforms) item.hidden = item !== panel;
+  for (const button of switches) button.setAttribute('aria-pressed', String(button.getAttribute('aria-controls') === panel.id));
+  cards = [...panel.querySelectorAll('section[data-id] li')];
+  cards.forEach((card, index) => card.querySelector('button.frame').onclick = () => preview(index));
+}
+function followLink() {
+  const target = document.getElementById(location.hash.slice(1));
+  showPlatform(target?.closest('.platform') || platforms[0]);
+  if (target && !target.classList.contains('platform')) target.scrollIntoView();
+}
+for (const button of switches) {
+  button.onclick = () => {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    if (!panel.hidden) return;
+    const currentStory = [...document.querySelectorAll('.platform:not([hidden]) section[data-id]')]
+      .find(el => el.getBoundingClientRect().bottom > 145 && el.getBoundingClientRect().top < innerHeight);
+    const story = currentStory?.dataset.id;
+    const match = [...panel.querySelectorAll('section[data-id]')].find(el => el.dataset.id === story);
+    history.replaceState(null, '', '#' + (match || panel).id);
+    const atTop = window.scrollY < 50;
+    showPlatform(panel);
+    if (!atTop && match) match.scrollIntoView();
+    else window.scrollTo(0, 0);
+  };
+}
+window.addEventListener('hashchange', followLink);
+followLink();
 const prev = modal.querySelector('#prev');
 const next = modal.querySelector('#next');
 let current = 0;
@@ -277,7 +345,7 @@ function preview(index) {
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
-cards.forEach((card, index) => card.querySelector('button').onclick = () => preview(index));
+
 prev.onclick = () => preview(current - 1);
 next.onclick = () => preview(current + 1);
 modal.querySelector('#close').onclick = () => modal.close();

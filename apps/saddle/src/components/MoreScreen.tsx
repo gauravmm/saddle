@@ -1,7 +1,8 @@
 import { KeyboardAwareScrollView as ScrollView } from 'react-native-keyboard-controller';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import Plus from 'lucide-react-native/icons/plus';
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
+import { observeBackgroundMonitoring } from '../services/backgroundMonitoring';
 import { useCommittedCallbacks } from '../hooks/useCommittedCallbacks';
 import { Pressable, View } from 'react-native';
 
@@ -19,7 +20,7 @@ import { GlassSurface } from './GlassSurface';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
 
-type Props = SettingsSectionProps & {
+type Props = Omit<SettingsSectionProps, 'backgroundMonitoringActive'> & {
   onOpenLicenses: () => void;
   onNewHost: () => void;
   onBack?: () => void;
@@ -35,9 +36,9 @@ export function SettingsHeader({ onBack, onNewHost }: Pick<Props, 'onBack' | 'on
     <GlassSurface className="flex-row items-center gap-3 border-b border-border/60 px-4 py-3">
       {onBack ? (
         <Pressable
-          accessibilityLabel={t('common.back')}
+          accessibilityLabel={t('session.backToHerd')}
           accessibilityRole="button"
-          className="size-10 items-center justify-center rounded-full"
+          className="size-12 items-center justify-center rounded-full"
           onPress={onBack}
         >
           <Icon as={ArrowLeft} size={20} />
@@ -60,6 +61,8 @@ export function SettingsHeader({ onBack, onNewHost }: Pick<Props, 'onBack' | 'on
 }
 
 const MoreScreenContent = memo(function MoreContent(props: Props) {
+  const [active, setActive] = useState<boolean | null>(null);
+  useEffect(() => observeBackgroundMonitoring(setActive), []);
   return (
     <SettingsDetailsProvider>
       <ScrollView className="flex-1">
@@ -67,6 +70,7 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
         <SettingsSection
           alertsEnabled={props.alertsEnabled}
           agentAlertLevel={props.agentAlertLevel}
+          backgroundMonitoringActive={active}
           backgroundMonitoringAvailable={props.backgroundMonitoringAvailable}
           persistentAlertDurationSeconds={props.persistentAlertDurationSeconds}
           biometricForKeys={props.biometricForKeys}

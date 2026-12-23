@@ -70,8 +70,7 @@ export const NativeTerminalInput = forwardRef<NativeTerminalInputHandle, NativeT
       };
       return {
         setEnabled: enabled => command(input => input.setEnabled(enabled)),
-        // UIKit moves the keyboard between responders without being asked.
-        handOver: () => command(input => Platform.OS === 'android' ? input.handOver() : input.setEnabled(false)),
+        handOver: () => command(input => input.handOver()),
         focus: () => command(input => input.focus()),
         blur: () => command(input => input.blur()),
         reset: () => command(input => input.reset()),

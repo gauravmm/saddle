@@ -1,0 +1,76 @@
+"""Ensure new shared keyboard cases cannot disappear from the iPhone suite."""
+
+from pathlib import Path
+import unittest
+from unittest import mock
+
+from ios_driver import IOSDriver
+from support import load_script
+
+ios = load_script("run-ios-e2e.py")
+android = load_script("run-keyboard-e2e.py")
+
+
+def cases(suite: unittest.TestSuite) -> set[str]:
+    return {".".join(case.id().split(".")[-2:]) for case in suite if isinstance(case, unittest.TestCase)}
+
+
+class IOSKeyboardTests(unittest.TestCase):
+    def test_suite_matches_all_portable_android_cases(self) -> None:
+        shared = cases(ios.suite([]))
+        self.assertIn("Typing.test_keys_backspace_continues_past_all_locally_typed_text", shared)
+        self.assertEqual(
+            cases(android.select(None, 0, 1)),
+            shared
+            | {
+                "Back.test_keys_closes_in_one_press",
+                "Back.test_compose_first_loses_the_keyboard_then_closes",
+                "Back.test_expanded_composer_collapses_before_it_closes",
+                "Back.test_hidden_leaves_the_terminal",
+                "HardwareKeys.test_typing_reaches_the_shell_and_the_app_shows_nothing",
+                "Dismissal.test_keys_mode_survives_and_a_tap_restores",
+                "RapidToggling.test_switching",
+            },
+        )
+
+    def test_driver_refuses_production_or_wrong_fixture(self) -> None:
+        for bundle in ["io.github.gauravmm.saddle", "io.github.gauravmm.saddle.journeys"]:
+            with self.assertRaises(ValueError):
+                IOSDriver(bundle, Path("Saddle.app"))
+
+    def test_each_shard_has_distinct_cases_and_union_is_complete(self) -> None:
+        with mock.patch.object(ios, "run", return_value=0) as perform:
+            for index in range(3):
+                ios.run_shard([], index, 3, Path("unused"))
+        observed = [cases(call.args[0]) for call in perform.call_args_list]
+        self.assertEqual(set[str]().union(*observed), cases(ios.suite([])))
+        self.assertEqual(sum(len(group) for group in observed), ios.suite([]).countTestCases())
+
+    def test_early_keyboard_flicker_fails_even_when_final_visibility_is_correct(self) -> None:
+        driver = mock.Mock()
+        driver.sim.return_value = "/unused"
+        phone = ios.IPhone(driver)
+        with (
+            mock.patch.object(phone, "shown", side_effect=[False, True]),
+            mock.patch.object(phone, "events", side_effect=[[], ["show", "hide", "show"]]),
+            self.assertRaisesRegex(AssertionError, "UIKit keyboard changed"),
+            phone.transitions("show"),
+        ):
+            pass
+
+    def test_cancelled_request_is_not_a_completed_animation(self) -> None:
+        driver = mock.Mock()
+        driver.sim.return_value = "/unused"
+        phone = ios.IPhone(driver)
+        with (
+            mock.patch.object(phone, "shown", return_value=True),
+            mock.patch.object(phone, "events", side_effect=[[], ["willHide", "willShow", "show"]]),
+            phone.transitions(),
+        ):
+            pass
+        with (
+            mock.patch.object(phone, "events", side_effect=[[], ["willHide", "willShow", "show"]]),
+            self.assertRaisesRegex(AssertionError, "Unexpected keyboard request"),
+            phone.app_never_asks_to("hide"),
+        ):
+            pass

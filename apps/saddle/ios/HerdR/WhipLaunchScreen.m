@@ -14,6 +14,12 @@ RCT_EXPORT_MODULE()
   return NO;
 }
 
+- (NSDictionary *)constantsToExport
+{
+  NSURL *assets = [NSBundle.mainBundle URLForResource:@"WhipTerminalAssets" withExtension:@"bundle"];
+  return assets ? @{@"terminalAssetDirectory": assets.absoluteString} : @{};
+}
+
 - (dispatch_queue_t)methodQueue
 {
   return dispatch_get_main_queue();

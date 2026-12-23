@@ -119,7 +119,7 @@ export const defaultDevicePreferences: DevicePreferences = {
     useModifierKeyIcons: false,
     volumeUpAction: 'none',
     volumeDownAction: 'none',
-    fontSize: 8,
+    fontSize: 11,
     xrFontSize: 8,
     scrollback: 5000,
     xtermCacheCapacity: DEFAULT_XTERM_CACHE_CAPACITY,
@@ -158,7 +158,6 @@ export async function devicePreferencesFromStorage(
     return migrateDevicePreferences(parseDevicePreferences(
       legacy,
       LEGACY_DEVICE_PREFERENCES_KEYS[legacyIndex],
-      true,
     ));
   }
   return defaultDevicePreferences;
@@ -228,7 +227,6 @@ async function migrateDevicePreferences(preferences: DevicePreferences): Promise
 function parseDevicePreferences(
   value: string,
   storageKey: string,
-  migratingLegacy = false,
 ): DevicePreferences {
   try {
     const parsedValue = JSON.parse(value) as unknown;
@@ -237,9 +235,7 @@ function parseDevicePreferences(
     }
     const parsed = parsedValue as Partial<DevicePreferences>;
     const terminal = (parsed.terminal || {}) as StoredTerminalPreferences;
-    const fontSize = migratingLegacy && terminal.fontSize === 11
-      ? defaultDevicePreferences.terminal.fontSize
-      : clampNumber(terminal.fontSize, 8, 24, defaultDevicePreferences.terminal.fontSize);
+    const fontSize = clampNumber(terminal.fontSize, 8, 24, defaultDevicePreferences.terminal.fontSize);
     return {
       alertsEnabled: parsed.alertsEnabled ?? defaultDevicePreferences.alertsEnabled,
       agentAlertLevel: isAgentAlertLevel(parsed.agentAlertLevel)

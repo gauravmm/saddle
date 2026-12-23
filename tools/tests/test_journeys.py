@@ -106,7 +106,7 @@ class BaselineTest(unittest.TestCase):
         self.hashes = {"inputs": "now", "app": "app"}
         self.enterContext(mock.patch.object(journeys, "REG_CLI", reg_cli))
         self.enterContext(mock.patch.object(journeys, "baseline_dir", lambda: self.baseline))
-        self.enterContext(mock.patch.object(journeys, "ui_hashes", lambda: self.hashes))
+        self.enterContext(mock.patch.object(journeys, "ui_hashes", return_value=self.hashes))
         self.output.mkdir()
         self.frame("main", b"1")
         self.frame("chat", b"1")
@@ -176,7 +176,7 @@ class BaselineTest(unittest.TestCase):
         code, printed = self.main("--accept")
         self.assertEqual(code, 1)
         self.assertIn("chat", printed)
-        self.assertEqual(self.compare()[0], 0)
+        self.assertEqual(self.compare()[0], 1)
         self.assertFalse(self.stamp.exists())
 
     def test_only_an_apk_built_from_the_current_ui_is_recordable(self) -> None:

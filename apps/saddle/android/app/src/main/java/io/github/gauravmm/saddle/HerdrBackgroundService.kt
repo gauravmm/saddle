@@ -105,10 +105,12 @@ class HerdrBackgroundService : Service() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val title = resources.getQuantityString(R.plurals.herdr_background_hosts, connected, connected)
     val offline = if (disconnected > 0) getString(R.string.herdr_background_disconnected, disconnected) else ""
+    val count = resources.getQuantityString(R.plurals.herdr_background_blocked, blocked, blocked)
     return builder
       .setSmallIcon(R.drawable.ic_notification_saddle)
       .setContentTitle(title + offline)
-      .setContentText(resources.getQuantityString(R.plurals.herdr_background_blocked, blocked, blocked))
+      .setContentText(count)
+      .setStyle(Notification.BigTextStyle().bigText("$count\n${getString(R.string.herdr_background_pause)}"))
       .setDeleteIntent(stopService)
       .setContentIntent(contentIntent)
       .setCategory(Notification.CATEGORY_SERVICE)
@@ -132,7 +134,13 @@ class HerdrBackgroundService : Service() {
 
   companion object {
     private const val TAG = "HerdrBackgroundService"
+    var onActiveChanged: ((Boolean) -> Unit)? = null
     private var running: HerdrBackgroundService? = null
+      set(value) {
+        if (field === value) return
+        field = value
+        onActiveChanged?.invoke(value != null)
+      }
     val active: Boolean get() = running != null
     private var connected = 0
     private var disconnected = 0

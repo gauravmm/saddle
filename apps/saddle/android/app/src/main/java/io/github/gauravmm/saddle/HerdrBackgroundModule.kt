@@ -99,6 +99,21 @@ class HerdrBackgroundModule(
     }
   }
 
+  private val reportActive: (Boolean) -> Unit = { active ->
+    if (context.hasActiveReactInstance()) {
+      context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+        .emit("SaddleMonitoringActive", active)
+    }
+  }
+
+  @ReactMethod
+  fun observeMonitoring() {
+    mainHandler.post {
+      HerdrBackgroundService.onActiveChanged = reportActive
+      reportActive(HerdrBackgroundService.active)
+    }
+  }
+
   @ReactMethod
   fun start(promise: Promise) {
     try {
@@ -216,6 +231,7 @@ class HerdrBackgroundModule(
 
   override fun invalidate() {
     mainHandler.post {
+      if (HerdrBackgroundService.onActiveChanged === reportActive) HerdrBackgroundService.onActiveChanged = null
       preparedAlerts.clear()
       releaseAlertResources()
     }

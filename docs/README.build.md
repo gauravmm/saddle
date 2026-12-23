@@ -7,7 +7,9 @@ Build and validate Saddle from source. Run commands from the repository root unl
 ## Contents
 
 - [Development](#development)
+  - [Build and test machines](#build-and-test-machines)
   - [iOS](#ios)
+    - [Mobile regression tests](#mobile-regression-tests)
   - [App versions](#app-versions)
   - [Generated terminal assets](#generated-terminal-assets)
   - [Validation](#validation)
@@ -44,9 +46,60 @@ See [DEBUG.md](DEBUG.md) for the complete emulator and physical-device loop.
 
 Mermaid diagrams in chat, file previews, and Markdown render locally with bundled Pele in WebViews. Existing Mermaid syntax works offline. Remote code previews and editing use bundled CodeMirror 6 with language detection, completion, folding, search and replace, multiple selections, undo/redo, and keyboard shortcuts. The editor includes One Dark syntax colors, frosted controls, and pinch-to-zoom text with independent zoom controls.
 
+### Build and test machines
+
+| Machine   | Role                                      | When to use it                                                                                                                                   |
+| --------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `gewisse` | Android build host                        | Run the mobile test command here. For a phone install, build the APK here and use ADB over wireless debugging to install it on the Oppo Find N5. |
+| `fervir`  | Automated iOS builds and mobile test host | Build iOS with Xcode and run both the iOS Simulator and Android emulator here for unattended E2E tests and journey screenshots.                  |
+| `frisian` | Interactive iOS development               | Build and run here whenever Gaurav needs to see the simulator or install the app on an iPhone.                                                   |
+
+For an interactive simulator build use `npm run build:ios -- --host frisian`. For an iPhone build add `--device`. Launch the simulator or install the signed app from `frisian` after the build. The automated test command leaves physical devices alone.
+
 ### iOS
 
-iOS is a compatibility-only tier; see [Current implementation](ARCHITECTURE.md#current-implementation). On macOS with Xcode and CocoaPods installed, `npm run build:ios` runs [`tools/build-ios.sh`](../tools/build-ios.sh) for a simulator build (`--device` and `--archive` select other targets).
+Build the simulator app on a Mac with `npm run build:ios`. From another machine, select an Apple Silicon Mac over SSH. The remote builder uses a dedicated `~/saddle-ios` directory for project sources, dependencies and build outputs. Keep personal files out of that directory. Install Xcode with an iOS simulator runtime, Node, rustup, CocoaPods and ccache on the Mac first. The test tools also need uv, Ruby with xcodeproj, and a Docker engine for SSH fixtures.
+
+```bash
+npm run build:ios -- --host fervir
+npm run build:ios -- --host fervir --journeys
+npm run build:ios -- --host fervir --e2e
+```
+
+Replace `fervir` with another SSH alias or export `SADDLE_IOS_HOST`. Simulator builds stay on the Mac under `~/saddle-ios/artifacts/ios/` as `simulator.app`, `journeys.app` or `e2e.app`. The latter two have separate bundle IDs. Use `--device` or `--archive` for a signing-enabled target on a configured Mac. See [Current implementation](ARCHITECTURE.md#current-implementation) for support limits.
+
+#### Mobile regression tests
+
+Run from the repository root on `gewisse`. Android requires [the emulator setup](e2e-remote-host.md) on the remote Mac. iOS requires Xcode there. Set `SADDLE_E2E_HOST` and `SADDLE_IOS_HOST` separately to override the shared host. GitHub Actions does not run these suites.
+
+```bash
+python3 tools/run-mobile-tests.py --host fervir
+python3 tools/run-mobile-tests.py --host fervir --platform android
+python3 tools/run-mobile-tests.py --host fervir --platform ios
+python3 tools/run-mobile-tests.py --host fervir --suite journeys
+python3 tools/run-mobile-tests.py --host fervir --suite e2e --no-build
+```
+
+The default `--platform both` runs both stages. A single-platform run requires only the selected host and produces its own gallery. Standard CI never starts these simulators. Each stage runs Android and iOS in parallel. Only use `--no-build` with current binaries. The journey stage compares both sets of screenshots, then writes a single portable `artifacts/journeys/index.html` with a platform selector. Differences fail the run and leave the gallery available for inspection. An incomplete capture fails before combining the recordings. Only the Android E2E run supplies evidence to `npm run check:dead-code`.
+
+For deterministic regeneration, archive the PNGs and matching `.ui.json` files in `artifacts/journeys/` and `artifacts/journeys-ios/` with the source revision. Restore both directories and run this from the repository root.
+
+```bash
+python3 tools/record-android-journeys.py --design-review
+```
+
+This offline step writes `artifacts/journeys/index.html` from the saved captures, journey definitions and [review source](../tools/xr-design-review.html). It requires no simulator or SSH connection and fails if the Android images differ from the reviewed set. Findings retain their original IDs when resolved entries are deleted. The script reproduces the reviewed material. New design judgments and baseline approval remain manual.
+
+To run just iOS after building the two test apps, use the following commands.
+
+```bash
+export SADDLE_IOS_HOST=fervir
+python3 tools/run-ios-e2e.py
+python3 tools/record-android-journeys.py --ios --compare
+python3 tools/record-android-journeys.py --combined
+```
+
+The recorder follows [the shared journey definitions](../tools/xr-journeys.json). iOS omits the Android notification shade and the glasses head-tilt simulator. Inspect the iOS viewport captures in `artifacts/journeys-ios/index.html` and any comparison in `artifacts/journeys-ios-diff/index.html`. For the first baseline or after reviewing intentional changes, run `python3 tools/record-android-journeys.py --ios --accept`. Accepting one platform leaves the other baseline intact. Use `--combined` after either standalone capture to refresh the shared page.
 
 ### App versions
 
@@ -89,13 +142,13 @@ The native core is maintained in [`packages/react-native-saddle-ssh`](../package
 
 ### Finding unused UI and test gaps
 
-Run the [full Android suite](#terminal-keyboard-end-to-end-tests), then run `npm run check:dead-code`. CI runs this check after the emulator tests. The local push gate runs the checker’s self-tests and `npm run check:dead-code:static` without needing an emulator.
+Run the [full Android suite](#terminal-keyboard-end-to-end-tests), then run `npm run check:dead-code`. Run simulation and runtime coverage checks on maintainer hardware only. The local push gate runs the checker’s self-tests and `npm run check:dead-code:static` without needing an emulator.
 
 - **Unreachable files.** Knip starts at the shipping app entry point. Review native registrations, generated assets and dynamic imports before deleting anything.
 - **Missing flows.** Every entry in [the flow inventory](../tools/governance/e2e-flows.json) requires its actions and results in order within a single passing Android scenario. Other actions can occur between steps. Add an entry when introducing a user path, including a meaningful result such as the expected bytes arriving at the SSH server. The inventory defines the scope of the guarantee.
 - **Unobserved UI.** The E2E APK records the first execution of JSX per file per JavaScript runtime. The checker requires a hit for each production `*Screen.tsx` and `*View.tsx` under `apps/saddle/src`. Other unobserved TSX files are review candidates. A hidden modal can execute JSX. A re-export may have no JSX. Confirm visibility and interaction through the flow rules. No production usage data is collected.
 
-Open `artifacts/coverage/e2e/report.json` or download the CI artifact `keyboard-ui-coverage`. For a missing flow, inspect the closest scenario and the next missing step. Each scenario lists all flows it covers and those it covers exclusively. Before combining tests, preserve separate assertions about timing, failures and isolation even if their paths overlap. Per-scenario traces and sampled visible and tapped controls are in `artifacts/keyboard-e2e/shard-*/*.ui.json`.
+Open `artifacts/coverage/e2e/report.json`. For a missing flow, inspect the closest scenario and the next missing step. Each scenario lists all flows it covers and those it covers exclusively. Before combining tests, preserve separate assertions about timing, failures and isolation even if their paths overlap. Per-scenario traces and sampled visible and tapped controls are in `artifacts/keyboard-e2e/shard-*/*.ui.json`.
 
 Use `npm run check:e2e-coverage` to evaluate just the Android evidence. Exit 1 indicates gaps. Exit 2 indicates invalid or absent evidence. A failed, skipped, filtered or stale run cannot satisfy the check. The runner fingerprints the app, APK, harness and individual reports. A flow rule change alone can be checked against a matching run.
 
@@ -103,7 +156,7 @@ For branch-level detail, `npm run coverage:ui` writes Jest coverage to `artifact
 
 ### Terminal keyboard end-to-end tests
 
-These drive the real app with Android's on-screen keyboard against an SSH server in a container, and compare the bytes the shell receives. They need Linux with KVM, Docker, Python 3.12, and the tools listed under [Development](#development). CI runs the same commands on the same emulator image.
+These drive the real app with Android's on-screen keyboard against an SSH server in a container, and compare the bytes the shell receives. They need Linux with KVM, Docker, Python 3.12, and the tools listed under [Development](#development).
 
 ```bash
 tools/build-android-e2e.sh      # installs beside other builds as io.github.gauravmm.saddle.e2e

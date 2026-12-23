@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Boot the headless emulators the end-to-end tests use: here, in CI, or on SADDLE_E2E_HOST.
+# Boot the headless emulators the end-to-end tests use: here or on SADDLE_E2E_HOST.
 #   tools/e2e-emulator.sh start   install the image if needed, boot, wait until usable, print the serials
 #   tools/e2e-emulator.sh list    print the serials of the running ones
 #   tools/e2e-emulator.sh stop    shut down the emulators this script started

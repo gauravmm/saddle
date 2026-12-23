@@ -55,6 +55,7 @@ function settingsProps(resume = jest.fn(async () => {})): SettingsSectionProps {
     terminalHistory: [],
     globalKeyCount: 0,
     knownHostCount: 0,
+    backgroundMonitoringActive: false,
     backgroundMonitoringAvailable: false,
     onStartBackgroundMonitoring: resume,
     onAlertsChange: jest.fn(),
@@ -134,8 +135,14 @@ test('Android can explicitly resume monitoring only when eligible, and iOS omits
   try {
     Platform.OS = 'android';
     await act(async () => { renderer = create(<SettingsSection {...props} backgroundMonitoringAvailable={false} />); });
-    expect(buttons()[0].props.disabled).toBe(true);
+    expect(buttons()).toHaveLength(0);
+    await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable backgroundMonitoringActive={null} />));
+    expect(buttons()).toHaveLength(0);
+    await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable backgroundMonitoringActive />));
+    expect(buttons()).toHaveLength(0);
+    expect(renderer.root.findByProps({ children: 'settings.monitoringRunning' })).toBeTruthy();
     await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable />));
+    expect(renderer.root.findByProps({ children: 'settings.monitoringPaused' })).toBeTruthy();
     expect(buttons()[0].props.disabled).toBe(false);
     await act(async () => buttons()[0].props.onPress());
     expect(resume).toHaveBeenCalledTimes(1);

@@ -395,7 +395,7 @@ test('returning from a shell reuses the unfiltered Herd view and joins terminal 
 test.each([
   ['android', true, ['left', 'right']],
   ['android', false, ['top', 'left', 'right']],
-  ['ios', true, ['left', 'right']],
+  ['ios', true, ['top', 'left', 'right']],
   ['ios', false, ['top', 'left', 'right']],
 ] as const)('%s respects full screen %s across app and terminal screens', (platform, fullscreen, edges) => {
   const { props } = setup();

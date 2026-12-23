@@ -1,7 +1,6 @@
 #import <React/RCTBridgeModule.h>
 #import <CoreLocation/CoreLocation.h>
 #import <Network/Network.h>
-#import "WhipSpeechPlayback.h"
 #import <UIKit/UIKit.h>
 
 static const NSTimeInterval WhipLocationTimeout = 10;
@@ -137,7 +136,7 @@ RCT_EXPORT_MODULE(WhipDevice)
 }
 - (void)invalidate
 {
-  dispatch_async(dispatch_get_main_queue(), ^{ [self cancelAll]; [WhipSpeechPlayback.shared stopDevice]; });
+  dispatch_async(dispatch_get_main_queue(), ^{ [self cancelAll]; });
 }
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
 
@@ -213,21 +212,8 @@ RCT_EXPORT_METHOD(network:(NSString *)requestId resolve:(RCTPromiseResolveBlock)
   nw_path_monitor_start(monitor);
 }
 
-RCT_EXPORT_METHOD(speak:(NSString *)sessionId requestId:(NSString *)requestId text:(NSString *)text language:(NSString *)language rate:(double)rate resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
-{
-  [WhipSpeechPlayback.shared speakDevice:sessionId request:requestId text:text language:language rate:rate resolve:resolve reject:reject];
-}
-RCT_EXPORT_METHOD(stopSpeaking:(NSString *)sessionId resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
-{
-  resolve(@{@"stopped": @([WhipSpeechPlayback.shared stopOwner:sessionId kind:WhipSpeechDevice])});
-}
 RCT_EXPORT_METHOD(cancelRequest:(NSString *)requestId)
 {
   [self.samples[requestId] fail:@"cancelled" message:@"Device request cancelled"];
-  [WhipSpeechPlayback.shared cancelDeviceRequest:requestId];
-}
-RCT_EXPORT_METHOD(releaseSession:(NSString *)sessionId)
-{
-  [WhipSpeechPlayback.shared stopOwner:sessionId kind:WhipSpeechDevice];
 }
 @end

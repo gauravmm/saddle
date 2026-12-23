@@ -18,6 +18,7 @@ Pod::Spec.new do |s|
   s.source_files = "ios/**/*.{h,m,mm,swift}", "ios/generated/**/*.{h,m,mm}", "cpp/**/*.{hpp,cpp,c,h}", "cpp/generated/**/*.{hpp,cpp,c,h}"
   # Expose the C highlighting API to Swift without importing the C++/JSI bridge.
   s.module_map = "ios/WhipSsh.modulemap"
+  s.resource_bundles = { "WhipTerminalAssets" => ["build/terminal-assets/*"] }
   s.vendored_frameworks = "build/WhipSsh.xcframework"
   s.frameworks = ["CoreFoundation", "Security", "LocalAuthentication", "Network"]
   s.libraries = "resolv"

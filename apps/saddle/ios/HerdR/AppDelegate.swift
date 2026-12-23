@@ -19,6 +19,16 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
     } catch {
       NSLog("Could not apply Whip's device backup preference: %@", error.localizedDescription)
     }
+#if targetEnvironment(simulator)
+    if Bundle.main.bundleIdentifier == "io.github.gauravmm.saddle.e2e" {
+      for name in [
+        UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification,
+        UIResponder.keyboardDidShowNotification, UIResponder.keyboardDidHideNotification,
+      ] {
+        NotificationCenter.default.addObserver(self, selector: #selector(recordKeyboard(_:)), name: name, object: nil)
+      }
+    }
+#endif
     let requiresDesignCompatibility =
       (Bundle.main.object(forInfoDictionaryKey: "UIDesignRequiresCompatibility") as? Bool) ?? false
     let glassEffectClass = NSClassFromString("UIGlassEffect")
@@ -44,6 +54,34 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
       didFinishLaunchingWithOptions: launchOptions
     )
   }
+#if targetEnvironment(simulator)
+  // Visibility transitions can be shorter than an accessibility snapshot.
+  @objc private func recordKeyboard(_ event: Notification) {
+    let url = URL.documentsDirectory.appending(path: "keyboard.log")
+    // A requested transition can be cancelled when the first responder changes.
+    let transition: String
+    switch event.name {
+    case UIResponder.keyboardWillShowNotification: transition = "willShow"
+    case UIResponder.keyboardWillHideNotification: transition = "willHide"
+    case UIResponder.keyboardDidShowNotification: transition = "show"
+    case UIResponder.keyboardDidHideNotification: transition = "hide"
+    default: return
+    }
+    do {
+      let data = Data((transition + "\n").utf8)
+      if !FileManager.default.fileExists(atPath: url.path) {
+        try data.write(to: url)
+        return
+      }
+      let file = try FileHandle(forWritingTo: url)
+      defer { try? file.close() }
+      try file.seekToEnd()
+      try file.write(contentsOf: data)
+    } catch {
+      NSLog("Keyboard test recording failed: %@", error.localizedDescription)
+    }
+  }
+#endif
 }
 
 class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {

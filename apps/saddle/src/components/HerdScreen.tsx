@@ -1,3 +1,6 @@
+import ArrowUp from 'lucide-react-native/icons/arrow-up';
+import ArrowDownToLine from 'lucide-react-native/icons/arrow-down-to-line';
+import WifiOff from 'lucide-react-native/icons/wifi-off';
 import BookOpen from 'lucide-react-native/icons/book-open';
 import Copy from 'lucide-react-native/icons/copy';
 import Globe2 from 'lucide-react-native/icons/globe';
@@ -90,7 +93,7 @@ const SERVER_HEADER_HEIGHT = 48;
 type GroupPos = 'only' | 'first' | 'middle' | 'last';
 
 type FeedItem =
-  | { kind: 'directory'; key: string; host: string; title: string; path: string; count: number; blocked: number; done: number; expanded: boolean }
+  | { kind: 'directory'; key: string; offline: boolean; host: string; title: string; path: string; count: number; blocked: number; done: number; expanded: boolean }
   | { kind: 'section-header'; key: string; title: string; count: number }
   | {
       kind: 'host-header';
@@ -191,7 +194,6 @@ const HerdScreenContent = memo(function HerdContent({
       return next;
     });
   }, []);
-  const [activeSection, setActiveSection] = useState<string>('all');
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -418,8 +420,8 @@ const HerdScreenContent = memo(function HerdContent({
   );
 
   const blockedCount = useMemo(
-    () => visibleSorted.filter(item => herdStatus(item) === 'blocked').length,
-    [visibleSorted],
+    () => visibleSorted.filter(item => onlineIds.has(item.hostId) && herdStatus(item) === 'blocked').length,
+    [onlineIds, visibleSorted],
   );
 
   const feedItems = useMemo<FeedItem[]>(() => {
@@ -439,7 +441,7 @@ const HerdScreenContent = memo(function HerdContent({
         const key = JSON.stringify([queue.id, group.path]);
         const expanded = !!normalizedSearch || !collapsedGroups.has(key);
         items.push({
-          kind: 'directory', key, expanded, host: queue.label,
+          kind: 'directory', key, expanded, offline: !queue.connected, host: queue.label,
           path: group.path, title: group.label, count: group.items.length,
           blocked: group.blocked, done: group.done,
         });
@@ -494,43 +496,35 @@ const HerdScreenContent = memo(function HerdContent({
     flatListRef.current?.scrollToIndex({
       index,
       animated: true,
-      // The Needs you chip targets a directory just below its pinned server.
-      viewOffset: feedItems[index]?.kind === 'directory' ? SERVER_HEADER_HEIGHT : 0,
+      // Keep the target visible below the sticky server header.
+      viewOffset: feedItems[index]?.kind === 'agent' ? SERVER_HEADER_HEIGHT : 0,
     });
   }, [feedItems]);
 
-  const jumpToSection = useCallback(
-    (sectionId: string) => {
-      setActiveSection(sectionId);
-      const list = flatListRef.current;
-      if (!list) return;
-      const topFeedOffset =
-        searchQuery.length > 0 || searchFocusedRef.current
-          ? 0
-          : SEARCH_BAR_SLOT_HEIGHT;
-      if (sectionId === 'all') {
-        scrollOffsetRef.current = topFeedOffset;
-        list.scrollToOffset({ offset: topFeedOffset, animated: true });
-        return;
-      }
-      const targetKey =
-        sectionId === 'blocked'
-          ? feedItems.find(item => item.kind === 'directory' && item.blocked)?.key
-          : sectionId === 'offline'
-            ? 'sec:offline'
-            : sectionId;
-      const targetIndex = feedItems.findIndex(item => item.key === targetKey);
-      if (targetIndex <= 0) {
-        scrollOffsetRef.current = topFeedOffset;
-        list.scrollToOffset({ offset: topFeedOffset, animated: true });
-        return;
-      }
-      scrollToFeedIndex(targetIndex);
-    },
-    [feedItems, scrollToFeedIndex, searchQuery],
-  );
+  const jumpToTop = () => {
+    const offset = searchQuery || searchFocusedRef.current ? 0 : SEARCH_BAR_SLOT_HEIGHT;
+    scrollOffsetRef.current = offset;
+    flatListRef.current?.scrollToOffset({ offset, animated: true });
+  };
+  const [revealBlocked, setRevealBlocked] = useState(false);
+  useEffect(() => {
+    if (!revealBlocked) return;
+    const index = feedItems.findIndex(item => item.kind === 'agent' &&
+      onlineIds.has(item.item.hostId) && herdStatus(item.item) === 'blocked');
+    if (index >= 0) scrollToFeedIndex(index);
+    setRevealBlocked(false);
+  }, [feedItems, onlineIds, revealBlocked, scrollToFeedIndex]);
 
-  const totalCount = visibleSorted.length + disconnectedHosts.length;
+  const jumpToBlocked = () => {
+    const group = feedItems.find(item => item.kind === 'directory' && !item.offline && item.blocked);
+    if (group?.kind === 'directory' && !group.expanded) toggleGroup(group.key);
+    setRevealBlocked(true);
+  };
+  const windowCount = new Set(visibleSorted.map(herdTabKey)).size;
+  const offlineCount = disconnectedHosts.length + feedItems.filter(item =>
+    item.kind === 'host-header' && !item.queue.connected).length;
+  const offlineIndex = feedItems.findIndex(item => item.kind === 'section-header' ||
+    (item.kind === 'host-header' && !item.queue.connected));
   const menuItem = agentMenuTarget
     ? agents.find(item => herdPaneKey(item) === herdPaneKey(agentMenuTarget))
     : undefined;
@@ -568,7 +562,7 @@ const HerdScreenContent = memo(function HerdContent({
             accessibilityHint={item.path || undefined}
             disabled={!!normalizedSearch}
             onPress={hapticPress(() => toggleGroup(item.key))}
-            className="min-h-11 flex-row items-center gap-2 px-1"
+            className="min-h-12 flex-row items-center gap-2 px-1"
           >
             <Text className="shrink text-[12.5px] font-semibold text-muted-foreground" numberOfLines={1} ellipsizeMode="head">
               {item.title || t('herd.unknownDirectory')}
@@ -576,10 +570,10 @@ const HerdScreenContent = memo(function HerdContent({
             <Text className="font-mono text-[11px] text-muted-foreground">{item.count}</Text>
             <View className="flex-1" />
             {!item.expanded && item.blocked > 0 && (
-              <Text className="text-[11px]" style={{ color: colors.blocked }}>{t('herd.directoryBlocked', { count: item.blocked })}</Text>
+              <Text className="text-[11px]" style={{ color: item.offline ? colors.textSecondary : colors.blocked }}>{t('herd.directoryBlocked', { count: item.blocked })}</Text>
             )}
             {!item.expanded && item.done > 0 && (
-              <Text className="text-[11px]" style={{ color: colors.done }}>{t('herd.directoryDone', { count: item.done })}</Text>
+              <Text className="text-[11px]" style={{ color: item.offline ? colors.textSecondary : colors.done }}>{t('herd.directoryDone', { count: item.done })}</Text>
             )}
             {!normalizedSearch && <Icon as={ChevronRight} size={14} color={colors.textSecondary} style={{ transform: [{ rotate: item.expanded ? '90deg' : '0deg' }] }} />}
           </Pressable>
@@ -611,7 +605,7 @@ const HerdScreenContent = memo(function HerdContent({
               onLongPress={edit}
             >
               <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                <MachineIcon value={host?.machineIcon} />
+                {queue.connected ? <MachineIcon value={host?.machineIcon} /> : <Icon as={WifiOff} size={16} color={colors.textSecondary} />}
                 <Text className="shrink text-[14px] font-semibold" numberOfLines={1} accessibilityRole="header">
                   {queue.label}
                 </Text>
@@ -744,67 +738,45 @@ const HerdScreenContent = memo(function HerdContent({
 
   return (
     <View className="flex-1 bg-background">
-      {/* Top M3 Jump Chips + Utility Actions */}
-      <View className="flex-row items-center gap-1.5 px-4 pb-2 pt-2">
+      <View className="px-4 py-1">
         <ScrollView
-          className="min-w-0 flex-1"
+          testID="spaces-navigation"
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerClassName="flex-row items-center gap-1.5 pr-2"
+          contentContainerClassName="grow flex-row items-center gap-1"
         >
-          <FilterChip
-            active={activeSection === 'all'}
-            label={`All · ${totalCount}`}
-            onPress={() => jumpToSection('all')}
-          />
-          {blockedCount > 0 ? (
-            <FilterChip
-              active={activeSection === 'blocked'}
-              dotColor={colors.blocked}
-              label={`Needs you · ${blockedCount}`}
-              onPress={() => jumpToSection('blocked')}
-            />
-          ) : null}
-          {queues.map(queue => (
-            <FilterChip
-              key={queue.id}
-              active={activeSection === `host:${queue.id}`}
-              label={queue.label}
-              onPress={() => jumpToSection(`host:${queue.id}`)}
-            />
+          <JumpButton top label={`All · ${windowCount}`} onPress={jumpToTop} />
+          {blockedCount > 0 && (
+            <JumpButton label={`Needs you · ${blockedCount}`} color={colors.blocked} onPress={jumpToBlocked} />
+          )}
+          {feedItems.map((item, index) => item.kind === 'host-header' && (
+            <JumpButton key={item.key} label={item.queue.label} onPress={() => scrollToFeedIndex(index)} />
           ))}
-          {disconnectedHosts.length > 0 ? (
-            <FilterChip
-              active={activeSection === 'offline'}
-              label={`Offline · ${disconnectedHosts.length}`}
-              onPress={() => jumpToSection('offline')}
-            />
-          ) : null}
+          {offlineCount > 0 && (
+            <JumpButton label={`Offline · ${offlineCount}`} onPress={() => scrollToFeedIndex(offlineIndex)} />
+          )}
+          <View className="flex-1" />
+          {onOpenBrowser && (
+            <Pressable
+              accessibilityLabel={t('terminal.openBrowser')}
+              accessibilityRole="button"
+              className="size-12 items-center justify-center rounded-full"
+              onPress={hapticPress(onOpenBrowser)}
+            >
+              <Icon as={Globe2} size={18} color={colors.textSecondary} />
+            </Pressable>
+          )}
+          {onOpenSettings && (
+            <Pressable
+              accessibilityLabel={t('settings.title')}
+              accessibilityRole="button"
+              className="size-12 items-center justify-center rounded-full"
+              onPress={hapticPress(onOpenSettings)}
+            >
+              <Icon as={SettingsIcon} size={18} color={colors.textSecondary} />
+            </Pressable>
+          )}
         </ScrollView>
-        {onOpenBrowser || onOpenSettings ? (
-          <View className="flex-row items-center gap-0.5">
-            {onOpenBrowser ? (
-              <Pressable
-                accessibilityLabel={t('terminal.openBrowser')}
-                accessibilityRole="button"
-                className="size-9 items-center justify-center rounded-full"
-                onPress={hapticPress(onOpenBrowser)}
-              >
-                <Icon as={Globe2} size={18} color={colors.textSecondary} />
-              </Pressable>
-            ) : null}
-            {onOpenSettings ? (
-              <Pressable
-                accessibilityLabel={t('settings.title')}
-                accessibilityRole="button"
-                className="size-9 items-center justify-center rounded-full"
-                onPress={hapticPress(onOpenSettings)}
-              >
-                <Icon as={SettingsIcon} size={18} color={colors.textSecondary} />
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
       </View>
 
       <FlatList
@@ -914,7 +886,7 @@ const HerdScreenContent = memo(function HerdContent({
                   autoCapitalize="none"
                   autoCorrect={false}
                   className="min-w-0 flex-1 text-[14px]"
-                  placeholder="Search spaces, hosts..."
+                  placeholder={t('herd.searchAgents')}
                   placeholderTextColor={colors.textTertiary}
                   returnKeyType="search"
                   style={{ color: colors.text }}
@@ -931,7 +903,7 @@ const HerdScreenContent = memo(function HerdContent({
                   <Pressable
                     accessibilityLabel={t('herd.closeSearch')}
                     accessibilityRole="button"
-                    className="size-9 items-center justify-center rounded-full"
+                    className="size-12 items-center justify-center rounded-full"
                     onPress={hapticPress(() => setSearchQuery(''))}
                   >
                     <Icon as={X} size={16} color={colors.textSecondary} />
@@ -1365,14 +1337,9 @@ const LatencySparkline = memo(function LatencySparklineComponent({
   );
 });
 
-function FilterChip({
-  active,
-  dotColor,
-  label,
-  onPress,
-}: {
-  active: boolean;
-  dotColor?: string;
+function JumpButton({ top, color, label, onPress }: {
+  top?: boolean;
+  color?: string;
   label: string;
   onPress: () => void;
 }) {
@@ -1380,27 +1347,12 @@ function FilterChip({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      className="h-8 flex-row items-center gap-1.5 rounded-lg px-3"
-      style={{
-        backgroundColor: active ? colors.primaryContainer : 'transparent',
-        borderWidth: 1,
-        borderColor: active ? 'transparent' : colors.divider,
-      }}
+      accessibilityLabel={`Jump to ${label}`}
+      className="min-h-12 min-w-12 flex-row items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary"
       onPress={hapticPress(onPress)}
     >
-      {dotColor ? (
-        <View
-          className="size-1.5 rounded-full"
-          style={{ backgroundColor: dotColor }}
-        />
-      ) : null}
-      <Text
-        className="text-[12px] font-medium"
-        style={{
-          color: active ? colors.onPrimaryContainer : colors.textSecondary,
-        }}
-      >
+      <Icon as={top ? ArrowUp : ArrowDownToLine} size={14} color={color ?? colors.textSecondary} />
+      <Text className="text-[12px] font-medium" style={{ color: color ?? colors.textSecondary }}>
         {label}
       </Text>
     </Pressable>
@@ -1459,7 +1411,7 @@ const AgentRow = memo(
       ? agent.title?.trim() : undefined;
     const subtitle = detail && detail !== rowLabel && detail.toLowerCase() !== status && detail !== 'Working'
       ? detail : conversationTitle;
-    const isBlocked = status === 'blocked';
+    const isBlocked = !readOnly && status === 'blocked';
     const rawState = busy
       ? t('herd.applyingAgentAction')
       : agent.state_labels?.[status] || (!agentLabel && status === 'unknown' ? '' : status);
@@ -1467,7 +1419,7 @@ const AgentRow = memo(
       rawState.length > 0
         ? rawState.charAt(0).toUpperCase() + rawState.slice(1)
         : rawState;
-    const tone = status === 'idle'
+    const tone = readOnly ? colors.textSecondary : status === 'idle'
       ? sessionTabStatusColor(status, item.terminalStatus, colors)
       : statusColor(status, colors);
     const spaceName =
@@ -1549,7 +1501,7 @@ const AgentRow = memo(
               borderStyle,
               contentStyle,
               {
-                backgroundColor: isBlocked
+                backgroundColor: readOnly ? colors.surfaceRaised : isBlocked
                   ? colors.blockedContainer
                   : colors.surface,
               },
@@ -1591,7 +1543,8 @@ const AgentRow = memo(
                   agent: rowLabel,
                   host: item.hostLabel,
                 }) +
-                (stateLabel ? `, ${stateLabel}` : '') +
+                (readOnly ? ', Offline' : '') +
+                (stateLabel ? `, ${readOnly ? 'last known ' : ''}${stateLabel}` : '') +
                 (subtitle ? `, ${subtitle}` : '')
               }
               accessibilityRole="button"
@@ -1617,6 +1570,7 @@ const AgentRow = memo(
                 <View className="flex-row items-center gap-1.5">
                   <Text
                     className="min-w-0 flex-1 text-[14px] font-semibold leading-[19px]"
+                    style={readOnly ? { color: colors.textSecondary } : undefined}
                     numberOfLines={1}
                   >
                     {rowLabel}

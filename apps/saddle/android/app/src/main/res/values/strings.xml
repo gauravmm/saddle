@@ -3,6 +3,7 @@
     <string name="herdr_background_channel">Saddle background monitoring</string>
     <string name="herdr_background_channel_description">Shows when Saddle is keeping remote sessions connected</string>
     <string name="herdr_background_disconnected">" · %1$d disconnected"</string>
+    <string name="herdr_background_pause">Swipe away to pause monitoring</string>
     <plurals name="herdr_background_blocked">
         <item quantity="one">%1$d blocked session</item>
         <item quantity="other">%1$d blocked sessions</item>

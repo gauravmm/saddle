@@ -7,8 +7,9 @@
     "steps": [
       {"action": "Review the feed", "fullHeight": true, "description": "Cherusci shows live latency. Orchard retains its windows and shows when it was last seen while reconnecting."},
       {"action": "Collapse whip-xr", "tap": "whip-xr on Cherusci, 2 windows, 1 blocked", "fullHeight": true, "description": "The blocked count remains visible after the windows are folded away."},
+      {"action": "Jump to the blocked task", "tap": "Jump to Needs you · 1", "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "description": "Needs you opens the folded directory and scrolls to the blocked pane."},
       {"action": "Collapse docs on Cherusci", "tap": "docs on Cherusci, 1 window", "fullHeight": true, "description": "The docs directory on Orchard stays open independently."},
-      {"action": "Open a session", "tap": "Open Publish release notes terminal on Orchard, Done", "settle": 3000, "description": "The shell opens with the recent output for this project."}
+      {"action": "Open a session", "tap": "Open Publish release notes terminal on Orchard, Offline, last known Done", "settle": 3000, "description": "The shell opens with the recent output for this project."}
     ]
   },
   {
@@ -17,8 +18,8 @@
     "title": "Find a running task",
     "goal": "I remember part of a task name and want to find it immediately from the search bar.",
     "steps": [
-      {"action": "Reveal search", "start": "Settings", "scrollToStart": true, "fullHeight": true, "description": "Scroll to the top of the feed to reveal the search field."},
-      {"action": "Enter viewport", "field": "Search tabs or paths", "text": "viewport", "description": "Matching tasks filter live across hosts and spaces."},
+      {"action": "Reveal search", "start": "Jump to Needs you · 1", "scrollToStart": true, "fullHeight": true, "description": "Scroll to the top of the feed to reveal the search field."},
+      {"action": "Enter viewport", "field": "Search spaces, hosts and paths", "text": "viewport", "description": "Matching tasks filter live across hosts and spaces."},
       {"action": "Swipe the blocked task left", "swipeLeft": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "description": "Swiping reveals Close. The tab remains open."},
       {"action": "Review the close request", "tap": "Close Check keyboard & XR viewport tab", "description": "The prompt names the tab and host and warns that closing the tab ends all its panes."},
       {"action": "Keep the tab", "tap": "Cancel", "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "description": "The blocked task remains in the search results."}
@@ -30,7 +31,7 @@
     "title": "Save another server",
     "goal": "I want to save a server now so I can connect to it later.",
     "steps": [
-      {"action": "Open Settings", "tap": "Settings", "settle": 1800, "description": "Add host is beside the Settings title."},
+      {"action": "Open Settings", "scrollNavigationEnd": true, "tap": "Settings", "settle": 1800, "description": "Add host is beside the Settings title."},
       {"action": "Add Studio", "tap": "Add host", "fullHeight": true, "description": "Review the sample address and username in the prefilled form."},
       {"action": "Save the host", "scrollToEnd": true, "tap": "Save host", "fullHeight": true, "description": "Studio joins the disconnected hosts section at the bottom of the unified feed."}
     ]
@@ -50,7 +51,7 @@
       {"action": "Change the agent", "tap": "Choose agent, Claude Code", "description": "The check marks the current choice."},
       {"action": "Select Shell", "tap": "Shell", "description": "Changing the agent keeps the selected folder."},
       {"action": "Start the shell", "tap": "Start Shell here", "settle": 3000, "description": "The new shell opens in the docs folder on Cherusci."},
-      {"action": "Return to the feed", "tap": "Back to herd", "description": "Existing sessions open directly from their feed rows."}
+      {"action": "Return to the feed", "tap": "Back to Spaces", "description": "Existing sessions open directly from their feed rows."}
     ]
   },
   {
@@ -73,7 +74,7 @@
     "title": "Preview a page",
     "goal": "Check a page inside Saddle or continue in the phone’s browser.",
     "steps": [
-      {"action": "Open the preview", "tap": "Open browser", "expect": "Open browser menu", "description": "The address field opens a fresh tab. Closing the preview discards the tabs."},
+      {"action": "Open the preview", "scrollNavigationEnd": true, "tap": "Open browser", "expect": "Open browser menu", "description": "The address field opens a fresh tab. Closing the preview discards the tabs."},
       {"action": "Find Open in browser", "tap": "Open browser menu", "expect": "Close browser", "description": "Open in browser ↗ becomes available once the tab has a web address. The phone’s browser handles downloads and bookmarks."},
       {"action": "Return to the feed", "tap": "Close browser", "expect": "Settings", "description": "Closing returns to the same hosts and sessions."}
     ]
@@ -97,7 +98,7 @@
     "title": "Background session notification",
     "goal": "See the monochrome saddle tray icon and minimal connected-hosts notification in the Android shade.",
     "steps": [
-      {"action": "Open notification shade", "showBackgroundNotification": true, "hostCount": 1, "disconnected": 1, "blocked": 2, "settle": 1400, "description": "The notification counts connected and disconnected hosts and blocked sessions. Swipe it away to pause background monitoring."}
+      {"action": "Open notification shade", "showBackgroundNotification": true, "hostCount": 1, "disconnected": 1, "blocked": 2, "settle": 1400, "description": "The expanded notification shows the blocked count and explains that swiping it away pauses monitoring."}
     ]
   },
   {

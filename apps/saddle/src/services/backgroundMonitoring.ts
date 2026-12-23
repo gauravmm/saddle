@@ -1,6 +1,7 @@
-import { NativeModules, Platform } from 'react-native';
+import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 
 interface HerdrBackgroundNativeModule {
+  observeMonitoring(): void;
   start(): Promise<void>;
   updateCounts(connected: number, disconnected: number, blocked: number): Promise<void>;
   stop(): Promise<void>;
@@ -26,6 +27,14 @@ function nativeModule(includeIos = false): HerdrBackgroundNativeModule | null {
     throw new Error('HerdrBackground native module is not installed in this build');
   }
   return module;
+}
+
+export function observeBackgroundMonitoring(onChange: (active: boolean) => void) {
+  const module = nativeModule();
+  if (!module) return;
+  const subscription = DeviceEventEmitter.addListener('SaddleMonitoringActive', onChange);
+  module.observeMonitoring();
+  return () => subscription.remove();
 }
 
 export async function updateMonitoringCounts(connected: number, disconnected: number, blocked: number): Promise<void> {
@@ -55,7 +64,7 @@ export async function armPersistentAgentAlert(
 
 export async function dismissPersistentAgentAlert(notificationIdentifier?: string): Promise<void> {
   const module = nativeModule(true);
-  if (!module) return;
+  if (!module || (Platform.OS === 'ios' && typeof module.dismissPersistentAlert !== 'function')) return;
   await module.dismissPersistentAlert(notificationIdentifier ?? null);
 }
 
@@ -67,6 +76,6 @@ export async function prepareSpokenAgentAlert(
   effectId: string,
 ): Promise<void> {
   const module = nativeModule(true);
-  if (!module) return;
+  if (!module || (Platform.OS === 'ios' && typeof module.prepareSpokenAlert !== 'function')) return;
   await module.prepareSpokenAlert(notificationIdentifier, channelId, persistent, vibrationPattern, effectId);
 }

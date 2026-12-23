@@ -123,7 +123,7 @@
     },
     {
       "id": "dead-code",
-      "stage": "ci",
+      "stage": "release",
       "summary": "Check shipping imports and require all declared flows and screens in a complete Android E2E run.",
       "risk": "Reachable features may lose all user-path coverage while unit tests and the gallery still exercise them.",
       "tools": ["node", "npm", "node_modules"],

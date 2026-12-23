@@ -139,11 +139,20 @@ export function XrPresentation({
           </View>
         </View>
         <View className="gap-3 rounded-xl border border-border bg-card p-3">
+          <Text
+            accessibilityLiveRegion="polite"
+            className="text-xs text-muted-foreground"
+          >
+            {layout === 'phone'
+              ? 'Switch to Glasses to see pitch panning.'
+              : `${savedAngle === null ? 'Bottom angle' : 'Saved bottom angle'} ${bottomAngle}° · ${Math.round(travel * 100)}% of vertical travel`}
+          </Text>
           <View className="flex-row justify-between">
             <Text className="text-sm font-semibold">Head pitch</Text>
             <Text className="font-mono text-sm">{pitch}°</Text>
           </View>
           <Slider
+            disabled={layout === 'phone'}
             accessibilityLabel="Simulated head pitch"
             minimumValue={-maxPitch}
             maximumValue={maxPitch}
@@ -157,6 +166,7 @@ export function XrPresentation({
             <Text className="font-mono text-sm">{bottomAngle}°</Text>
           </View>
           <Slider
+            disabled={layout === 'phone'}
             accessibilityLabel="Bottom angle"
             minimumValue={-maxPitch}
             maximumValue={maxPitch}
@@ -170,6 +180,7 @@ export function XrPresentation({
             <Text className="font-mono text-sm">{sensitivity}%</Text>
           </View>
           <Slider
+            disabled={layout === 'phone'}
             accessibilityLabel="Pitch pan sensitivity"
             minimumValue={50}
             maximumValue={200}
@@ -182,6 +193,7 @@ export function XrPresentation({
             <Button
               className="flex-1"
               variant="secondary"
+              disabled={layout === 'phone'}
               onPress={() => setSavedAngle(pitch)}
             >
               <ScanLine size={18} color={colors.text} />
@@ -189,6 +201,7 @@ export function XrPresentation({
             </Button>
             {simulateTilt && (
               <Button
+                disabled={layout === 'phone'}
                 onPress={() =>
                   setPitch(current => (current === -12 ? 12 : -12))
                 }
@@ -197,14 +210,6 @@ export function XrPresentation({
               </Button>
             )}
           </View>
-          <Text
-            accessibilityLiveRegion="polite"
-            className="text-xs text-muted-foreground"
-          >
-            {layout === 'phone'
-              ? 'Switch to Glasses to see pitch panning.'
-              : `${savedAngle === null ? 'Bottom angle' : 'Saved bottom angle'} ${bottomAngle}° · ${Math.round(travel * 100)}% of vertical travel`}
-          </Text>
         </View>
       </ScrollView>
     </View>

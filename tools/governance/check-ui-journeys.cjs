@@ -3,7 +3,8 @@
 // recorded and reviewed first. Zero dependencies, offline.
 //
 // Usage: node tools/governance/check-ui-journeys.cjs           run the check
-//        node tools/governance/check-ui-journeys.cjs --hash    print the working tree's UI hashes
+//        node tools/governance/check-ui-journeys.cjs --hash    print the Android UI hashes
+//        node tools/governance/check-ui-journeys.cjs --hash-ios  print the iOS UI hashes
 //
 // tools/record-android-journeys.py writes STAMP, holding the UI hash of the
 // recorded working tree, when the frames match the baseline or are accepted.
@@ -30,18 +31,29 @@ const UI_INPUTS = [
   'apps/saddle/index.journeys.js',
   'apps/saddle/global.css',
   'apps/saddle/tailwind.config.js',
-  'apps/saddle/android/app/src/androidTest/**/JourneyRecorder.kt',
   'packages/expo-saddle-terminal-input/src/**',
-  'packages/{expo-saddle-terminal-input,saddle-native-spinner}/android/src/main/**',
   'packages/webview-assets/**',
 ];
 const NOT_UI = ['**/__tests__/**', '**/*.test.*'];
 
-const included = UI_INPUTS.map(globToRegExp);
+const included = [
+  ...UI_INPUTS,
+  'apps/saddle/android/app/src/androidTest/**/JourneyRecorder.kt',
+  'packages/{expo-saddle-terminal-input,saddle-native-spinner}/android/src/main/**',
+].map(globToRegExp);
+const iosIncluded = [
+  ...UI_INPUTS,
+  'apps/saddle/ios/HerdR/**',
+  'packages/*/ios/**',
+  'tools/sync-terminal-assets.ts',
+  'tools/ios_driver/**',
+  'tools/ios_driver.py',
+  'tools/ios_journeys.py',
+].map(globToRegExp);
 const excluded = NOT_UI.map(globToRegExp);
 
-function isUiInput(path) {
-  return included.some(glob => glob.test(path)) && !excluded.some(glob => glob.test(path));
+function isUiInput(path, ios = false) {
+  return (ios ? iosIncluded : included).some(glob => glob.test(path)) && !excluded.some(glob => glob.test(path));
 }
 
 function git(root, args, input) {
@@ -77,12 +89,12 @@ function hashCommit(root, revision) {
  * UI hashes of the working tree, equal to hashCommit once it is committed. New
  * files count before they are added. `app` leaves out what needs no new APK.
  */
-function hashWorkingTree(root) {
+function hashWorkingTree(root, ios = false) {
   const listed = gitOutput(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0');
-  const paths = [...new Set(listed)].filter(path => path && isUiInput(path) && existsSync(join(root, path)));
+  const paths = [...new Set(listed)].filter(path => path && isUiInput(path, ios) && existsSync(join(root, path)));
   const blobs = paths.length === 0 ? [] : gitOutput(root, ['hash-object', '--stdin-paths'], `${paths.join('\n')}\n`).trim().split('\n');
   const entries = paths.map((path, index) => [path, blobs[index]]);
-  return {inputs: digest(entries), app: digest(entries.filter(([path]) => path !== FLOWS))};
+  return {inputs: digest(entries), app: digest(entries.filter(([path]) => path !== FLOWS && !path.startsWith('tools/ios_')))};
 }
 
 /**
@@ -126,12 +138,12 @@ Look at the changed frames in artifacts/journeys-diff/index.html, fix the unexpe
 }
 
 function main(argv, root = ROOT, env = process.env) {
-  if (argv.length === 1 && argv[0] === '--hash') {
-    process.stdout.write(`${JSON.stringify(hashWorkingTree(root))}\n`);
+  if (argv.length === 1 && ['--hash', '--hash-ios'].includes(argv[0])) {
+    process.stdout.write(`${JSON.stringify(hashWorkingTree(root, argv[0] === '--hash-ios'))}\n`);
     return 0;
   }
   if (argv.length > 0) {
-    process.stderr.write('Usage: check-ui-journeys.cjs [--hash]\n');
+    process.stderr.write('Usage: check-ui-journeys.cjs [--hash|--hash-ios]\n');
     return 2;
   }
   const {ok, message} = check(root, env);

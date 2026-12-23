@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.view.accessibility.AccessibilityNodeInfo
@@ -73,7 +74,27 @@ class JourneyRecorder {
           waitForMonitoringCard("1 host connected · 1 disconnected", "2 blocked sessions")
           instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
           SystemClock.sleep(step.optLong("settle", 1200))
+          val hint = context.getString(R.string.herdr_background_pause)
+          fun expanded() = instrumentation.uiAutomation.rootInActiveWindow.flatten()
+            .any { it.isVisibleToUser && it.text?.contains(hint) == true }
+          if (!expanded()) {
+            val expand = instrumentation.uiAutomation.rootInActiveWindow.flatten()
+              .firstOrNull { it.isVisibleToUser && it.contentDescription?.toString() == "Expand" }
+              ?: error("Cannot expand the monitoring notification")
+            tap(expand)
+            SystemClock.sleep(850)
+          }
+          check(expanded()) { "Missing monitoring pause hint" }
         } else {
+          if (step.optBoolean("scrollNavigationEnd")) {
+            find("Jump to Needs you · 1")
+            instrumentation.runOnMainSync {
+              val bar = activity.window.decorView.descendants().filterIsInstance<HorizontalScrollView>()
+                .first { it.isShown && it.childCount > 0 }
+              bar.scrollTo(bar.getChildAt(0).width, 0)
+            }
+            SystemClock.sleep(450)
+          }
           if (step.optBoolean("scrollToStart")) {
             if (step.has("start")) find(step.getString("start"))
             SystemClock.sleep(500)

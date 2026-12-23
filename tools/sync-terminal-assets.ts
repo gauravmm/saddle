@@ -57,8 +57,11 @@ const {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Validate every generated or copied asset without rewriting files.
+const ios = process.argv.includes('--ios');
 const checkOnly = process.argv.includes('--check');
 const writeFile = async (path: string, content: string, encoding: BufferEncoding = 'utf8') => {
+  // WKWebView resolves local scripts and fonts relative to its own bundle.
+  if (ios && path.endsWith('.html')) content = content.replaceAll('<base href="file:///android_asset/">', '');
   if (checkOnly) {
     if (await readFile(path, encoding) !== content) {
       throw new Error('Generated asset is stale: ' + path);
@@ -67,7 +70,7 @@ const writeFile = async (path: string, content: string, encoding: BufferEncoding
   }
   await writeAsset(path, content, encoding);
 };
-const assets = resolve(root, 'apps/saddle/android/app/src/main/assets');
+const assets = resolve(root, ios ? 'packages/react-native-saddle-ssh/build/terminal-assets' : 'apps/saddle/android/app/src/main/assets');
 const terminalFonts = resolve(root, 'apps/saddle/assets/terminal-fonts');
 const fontManifest = JSON.parse(
   await readFile(resolve(terminalFonts, 'manifest.json'), 'utf8'),
@@ -128,7 +131,7 @@ const terminalFontFamily = (fallback: { cssFamily: string }) => [
   fontManifest.cjk.cssFamily,
   fallback.cssFamily,
 ].map(family => family.endsWith('monospace') ? family : `"${family}"`).join(', ');
-const androidTerminalFontFamily = terminalFontFamily(fontManifest.fallback.android);
+const bundledTerminalFontFamily = terminalFontFamily(ios ? fontManifest.fallback.ios : fontManifest.fallback.android);
 if (!checkOnly) {
   await mkdir(assets, { recursive: true });
 }
@@ -397,7 +400,7 @@ const terminalSessionHtml = `<!doctype html>
     ${reconcileTerminalBoundaryScroll.toString()}
     ${terminalBoundaryScroll.toString()}
     ${terminalUnconsumedScrollRows.toString()}
-    const terminalFontFamily = '${androidTerminalFontFamily}';
+    const terminalFontFamily = '${bundledTerminalFontFamily}';
     const fontReady = document.fonts?.load
       ? Promise.all([
           document.fonts.load('400 8px "${fontManifest.text.cssFamily}"'),
@@ -418,7 +421,7 @@ const terminalSessionHtml = `<!doctype html>
       allowTransparency: true,
       linkHandler: { activate: (_event, link) => send({ type: 'open-link', link }) },
       fontFamily: terminalFontFamily,
-      fontSize: 8,
+      fontSize: 11,
       fontWeight: '400',
       fontWeightBold: '700',
       lineHeight: 1.12,
@@ -1009,7 +1012,7 @@ const terminalSessionHtml = `<!doctype html>
     window.herdrConfigure = options => {
       xrActive = options.xrActive === true;
       if (typeof options.selectionComposerLabel === 'string') composerButton.textContent = options.selectionComposerLabel;
-      terminal.options.fontSize = Math.max(8, Math.min(24, Number(options.fontSize) || 8));
+      terminal.options.fontSize = Math.max(8, Math.min(24, Number(options.fontSize) || 11));
       terminal.options.scrollback = Math.max(1000, Math.min(20000, Number(options.scrollback) || 5000));
       terminal.options.cursorBlink = options.cursorBlink !== false;
       if (nativeKeyboardInput) setTerminalNativeCursor(terminal);

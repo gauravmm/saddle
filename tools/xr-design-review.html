@@ -1,11 +1,10 @@
 <section id="review" aria-labelledby="review-title">
   <small>Material Design 3 · 23 December 2026</small>
   <h2 id="review-title">Design review</h2>
-  <p class="intro">Only open findings are listed. Select a finding to inspect its Android capture, or filter by Prominence to compare visual emphasis with likely use.</p>
+  <p class="intro">Only open findings are listed. Select a finding to inspect its Android capture, or filter by category.</p>
   <details class="method">
     <summary>Evidence, usage assumptions and design guidance</summary>
-    <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The original review used 30 emulator captures. This follow-up shows the current captures, their accessibility labels and the
-      <a href="https://github.com/gauravmm/saddle/tree/47586e5a/apps/saddle/src">app source at 47586e5a</a>.
+    <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The original review used 30 emulator captures. This follow-up shows the current captures and their accessibility labels.
       Sessions use sample data. The screenshots show the light app theme, including the dark terminal.</p>
     <p><b>How often?</b> Returning to a shell, checking blocked work and switching input modes are recurring tasks in these workflows. Adding a host and calibrating glasses are setup tasks. These are hypotheses about use. No production analytics were collected.</p>
     <p>The scripted keyboard scenarios cover typing, switching input modes, returning to an existing terminal, starting a new session and adding a host. Setup runs once per emulator and several scenarios repeat the same steps. Check the proposed ordering with people who use SSH, agents and glasses before moving controls.</p>
@@ -19,45 +18,15 @@
   </details>
   <div id="categories" role="group" aria-label="Filter design findings"></div>
   <div id="findings">
-    <article id="R08" data-principle="Type scale" data-group="Prominence" data-frames="terminal-03 terminal-01 terminal-02" data-crop="0 410">
-      <h3>The command output is the smallest thing to read</h3>
-      <p>The default terminal type is at the bottom of its size range. On this phone, short output occupies a small corner above a large empty canvas. Dense character grids still matter for full-screen terminal tools.</p>
-      <p>Offer a readable initial size alongside an explicit fit-to-columns choice. Keep pinch zoom and remember the preferred size. Check both short commands and an 80-column editor before changing the default.</p>
-    </article>
-    <article id="R12" data-principle="Chip semantics" data-group="Clarity" data-frames="search-02 main-02 main-03" data-crop="55 545">
-      <h3>Selected chips look like filters but jump down the list</h3>
-      <p>Needs you jumps to the first blocked directory, even when folded. Search still offers hosts with no match. Choosing one can return to the top while leaving that host selected. All mixes window and saved-host counts.</p>
-      <p>Keep the unified feed. Style host links as jump actions, hide empty destinations during search and reveal the blocked row on arrival. Count windows and disconnected hosts separately.</p>
-    </article>
-    <article id="R13" data-principle="Freshness and feedback" data-group="Clarity" data-frames="main-03 main-01 add-03" data-crop="681 756">
-      <h3>Old activity still reads as live</h3>
-      <p>The amber strip and last-seen time say Orchard has gone away. Its cached Working and Done labels have exactly the same treatment as connected sessions.</p>
-      <p>Keep the one-line timer and current strip height. Add a small offline glyph and qualify cached activity as last known for assistive technology. Keep the labels readable and preserve unread Done state.</p>
-    </article>
-    <article id="R14" data-principle="Consequences of gestures" data-group="Clarity" data-frames="notification-01 settings-02" data-crop="482 586">
-      <h3>Swiping away the summary changes monitoring</h3>
-      <p>The counts are useful, but dismissing this card pauses monitoring without a visible hint. The Settings row reflects eligibility to start, so it can offer Resume while monitoring is already running. The demo hardcodes it unavailable.</p>
-      <p>Keep the compact card free of buttons. Explain “Swipe away to pause monitoring” when expanded. Show the actual running or paused state in Settings and offer Resume only when paused. Dismissing a Done alert remains independent.</p>
-    </article>
     <article id="R15" data-principle="Permission feedback" data-group="Clarity" data-frames="settings-02 add-01" data-crop="266 670">
       <h3>An On preference cannot guarantee notifications</h3>
       <p>The switch reflects Saddle’s preference. If Android denies permission, the preference can still read On. The denied state is a risk identified in code, outside this capture.</p>
       <p>Explain the benefit when requesting permission. If blocked, show the system status with a direct route to Android settings. Refresh on return and confirm whether a test notification was delivered.</p>
     </article>
-    <article id="R16" data-principle="Accessible navigation" data-group="Clarity" data-frames="search-01 add-01 settings-01" data-crop="65 395">
-      <h3>Names and touch targets make navigation harder</h3>
-      <p>The search prompt says “spaces, hosts” while its accessible name says “tabs or paths.” The Settings back arrow exposes <b>common.back</b>. Chips are 32 dp tall, utility buttons 36 dp and Back 40 dp.</p>
-      <p>Use one search description and “Back to Herd.” Keep compact icons inside distinct 48 dp touch areas. Check parent bounds, adjacent taps and spoken labels with TalkBack.</p>
-    </article>
     <article id="R17" data-principle="Touch separation" data-group="Clarity">
       <h3>Copy sits beside the scrollbar’s drag area</h3>
       <p>The narrow edge beside the outgoing message holds a small Copy icon and a tall scrollbar. The 40-unit drag region reaches the icon’s vicinity. Touch interception is a risk to test. The fixed purple bubble also draws more attention than the reply.</p>
       <p>Leave a dedicated margin for scrolling, give Copy a full touch target and hide the bar when almost nothing scrolls. Try a quieter theme-aware outgoing color while retaining alignment.</p>
-    </article>
-    <article id="R19" data-principle="Control feedback" data-group="Story only" data-frames="xr-01 xr-02" data-crop="1300 676">
-      <h3>The simulator invites a tilt before it can show one</h3>
-      <p>In Phone mode, Look up is the strongest action, but the fitted preview cannot pan. The instruction to switch to Glasses sits below those controls. Look up is a simulation button.</p>
-      <p>Put the instruction above the controls. Enable simulated tilt only in Glasses mode.</p>
     </article>
   </div>
   <a class="browse" href="#story-1">Browse all stories ↓</a>
@@ -124,7 +93,7 @@ li .review-links{display:flex;flex-wrap:wrap;gap:.3rem}
 document.addEventListener('DOMContentLoaded', () => {
   const items = [...document.querySelectorAll('#findings article')];
   const groups = document.querySelector('#categories');
-  const frames = new Map([...document.querySelectorAll('button.frame')].map(b => [b.dataset.name.slice(0,-4), b]));
+  const frames = new Map([...document.querySelectorAll('#android button.frame')].map(b => [b.dataset.name.slice(0,-4), b]));
   function groupHash(group) {
     return group === 'All' ? '#review' : '#' + group.toLowerCase().replaceAll(' ', '-');
   }

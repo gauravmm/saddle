@@ -247,6 +247,12 @@ static NSString *WhipTerminalText(NSString *text) {
   _modifiedInput = modifiedInput;
   [self.terminalEditor clearInputContext];
 }
+- (void)handOver {
+  // Stop forwarding edits immediately. The composer will take first responder
+  // directly, without dismissing the keyboard between the two editors.
+  _inputEnabled = NO;
+  [self.terminalEditor clearInputContext];
+}
 - (void)focusInput {
   if (self.inputEnabled && self.window && UIApplication.sharedApplication.applicationState != UIApplicationStateBackground)
     [self.terminalEditor becomeFirstResponder];
@@ -260,12 +266,13 @@ static NSString *WhipTerminalText(NSString *text) {
   WhipTerminalTextView *old = self.terminalEditor;
   BOOL focused = old.isFirstResponder;
   old.owner = nil; // Resigning can finish composing; stale edits must not escape.
-  [old resignFirstResponder];
   [old clearInputContext];
-  [old removeFromSuperview];
   self.terminalEditor = [[WhipTerminalTextView alloc] initWithOwner:self];
   [self addSubview:self.terminalEditor];
+  // A renderer reset can replace the active editor during foreground restore.
+  // Transfer focus before removing it so UIKit can keep the keyboard up.
   if (focused) [self focusInput];
+  [old removeFromSuperview];
 }
 - (void)prepareForCommand {
   if (self.terminalEditor.isFirstResponder) [self.terminalEditor clearInputContext];

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StableStatusBar } from '../components/AppPlatformBindings';
@@ -230,7 +230,7 @@ export function Terminal({
   // Full-screen terminal is on by default: AppShell then hides the status bar
   // and drops the top inset, which the recorder root has already applied.
   return (
-    <View className="flex-1" style={{ marginTop: -top }}>
+    <View className="flex-1" style={{ marginTop: Platform.OS === 'ios' ? 0 : -top }}>
       <StableStatusBar hidden isDark={isDark} />
       <SessionScreen
         visible

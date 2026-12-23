@@ -13,6 +13,7 @@ public final class ExpoWhipTerminalInputModule: Module {
 
       // Expo view functions execute on the UI thread, alongside UIKit edits.
       AsyncFunction("setEnabled") { (view, enabled: Bool) in view.input.inputEnabled = enabled }
+      AsyncFunction("handOver") { view in view.input.handOver() }
       AsyncFunction("focus") { view in view.input.focusInput() }
       AsyncFunction("blur") { view in view.input.blurInput() }
       AsyncFunction("reset") { view in view.input.resetEditor() }

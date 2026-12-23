@@ -13,7 +13,7 @@ require File.join(File.dirname(Pod::Executable.execute_command('node', ['-p',
   )', __dir__]).strip), 'scripts/autolinking')
 
 # Populate bundled WebView terminal assets before CocoaPods records resources.
-Pod::Executable.execute_command('node', [File.expand_path('../../../tools/sync-terminal-assets.ts', __dir__)])
+Pod::Executable.execute_command('node', [File.expand_path('../../../tools/sync-terminal-assets.ts', __dir__), '--ios'])
 
 platform :ios, '17.0'
 prepare_react_native_project!

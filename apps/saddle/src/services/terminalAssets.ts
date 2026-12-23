@@ -1,7 +1,11 @@
-export interface TerminalAssetLocation {
-  directoryURL?: string;
-  indexURL?: string;
-  mermaidURL?: string;
-}
+import { NativeModules, Platform } from 'react-native';
 
-export const IOS_TERMINAL_ASSETS: TerminalAssetLocation | null = null;
+const directory: string | undefined = Platform.OS === 'ios'
+  ? (NativeModules.WhipLaunchScreen as { terminalAssetDirectory?: string } | undefined)?.terminalAssetDirectory
+  : undefined;
+
+export const IOS_TERMINAL_ASSETS = directory ? {
+  directoryURL: directory,
+  indexURL: `${directory.replace(/\/$/, '')}/herdr-terminal.html`,
+  mermaidURL: `${directory.replace(/\/$/, '')}/mermaid-preview.html`,
+} : null;

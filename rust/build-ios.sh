@@ -19,29 +19,34 @@ if [[ ! -f "$repo_dir/node_modules/uniffi-bindgen-react-native/package.json" ]];
 fi
 
 targets=(aarch64-apple-ios aarch64-apple-ios-sim)
+if [[ "${1:-}" == --simulator ]]; then
+  # Keep simulator iterations independent of the device toolchain and caches.
+  targets=(aarch64-apple-ios-sim)
+  export CARGO_TARGET_DIR="$rust_dir/target/simulator"
+  export CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_LTO=false
+fi
+libraries=()
 for target in "${targets[@]}"; do
   echo "Building whip-ssh for $target (release)..."
   cargo build \
     --manifest-path "$rust_dir/Cargo.toml" \
     -p saddle-ssh \
     --target "$target" \
-    --release
+    --locked --release
+  libraries+=(-library "${CARGO_TARGET_DIR:-$rust_dir/target}/$target/release/libwhip_ssh.a")
 done
-
-device_lib="$rust_dir/target/aarch64-apple-ios/release/libwhip_ssh.a"
-sim_lib="$rust_dir/target/aarch64-apple-ios-sim/release/libwhip_ssh.a"
+unset CARGO_TARGET_DIR CARGO_PROFILE_RELEASE_OPT_LEVEL CARGO_PROFILE_RELEASE_CODEGEN_UNITS CARGO_PROFILE_RELEASE_LTO
 
 echo "Generating UniFFI JSI bindings..."
 # The same pinned generator, --no-format, Prettier pass and instrumentation as
 # tools/check-uniffi-bindings.cjs, so the output is byte-identical to the check.
-node "$repo_dir/tools/write-uniffi-bindings.cjs" "$device_lib"
+node "$repo_dir/tools/write-uniffi-bindings.cjs" "${libraries[1]}"
 
 echo "Creating $out_xcframework..."
 rm -rf "$out_xcframework"
 mkdir -p "$(dirname "$out_xcframework")"
 xcodebuild -create-xcframework \
-  -library "$device_lib" \
-  -library "$sim_lib" \
+  "${libraries[@]}" \
   -output "$out_xcframework"
 
 echo "Built $out_xcframework"

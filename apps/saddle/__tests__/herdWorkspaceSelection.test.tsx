@@ -28,6 +28,8 @@ jest.mock('../src/services/appStorage', () => ({
     setItem: async (key: string, value: string) => { mockStorage.set(key, value); },
   },
 }));
+jest.mock('lucide-react-native/icons/wifi-off', () => 'WifiOff');
+jest.mock('lucide-react-native/icons/arrow-down-to-line', () => 'ArrowDownToLine');
 jest.mock('lucide-react-native/icons/arrow-up', () => 'ArrowUp');
 jest.mock('lucide-react-native/icons/chevron-down', () => 'ChevronDown');
 jest.mock('lucide-react-native/icons/check', () => 'Check');
@@ -483,7 +485,7 @@ describe('Herd feed and new sessions', () => {
     expect(onConnectSavedHost).toHaveBeenCalledWith(host);
   });
 
-  test('keeps all sections visible when tapping a top chip', () => {
+  test('host actions jump without claiming to filter the list', () => {
     const screenProps = props({
       queues: [
         { ...queue([workspace('space-a', true)]), id: 'host-1', label: 'Cherusci' },
@@ -493,16 +495,9 @@ describe('Herd feed and new sessions', () => {
     act(() => {
       renderer = create(<HerdScreen {...screenProps} />);
     });
-    const orchardChip = renderer.root.find(
-      node =>
-        node.props.accessibilityState?.selected !== undefined &&
-        String(node.type) === 'Pressable' &&
-        node.props.accessibilityRole === 'button' &&
-        node.findAll(child => String(child.type) === 'Text' && child.props.children === 'Orchard').length > 0,
-    );
-    act(() => {
-      orchardChip.props.onPress();
-    });
+    const jump = button('Jump to Orchard');
+    expect(jump.props.accessibilityState).toBeUndefined();
+    act(() => { jump.props.onPress(); });
     const hostHeaders = (findHost(renderer.root, 'FlatList').props.data as { kind: string; key: string }[])
       .filter(entry => entry.kind === 'host-header')
       .map(entry => entry.key);
@@ -544,6 +539,20 @@ describe('Herd feed and new sessions', () => {
     });
   }
 
+  test('Needs you expands the hidden blocked pane and Settings scrolls with the links', () => {
+    const screen = agentTray({ onOpenSettings: jest.fn(), queues: [queue([])] });
+    screen.agents[0].agent.agent_status = 'blocked';
+    act(() => { renderer = create(<HerdScreen {...screen} />); });
+    act(() => { button('herd.directoryOnHost').props.onPress(); });
+    expect(feedAgents(renderer.root)).toHaveLength(0);
+    act(() => { button('Jump to Needs you · 1').props.onPress(); });
+    expect(feedAgents(renderer.root)).toEqual(screen.agents);
+    const bar = renderer.root.findByProps({ testID: 'spaces-navigation' });
+    expect(bar.props.horizontal).toBe(true);
+    act(() => { bar.findByProps({ accessibilityLabel: 'settings.title' }).props.onPress(); });
+    expect(screen.onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
   test('only server bars and the disconnected section stick after folding and filtering', () => {
     const tray = agentTray();
     const first = tray.agents[0];
@@ -561,9 +570,14 @@ describe('Herd feed and new sessions', () => {
     expect(sticky()).toEqual([1, 3, 6]);
     act(() => { button('herd.searchAgents').props.onChangeText('Second task'); });
     expect(feedAgents(renderer.root)).toEqual([second]);
+    expect(button('Jump to All · 1')).toBeDefined();
+    expect(button('Jump to Offline · 1')).toBeDefined();
+    expect(button('herd.searchAgents').props.placeholder).toBe('herd.searchAgents');
+    expect(button('herd.openAgentTerminal, Offline, last known Idle')).toBeDefined();
     expect(sticky()).toEqual([1]);
     act(() => { button('herd.searchAgents').props.onChangeText('no matches'); });
     expect(sticky()).toEqual([]);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Jump to Orchard' })).toHaveLength(0);
   });
 
   test('a shell omits its unknown state from the row and its accessible name', () => {

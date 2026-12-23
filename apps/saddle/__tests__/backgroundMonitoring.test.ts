@@ -1,5 +1,6 @@
-import { NativeModules, Platform } from 'react-native';
+import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 import {
+  observeBackgroundMonitoring,
   updateMonitoringCounts,
   dismissPersistentAgentAlert,
   stopBackgroundMonitoring,
@@ -9,8 +10,10 @@ import {
 
 jest.mock('react-native', () => ({
   Platform: { OS: 'android' },
+  DeviceEventEmitter: { addListener: jest.fn() },
   NativeModules: {
     HerdrBackground: {
+      observeMonitoring: jest.fn(),
       start: jest.fn().mockResolvedValue(undefined),
       updateCounts: jest.fn(),
       stop: jest.fn(),
@@ -70,4 +73,33 @@ test('iOS does not start or update the Android service', async () => {
   await startBackgroundMonitoring();
   expect(NativeModules.HerdrBackground.updateCounts).not.toHaveBeenCalled();
   expect(NativeModules.HerdrBackground.start).not.toHaveBeenCalled();
+});
+
+test('monitoring listens before requesting the current service state and unsubscribes on exit', () => {
+  const remove = jest.fn();
+  const onChange = jest.fn();
+  const subscribe = DeviceEventEmitter.addListener as jest.Mock;
+  subscribe.mockReturnValue({ remove });
+  const unsubscribe = observeBackgroundMonitoring(onChange);
+  expect(subscribe).toHaveBeenCalledWith('SaddleMonitoringActive', onChange);
+  expect(subscribe.mock.invocationCallOrder[0]).toBeLessThan(
+    NativeModules.HerdrBackground.observeMonitoring.mock.invocationCallOrder[0],
+  );
+  unsubscribe?.();
+  expect(remove).toHaveBeenCalledTimes(1);
+  Platform.OS = 'ios';
+  expect(observeBackgroundMonitoring(onChange)).toBeUndefined();
+  expect(subscribe).toHaveBeenCalledTimes(1);
+});
+
+test('iOS without the optional speech engine can still schedule and dismiss ordinary alerts', async () => {
+  Platform.OS = 'ios';
+  const original = NativeModules.HerdrBackground;
+  try {
+    NativeModules.HerdrBackground = {};
+    await expect(prepareSpokenAgentAlert('notification', 'channel', true, [], 'effect')).resolves.toBeUndefined();
+    await expect(dismissPersistentAgentAlert('notification')).resolves.toBeUndefined();
+  } finally {
+    NativeModules.HerdrBackground = original;
+  }
 });

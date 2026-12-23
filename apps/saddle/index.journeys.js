@@ -3,7 +3,7 @@ import './src/i18n';
 import { registerRootComponent } from 'expo';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
-import { Linking, NativeModules } from 'react-native';
+import { Linking, NativeModules, Platform, Settings } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { PortalHost } from '@rn-primitives/portal';
@@ -17,6 +17,11 @@ function Recorder() {
   const [loaded, error] = useFonts(guiFontAssets);
   const [flow, setFlow] = useState(null);
   useEffect(() => {
+    if (Platform.OS === 'ios') {
+      // XCUITest supplies -SaddleJourney <flow> through the launch argument domain.
+      setFlow(Settings.get('SaddleJourney') || 'main');
+      return;
+    }
     Linking.getInitialURL().then(url => setFlow(url?.split('/').pop() || 'main'));
   }, []);
   useEffect(() => {

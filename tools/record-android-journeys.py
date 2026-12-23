@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Capture illustrated user stories from the separate Android emulator fixture.
+"""Capture illustrated user stories from the Android emulator or iOS Simulator fixture.
+
+Use --ios with SADDLE_IOS_HOST set to run on a Mac after building the iOS journey fixture.
 
 With SADDLE_E2E_HOST set, an emulator is booted on that ssh host, the APKs from
 tools/build-android-journeys.sh are recorded there, and the emulator is shut down again.
@@ -17,8 +19,11 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from typing import Any
 
+import ios_journeys
+import xr_journey_report
 from android_emulator import Device, EmulatorError, require_single_pass
 from xr_journey_report import confined, output_root, read_confined, validate_flows, write_confined, write_report
 
@@ -45,8 +50,12 @@ settings put secure icon_blacklist airplane,mobile,wifi
 settings put secure theme_customization_overlay_packages '{"android.theme.customization.system_palette":"4285F4","android.theme.customization.color_source":"preset","android.theme.customization.theme_style":"TONAL_SPOT"}'
 settings put global auto_time 0
 cmd alarm set-timezone UTC
-cmd alarm set-time 1767268800000
 settings put global sysui_demo_allowed 1
+"""
+# On a busy emulator SystemUI may miss the first broadcast while it starts.
+# Reset the clock per story as a fallback for recordings longer than a minute.
+PIN_STATUS = """
+cmd alarm set-time 1767268800000
 am broadcast -a com.android.systemui.demo -e command enter
 am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1200
 am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
@@ -60,7 +69,7 @@ ACCEPT = "python3 tools/record-android-journeys.py --accept"
 
 def record(device: Device, flow: dict[str, Any], output: Path) -> None:
     print(f"Recording {flow['title']}…", flush=True)
-    device.run("shell", SNOOZE_NOTICES)
+    device.run("shell", PIN_STATUS + SNOOZE_NOTICES)
     steps = flow["steps"]
     payload = base64.urlsafe_b64encode(json.dumps(steps).encode()).decode()
     result = device.run(
@@ -130,9 +139,11 @@ def name_frames(flows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return flows
 
 
-def ui_hashes() -> dict[str, str]:
+def ui_hashes(ios: bool = False) -> dict[str, str]:
     """The working tree's UI hashes: `inputs` for all of them, `app` for those built into the APK."""
-    result = subprocess.run(["node", UI_CHECK, "--hash"], capture_output=True, text=True, check=True)
+    result = subprocess.run(
+        ["node", UI_CHECK, "--hash-ios" if ios else "--hash"], capture_output=True, text=True, check=True
+    )
     return json.loads(result.stdout)
 
 
@@ -189,8 +200,8 @@ def frame_names(flows: list[dict[str, Any]]) -> list[str]:
     return [step["image"] for flow in flows for step in flow["steps"]]
 
 
-def accept(output: Path, flows: list[dict[str, Any]]) -> None:
-    inputs = ui_hashes()["inputs"]
+def accept(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> None:
+    inputs = ui_hashes(ios)["inputs"]
     if stale := stale_flows(output, flows, inputs):
         raise ValueError(
             f"Not accepted: rebuild and record first. Not recorded from the current UI: {', '.join(stale)}"
@@ -198,18 +209,19 @@ def accept(output: Path, flows: list[dict[str, Any]]) -> None:
     names = frame_names(flows)
     if missing := [name for name in names if not (output / name).is_file()]:
         raise ValueError(f"Not accepted: missing {', '.join(missing)}")
-    baseline = baseline_dir()
+    baseline = output_root(baseline_dir().with_name("baseline-ios")) if ios else baseline_dir()
     copy_frames(output, baseline, names)
     stamp(output, inputs)
     print(f"Accepted {len(names)} frames as the baseline in {baseline}")
 
 
-def compare(output: Path, flows: list[dict[str, Any]]) -> bool:
+def compare(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> bool:
     """Compare every current frame with the baseline, and stamp the UI state if they all match."""
-    baseline = baseline_dir()
+    baseline = output_root(baseline_dir().with_name("baseline-ios")) if ios else baseline_dir()
+    accept_command = ACCEPT + (" --ios" if ios else "")
     accepted = sorted(path.name for path in baseline.glob("*.png"))
     if not accepted:
-        raise ValueError(f"No baseline in {baseline}. To accept the current frames: {ACCEPT}")
+        raise ValueError(f"No baseline in {baseline}. To accept the current frames: {accept_command}")
     if not REG_CLI.is_file():
         raise ValueError("reg-cli is not installed; run npm ci")
     diff = output_root(output.with_name(f"{output.name}-diff"))
@@ -234,13 +246,14 @@ def compare(output: Path, flows: list[dict[str, Any]]) -> bool:
     print(report)
     if items["failedItems"] or items["newItems"] or items["deletedItems"]:
         confined(output, REVIEWED, ".json").unlink(missing_ok=True)
-        print(f"Look at the changes in the report. If they are all intended: {ACCEPT}")
+        print(f"Look at the changes in the report. If they are all intended: {accept_command}")
         return False
-    inputs = ui_hashes()["inputs"]
+    inputs = ui_hashes(ios)["inputs"]
     if stale := stale_flows(output, flows, inputs):
         print(f"Not marked as reviewed. Not recorded from the current UI: {', '.join(stale)}")
-    else:
-        stamp(output, inputs)
+        confined(output, REVIEWED, ".json").unlink(missing_ok=True)
+        return False
+    stamp(output, inputs)
     return True
 
 
@@ -284,6 +297,42 @@ def record_flows(args: argparse.Namespace, output: Path, flows: list[dict[str, A
     note_recorded(output, flows, inputs)
 
 
+def record_ios(output: Path, flows: list[dict[str, Any]]) -> None:
+    hashes = ui_hashes(True)
+    command: list[str | Path] = [TOOLS / "ios-remote.sh"] if os.environ.get("SADDLE_IOS_HOST") else ["python3"]
+    command += ["tools/ios_journeys.py", "--app-hash", hashes["app"]]
+    for flow in flows:
+        command += ["--flow", flow["id"]]
+    output.mkdir(parents=True, exist_ok=True)
+    note_recorded(output, flows, None)
+    subprocess.run(command, check=True)
+    note_recorded(output, flows, hashes["inputs"])
+
+
+def select_platform(
+    parser: argparse.ArgumentParser, args: argparse.Namespace, flows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if args.ios:
+        if args.serial or args.apk or args.test_apk or args.port or args.output != OUTPUT:
+            parser.error("The iOS recorder uses a disposable simulator and fixed output in artifacts/journeys-ios")
+        args.output = ios_journeys.OUTPUT
+        flows = ios_journeys.ios_flows()
+        if args.flow and set(args.flow) - {flow["id"] for flow in flows}:
+            parser.error("The selected journey is Android only")
+        return flows
+    remote = bool(os.environ.get("SADDLE_E2E_HOST")) and args.recording
+    if remote and (
+        args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != TOOLS.parent / OUTPUT
+    ):
+        parser.error("With SADDLE_E2E_HOST set, only --flow and --compare apply, from the repository root")
+    if not remote and args.recording and not re.fullmatch(r"emulator-[0-9]+", args.serial or ""):
+        parser.error("Select an emulator-NNNN serial")
+    if bool(args.apk) != bool(args.test_apk):
+        parser.error("Supply both journey APKs or neither")
+    args.remote = remote
+    return flows
+
+
 def main() -> None:
     flows = json.loads(FLOWS.read_text(encoding="utf-8"))
     parser = argparse.ArgumentParser(description=__doc__)
@@ -291,6 +340,13 @@ def main() -> None:
         flows = validate_flows(flows)
     except ValueError as error:
         parser.error(f"{FLOWS.name}: {error}")
+    parser.add_argument("--combined", action="store_true", help="Combine Android and iOS captures in a single report")
+    parser.add_argument(
+        "--design-review",
+        action="store_true",
+        help="Rebuild both galleries offline and require matching design review evidence",
+    )
+    parser.add_argument("--ios", action="store_true", help="Record and compare iOS Simulator frames")
     parser.add_argument("--serial")
     parser.add_argument("--report-only", action="store_true", help="Rebuild the storyboard using existing PNGs")
     after = parser.add_mutually_exclusive_group()
@@ -303,31 +359,40 @@ def main() -> None:
     parser.add_argument("--flow", choices=[item["id"] for item in flows], action="append")
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
-    recording = not (args.report_only or args.accept)
-    remote = bool(os.environ.get("SADDLE_E2E_HOST")) and recording
-    if remote and (
-        args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != TOOLS.parent / OUTPUT
-    ):
-        parser.error("With SADDLE_E2E_HOST set, only --flow and --compare apply, from the repository root")
-    if not remote and recording and not re.fullmatch(r"emulator-[0-9]+", args.serial or ""):
-        parser.error("Select an emulator-NNNN serial")
-    if bool(args.apk) != bool(args.test_apk):
-        parser.error("Supply both journey APKs or neither")
+    if args.combined or args.design_review:
+        if len(sys.argv) != 2:
+            parser.error("Offline gallery regeneration takes no other options")
+        try:
+            xr_journey_report.write_combined(
+                OUTPUT,
+                name_frames(flows),
+                ios_journeys.OUTPUT,
+                ios_journeys.ios_flows(),
+                require_review=args.design_review,
+            )
+        except (OSError, ValueError) as error:
+            parser.exit(1, f"{error}\n")
+        print(OUTPUT / "index.html")
+        return
+    args.recording = not (args.report_only or args.accept)
+    flows = select_platform(parser, args, flows)
     every = name_frames(flows)
     if args.flow:
         flows = [item for item in flows if item["id"] in args.flow]
     try:
         output = check_destinations(args.output, flows)
         if args.accept:
-            accept(output, every)
+            accept(output, every, args.ios)
             return
-        if recording:
-            record_flows(args, output, flows, remote)
+        if args.recording and args.ios:
+            record_ios(output, flows)
+        elif args.recording:
+            record_flows(args, output, flows, args.remote)
         # A partial run still reports every flow whose frames are already there.
         shown = [f for f in every if f in flows or all((output / s["image"]).is_file() for s in f["steps"])]
-        write_report(output, shown)
+        write_report(output, shown, platform="ios" if args.ios else "android")
         print(output / "index.html")
-        if args.compare and not compare(output, every):
+        if args.compare and not compare(output, every, args.ios):
             parser.exit(1)
     except (EmulatorError, OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")

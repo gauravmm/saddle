@@ -51,8 +51,8 @@ test.each(['ios', 'android'])('%s hands the keyboard over with the command its n
   const ref = createRef<NativeTerminalInputHandle>();
   act(() => { renderer = create(<NativeTerminalInput ref={ref} binding="pane" onTerminalInput={jest.fn()} />); });
   await act(async () => { ref.current!.handOver(); });
-  expect(mockMethods.handOver).toHaveBeenCalledTimes(platform === 'android' ? 1 : 0);
-  expect(mockMethods.setEnabled.mock.calls).toEqual(platform === 'ios' ? [[false]] : []);
+  expect(mockMethods.handOver).toHaveBeenCalledTimes(1);
+  expect(mockMethods.setEnabled).not.toHaveBeenCalled();
 });
 
 test('view-ref commands use Expo methods with unchanged bindings and protocol modes', async () => {

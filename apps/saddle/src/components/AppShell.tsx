@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { BlurTargetView } from 'expo-blur';
-import { ActivityIndicator, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
@@ -305,7 +305,7 @@ export function AppShell({
       <SafeAreaView
         className="flex-1 bg-background"
         // Android's display-cutout inset remains even with the status bar hidden.
-        edges={fullscreenVisible ? ['left', 'right'] : ['top', 'left', 'right']}
+        edges={fullscreenVisible && Platform.OS !== 'ios' ? ['left', 'right'] : ['top', 'left', 'right']}
       >
         <TerminalVolumeKeyBinding
           enabled={activeTerminalVisible}

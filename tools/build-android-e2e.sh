@@ -2,7 +2,7 @@
 # Build the end-to-end test APK: the real app under its own application id
 # (io.github.gauravmm.saddle.e2e), for x86_64 emulators unless SADDLE_ANDROID_ABI=arm64-v8a.
 set -euo pipefail
-# Use the workstation's resource cap when it has one; CI runs plainly.
+# Use the workstation's resource cap when it has one.
 if [[ -x "$HOME/.local/bin/agent-run" && -z "${SADDLE_E2E_CAPPED:-}" ]]; then
   SADDLE_E2E_CAPPED=1 exec "$HOME/.local/bin/agent-run" "$(realpath "$0")" "$@"
 fi

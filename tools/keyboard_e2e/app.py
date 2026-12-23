@@ -43,7 +43,7 @@ class App:
         phone.scroll_down()
         phone.tap(phone.by_label("Connect"))
         phone.tap(phone.by_label("Trust host", CONNECT_TIMEOUT))
-        phone.tap(phone.by_label("Back to herd", CONNECT_TIMEOUT))
+        phone.tap(phone.by_label("Back to Spaces", CONNECT_TIMEOUT))
         self.open_terminal()
 
     def _close_form_keyboard(self) -> None:
@@ -76,7 +76,7 @@ class App:
         self.phone.trace.append(f"verified:tab:{terminal}")
 
     def to_herd(self) -> None:
-        self.phone.tap(self.phone.by_label("Back to herd"))
+        self.phone.tap(self.phone.by_label("Back to Spaces"))
         self.expect_herd()
 
     def expect_herd(self) -> None:

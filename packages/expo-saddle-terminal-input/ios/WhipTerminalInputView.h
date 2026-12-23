@@ -11,6 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) BOOL applicationCursorKeys;
 @property(nonatomic) BOOL kittyKeyboardReportAll;
 @property(nonatomic, readonly) UITextView *editor;
+- (void)handOver;
 - (void)focusInput;
 - (void)blurInput;
 - (void)resetEditor;

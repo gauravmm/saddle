@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { BrowserSurface } from '../browser/BrowserSurface';
 import { browserRegistry } from '../browser/registry';
 import { MainJourneys } from './MainJourneys';
@@ -25,6 +26,7 @@ export default function JourneyApp({ flow }: { flow: string }) {
         </>
       );
     case 'xr':
+      if (Platform.OS !== 'android') throw new Error('Head tilt requires Android');
       return <XrPresentation initialLayout="phone" simulateTilt />;
     default:
       throw new Error(`Unknown journey: ${flow}`);

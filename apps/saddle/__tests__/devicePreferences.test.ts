@@ -109,7 +109,7 @@ test('terminal preference defaults match the mobile renderer', () => {
     useModifierKeyIcons: false,
     volumeUpAction: 'none',
     volumeDownAction: 'none',
-    fontSize: 8,
+    fontSize: 11,
     xrFontSize: 8,
     scrollback: 5000,
     xtermCacheCapacity: 20,
@@ -157,7 +157,7 @@ test('opens Hosts when the saved last tab was the removed Chats tab', async () =
   await expect(loadDevicePreferences()).resolves.toMatchObject({ lastTab: 'hosts' });
 });
 
-test('migrates the old 11px mobile default to the usable 8px geometry', async () => {
+test('preserves the legacy 11pt terminal size', async () => {
   mockGetItem
     .mockResolvedValueOnce(null)
     .mockResolvedValueOnce(JSON.stringify({
@@ -190,7 +190,7 @@ test('migrates the old 11px mobile default to the usable 8px geometry', async ()
       useModifierKeyIcons: false,
       volumeUpAction: 'none',
       volumeDownAction: 'none',
-      fontSize: 8,
+      fontSize: 11,
       xrFontSize: 8,
       scrollback: 9000,
       xtermCacheCapacity: 20,
@@ -584,4 +584,9 @@ test('moves an existing app background into its own backed-up storage', async ()
     JSON.stringify(preferences),
   );
   expect(mockRemoveAppBackground).toHaveBeenCalledWith(previousUri);
+});
+
+test('a saved 8pt phone terminal stays at 8pt when the initial size changes', async () => {
+  mockGetItem.mockResolvedValueOnce(JSON.stringify({ terminal: { fontSize: 8 } }));
+  expect((await loadDevicePreferences()).terminal.fontSize).toBe(8);
 });

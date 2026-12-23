@@ -236,8 +236,8 @@ class Typing(Scenario):
 
     def send_two_lines(self, bracketed: bool) -> None:
         self.app.enter("compose")
-        self.phone.type("zq\nvx")
-        draft = self.app.typed_draft("zq\nvx")
+        self.phone.type("cat\ndog")
+        draft = self.app.typed_draft("cat\ndog")
         mark = self.backend.mark()
         self.phone.tap(self.phone.by_id("terminal-compose-send"))
         self.backend.expect("t1", mark, submitted(draft, bracketed), settle=True)
@@ -248,11 +248,11 @@ class Expanding(Scenario):
 
     def test_typing_goes_on_across_expand_and_collapse(self) -> None:
         self.app.enter("compose")
-        self.phone.type("zqv")
-        self.app.typed_draft("zqv")
+        self.phone.type("cat")
+        self.app.typed_draft("cat")
         self.phone.shell("input keyevent KEYCODE_DPAD_LEFT")
         draft = ""
-        steps = (("Collapse input composer", "k", "zqkv"), ("Expand input composer", "w", "zqkwv"))
+        steps = (("Collapse input composer", "r", "cart"), ("Expand input composer", "a", "carat"))
         for next_label, letter, text in steps:
             with self.subTest(then=next_label):
                 with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
@@ -308,8 +308,8 @@ class Returning(Scenario):
             with self.subTest(route=name):
                 self.app.enter("hidden")  # the route before left the keyboard down
                 self.app.enter("compose")
-                self.phone.type("zq")
-                draft = self.app.typed_draft("zq")
+                self.phone.type("cat")
+                draft = self.app.typed_draft("cat")
                 self.phone.dismiss_keyboard()
                 self.phone.expect_keyboard(False)
                 with self.phone.transitions(settle=True):
@@ -342,8 +342,8 @@ class Returning(Scenario):
 
     def test_each_tab_keeps_its_own_draft(self) -> None:
         self.app.enter("compose")
-        self.phone.type("zq")
-        draft = self.app.typed_draft("zq")
+        self.phone.type("cat")
+        draft = self.app.typed_draft("cat")
         self.app.enter("hidden")
         self.phone.expect_keyboard(False)
         self.app.open_tab("t2")
@@ -391,8 +391,8 @@ class ColdStart(Scenario):
 
     def test_compose_with_an_unsent_draft(self) -> None:
         self.app.enter("compose")
-        self.phone.type("zq")
-        draft = self.app.typed_draft("zq")
+        self.phone.type("cat")
+        draft = self.app.typed_draft("cat")
         self.phone.kill()
         with self.phone.transitions(settle=True):
             self.phone.launch()

@@ -383,7 +383,7 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.gauravmm.saddle;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.gauravmm.saddle$(SADDLE_TEST_SUFFIX)";
 				PRODUCT_NAME = HerdR;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -415,7 +415,7 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.gauravmm.saddle;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.gauravmm.saddle$(SADDLE_TEST_SUFFIX)";
 				PRODUCT_NAME = HerdR;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;

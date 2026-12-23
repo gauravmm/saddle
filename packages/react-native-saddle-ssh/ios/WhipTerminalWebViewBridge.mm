@@ -114,7 +114,7 @@ void WhipInstallTerminalWebViewBridge(void) {
             NSString *path = [container pathForResource:@"WhipTerminalAssets" ofType:@"bundle"];
             if (!path) continue;
             NSBundle *assets = [NSBundle bundleWithPath:path];
-            NSURL *url = [assets URLForResource:@"index" withExtension:@"html"];
+            NSURL *url = [assets URLForResource:@"herdr-terminal" withExtension:@"html"];
             if (url) [urls addObject:url.URLByStandardizingPath];
         }
         documentURLs = urls;

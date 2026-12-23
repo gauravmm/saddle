@@ -148,3 +148,23 @@ test('the check does not apply in CI', () => {
     }
   });
 });
+
+test('iOS frames track native and shared UI and require a fresh recording after driver changes', () => {
+  withRepository(root => {
+    const android = hashWorkingTree(root);
+    const initial = hashWorkingTree(root, true);
+    write(root, 'apps/saddle/ios/HerdR/AppDelegate.swift', 'native');
+    const app = hashWorkingTree(root, true);
+    assert.notEqual(app.app, initial.app);
+    write(root, 'packages/expo-saddle-terminal-input/ios/WhipTerminalInputView.m', 'editing');
+    const terminal = hashWorkingTree(root, true);
+    assert.notEqual(terminal.app, app.app);
+    write(root, 'tools/ios_driver/Driver.swift', 'new gesture');
+    const gesture = hashWorkingTree(root, true);
+    assert.equal(terminal.app, gesture.app);
+    assert.notEqual(terminal.inputs, gesture.inputs);
+    assert.deepEqual(hashWorkingTree(root), android);
+    write(root, SCREEN, 'two');
+    assert.notEqual(hashWorkingTree(root, true).app, gesture.app);
+  });
+});
