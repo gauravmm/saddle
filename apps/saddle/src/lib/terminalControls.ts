@@ -6,6 +6,7 @@ export const defaultTerminalControlOrder = [
   'shift',
   'esc',
   'tab',
+  'backspace',
   'ctrl-c-x2',
   'shift-right',
   'alt-m',

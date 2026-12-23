@@ -1190,6 +1190,7 @@ export const en = {
   'terminal.useHistoryEntry': 'Paste from history: {{text}}',
   'terminal.escapeKey': 'Escape key',
   'terminal.tabKey': 'Tab key',
+  'terminal.backspaceKey': 'Backspace',
   'terminal.enterKey': 'Enter key',
   'terminal.upKey': 'Up arrow key',
   'terminal.leftKey': 'Left arrow key',

@@ -23,6 +23,11 @@ let package = Package(
       path: "ios",
       sources: ["ExpoWhipTerminalInputModule.swift", "ExpoWhipTerminalInputView.swift"]
     ),
+    .testTarget(
+      name: "WhipTerminalInputTests",
+      dependencies: ["WhipTerminalInputObjC"],
+      path: "tests"
+    ),
   ],
   swiftLanguageModes: [.v5]
 )

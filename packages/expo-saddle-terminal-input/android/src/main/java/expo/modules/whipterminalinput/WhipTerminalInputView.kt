@@ -153,6 +153,13 @@ internal class WhipTerminalInputView(
     val data = keys.encode(event) ?: return false
     pressedKeys.add(event.keyCode)
     if (data.isEmpty()) return true // A hardware dead key waits for its next key.
+    // Gboard can send one key event per repeat. Restarting an empty editor
+    // here would reject the next key while the IME still has this connection.
+    if ((event.keyCode == KeyEvent.KEYCODE_DEL || event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL)
+      && connection?.editable?.isEmpty() == true) {
+      emit(data = data)
+      return true
+    }
     connection?.retire()
     connection = null
     // Preserve hardware dead-key state until the encoder has consumed it.

@@ -10,8 +10,8 @@ import {
 import type { TerminalInputMode } from '../src/lib/terminalInputMode';
 
 test('starts with common controls and keeps secondary navigation at the right end', () => {
-  expect(defaultTerminalControlOrder.slice(0, 18)).toEqual([
-    'ctrl', 'shift', 'esc', 'tab', 'ctrl-c-x2', 'shift-right', 'alt-m', 'paste', 'history',
+  expect(defaultTerminalControlOrder.slice(0, 19)).toEqual([
+    'ctrl', 'shift', 'esc', 'tab', 'backspace', 'ctrl-c-x2', 'shift-right', 'alt-m', 'paste', 'history',
     'chat', 'attach', 'files', 'github', 'links', 'up', 'left', 'right', 'down',
   ]);
   expect(defaultTerminalControlOrder.slice(-4)).toEqual(['page-down', 'alt', 'find', 'home']);

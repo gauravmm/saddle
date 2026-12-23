@@ -49,7 +49,7 @@ class TerminalInputConnectionTest {
     input.commitText("/resume", 1)
     input.finishComposingText()
     assertEquals("/resume", writes.joinToString(""))
-    assertEquals("/resume", input.getTextBeforeCursor(100, 0).toString())
+    assertEquals("", input.getTextBeforeCursor(100, 0).toString())
   }
 
   @Test fun composingAutocorrectionOnlyEditsTheCurrentTransaction() {
@@ -58,7 +58,7 @@ class TerminalInputConnectionTest {
     input.setComposingText("analyze", 1)
     input.commitText("analyze ", 1)
     assertEquals(listOf("git ", "analuz", "\u007f\u007fyze", " "), writes)
-    assertEquals("analyze ", input.editable.toString())
+    assertEquals("", input.editable.toString())
   }
 
   @Test fun suggestionReplacementIsDeliveredImmediatelyBeforeBatchEnds() {
@@ -66,43 +66,45 @@ class TerminalInputConnectionTest {
     input.beginBatchEdit()
     assertTrue(TerminalInputConnectionApi34(input).replaceText(0, 3, "the", 1, null))
     assertEquals(listOf("teh", "\u007f\u007fhe"), writes)
+    assertEquals("", input.editable.toString())
     input.endBatchEdit()
-    assertEquals("the", input.editable.toString())
   }
 
-  @Test fun gboardIndividualLetterCommitsRemainCorrectableWithoutDelayingAnyLetter() {
+  @Test fun individualLetterCommitsAreDeliveredAndForgottenInsideABatch() {
     val modern = TerminalInputConnectionApi34(input)
+    modern.beginBatchEdit()
     for (letter in "teh") {
       modern.commitText(letter.toString(), 1)
       assertEquals(letter.toString(), writes.last())
+      assertEquals("", input.getTextBeforeCursor(100, 0).toString())
     }
-    assertEquals("teh", input.getTextBeforeCursor(100, 0).toString())
-    assertEquals(listOf(3, 3, -1, -1), selections.last())
-    modern.beginBatchEdit()
-    assertTrue(modern.replaceText(0, 3, "the", 1, null))
-    assertEquals(listOf("t", "e", "h", "\u007f\u007fhe"), writes)
+    assertFalse(modern.replaceText(0, 3, "the", 1, null))
+    assertFalse(modern.replaceText(3, 3, "the", 1, null))
+    assertFalse(modern.setComposingRegion(0, 3))
+    assertEquals(listOf("t", "e", "h"), writes)
     modern.endBatchEdit()
+    assertEquals(listOf(3, 3, -1, -1), selections.last())
   }
 
-  @Test fun earlierWordsAreDiscardedWhileImeCoordinatesAndCorrectionsStayConsistent() {
+  @Test fun onlyLivePreeditIsAddressableAtTheReportedImeCoordinates() {
     val modern = TerminalInputConnectionApi34(input)
     modern.commitText("earlier ", 1)
-    for (letter in "teh") modern.commitText(letter.toString(), 1)
+    modern.setComposingText("teh", 1)
     assertEquals("teh", input.editable.toString())
-    assertEquals(listOf(11, 11, -1, -1), selections.last())
+    assertEquals(listOf(11, 11, 8, 11), selections.last())
     val surrounding = modern.getSurroundingText(100, 100, 0)!!
     assertEquals("teh", surrounding.text.toString())
     assertEquals(8, surrounding.offset)
     assertEquals(3, surrounding.selectionStart)
-    assertFalse(modern.replaceText(0, 7, "cannot edit history", 1, null))
-    assertTrue(modern.replaceText(8, 11, "the", 1, null))
-    assertEquals("\u007f\u007fhe", writes.last())
+    assertFalse(modern.replaceText(0, 7, "stale", 1, null))
     val extracted = modern.getExtractedText(ExtractedTextRequest(), 0)!!
     assertEquals(8, extracted.startOffset)
     assertEquals(3, extracted.selectionStart)
-    modern.commitText("\n", 1)
-    assertEquals("", input.editable.toString())
-    assertFalse(modern.replaceText(8, 11, "cannot edit the prior prompt", 1, null))
+    assertTrue(modern.replaceText(8, 11, "the", 1, null))
+    assertEquals("\u007f\u007fhe", writes.last())
+    modern.setComposingText("next", 1)
+    assertFalse(modern.replaceText(8, 11, "stale", 1, null))
+    assertEquals("next", writes.last())
   }
 
   @Test fun suggestionReplacementHonorsItsRangeAndCursorWithoutEditingCommittedHistory() {
@@ -114,7 +116,7 @@ class TerminalInputConnectionTest {
     assertEquals(listOf("earlier ", "ab😀cd"), writes)
     assertTrue(modern.replaceText(12, 10, "好", 1, null)) // Reversed range.
     assertEquals("\u001b[D\u001b[D\u007f好", writes.last())
-    assertEquals("ab好cd", input.editable.toString())
+    assertEquals("", input.editable.toString())
     assertFalse(modern.replaceText(0, 2, "stale", 1, null))
     assertTrue(modern.commitText("!", 1, null))
     assertEquals("!", writes.last())
@@ -126,7 +128,7 @@ class TerminalInputConnectionTest {
   @Test fun dictationCanReadAndReviseLivePreeditWithoutReplayingCommittedText() {
     input.commitText("earlier ", 1)
     val request = ExtractedTextRequest().apply { token = 7 }
-    assertEquals("earlier ", input.getExtractedText(request, InputConnection.GET_EXTRACTED_TEXT_MONITOR)!!.text)
+    assertEquals("", input.getExtractedText(request, InputConnection.GET_EXTRACTED_TEXT_MONITOR)!!.text)
     input.beginBatchEdit()
     input.setComposingText("turn on", 1)
     assertEquals(listOf("earlier ", "turn on"), writes)
@@ -140,7 +142,7 @@ class TerminalInputConnectionTest {
     assertEquals("\u007f" + "ff", writes.last())
     assertEquals("turn on", snapshot.text.toString()) // Snapshots cannot mutate under the IME.
     input.commitText("turn off", 1)
-    assertEquals("off", extractedUpdates.last().second.text.toString())
+    assertEquals("", extractedUpdates.last().second.text.toString())
     input.retire()
     assertNull(input.getExtractedText(request, 0))
     assertFalse(input.commitText("late transcript", 1))
@@ -165,7 +167,7 @@ class TerminalInputConnectionTest {
     input.setSelection(2, 1) // Android permits reversed selections.
     assertEquals("X", input.getSelectedText(0).toString())
     input.finishComposingText()
-    assertEquals("aXd", input.editable.toString())
+    assertEquals("", input.editable.toString())
   }
 
   @Test fun cursorPositionsAreHonoredDuringComposition() {
@@ -208,11 +210,15 @@ class TerminalInputConnectionTest {
     assertTrue(writes.isEmpty())
   }
 
-  @Test fun deletionOutsidePreeditIsAnExplicitKeyAndNeverAMirrorDiff() {
+  @Test fun repeatedAndBulkDeletionKeepEmittingWhenThePreeditIsEmpty() {
     input.commitText("git ", 1)
-    input.deleteSurroundingText(1, 0)
-    input.deleteSurroundingTextInCodePoints(0, 1)
-    assertEquals(listOf("git ", "\u007f", "\u001b[3~"), writes)
+    input.setComposingText("😀", 1)
+    val presses = TerminalInputConnection.MAX_PREEDIT + 2
+    repeat(presses) { assertTrue(input.deleteSurroundingText(1, 0)) }
+    assertTrue(input.deleteSurroundingTextInCodePoints(12, 2))
+    val bulk = "\u007f".repeat(12) + "\u001b[3~".repeat(2)
+    assertEquals(listOf("git ", "😀") + List(presses) { "\u007f" } + bulk, writes)
+    assertEquals("", input.getTextBeforeCursor(100, 0).toString())
   }
 
   @Test fun nestedBatchesDeferSelectionNotificationsButNeverInput() {

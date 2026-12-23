@@ -12,8 +12,8 @@ import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 
 /**
- * An editor for the current IME word/preedit, never a copy of the remote line.
- * Mutations are sent immediately, including individually committed letters.
+ * An editor for active IME composition. Mutations are sent immediately and
+ * committed text is discarded, even inside an IME batch edit.
  * Navigation, paste, focus and session boundaries retire the whole connection.
  */
 internal class TerminalInputConnection(
@@ -57,7 +57,6 @@ internal class TerminalInputConnection(
   override fun endBatchEdit(): Boolean {
     if (!active || batchDepth == 0) return false
     batchDepth--
-    if (batchDepth == 0 && mutationDepth == 0) compactContext()
     reportSelection()
     return batchDepth > 0
   }
@@ -81,11 +80,11 @@ internal class TerminalInputConnection(
 
   override fun finishComposingText(): Boolean = mutate { super.finishComposingText() }
 
-  /** API 34 suggestion replacements must pass through the same terminal diff. */
+  /** API 34 range replacements may revise only the live preedit. */
   fun replaceTextRange(start: Int, end: Int, text: CharSequence, newCursorPosition: Int): Boolean {
     val localStart = start - contextOffset
     val localEnd = end - contextOffset
-    if (!active || !validRange(localStart, localEnd)) return false
+    if (!active || buffer.isEmpty() || !validRange(localStart, localEnd)) return false
     return mutate {
       // Call the base operations inside one mutation. Calling our public finish
       // operation here would discard the preedit before the range is replaced.
@@ -191,11 +190,11 @@ internal class TerminalInputConnection(
     try {
       val result = operation()
       reconcileText()
+      discardFinishedText()
       selectionDirty = true
       return result
     } finally {
       mutationDepth--
-      if (batchDepth == 0 && mutationDepth == 0) compactContext()
       reportSelection()
       if (buffer.length > MAX_PREEDIT) overflow()
     }
@@ -235,31 +234,13 @@ internal class TerminalInputConnection(
     Selection.setSelection(buffer, 0)
     sentText = ""
     terminalCursor = 0
-    contextOffset = 0
   }
 
-  /** Keep one correction word (and its trailing separator), or active preedit.
-   * Absolute IME positions continue advancing after earlier words are discarded.
-   */
-  private fun compactContext() {
-    val selection = minOf(Selection.getSelectionStart(buffer), Selection.getSelectionEnd(buffer))
-      .coerceIn(0, buffer.length)
-    var boundary = 0
-    for (index in 0 until selection) {
-      if (buffer[index] == '\r' || buffer[index] == '\t') boundary = index + 1
-    }
-    var wordEnd = selection
-    while (wordEnd > boundary && buffer[wordEnd - 1].isWhitespace()) wordEnd--
-    var wordStart = wordEnd
-    while (wordStart > boundary && !buffer[wordStart - 1].isWhitespace()) wordStart--
-    val composingStart = getComposingSpanStart(buffer)
-    val prefix = if (composingStart >= 0) minOf(wordStart, composingStart) else wordStart
-    if (prefix == 0) return
-    val points = codePointCount(0, prefix)
-    buffer.delete(0, prefix)
-    sentText = sentText.substring(prefix)
-    terminalCursor -= points
-    contextOffset += prefix
+  private fun discardFinishedText() {
+    if (buffer.isEmpty() || getComposingSpanStart(buffer) >= 0) return
+    // Keep absolute IME positions so committed ranges stay outside the preedit.
+    contextOffset += buffer.length
+    forgetText()
   }
 
   private fun reportSelection() {

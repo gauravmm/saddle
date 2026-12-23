@@ -143,6 +143,7 @@ export function terminalBottomChromeInset({
 }
 
 export function terminalViewportLayout({
+  composerDocked = false,
   composerExpanded,
   composerHeight,
   composerVisible,
@@ -154,6 +155,7 @@ export function terminalViewportLayout({
   topInset,
   viewportHeight,
 }: {
+  composerDocked?: boolean;
   composerExpanded: boolean;
   composerHeight: number;
   composerVisible: boolean;
@@ -169,10 +171,15 @@ export function terminalViewportLayout({
   const floatingKeyboardInset = Math.max(0, keyboardInset);
   // TUIs land above the resting rail before it reappears. Ordinary terminal
   // history stays full-screen so rows can pass behind the floating controls.
-  const occludedBottom = Math.max(0, controlBarHeight)
-    + Math.max(floatingKeyboardInset, restingInputClearance ? Math.max(0, sessionChromeInset) : 0);
-  const cursorShift = !composerVisible
-    && (restingInputClearance || floatingKeyboardInset > 0)
+  const occludedBottom = terminalBottomChromeInset({
+    composerHeight,
+    composerVisible: composerDocked,
+    controlBarHeight,
+    keyboardInset: composerDocked
+      ? floatingKeyboardInset || sessionChromeInset
+      : Math.max(floatingKeyboardInset, restingInputClearance ? sessionChromeInset : 0),
+  });
+  const cursorShift = (composerDocked || !composerVisible && (restingInputClearance || floatingKeyboardInset > 0))
     && occludedBottom > 0
     && typeof cursorBottom === 'number' && Number.isFinite(cursorBottom)
     && typeof viewportHeight === 'number' && viewportHeight > 0

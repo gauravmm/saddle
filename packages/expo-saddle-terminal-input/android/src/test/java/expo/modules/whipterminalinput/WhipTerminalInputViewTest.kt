@@ -50,12 +50,12 @@ class WhipTerminalInputViewTest {
     view.onTerminalInput = { events.add(it) }
     val editor = connection()
     for (letter in listOf("t", "e", "h")) editor.commitText(letter, 1)
-    editor.replaceText(0, 3, "the", 1, null)
+    assertFalse(editor.replaceText(0, 3, "the", 1, null))
     view.barrier(view.binding, 7)
-    assertEquals(listOf("t", "e", "h", "\u007f\u007fhe"), events.dropLast(1).map { it["data"] })
+    assertEquals(listOf("t", "e", "h"), events.dropLast(1).map { it["data"] })
     assertEquals(mapOf("binding" to view.binding, "commandId" to 7), events.last())
     assertFalse(editor.commitText("stale", 1))
-    assertEquals(5, events.size)
+    assertEquals(4, events.size)
   }
 
   @Test fun editorAsksForNoSuggestionsOrCorrectionButStillComposes() {
@@ -74,7 +74,7 @@ class WhipTerminalInputViewTest {
     val editor = connection()
     assertTrue(editor.setComposingText("teh", 1))
     assertTrue(editor.replaceText(0, 3, "the", 1, null))
-    assertEquals("the", editor.getTextBeforeCursor(100, 0).toString())
+    assertEquals("", editor.getTextBeforeCursor(100, 0).toString())
     view.barrier(view.binding, 1)
     assertFalse(editor.replaceText(0, 0, "late", 1, null))
     assertTrue(connection().setComposingText("fresh", 1))
@@ -122,8 +122,22 @@ class WhipTerminalInputViewTest {
     assertEquals("", connection().getTextBeforeCursor(100, 0).toString())
   }
 
+  @Test fun backspaceKeyEventsKeepTheEmptyConnectionAliveAcrossRepeats() {
+    val editor = connection()
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { writes.add(it["data"] as String) }
+    assertTrue(editor.commitText("x", 1))
+    repeat(8) {
+      assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
+      assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL)))
+    }
+    assertTrue(editor.commitText("z", 1))
+    assertEquals("x" + "\u007f".repeat(8) + "z", writes.joinToString(""))
+  }
+
   @Test fun imeKeyEventsRetirePreeditBeforeNavigationOrInterrupt() {
     val keys = listOf(
+      KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL),
       KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB),
       KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP),
       KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_C, 0, KeyEvent.META_CTRL_ON),

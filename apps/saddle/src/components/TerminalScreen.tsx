@@ -29,6 +29,7 @@ import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import CircleArrowOutUpLeft from 'lucide-react-native/icons/circle-arrow-out-up-left';
 import ClipboardPaste from 'lucide-react-native/icons/clipboard-paste';
 import CornerDownLeft from 'lucide-react-native/icons/corner-down-left';
+import Delete from 'lucide-react-native/icons/delete';
 import FolderOpen from 'lucide-react-native/icons/folder-open';
 import Globe2 from 'lucide-react-native/icons/earth';
 import History from 'lucide-react-native/icons/rotate-ccw-clock';
@@ -542,6 +543,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const composeExpanded = composeOpen && composer.composeExpanded;
     const normalComposerVisible = composeOpen;
     const anyComposerVisible = normalComposerVisible;
+    const composerDocked = terminalViewVisible && composeOpen && !composeExpanded;
+    const composerGlass = chatViewEnabled && appGlassEnabled;
     const composeOpenRef = useRef(composeOpen);
     // Each visit gets its own identity, including A -> B -> A and hide/show.
     // Whether the bubble takes focus when it mounts: true after the user opens or
@@ -630,6 +633,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const viewportLayout = useMemo(
       () =>
         terminalViewportLayout({
+          composerDocked,
           composerExpanded: composeExpanded,
           composerHeight,
           composerVisible: anyComposerVisible,
@@ -642,6 +646,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           viewportHeight: cursorViewportHeight,
         }),
       [
+        composerDocked,
         composeExpanded,
         anyComposerVisible,
         composerHeight,
@@ -665,7 +670,13 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       bottom: 0,
       paddingTop: topSafeAreaInset,
       paddingBottom: Math.max(bottomSafeAreaInset, animatedHeight.value),
-    } : { bottom: animatedComposerBottom.value, paddingTop: 8, paddingBottom: 8 });
+    } : {
+      bottom: animatedComposerBottom.value,
+      paddingTop: chatViewEnabled ? 8 : 0,
+      paddingBottom: chatViewEnabled ? 8 : 0,
+    });
+    // Meet the composer's bottom edge throughout the native keyboard animation.
+    const composerControlBackdropStyle = useAnimatedStyle(() => ({ height: animatedComposerBottom.value }));
     const animatedOverlayBottom = useDerivedValue(() => animatedComposerBottom.value
       + (anyComposerVisible && !composeExpanded ? Math.max(0, composerHeight) : 0));
     const terminalLatestButtonStyle = useAnimatedStyle(() => ({
@@ -678,7 +689,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       transform: [{ scale: previewScale }],
     } : ({
       transform: [{ translateY: terminalViewportLayout({
-        composerExpanded: composeExpanded, composerHeight, composerVisible: anyComposerVisible,
+        composerDocked, composerExpanded: composeExpanded, composerHeight, composerVisible: anyComposerVisible,
         controlBarHeight, keyboardInset: terminalKeyboardOffset(animatedKeyboardInset.value, bottomSafeAreaInset), topInset: 0,
         restingInputClearance,
         sessionChromeInset,
@@ -1407,6 +1418,17 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     };
 
     const renderTerminalControl = (control: TerminalControlId) => {
+      if (control === 'backspace') {
+        return (
+          <BackspaceKey
+            key={`backspace-${activeTargetKey}`}
+            label={t('terminal.backspaceKey')}
+            enabled={ready && keysOwnInput}
+            onUse={() => onControlUse(control)}
+            send={() => reportBackgroundFailure(sendInput('\u007f'), TERMINAL_INPUT_CONTEXT)}
+          />
+        );
+      }
       const key = TERMINAL_KEYS[control];
       if (key) {
         const fixedIcon = TERMINAL_KEY_ICONS[control];
@@ -1777,10 +1799,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           composeSelectionRef.current = { context: composerContext, ...selection };
       },
       placeholder: t('terminal.composePlaceholder'),
-      placeholderTextColor: appGlassEnabled && !composeExpanded ? appColors.textSecondary : colors.muted,
+      placeholderTextColor: composerGlass && !composeExpanded ? appColors.textSecondary : colors.muted,
     } satisfies ComponentProps<typeof ComposerInput>;
     const uploadRows = imagePastePending && activeTarget ? (
-      <ComposerUploadRows uploads={composer.imagePastes} glass={appGlassEnabled && normalComposerVisible && !composeExpanded}
+      <ComposerUploadRows uploads={composer.imagePastes} glass={composerGlass && normalComposerVisible && !composeExpanded}
         onCancel={id => composerStore.cancelUpload(activeTarget.key, id)} />
     ) : null;
     const composerAccessories = (
@@ -1794,7 +1816,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           expanded={composeExpanded}
         />
         {composerAgent && (
-          <ChatSlashCommands agent={composerAgent} draft={composer.text} glass={appGlassEnabled && !composeExpanded}
+          <ChatSlashCommands agent={composerAgent} draft={composer.text} glass={composerGlass && !composeExpanded}
             onSelect={command => {
               const key = composerContext.targetKey;
               if (!key || !isComposerCurrent() || composerStore.snapshot(key).text !== composer.text) return;
@@ -2189,7 +2211,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             >
               <Animated.View
                 collapsable={false}
-                className={cn('absolute inset-x-0', composeExpanded ? 'top-0 bg-terminal-canvas' : 'bg-transparent px-3')}
+                className={cn(
+                  'absolute inset-x-0',
+                  composeExpanded ? 'top-0 bg-terminal-canvas' : chatViewEnabled ? 'px-3' : 'bg-terminal-panel',
+                )}
                 style={composerStyle}
                 onLayout={event => {
                   if (composeExpanded) return;
@@ -2203,13 +2228,17 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                 <MessageComposer
                   key={composerInputKey}
                   {...composerInputProps}
-                  glass={appGlassEnabled}
+                  glass={composerGlass}
                   inputRef={composeInputRef}
                   inputClassName={composeExpanded
                     ? 'h-auto min-h-0 flex-1 py-4 font-mono text-[15px] leading-[22px] text-terminal-text'
-                    : appGlassEnabled ? 'text-foreground' : 'text-terminal-text'}
+                    : cn(composerGlass ? 'text-foreground' : 'text-terminal-text',
+                      composerDocked && 'placeholder:text-terminal-muted')}
                   fullScreen={composeExpanded ? expandedComposer : undefined}
-                  surfaceClassName={appGlassEnabled ? undefined : 'border-terminal-divider bg-terminal-surface'}
+                  surfaceClassName={cn(
+                    !composerGlass && 'border-terminal-divider bg-terminal-surface',
+                    composerDocked && 'rounded-none border-x-0',
+                  )}
                   actions={{
                     actionColor: colors.text,
                     attachLabel: t('terminal.attach'),
@@ -2228,6 +2257,14 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               </Animated.View>
             </View>
           </GlassPortal>
+        )}
+        {composerDocked && (
+          <Animated.View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            className="absolute inset-x-0 bottom-0 bg-terminal-panel"
+            style={composerControlBackdropStyle}
+          />
         )}
         <Animated.View
           collapsable={false}
@@ -2530,6 +2567,50 @@ function ComposeAttachmentsStrip({
 
 function TerminalControlButton(props: ButtonProps) {
   return <Button hitSlop={TERMINAL_CONTROL_HIT_SLOP} {...props} />;
+}
+
+/** Works even when the system keyboard stops offering deletion at an empty editor. */
+function BackspaceKey({ label, enabled, onUse, send }: {
+  label: string;
+  enabled: boolean;
+  onUse: () => void;
+  send: () => void;
+}) {
+  const repeat = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stop = useCallback(() => {
+    if (repeat.current !== null) clearInterval(repeat.current);
+    repeat.current = null;
+  }, []);
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const subscription = AppState.addEventListener('change', stop);
+    return () => {
+      stop();
+      subscription.remove();
+    };
+  }, [enabled, stop]);
+  const press = hapticPress(() => {
+    onUse();
+    send();
+  });
+  return (
+    <TerminalControlButton
+      accessibilityLabel={label}
+      className={TERMINAL_ICON_CONTROL_CLASS}
+      disabled={!enabled}
+      variant="secondary"
+      delayLongPress={TERMINAL_CONTROL_LONG_PRESS_MS}
+      onPress={press}
+      onLongPress={() => {
+        stop();
+        press();
+        repeat.current = setInterval(send, 80);
+      }}
+      onPressOut={stop}
+    >
+      <TerminalControlIcon icon={Delete} />
+    </TerminalControlButton>
+  );
 }
 
 function TerminalKey({

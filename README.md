@@ -1,68 +1,54 @@
 # Saddle
 
 <p align="center">
-  <img src="docs/assets/saddle-logo.svg" alt="Saddle logo" width="128" height="128" />
+  <img src="docs/assets/saddle-logo.svg" alt="Saddle logo" width="104" height="104" />
 </p>
 
-**Saddle** is a focused Android & Android XR client for connecting to **Herdr** (`hc` OpenRPC) over SSH and supervising remote spaces, terminals, and AI coding agents.
+Saddle is an SSH client for Android and Android XR. Open a shell on a remote machine, or connect to Herdr to see which coding agents need your attention across all your projects.
 
-## Features
+<p align="center">
+  <img src="docs/assets/screenshots/herd.png" width="19%" alt="Herd groups running and blocked tasks by machine and directory" />
+  <img src="docs/assets/screenshots/terminal.png" width="23%" alt="Remote shell above the full-width command composer and terminal controls" />
+  <img src="docs/assets/screenshots/chat.png" width="23%" alt="Agent conversation with a tool call and a Markdown attachment" />
+  <img src="docs/assets/screenshots/glasses.png" width="23%" alt="Glasses preview with controls for the resting angle and pan sensitivity" />
+</p>
 
-- **SSH & Herdr Core (`hc` OpenRPC):** Direct SSH, `ProxyJump` chains, strict `known_hosts`, Android Keystore-backed credentials, and multi-host `AppCore` session recovery.
-- **Herd Attention Queue:** Unified multi-host supervision ordered by agent state (`blocked`, `done`, `working`, `idle`).
-- **Native Agent Chat & Offline Transcripts:** Native conversation view for Claude Code, Codex, OpenCode, Pi, and Antigravity CLI (`agy`) with Markdown, syntax-highlighted code, LaTeX math, Mermaid/SVG previews, inline diffs, and offline Turso transcript storage.
-- **High-Throughput Remote Terminal:** Native Rust→WebView xterm.js surface with custom Android IME input, key rail, and buffered offline composer.
-- **Android XR Glasses Viewport:** Mirrors the active terminal or chat onto an external `FLAG_PRESENTATION` display (e.g., XREAL Air 2 Pro) with independent XR font scaling and opt-in USB HID IMU head tracking.
-- **Developer Tools:** In-app browser with remote HTML directory preview and SSH SOCKS5 port forwarding, SFTP file browser, remote Git diff review, and GitHub CLI (`gh`) viewer.
+## Pick up a session
 
-See [docs/feature-map.md](docs/feature-map.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
+Add a host with its SSH address, username and password or private key. Check the host fingerprint on first connection. For machines behind a bastion, set up a jump host.
 
-## Repository Structure
+Open a regular SSH shell, or use **Herd** to browse running Herdr sessions. The feed groups windows by machine and directory. Tap **Needs you** to find blocked work, or search by project path or task name.
 
-```text
-├── apps/saddle/                  # Expo + React Native Android / XR app
-├── packages/
-│   ├── react-native-saddle-ssh/    # UniFFI C++/Kotlin/TS native bridge
-│   ├── expo-saddle-terminal-input/ # Custom Android IME Expo module
-│   ├── saddle-native-spinner/      # Native Android spinner Expo module
-│   └── webview-assets/           # Terminal, code editor, Markdown & diagram WebView sources
-├── rust/                         # Unified Cargo workspace (whip-ssh, herdr-protocol, agent-transcript-*)
-├── tools/                        # Build, Android XR, journey recorder, asset sync & check scripts
-└── docs/                         # Architecture, feature map, build & debug guides
-```
+## Work from the terminal or chat
 
-## Development
+- **Type directly** for commands, tab completion and interactive programs. Keystrokes go straight to the terminal. Hold Backspace on the key row to delete through a command recalled from shell history.
+- **Compose a draft** when you want to edit a longer command or prompt. The full-width editor keeps the draft local until you tap Send. Expand it for multiline messages.
+- **Read agent conversations** with code, diffs, diagrams and tool results. Saddle supports Claude Code, Codex, OpenCode, Pi and Antigravity CLI. You can revisit cached transcripts offline.
+- **Inspect the result** with the SFTP file browser, Git diff viewer and in-app browser. Open a link from terminal output or preview a service running on the remote machine through SSH.
 
-```bash
-# Sync generated Android WebView assets
-npm run sync:assets
+## Use a second display
 
-# Type-check & test
+Show the active terminal or chat on a compatible external display and adjust its font size independently. With supported XREAL glasses, you can enable head tracking, set a comfortable resting angle and look up to read earlier output. The glasses screenshot above uses the built-in simulator.
+
+## Build and test
+
+Follow the [build guide](docs/README.build.md) for the Android SDK, JDK, Rust and Node.js prerequisites. Saddle uses native modules and requires a custom build.
+
+```sh
+npm ci
 npm run typecheck
 npm test
-
-# Check Rust workspace
-cargo check --manifest-path rust/Cargo.toml --workspace
-
-# Build standalone Android XR ARM64 release APK
 npm run build:android-xr
 ```
 
-See [docs/README.build.md](docs/README.build.md) for device builds and app versions.
+The [feature map](docs/feature-map.md) points to the implementation of each workflow. The [architecture guide](docs/ARCHITECTURE.md) covers the React Native app, Rust transport and terminal renderer. Android is the supported target. iOS is a compatibility build.
 
 ## Checks
 
-Every check lives in one catalog, [`tools/governance/catalog.json`](tools/governance/catalog.json), run by `npm run gate`. Stages are cumulative: `commit` -> `push` -> `ci` -> `release`, so a stage runs its own checks and every earlier stage's.
+Run `npm run gate -- --stage commit` for a quick check or `npm run gate -- --stage push` before sharing changes. Each stage includes the earlier checks. Run `npm run gate -- --list` to see what runs locally, in CI and before a release.
 
-```bash
-npm run gate -- --list            # every check, its stage, tools, and risk
-npm run gate -- --stage commit    # fast checks before a commit
-npm run gate -- --stage push      # commit checks plus type checks, lint, and formatting
-npm run gate -- --check markdown  # one check, for diagnosis
-```
-
-CI runs each check up to the `ci` stage. To run the `commit` and `push` stages from Git hooks, install [pre-commit](https://pre-commit.com/) and run `pre-commit install --hook-type pre-commit --hook-type pre-push`; [`.pre-commit-config.yaml`](.pre-commit-config.yaml) calls the same gate.
+The [keyboard tests](docs/README.build.md#terminal-keyboard-end-to-end-tests) check what reaches a real SSH server. The [Android journey recorder](docs/e2e-remote-host.md#record-the-user-journeys) produces the screenshots above from sample sessions.
 
 ## License
 
-AGPL-3.0-or-later — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Derived from [Whip](https://github.com/kosumic/whip).
+Saddle is derived from [Whip](https://github.com/kosumic/whip) and licensed under [AGPL-3.0-or-later](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for bundled dependencies.

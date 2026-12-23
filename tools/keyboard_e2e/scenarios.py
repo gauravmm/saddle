@@ -13,6 +13,7 @@ import unittest
 from .app import CONTAINER, App, Mode
 from .backend import Backend
 from .phone import AUTO_CORRECT, NO_SUGGESTIONS, HardwareKeyboard, Phone
+from .wait import wait_until
 
 
 def submitted(draft: str, bracketed: bool = True) -> bytes:
@@ -39,7 +40,7 @@ class Scenario(unittest.TestCase):
                 self.phone.wait_for("a terminal input mode", lambda node: node.id.startswith(CONTAINER))
                 Scenario.modes_seen = True
             self.app.enter("hidden")
-            self.app.open_tab("t1")  # the tabs are out of reach while the keyboard is up
+            self.app.open_tab("t1")  # Shells is on the hidden-mode toolbar.
 
     def run(self, result: unittest.TestResult | None = None) -> unittest.TestResult | None:
         before = len(result.failures) + len(result.errors) if result else 0
@@ -179,6 +180,28 @@ class Back(Scenario):
 class Typing(Scenario):
     """Group 3: what is typed and what the shell gets."""
 
+    def test_keys_backspace_continues_past_all_locally_typed_text(self) -> None:
+        self.app.enter("keys")
+        mark = self.backend.mark()
+        self.phone.type("abc")
+        deletions = 73
+        self.phone.backspace(deletions)
+        self.phone.type("z")
+        self.backend.expect("t1", mark, b"abc" + b"\x7f" * deletions + b"z", settle=True)
+        self.assertEqual(self.backend.received("t2", mark), b"")
+
+    def test_keys_held_backspace_stops_on_release(self) -> None:
+        self.app.enter("keys")
+        self.phone.expect_keyboard(True)
+        x, y = self.phone.by_label("Backspace").center
+        mark = self.backend.mark()
+        self.phone.shell(f"input swipe {x} {y} {x} {y} 1500")
+        self.phone.type("z")
+        wait_until("typing resumes after release", lambda: b"z" in self.backend.received("t1", mark), 15)
+        data = self.backend.received("t1", mark)
+        self.assertRegex(data, rb"^\x7f{3,}z\Z")
+        self.backend.expect("t1", mark, data, settle=True)
+
     def test_keys_sends_a_misspelling_untouched(self) -> None:
         self.app.enter("keys")
         kind = self.phone.expect_keyboard(True).input_type
@@ -263,10 +286,16 @@ class Returning(Scenario):
             with self.subTest(route=name):
                 self.app.enter("keys")
                 self.phone.expect_keyboard(True)
+                if name == "herd":
+                    self.app.press("hide")
+                    self.app.expect_mode("hidden")
                 leave()
                 self.phone.expect_keyboard(False)
                 with self.phone.transitions("show", settle=True):
                     come_back()
+                    if name == "herd":
+                        self.app.expect_mode("hidden")
+                        self.app.press("show")
                 self.app.expect_mode("keys")
                 mark = self.backend.mark()
                 self.phone.type("ok")
@@ -282,18 +311,27 @@ class Returning(Scenario):
                 self.phone.dismiss_keyboard()
                 self.phone.expect_keyboard(False)
                 with self.phone.transitions(settle=True):
+                    if name == "herd":
+                        self.app.press("hide")
+                        self.app.expect_mode("hidden")
                     leave()
                     come_back()
+                if name == "herd":
+                    self.app.expect_mode("hidden")
+                    with self.phone.transitions("show", settle=True):
+                        self.app.press("show")
                 self.app.expect_mode("compose")
                 self.app.expect_draft(draft)
                 self.discard_draft()
 
-    def test_switching_tabs_in_keys_shows_the_keyboard_once(self) -> None:
+    def test_reopening_keys_after_switching_shells_shows_the_keyboard_once(self) -> None:
         self.app.enter("keys")
-        self.phone.dismiss_keyboard()  # the tabs are out of reach while the keyboard is up
-        self.phone.expect_keyboard(False)
-        with self.phone.transitions("show", settle=True):
+        with self.phone.transitions("hide"):
+            self.app.press("hide")
+        with self.phone.transitions():
             self.app.open_tab("t2")
+        with self.phone.transitions("show", settle=True):
+            self.app.press("show")
         self.app.expect_mode("keys")
         mark = self.backend.mark()
         self.phone.type("two")
@@ -304,11 +342,16 @@ class Returning(Scenario):
         self.app.enter("compose")
         self.phone.type("zq")
         draft = self.app.typed_draft("zq")
-        self.phone.dismiss_keyboard()
+        self.app.press("hide")
+        self.phone.expect_keyboard(False)
         self.app.open_tab("t2")
+        self.app.press("show")
         self.phone.wait_for("an empty bubble", lambda node: node.id == "terminal-compose-input" and node.text != draft)
         self.app.expect_mode("compose")
+        self.app.press("hide")
+        self.phone.expect_keyboard(False)
         self.app.open_tab("t1")
+        self.app.press("show")
         self.app.expect_draft(draft)
         self.discard_draft()
 

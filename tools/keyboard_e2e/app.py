@@ -31,6 +31,7 @@ class App:
         phone.tap(phone.by_label("Add host", CONNECT_TIMEOUT))
         phone.fill("SSH host or IP", "127.0.0.1")
         phone.fill("Port", str(port), clear=len("22"))
+        self._close_form_keyboard()  # The machine icon picker pushes SSH user below the number pad.
         phone.fill("SSH user", USERNAME)
         self._close_form_keyboard()
         phone.fill("SSH password", self.backend.password)
@@ -49,25 +50,21 @@ class App:
     def open_terminal(self) -> None:
         """Herd to the terminals; also the way back after a cold start."""
         self.phone.tap(self.phone.by_label("Open space", CONNECT_TIMEOUT))
-        # In keys mode the keyboard comes back at once and hides the tabs.
-        self.phone.wait_for("a terminal", lambda node: node.id == "terminal-surface" or node.label == "Open t1 tab")
+        self.phone.by_id("terminal-surface")
 
     def open_tab(self, terminal: str) -> None:
+        self.phone.tap(self.phone.by_label("Shells"))
         label = f"Open {terminal} tab"
         self.phone.tap(self.phone.by_label(label))
 
         def opened() -> bool:
-            # In keys mode the keyboard comes back at once and hides the tabs.
             nodes = self.phone.nodes()
             surface = any(node.id == "terminal-surface" for node in nodes)
-            return surface and all(node.selected for node in nodes if node.label == label)
+            return surface and not any(node.label == label for node in nodes)
 
         wait_until(f"{terminal} is the open tab", opened, UI_TIMEOUT)
 
     def to_herd(self) -> None:
-        if self.phone.keyboard().shown:  # it hides the way back
-            self.phone.dismiss_keyboard()
-            self.phone.expect_keyboard(False)
         self.phone.tap(self.phone.by_label("Back to herd"))
         self.expect_herd()
 

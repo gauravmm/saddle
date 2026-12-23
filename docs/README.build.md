@@ -1,8 +1,8 @@
-# Building Whip
+# Building Saddle
 
 [Back to the main README](../README.md)
 
-Build and validate Whip from source. Run commands from the repository root unless instructed otherwise.
+Build and validate Saddle from source. Run commands from the repository root unless instructed otherwise.
 
 ## Contents
 
@@ -15,9 +15,9 @@ Build and validate Whip from source. Run commands from the repository root unles
 
 ## Development
 
-Whip uses Expo SDK 58 with custom native builds. It cannot run in Expo Go because the shared Rust SSH transport, platform credential stores, and terminal renderer use native modules.
+Saddle uses Expo SDK 58 with custom native builds. It cannot run in Expo Go because the shared Rust SSH transport, platform credential stores, and terminal renderer use native modules.
 
-Install Node.js 24.3 or newer in the Node 24 LTS line, JDK 17, Android SDK Platform 37, Build Tools 37.0.0, NDK 27.1.12297006, and CMake 3.22.1, with `ANDROID_HOME` set. Android compiles against SDK 37 and targets SDK 36. Start Metro in one terminal, in offline mode with Whip's explicit development-client scheme and a LAN bind so the USB-reversed IPv4 endpoint works:
+Install Node.js 24.3 or newer in the Node 24 LTS line, JDK 17, Android SDK Platform 37, Build Tools 37.0.0, NDK 27.1.12297006, and CMake 3.22.1, with `ANDROID_HOME` set. Android compiles against SDK 37 and targets SDK 36. Start Metro in one terminal, in offline mode with Saddle's explicit development-client scheme and a LAN bind so the USB-reversed IPv4 endpoint works:
 
 ```bash
 npm ci

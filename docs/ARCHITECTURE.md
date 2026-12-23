@@ -243,7 +243,7 @@ Implemented:
 - a shared Android/iOS Rust `HostRuntime` with explicit connection states, generation guards, cancellable reconnect, event-stream restart, and terminal restoration plus authoritative workspace/tab/pane/layout/focus/agent state; `AppCore` references one runtime per application session, and React Native receives typed lifecycle and versioned state projections;
 - Android release signing and Play delivery.
 
-iOS is a compatibility-only tier. Its terminal assets are inactive: `IOS_TERMINAL_ASSETS` is `null` in [`terminalAssets.ts`](../apps/saddle/src/services/terminalAssets.ts), so the iOS terminal has no bundled renderer, and no iOS build check blocks a change. Full iOS support is tracked in [gauravmm/whip#2](https://github.com/gauravmm/whip/issues/2).
+iOS is a compatibility-only tier. Its terminal assets are inactive: `IOS_TERMINAL_ASSETS` is `null` in [`terminalAssets.ts`](../apps/saddle/src/services/terminalAssets.ts), so the iOS terminal has no bundled renderer, and no iOS build check blocks a change. Full iOS support is tracked in [gauravmm/saddle#2](https://github.com/gauravmm/saddle/issues/2).
 
 ## Local durable application data
 

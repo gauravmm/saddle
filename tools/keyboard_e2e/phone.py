@@ -241,6 +241,14 @@ class Phone:
         keys = self.keys()
         self.shell("; ".join("input tap {} {}".format(*keys[names.get(char, char)]) for char in text))
 
+    def backspace(self, count: int) -> None:
+        """Use the IME's own delete key, including when the editor reports no text."""
+        keys = self.keys()
+        x, y = keys.get("Backspace") or keys["Delete"]
+        # Keep adb commands short while sending consecutive taps without a delay.
+        for start in range(0, count, 32):
+            self.shell("; ".join([f"input tap {x} {y}"] * min(32, count - start)))
+
     def dismiss_keyboard(self) -> None:
         """The system's own dismiss control under the keyboard: the app gets no Back from it."""
         self.tap_at(*self.keys()["Back"])

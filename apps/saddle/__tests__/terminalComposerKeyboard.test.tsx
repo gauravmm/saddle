@@ -103,6 +103,7 @@ jest.mock('lucide-react-native/icons/arrow-left', () => ('ArrowLeft'));
 jest.mock('lucide-react-native/icons/arrow-right', () => ('ArrowRight'));
 jest.mock('lucide-react-native/icons/arrow-right-to-line', () => ('ArrowRightToLine'));
 jest.mock('lucide-react-native/icons/arrow-up', () => ('ArrowUp'));
+jest.mock('lucide-react-native/icons/delete', () => ('Delete'));
 jest.mock('lucide-react-native/icons/book-open', () => ('BookOpen'));
 jest.mock('lucide-react-native/icons/check', () => ('Check'));
 jest.mock('lucide-react-native/icons/chevron-down', () => ('ChevronDown'));
@@ -530,6 +531,27 @@ test('terminal keys and modifier locking give selection feedback while composer 
   await enter('compose');
   act(() => { ui('MessageComposer').props.onChangeText('hello'); });
   expect(Haptics.selectionAsync).toHaveBeenCalledTimes(3);
+});
+
+test('Backspace repeats only while held in the active terminal', async () => {
+  mount({}, 'keys');
+  await press('backspaceKey');
+  expect(terminalHandle.input.mock.calls).toEqual([['\u007f']]);
+  const key = button('backspaceKey');
+  act(() => {
+    key.props.onLongPress();
+    jest.advanceTimersByTime(500);
+    key.props.onPressOut();
+  });
+  const count = terminalHandle.input.mock.calls.length;
+  expect(count).toBeGreaterThan(2);
+  expect(terminalHandle.input.mock.calls).toEqual(Array(count).fill(['\u007f']));
+  act(() => { jest.advanceTimersByTime(500); });
+  expect(terminalHandle.input).toHaveBeenCalledTimes(count);
+  act(() => { key.props.onLongPress(); });
+  changeAppState('background');
+  act(() => { jest.advanceTimersByTime(500); });
+  expect(terminalHandle.input).toHaveBeenCalledTimes(count + 1);
 });
 
 test('the terminal Paste control does nothing when the clipboard has no text', async () => {
@@ -1428,6 +1450,17 @@ describe.each(['android', 'ios'] as const)(
       expectTouchEnabled(terminal);
       const scrollbar = ui('OverlayScrollbar');
       expectTouchEnabled(scrollbar);
+      const cursorBottom = screenHeight - 20;
+      const measuredComposerHeight = 112;
+      act(() => {
+        ui('MessageComposer').parent!.props.onLayout({ nativeEvent: { layout: { height: measuredComposerHeight } } });
+        terminal.props.onCursorGeometry(scrollTarget, cursorBottom, screenHeight);
+      });
+      const composerTop = screenHeight - ui('MessageComposer').parent!.props.style.bottom - measuredComposerHeight;
+      const translateY: number = terminal.parent!.props.style.transform[0].translateY;
+      expect(cursorBottom + translateY).toBeLessThan(composerTop);
+      expect(terminal.props.visualViewport.geometryBottomInset).toBe(0);
+      expect(terminalHandle.fit).not.toHaveBeenCalled();
       const previousTop = scrollbar.props.topPercent;
       const latestButtons = () => renderer.root.findAll(
         node => node.props.accessibilityLabel === 'Jump to latest terminal output',
