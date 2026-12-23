@@ -1468,7 +1468,9 @@ const AgentRow = memo(
       transform: [{ translateX: translateX.value }],
     }));
     const revealStyle = useAnimatedStyle(() => ({
-      width: Math.max(0, -translateX.value),
+      // Extend the red backing under the moving corners, keeping the
+      // actual Close button fixed at the right edge.
+      width: translateX.value < 0 ? radii.md - translateX.value : 0,
     }));
     const settle = useCallback((open: boolean) => {
       setRevealed(open);

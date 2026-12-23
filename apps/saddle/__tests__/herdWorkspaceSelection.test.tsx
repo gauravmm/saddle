@@ -796,6 +796,19 @@ describe('Herd feed and new sessions', () => {
     return renderer.root.findAllByProps({ confirmLabel: 'common.close' })[0];
   }
 
+  test('the red backing fills the curved edge only during a swipe without enlarging Close', () => {
+    act(() => { renderer = create(<HerdScreen {...agentTray()} />); });
+    swipe(-100);
+    const action = closeButton().parent!;
+    const backing = action.parent!;
+    const radius: number = swipeRow().props.style[0].borderTopRightRadius;
+    const actionWidth: number = action.props.style.width;
+    expect(radius).toBeGreaterThan(0);
+    expect(backing.props.style.width).toBe(actionWidth + radius);
+    swipe(90);
+    expect(backing.props.style.width).toBe(0);
+  });
+
   test('a fling or full swipe only reveals Close until an idle tab is explicitly closed', async () => {
     const tray = agentTray();
     act(() => { renderer = create(<HerdScreen {...tray} />); });

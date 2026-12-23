@@ -101,8 +101,8 @@ class App:
 
         wait_until(f"the input mode is {mode}", reached, UI_TIMEOUT, lambda: f"it is {seen[0]}")
 
-    def press(self, button: Literal["show", "switch", "hide"]) -> None:
-        self.phone.tap(self.phone.by_id(CONTAINER + button))
+    def press(self, mode: Mode) -> None:
+        self.phone.tap(self.phone.by_id("terminal-mode-" + mode))
 
     def expect_buttons_above_keyboard(self, hold: float = 0) -> None:
         """The buttons are in reach above the keyboard, and stay there for `hold` seconds."""
@@ -111,36 +111,20 @@ class App:
 
         def above() -> bool:
             bottoms = {node.id: node.bounds[3] for node in self.phone.nodes() if node.visible}
-            return all(bottoms.get(CONTAINER + button, top + 1) <= top for button in ("switch", "hide"))
+            return all(bottoms.get("terminal-mode-" + mode, top + 1) <= top for mode in MODES)
 
-        wait_until(f"both buttons are above the keyboard at y={top}", above, UI_TIMEOUT)
+        wait_until(f"all three segments are above the keyboard at y={top}", above, UI_TIMEOUT)
         until = time.monotonic() + hold
         while time.monotonic() < until:
             if not above():
                 raise AssertionError(f"the buttons left their place above the keyboard at y={top}")
 
-    def enter(self, mode: Mode, last_open: Literal["keys", "compose"] = "keys") -> None:
-        """Reach a mode with the buttons from wherever the app is now.
-
-        Set-up puts the keyboard down before leaving compose, so that a fault in the direct switch
-        fails its own scenario and not every other one.
-        """
-        target = last_open if mode == "hidden" else mode
-        if self.mode() == "hidden":
-            self.press("show")
-            self.phone.expect_keyboard(True)
-        self.phone.by_id(CONTAINER + "hide")
-        if self.mode() != target:
-            if target == "keys" and self.phone.keyboard().shown:
-                self.phone.back_key()
-                self.phone.expect_keyboard(False)
-            self.press("switch")
-            self.expect_mode(target)
-            self.phone.expect_keyboard(True)
-        if mode == "hidden":
-            self.press("hide")
-            self.expect_mode("hidden")
-            self.phone.expect_keyboard(False)
+    def enter(self, mode: Mode) -> None:
+        """Select the requested segment directly, regardless of the previous mode."""
+        if self.mode() != mode:
+            self.press(mode)
+            self.expect_mode(mode)
+            self.phone.expect_keyboard(mode != "hidden")
 
     def tap_terminal(self) -> None:
         """An empty part of the terminal, clear of the keyboard and the composer."""

@@ -20,17 +20,17 @@ type Row = Record<TerminalInputEvent, StateName>;
 // Every reachable state against every event. The types make a missing pair a
 // compile error, so adding a state or an event forces a decision here.
 const phone: Record<StateName, Row> = {
-  'hidden/keys': { show: 'keys', switch: 'hidden/keys', hide: 'hidden/keys', back: 'hidden/keys', compose: 'compose' },
-  'hidden/compose': { show: 'compose', switch: 'hidden/compose', hide: 'hidden/compose', back: 'hidden/compose', compose: 'compose' },
-  keys: { show: 'keys', switch: 'compose', hide: 'hidden/keys', back: 'hidden/keys', compose: 'compose' },
-  compose: { show: 'compose', switch: 'keys', hide: 'hidden/compose', back: 'hidden/compose', compose: 'compose' },
+  'hidden/keys': { keys: 'keys', hidden: 'hidden/keys', back: 'hidden/keys', compose: 'compose' },
+  'hidden/compose': { keys: 'keys', hidden: 'hidden/compose', back: 'hidden/compose', compose: 'compose' },
+  keys: { keys: 'keys', hidden: 'hidden/keys', back: 'hidden/keys', compose: 'compose' },
+  compose: { keys: 'keys', hidden: 'hidden/compose', back: 'hidden/compose', compose: 'compose' },
 };
 // Pinned, a stored `hidden` is shown as keys and comes back when the glasses go.
 const pinned: Record<StateName, Row> = {
-  'hidden/keys': { show: 'hidden/keys', switch: 'compose', hide: 'hidden/keys', back: 'hidden/keys', compose: 'compose' },
-  'hidden/compose': { show: 'hidden/compose', switch: 'compose', hide: 'hidden/compose', back: 'hidden/compose', compose: 'compose' },
-  keys: { show: 'keys', switch: 'compose', hide: 'keys', back: 'keys', compose: 'compose' },
-  compose: { show: 'compose', switch: 'keys', hide: 'compose', back: 'compose', compose: 'compose' },
+  'hidden/keys': { keys: 'hidden/keys', hidden: 'hidden/keys', back: 'hidden/keys', compose: 'compose' },
+  'hidden/compose': { keys: 'hidden/compose', hidden: 'hidden/compose', back: 'hidden/compose', compose: 'compose' },
+  keys: { keys: 'keys', hidden: 'keys', back: 'keys', compose: 'compose' },
+  compose: { keys: 'keys', hidden: 'compose', back: 'compose', compose: 'compose' },
 };
 
 const pairs = ([[false, phone], [true, pinned]] as const).flatMap(([isPinned, table]) =>
@@ -63,13 +63,13 @@ test('a restored state applies only until the user acts, even when the action ch
   expect(listener).toHaveBeenCalledTimes(1);
 
   const acted = new TerminalInputModeStore();
-  acted.dispatch('show');
-  acted.dispatch('hide');
+  acted.dispatch('keys');
+  acted.dispatch('hidden');
   acted.restore(states.compose);
   expect(acted.snapshot()).toEqual(states['hidden/keys']);
 
   const ignored = new TerminalInputModeStore();
-  ignored.dispatch('hide');
+  ignored.dispatch('hidden');
   ignored.restore(states.compose);
   expect(ignored.snapshot()).toEqual(states['hidden/keys']);
 });

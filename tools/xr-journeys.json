@@ -59,12 +59,12 @@
     "title": "Run a command, then draft a longer one",
     "goal": "I want to read recent output, type straight into the shell, and switch to an editor when a message needs more thought.",
     "steps": [
-      {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. One button brings the keys back."},
+      {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. The three segments select reading, direct typing or composing a draft."},
       {"action": "Show the keys", "tap": "Enable keyboard", "settle": 1600, "description": "The key row and the Android keyboard open together. The prompt stays above them."},
       {"action": "Run pwd", "type": "pwd\n", "settle": 1200, "description": "Typing goes straight to the shell, which prints /home/dev/whip."},
-      {"action": "Switch to the composer", "tap": "Compose terminal input, Keys", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
+      {"action": "Switch to the composer", "tap": "Compose terminal input", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
       {"action": "Draft a message", "field": "Message or command…", "text": "Run the viewport tests, then summarise any failures.", "description": "The up arrow sends the draft. I can review and edit it first."},
-      {"action": "Keep a draft while typing", "tap": "Enable keyboard, Draft", "settle": 1600, "description": "Keys sends input to the shell. The dot on the bubble shows that this pane still has an unsent draft."}
+      {"action": "Keep a draft while typing", "tap": "Enable keyboard", "settle": 1600, "description": "The keyboard segment sends input directly to the shell. The dot on the bubble shows that this pane still has an unsent draft."}
     ]
   },
   {

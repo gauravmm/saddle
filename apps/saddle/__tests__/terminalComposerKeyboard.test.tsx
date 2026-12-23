@@ -326,14 +326,13 @@ function nextTap(gapMs = 1000) {
 }
 
 /** Taps a second apart, unless `touch` says when and where. */
-async function pressMode(action: 'show' | 'switch' | 'hide', touch = nextTap()) {
-  await act(async () => byTestID(`terminal-input-${action}`)[0].props.onPress(touch));
+async function pressMode(action: TerminalInputMode, touch = nextTap()) {
+  await act(async () => byTestID(`terminal-mode-${action}`)[0].props.onPress(touch));
 }
 
 /** Reach a mode through the buttons a user has. */
 async function enter(mode: 'keys' | 'compose') {
-  if (shownMode() === 'hidden') await pressMode('show');
-  if (shownMode() !== mode) await pressMode('switch');
+  if (shownMode() !== mode) await pressMode(mode);
   expect(shownMode()).toBe(mode);
 }
 
@@ -700,7 +699,7 @@ test.each([false, true])('a pending paste targets the draft across composer togg
   jest.mocked(Clipboard.getString).mockReturnValueOnce(new Promise<string>(accept => { resolve = accept; }));
   mount({}, composeOpen ? 'compose' : 'keys');
   await press('paste');
-  await pressMode('switch');
+  await pressMode(composeOpen ? 'keys' : 'compose');
   await act(async () => resolve('draft only'));
 
   expect(props.composerStore.snapshot(target.key).text).toBe('draft only');
@@ -1359,7 +1358,7 @@ describe.each(['android', 'ios'] as const)(
           expect(composer.parent?.parent?.props.pointerEvents).toBe('box-none');
           expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
         } else if (renderer.root.findAllByType(MockMessageComposer).length) {
-          await pressMode('hide');
+          await pressMode('hidden');
           await act(async () => emitKeyboard(false));
         }
 
@@ -1605,7 +1604,7 @@ describe.each(['android', 'ios'] as const)(
 
       // The stale controller cache must not leave closing the composer waiting
       // for a hide event from a keyboard that is no longer on screen.
-      await pressMode('hide');
+      await pressMode('hidden');
       expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
 
       await enter('compose');
@@ -1661,7 +1660,7 @@ describe.each(['android', 'ios'] as const)(
         await enter('keys');
         emitKeyboard(true);
         expect(ui('TerminalRendererHost').props.visualViewport.insets).toEqual(restingInsets);
-        await pressMode('hide');
+        await pressMode('hidden');
         renderViewportOverlay.mockClear();
         let previousBottom = inputBottom + canvas();
         for (const height of [300, 240, 180, 120, 70, 35, 34, 1, 0]) {
@@ -1692,7 +1691,7 @@ describe.each(['android', 'ios'] as const)(
         emitKeyboard(true);
         expect(controls()).toBe(-keyboardHeight);
         expect(780 + canvas() + TERMINAL_CURSOR_CLEARANCE).toBe(screenHeight - keyboardHeight - controlBarHeight);
-        await pressMode('hide');
+        await pressMode('hidden');
         if (animationEndReceived) {
           act(() => endKeyboard(false, keyboardOcclusion));
           expect(controls()).toBeCloseTo(0);
@@ -1728,7 +1727,7 @@ describe.each(['android', 'ios'] as const)(
       });
       act(() => jest.advanceTimersByTime(100));
       expect(terminalHandle.fit).not.toHaveBeenCalled();
-      await pressMode('hide');
+      await pressMode('hidden');
       expect(ui('TerminalRendererHost').parent?.props.style).toEqual({
         transform: [{ translateY: -cursorShift }],
       });
@@ -1938,17 +1937,17 @@ describe('input modes', () => {
     expect(shownMode()).toBe('hidden');
     const bar = () => byTestID(`terminal-input-${shownMode()}`)[0];
     const buttons = () => bar().findAll(node => String(node.type) === 'Button');
-    expect(buttons().map(node => node.props.testID)).toEqual(['terminal-input-show']);
+    expect(buttons().map(node => node.props.testID)).toEqual(['terminal-mode-hidden', 'terminal-mode-keys', 'terminal-mode-compose']);
     expect(byTestID('terminal-key-row')).toHaveLength(0);
     expect(byTestID('terminal-surface')).toHaveLength(1);
 
-    await pressMode('show');
+    await pressMode('keys');
     expect(shownMode()).toBe('keys');
     expect(byTestID('terminal-key-row')).toHaveLength(1);
     expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
-    expect(byTestID('terminal-input-show')).toHaveLength(0);
+    expect(byTestID('terminal-mode-toggle')).toHaveLength(1);
 
-    await pressMode('switch');
+    await pressMode('compose');
     expect(shownMode()).toBe('compose');
     expect(byTestID('terminal-key-row')).toHaveLength(0);
     expect(ui('MessageComposer').props).toMatchObject({
@@ -1962,26 +1961,27 @@ describe('input modes', () => {
     }
   });
 
-  test('mode buttons name their action and never look switched on', async () => {
+  test('the glyph-only selector exposes all three modes and marks just the selected one', async () => {
     mount();
-    const labels = () => ['show', 'switch', 'hide'].flatMap(action => byTestID(`terminal-input-${action}`))
-      .map(node => {
-        expect(node.props.accessibilityState).toEqual({ disabled: false });
-        expect(node.props.className).not.toContain('primary');
-        return node.props.accessibilityLabel;
+    const modes = ['hidden', 'keys', 'compose'] as const;
+    for (const selected of ['hidden', 'compose', 'keys', 'hidden'] as const) {
+      await pressMode(selected);
+      expect(shownMode()).toBe(selected);
+      const toggle = byTestID('terminal-mode-toggle')[0];
+      expect(toggle.findAll(node => String(node.type) === 'Text')).toHaveLength(0);
+      const labels = modes.map(mode => {
+        const segment = byTestID(`terminal-mode-${mode}`)[0];
+        expect(segment.props.accessibilityState).toEqual({ disabled: false, selected: mode === selected });
+        expect(segment.props.variant).toBe(mode === selected ? 'default' : 'ghost');
+        return segment.props.accessibilityLabel;
       });
-    expect(labels()).toEqual(['terminal.enableKeyboard']);
-    await pressMode('show');
-    expect(labels()).toEqual(['terminal.compose', 'terminal.disableKeyboard']);
-    await pressMode('switch');
-    expect(labels()).toEqual(['terminal.enableKeyboard', 'terminal.closeCompose']);
-    await pressMode('hide');
-    expect(labels()).toEqual(['terminal.compose']);
+      expect(labels).toEqual(['terminal.disableKeyboard', 'terminal.enableKeyboard', 'terminal.compose']);
+    }
   });
 
   test('the draft dot stays on the mode button until the unsent text is cleared', async () => {
     mount({}, 'keys');
-    const modeButton = () => byTestID('terminal-input-switch')[0];
+    const modeButton = () => byTestID('terminal-mode-compose')[0];
     const marker = () => byTestID('terminal-draft-marker');
     const originalSize = modeButton().props.className;
     expect(marker()).toHaveLength(0);
@@ -1991,7 +1991,7 @@ describe('input modes', () => {
     expect(marker()).toHaveLength(1);
     expect(modeButton().props.className).toBe(originalSize);
     expect(modeButton().props.accessibilityValue.text).toContain('terminal.unsentDraft');
-    await pressMode('hide');
+    await pressMode('hidden');
     expect(marker()).toHaveLength(1);
     await enter('compose');
     act(() => { ui('MessageComposer').props.onChangeText(''); });
@@ -1999,14 +1999,14 @@ describe('input modes', () => {
     expect(marker()).toHaveLength(0);
   });
 
-  test('show reopens the last open mode and hiding keeps the draft', async () => {
+  test('selecting compose after hiding keeps the draft', async () => {
     mount();
     await enter('compose');
     act(() => { ui('MessageComposer').props.onChangeText('unsent'); });
-    await pressMode('hide');
+    await pressMode('hidden');
     expect(shownMode()).toBe('hidden');
     expect(mockComposerHandle.blur).toHaveBeenCalled();
-    await pressMode('show');
+    await pressMode('compose');
     expect(shownMode()).toBe('compose');
     expect(ui('MessageComposer').props.initialValue).toBe('unsent');
   });
@@ -2025,7 +2025,7 @@ describe('input modes', () => {
   test('keys enables native input before asking for the keyboard once', async () => {
     mount();
     clearCommands();
-    await pressMode('show');
+    await pressMode('keys');
     expect(terminalHandle.setKeyboardEnabled).toHaveBeenCalledTimes(1);
     expect(terminalHandle.setKeyboardEnabled).toHaveBeenCalledWith(true);
     expect(terminalHandle.focus).toHaveBeenCalledTimes(1);
@@ -2033,53 +2033,40 @@ describe('input modes', () => {
       .toBeLessThan(terminalHandle.focus.mock.invocationCallOrder[0]);
     act(() => jest.advanceTimersByTime(2000));
     expect(terminalHandle.focus).toHaveBeenCalledTimes(1);
-    await pressMode('hide');
+    await pressMode('hidden');
     expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(false);
   });
 
-  test('a double-tap does not press the button that took the place of the first', async () => {
+  test('repeat taps keep the selected mode while adjacent taps act immediately', async () => {
     mount();
-    await pressMode('show', tap(1000));
-    await pressMode('switch', tap(1150));
-    await pressMode('switch', tap(1500)); // a third tap is still the same burst
-    expect(shownMode()).toBe('keys');
-    await pressMode('switch', tap(1900));
+    await pressMode('keys', tap(1000));
+    clearCommands();
+    await pressMode('keys', tap(1070));
+    expectNoCommands();
+    await pressMode('compose', tap(1100, 118));
     expect(shownMode()).toBe('compose');
-    await pressMode('switch', tap(2000)); // the same button takes every tap
-    expect(shownMode()).toBe('keys');
-
-    await pressMode('hide', tap(2100, 77)); // another place is another intention
+    await pressMode('compose', tap(1150, 118));
+    expect(mockComposerHandle.blur).not.toHaveBeenCalled();
+    await pressMode('hidden', tap(1190, 30));
+    await pressMode('hidden', tap(1240, 30));
     expect(shownMode()).toBe('hidden');
-    await pressMode('show', tap(2200));
-    await pressMode('hide', tap(2300, 77));
-    expect(shownMode()).toBe('hidden');
-  });
-
-  test('a second tap on Hide cannot hit Back to Herd as the toolbar changes', async () => {
-    mount();
-    await pressMode('show', tap(1000));
-    await pressMode('hide', tap(2000, 77));
-    const capture = byTestID('terminal-input-hidden')[0].props.onStartShouldSetResponderCapture;
-    expect(capture(tap(2060, 77))).toBe(true);
-    expect(capture(tap(2100, 28))).toBe(false);
-    expect(capture(tap(2500, 77))).toBe(false);
   });
 
   test('a double-tap in Chat neither opens and closes the composer nor closes and opens it', async () => {
     mount({ chatViewEnabled: true });
-    await pressMode('show', tap(1000));
-    await pressMode('hide', tap(1200));
+    await pressMode('compose', tap(1000));
+    await pressMode('hidden', tap(1200));
     expect(shownMode()).toBe('compose');
-    await pressMode('hide', tap(3000));
-    await pressMode('show', tap(3200));
+    await pressMode('hidden', tap(3000));
+    await pressMode('compose', tap(3200));
     expect(shownMode()).toBe('hidden');
   });
 
   test('a press without a touch, as a screen reader makes it, always counts', async () => {
     mount();
     const click = { nativeEvent: {} } as ReturnType<typeof tap>;
-    await pressMode('show', click);
-    await pressMode('switch', click);
+    await pressMode('keys', click);
+    await pressMode('compose', click);
     expect(shownMode()).toBe('compose');
   });
 
@@ -2097,7 +2084,7 @@ describe('input modes', () => {
   test('entering compose focuses the bubble once and leaves the keyboard alone afterwards', async () => {
     mount({}, 'keys');
     clearCommands();
-    await pressMode('switch');
+    await pressMode('compose');
     expect(ui('MessageComposer').props.autoFocus).toBe(true);
     expect(terminalHandle.handOverKeyboard).toHaveBeenCalledTimes(1);
     expect(terminalHandle.setKeyboardEnabled).not.toHaveBeenCalled();
@@ -2189,7 +2176,7 @@ describe('input modes', () => {
     render({ activeTarget: other });
     expect(shownMode()).toBe('compose');
     expect(ui('MessageComposer').props.initialValue).toBe('');
-    await pressMode('hide');
+    await pressMode('hidden');
     render();
     expect(shownMode()).toBe('hidden');
     expect(props.composerStore.snapshot(target.key).text).toBe('first');
@@ -2207,7 +2194,7 @@ describe('input modes', () => {
     clearCommands();
     focusWindow();
     expect(terminalHandle.focus).not.toHaveBeenCalled();
-    await pressMode('hide');
+    await pressMode('hidden');
     focusWindow();
     expect(terminalHandle.focus).not.toHaveBeenCalled();
   });
@@ -2220,7 +2207,7 @@ describe('input modes', () => {
     expect(intercept()).toBeUndefined();
     expect(pressBack()).toBe(false);
 
-    await pressMode('show');
+    await pressMode('keys');
     expect(pressBack()).toBe(true);
     expect(shownMode()).toBe('hidden');
     expect(pressBack()).toBe(false);
@@ -2285,7 +2272,7 @@ describe('input modes', () => {
 
   test.each([false, true])('expanding and collapsing keep one text field and leave its keyboard alone (chat=%s)', async chatViewEnabled => {
     mount({ chatViewEnabled });
-    if (chatViewEnabled) await pressMode('show');
+    if (chatViewEnabled) await pressMode('compose');
     else await enter('compose');
     emitKeyboard(true);
     act(() => { ui('MessageComposer').props.onChangeText('kept'); });
@@ -2330,7 +2317,7 @@ describe('input modes', () => {
       await enter('compose');
       emitKeyboard(true);
       const calls = recordCalls();
-      await pressMode('switch');
+      await pressMode('keys');
       expect(calls).toEqual(['native enabled true', 'native focus']);
       expect(shownMode()).toBe('keys');
       // React Native would hide the keyboard if the bubble left while it still had focus.
@@ -2354,7 +2341,7 @@ describe('input modes', () => {
       mount({}, 'keys');
       emitKeyboard(true);
       const calls = recordCalls();
-      await pressMode('switch');
+      await pressMode('compose');
       expect(calls).toEqual(['native hand over']);
       expect(ui('MessageComposer').props.autoFocus).toBe(true);
     });
@@ -2364,12 +2351,12 @@ describe('input modes', () => {
       await enter('compose');
       emitKeyboard(true);
       const first = ui('MessageComposer');
-      await pressMode('switch');
+      await pressMode('keys');
       const calls = recordCalls();
       // The blur of the hand-over is late: the user has already left keys.
       const lateBlur = first.props.onBlur;
       await act(async () => {
-        byTestID('terminal-input-switch')[0].props.onPress(nextTap());
+        byTestID('terminal-mode-compose')[0].props.onPress(nextTap());
         lateBlur();
       });
       expect(ui('MessageComposer')).toBe(first);
@@ -2381,27 +2368,28 @@ describe('input modes', () => {
     test('a bubble that takes focus late, in keys, gives it back', async () => {
       mount();
       await enter('compose');
-      await pressMode('switch');
+      await pressMode('keys');
       const calls = recordCalls();
       act(() => { ui('MessageComposer').props.onFocus(); });
       expect(calls).toEqual(['native focus']);
     });
 
-    test('taps that arrive before the screen redraws all count', async () => {
+    test('the last explicit selection wins even before React redraws', async () => {
       mount({}, 'keys');
-      for (const [taps, mode] of [[2, 'keys'], [3, 'compose'], [2, 'compose'], [5, 'keys']] as const) {
+      for (const final of ['keys', 'compose', 'hidden'] as const) {
         await act(async () => {
-          const { onPress } = byTestID('terminal-input-switch')[0].props;
-          for (let count = 0; count < taps; count++) onPress(nextTap(30));
+          for (const mode of ['compose', 'keys', 'compose', final]) {
+            byTestID(`terminal-mode-${mode}`)[0].props.onPress(nextTap(30));
+          }
         });
-        expect(shownMode()).toBe(mode);
+        expect(shownMode()).toBe(final);
       }
     });
 
     test('nothing inside a mode button can be the target of a touch, as the icon goes with the mode', async () => {
       mount({}, 'keys');
-      for (const action of ['switch', 'hide']) {
-        const { children } = byTestID(`terminal-input-${action}`)[0];
+      for (const action of ['hidden', 'keys', 'compose']) {
+        const { children } = byTestID(`terminal-mode-${action}`)[0];
         expect(children).toHaveLength(1);
         expect((children[0] as ReactTestInstance).props.pointerEvents).toBe('none');
       }
@@ -2411,7 +2399,7 @@ describe('input modes', () => {
       mount();
       await enter('compose');
       await press('find');
-      await pressMode('switch');
+      await pressMode('keys');
       expect(renderer.root.findAllByType(MockMessageComposer)).toHaveLength(0);
     });
   });
@@ -2419,10 +2407,10 @@ describe('input modes', () => {
   test('Chat opens and closes its own composer without touching the terminal mode', async () => {
     mount({ chatViewEnabled: true }, 'keys');
     expect(shownMode()).toBe('hidden');
-    await pressMode('show');
+    await pressMode('compose');
     expect(shownMode()).toBe('compose');
     expect(ui('MessageComposer').props.autoFocus).toBe(true);
-    expect(byTestID('terminal-input-switch')).toHaveLength(0);
+    expect(byTestID('terminal-mode-keys')).toHaveLength(0);
     emitKeyboard(true);
     emitKeyboard(false);
     expect(shownMode()).toBe('compose');
@@ -2439,7 +2427,7 @@ describe('input modes', () => {
     try {
       mount();
       expect(shownMode()).toBe('keys');
-      expect(byTestID('terminal-input-hide')[0].props.disabled).toBe(true);
+      expect(byTestID('terminal-mode-hidden')[0].props.disabled).toBe(true);
       expect(pressBack()).toBe(false);
       mockXrSize = null;
       render();

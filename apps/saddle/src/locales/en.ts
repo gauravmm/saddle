@@ -1150,8 +1150,6 @@ export const en = {
   'terminal.altModifier': 'Alt modifier key',
   'terminal.disableKeyboard': 'Disable keyboard and enable text selection',
   'terminal.enableKeyboard': 'Enable keyboard',
-  'terminal.keysMode': 'Keys',
-  'terminal.draftMode': 'Draft',
   'terminal.unsentDraft': 'Unsent draft',
   'terminal.compose': 'Compose terminal input',
   'terminal.expandComposer': 'Expand input composer',

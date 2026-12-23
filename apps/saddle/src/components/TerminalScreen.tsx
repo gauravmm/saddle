@@ -99,7 +99,7 @@ import {
   type TerminalControlId,
   type TerminalControlUsage,
 } from '../lib/terminalControls';
-import { presentedTerminalInputMode, type TerminalInputEvent } from '../lib/terminalInputMode';
+import { presentedTerminalInputMode, type TerminalInputEvent, type TerminalInputMode } from '../lib/terminalInputMode';
 import { OfflineTerminalBackend } from '../lib/offlineTerminalBackend';
 import {
   terminalLatestButtonVisible,
@@ -277,7 +277,6 @@ const nativeComposerCommands = () => codegenNativeCommands<{
   focus: (input: TextInputInstance) => void;
   setTextAndSelection: (input: TextInputInstance, eventCount: number, value: string, start: number, end: number) => void;
 }>({ supportedCommands: ['focus', 'setTextAndSelection'] });
-type ModeButton = Extract<TerminalInputEvent, 'show' | 'switch' | 'hide'>;
 const TERMINAL_CONTROL_LONG_PRESS_MS = 450;
 
 const TERMINAL_KEYS: Partial<Record<TerminalControlId, TerminalKeyDefinition>> =
@@ -580,7 +579,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     // A bubble kept from an unfinished hand-over has already spent its autoFocus.
     const refocusBubbleRef = useRef(false);
     const [composeVisit, setComposeVisit] = useState(0);
-    const lastModeTapRef = useRef<{ event: ModeButton; x: number; y: number; time: number } | null>(null);
+    const lastChatTapRef = useRef<{ mode: TerminalInputMode; x: number; y: number; time: number } | null>(null);
     const composeSelectionRef = useRef<{
       context: typeof composerContext;
       start: number;
@@ -1286,11 +1285,15 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       if (composerContext.targetKey) composerStore.setToggles(composerContext.targetKey, false);
     };
 
-    const changeInputMode = (event: ModeButton) => {
+    const changeInputMode = (mode: TerminalInputMode) => {
       const targetKey = composerContext.targetKey;
       if (!targetKey || !isComposerCurrent()) return;
+      // Consult the store even when two taps arrive before React redraws.
+      const current = chatViewEnabled ? inputMode
+        : presentedTerminalInputMode(composerStore.inputMode.snapshot(), keyboardPinned);
+      if (mode === current || (mode === 'hidden' && keyboardPinned)) return;
       setHistoryOpen(false);
-      if (event === 'switch' && composeOpen && ready && !searchOpen) {
+      if (mode === 'keys' && composeOpen && ready && !searchOpen) {
         setHandOverFrom(composerContext);
       } else if (composeOpen) {
         // Unmounting a focused editor does not reliably take its keyboard along.
@@ -1303,32 +1306,24 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       }
       if (chatViewEnabled) {
         setSearchOpen(false);
-        composerStore.setToggles(targetKey, !composeOpen);
+        composerStore.setToggles(targetKey, mode === 'compose');
         return;
       }
       composerStore.setToggles(targetKey, composer.composeOpen);
-      dispatchInput(event);
+      dispatchInput(mode);
     };
 
-    // A mode button can be replaced by another at the same place between the taps of
-    // a double-tap, and the second tap was not meant for that one. The times are those
-    // of the touches themselves, so how late the app handles them does not matter.
-    const isReplacementTap = (event: ModeButton, { nativeEvent }: GestureResponderEvent) => {
+    // Chat alone replaces its open button with Close at the same position.
+    const pressChatMode = (mode: TerminalInputMode, { nativeEvent }: GestureResponderEvent) => {
       const { pageX: x, pageY: y, timestamp: time } = nativeEvent;
-      const last = lastModeTapRef.current;
-      if (last && last.event !== event && time - last.time < DOUBLE_TAP_MS
+      const last = lastChatTapRef.current;
+      if (last && last.mode !== mode && time - last.time < DOUBLE_TAP_MS
         && Math.hypot(x - last.x, y - last.y) < DOUBLE_TAP_SLOP) {
-        last.time = time; // a third tap still belongs to the first
-        return true;
+        last.time = time;
+        return;
       }
-      return false;
-    };
-
-    const pressModeButton = (event: ModeButton, press: GestureResponderEvent) => {
-      if (isReplacementTap(event, press)) return;
-      const { pageX: x, pageY: y, timestamp: time } = press.nativeEvent;
-      lastModeTapRef.current = { event, x, y, time };
-      changeInputMode(event);
+      lastChatTapRef.current = { mode, x, y, time };
+      changeInputMode(mode);
     };
 
     const enqueueComposeMessage = (
@@ -1752,62 +1747,50 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     };
 
     const hasDraft = !sendsEnter(composer);
-    const renderModeButton = (
-      event: ModeButton,
-      ModeIcon: LucideIcon,
-      accessibilityLabel: string,
-      disabled = false,
-    ) => {
-      const switching = event === 'switch';
-      const currentMode = switching ? t(composeOpen ? 'terminal.draftMode' : 'terminal.keysMode') : '';
-      const marked = hasDraft && (event === 'show' || (switching && !composeOpen));
-      const value = [currentMode, marked && t('terminal.unsentDraft')].filter(Boolean).join(', ');
+    const renderModeButton = (mode: TerminalInputMode, ModeIcon: LucideIcon, label: string) => {
+      const selected = mode === inputMode;
+      const disabled = mode === 'hidden' && keyboardPinned;
+      const marked = mode === 'compose' && hasDraft && !composeOpen;
       return (
         <TerminalControlButton
-          testID={`terminal-input-${event}`}
-          accessibilityLabel={accessibilityLabel}
-          accessibilityValue={value ? { text: value } : undefined}
-          accessibilityState={{ disabled }}
-          className={cn(TERMINAL_ICON_CONTROL_CLASS, switching && 'w-[84px]')}
+          testID={`terminal-mode-${mode}`}
+          accessibilityLabel={label}
+          accessibilityValue={marked ? { text: t('terminal.unsentDraft') } : undefined}
+          accessibilityState={chatViewEnabled ? { disabled } : { disabled, selected }}
+          className={chatViewEnabled ? TERMINAL_ICON_CONTROL_CLASS : cn(
+            'h-9 min-h-0 w-11 rounded-full p-0',
+            selected && 'border border-primary-foreground/60',
+          )}
+          size="icon"
           disabled={disabled}
-          variant="secondary"
-          onPress={press => pressModeButton(event, press)}
+          variant={chatViewEnabled ? 'secondary' : selected ? 'default' : 'ghost'}
+          onPress={chatViewEnabled ? press => pressChatMode(mode, press) : () => changeInputMode(mode)}
         >
-          {/* Keep the same touch target as the icon and label change. */}
-          <View pointerEvents="none" className="flex-row items-center">
-            {switching && (
-              <Text className="w-12 text-center text-xs font-semibold text-primary" numberOfLines={1} adjustsFontSizeToFit>
-                {currentMode}
-              </Text>
+          <View pointerEvents="none" className={TERMINAL_ICON_BOX_CLASS}>
+            <ModeIcon size={TERMINAL_ICON_SIZE} color={selected ? appColors.onPrimary : appColors.text} />
+            {marked && (
+              <View
+                testID="terminal-draft-marker"
+                className="absolute -right-1 -top-1 size-2.5 rounded-full border border-background bg-primary"
+              />
             )}
-            <View className={TERMINAL_ICON_BOX_CLASS}>
-              <ModeIcon size={TERMINAL_ICON_SIZE} color={appColors.text} />
-              {marked && (
-                <View
-                  testID="terminal-draft-marker"
-                  className="absolute -right-1 -top-1 size-2.5 rounded-full border border-background bg-primary"
-                />
-              )}
-            </View>
           </View>
         </TerminalControlButton>
       );
     };
     const renderModeButtons = () => {
       if (!activeTarget) return null;
-      if (inputMode === 'hidden') {
-        return chatViewEnabled || terminalInput.lastOpenMode === 'compose'
-          ? renderModeButton('show', MessageCircle, t('terminal.compose'))
-          : renderModeButton('show', KeyboardIcon, t('terminal.enableKeyboard'));
+      if (chatViewEnabled) {
+        return composeOpen
+          ? renderModeButton('hidden', KeyboardOff, t('terminal.closeCompose'))
+          : renderModeButton('compose', MessageCircle, t('terminal.compose'));
       }
       return (
-        <>
-          {!chatViewEnabled && (composeOpen
-            ? renderModeButton('switch', KeyboardIcon, t('terminal.enableKeyboard'))
-            : renderModeButton('switch', MessageCircle, t('terminal.compose')))}
-          {renderModeButton('hide', KeyboardOff,
-            t(composeOpen ? 'terminal.closeCompose' : 'terminal.disableKeyboard'), keyboardPinned)}
-        </>
+        <View testID="terminal-mode-toggle" className="flex-row items-center rounded-full border border-border bg-card/90 p-0.5">
+          {renderModeButton('hidden', KeyboardOff, t('terminal.disableKeyboard'))}
+          {renderModeButton('keys', KeyboardIcon, t('terminal.enableKeyboard'))}
+          {renderModeButton('compose', MessageCircle, t('terminal.compose'))}
+        </View>
       );
     };
 
@@ -2313,10 +2296,6 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           collapsable={false}
           testID={`terminal-input-${inputMode}`}
           pointerEvents="box-none"
-          // Back to Herd takes the place of Hide while the keyboard is sliding down.
-          onStartShouldSetResponderCapture={inputMode === 'hidden'
-            ? touch => isReplacementTap('show', touch)
-            : undefined}
           className="absolute inset-x-0 bottom-0 z-30"
           style={controlBarStyle}
           onLayout={event => {
@@ -2330,7 +2309,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           {!normalComposerVisible && uploadRows}
           <View pointerEvents="box-none" className="flex-row items-center"
             style={{ paddingTop: 7, paddingBottom: 7 + bottomSafeAreaInset }}>
-            <View className="flex-row items-center gap-[5px] pl-1.5">{renderModeButtons()}</View>
+            <View className="flex-row items-center pl-1.5">{renderModeButtons()}</View>
             {inputMode === 'hidden' && sessionControls}
             {(inputMode !== 'hidden' || chatViewEnabled || xr?.tracking) && (
               <View className="ml-1 flex-1 flex-row items-center border-l border-border">

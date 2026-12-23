@@ -93,9 +93,9 @@ Loads and replacement owners advance a native generation. Queued work and read c
 
 ### Terminal input modes
 
-The terminal's input area is `hidden`, `keys` or `compose`. `apps/saddle/src/lib/terminalInputMode.ts` holds the only copy, as a pure state machine. The mode is app-wide and saved with the mode that Show reopens (`whip.terminal.input.v1`); drafts stay per terminal. Only user actions change it, and a value read from disk loses to anything the user did while it loaded. Whether a keyboard is on screen is used for layout and never changes the mode.
+A single three-segment toggle selects `hidden`, `keys` or `compose` directly. Each segment keeps its position as the mode changes. Repeated taps on the same segment are idempotent. The bubble marks an unsent draft while the composer is closed.
 
-Every tap on a mode button counts, in order, with one exception: when a different button has taken the place of the one just tapped, the rest of that double-tap is ignored. Without this, a double-tap on Show would also press the switch button that replaces it.
+`apps/saddle/src/lib/terminalInputMode.ts` owns the app-wide mode. The v1 storage format retains the last open mode for compatibility. Drafts stay per terminal. User input takes priority over late reads from disk. Keyboard visibility affects layout only.
 
 `TerminalScreen` reconciles native input with the mode:
 

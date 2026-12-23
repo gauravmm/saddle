@@ -244,7 +244,7 @@ describe('input mode', () => {
     const { store, persistence } = setup();
     await persistence.bind('runtime', 'host');
     store.inputMode.dispatch('compose');
-    store.inputMode.dispatch('hide');
+    store.inputMode.dispatch('hidden');
     await persistence.flush();
     expect(savedMode()).toEqual({ mode: 'hidden', lastOpenMode: 'compose' });
     const restarted = setup();
@@ -262,7 +262,7 @@ describe('input mode', () => {
     });
     const { store, persistence } = setup();
     const loading = persistence.bind('runtime', 'host');
-    store.inputMode.dispatch('show');
+    store.inputMode.dispatch('keys');
     finish();
     await loading;
     expect(store.inputMode.snapshot()).toEqual({ mode: 'keys', lastOpenMode: 'keys' });
@@ -308,7 +308,7 @@ describe('input mode', () => {
     disk.set(STORAGE_KEY, JSON.stringify({ term: saved }));
     const { store, persistence } = setup();
     const loading = persistence.bind('runtime', 'host');
-    store.inputMode.dispatch('show');
+    store.inputMode.dispatch('keys');
     await loading;
     await persistence.flush();
     expect(savedMode()).toEqual({ mode: 'keys', lastOpenMode: 'keys' });

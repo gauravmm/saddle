@@ -8,12 +8,12 @@ export type OpenTerminalInputMode = Exclude<TerminalInputMode, 'hidden'>;
 
 export interface TerminalInputState {
   readonly mode: TerminalInputMode;
-  /** What the show button opens. */
+  /** Kept in the v1 storage format for compatibility with older builds. */
   readonly lastOpenMode: OpenTerminalInputMode;
 }
 
 /** Every event is something the user did. `compose` is text sent to the composer. */
-export type TerminalInputEvent = 'show' | 'switch' | 'hide' | 'back' | 'compose';
+export type TerminalInputEvent = TerminalInputMode | 'back';
 
 export const INITIAL_TERMINAL_INPUT: TerminalInputState = { mode: 'hidden', lastOpenMode: 'keys' };
 
@@ -32,18 +32,9 @@ export function reduceTerminalInput(
   pinned = false,
 ): TerminalInputState {
   const mode = presentedTerminalInputMode(state, pinned);
-  switch (event) {
-    case 'show':
-      return mode === 'hidden' ? open(state, state.lastOpenMode) : state;
-    case 'switch':
-      if (mode === 'hidden') return state;
-      return open(state, mode === 'keys' ? 'compose' : 'keys');
-    case 'compose':
-      return open(state, 'compose');
-    case 'hide':
-    case 'back':
-      return pinned || mode === 'hidden' ? state : { ...state, mode: 'hidden' };
-  }
+  if (mode === event) return state;
+  if (event === 'keys' || event === 'compose') return open(state, event);
+  return pinned || mode === 'hidden' ? state : { ...state, mode: 'hidden' };
 }
 
 export function parseTerminalInputState(value: unknown): TerminalInputState | null {
