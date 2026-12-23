@@ -74,3 +74,15 @@ class IOSKeyboardTests(unittest.TestCase):
             phone.app_never_asks_to("hide"),
         ):
             pass
+
+    def test_accessibility_can_show_keyboard_before_uikit_finishes(self) -> None:
+        driver = mock.Mock()
+        driver.sim.return_value = "/unused"
+        phone = ios.IPhone(driver)
+        finished = ["willShow", "show"]
+        with (
+            mock.patch.object(phone, "shown", side_effect=[False, True]),
+            mock.patch.object(phone, "events", side_effect=[[], ["willShow"], finished, finished]),
+            phone.transitions("show"),
+        ):
+            pass

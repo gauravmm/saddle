@@ -80,7 +80,7 @@ python3 tools/run-mobile-tests.py --host fervir --suite journeys
 python3 tools/run-mobile-tests.py --host fervir --suite e2e --no-build
 ```
 
-The default `--platform both` runs both stages. A single-platform run requires only the selected host and produces its own gallery. Standard CI never starts these simulators. Each stage runs Android and iOS in parallel. Only use `--no-build` with current binaries. The journey stage compares both sets of screenshots, then writes a single portable `artifacts/journeys/index.html` with a platform selector. Differences fail the run and leave the gallery available for inspection. An incomplete capture fails before combining the recordings. Only the Android E2E run supplies evidence to `npm run check:dead-code`.
+By default the runner captures journeys and then runs the SSH tests. With `--platform both` (the default), Android and iOS run in parallel within each stage. A single-platform run uses only the selected host and writes a platform-specific gallery. Only use `--no-build` with current binaries. The journey stage compares both sets of screenshots, then writes a single portable `artifacts/journeys/index.html` with a platform selector. Differences fail the run and leave the gallery available for inspection. An incomplete capture fails before combining the recordings. Only the Android E2E run supplies evidence to `npm run check:dead-code`.
 
 For deterministic regeneration, archive the PNGs and matching `.ui.json` files in `artifacts/journeys/` and `artifacts/journeys-ios/` with the source revision. Restore both directories and run this from the repository root.
 
@@ -89,6 +89,8 @@ python3 tools/record-android-journeys.py --design-review
 ```
 
 This offline step writes `artifacts/journeys/index.html` from the saved captures, journey definitions and [review source](../tools/xr-design-review.html). It requires no simulator or SSH connection and fails if the Android images differ from the reviewed set. Findings retain their original IDs when resolved entries are deleted. The script reproduces the reviewed material. New design judgments and baseline approval remain manual.
+
+The iOS suite runs the shared SSH scenarios with XCUITest. The [parity test](../tools/tests/test_ios_e2e.py) lists the Android-only Back, IME dismissal, USB and ADB timing cases. Set `SADDLE_IOS_SHARDS` to split the suite across fresh iPhone simulators. The iOS double-tap test uses a fixed point inside both positions of the mode button. On the iPhone 17 simulator the suggestions bar moved the button up 27 points, enough for a second tap at the original center to miss.
 
 To run just iOS after building the two test apps, use the following commands.
 

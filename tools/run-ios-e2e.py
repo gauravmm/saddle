@@ -57,6 +57,11 @@ class IPhone(Phone):
         return items
 
     def tap(self, node: Node) -> None:
+        # iOS inserts the suggestion row after an editor gains focus. A stale
+        # toggle position then lands on the first suggested word.
+        if node.id == "terminal-mode-toggle":
+            time.sleep(0.35)
+            node = self.by_id(node.id)
         self.tap_at(*node.center)
         self.tapped_controls.add((node.id, node.label))
         self.trace.append("tap:" + (node.id or node.label))
@@ -76,14 +81,20 @@ class IPhone(Phone):
     def home(self) -> None:
         self.driver.call("home")
         self.background = True
+        # XCUIDevice returns during the Home animation. Let UIKit finish the
+        # background transition before activating or terminating the app.
+        time.sleep(1)
 
     def launch(self) -> None:
         self.driver.call("activate")
         self.background = False
 
     def kill(self) -> None:
+        # Match Android's low-memory kill after backgrounding. Allow the
+        # 300 ms composer save debounce to expire before suspending the app.
+        time.sleep(0.5)
+        self.home()
         self.driver.call("kill")
-        self.background = True
 
     def type(self, text: str) -> None:
         self.expect_keyboard(True)
@@ -136,8 +147,16 @@ class IPhone(Phone):
         self.expect_keyboard((expected[-1] if expected else initial) == "show")
         if settle:
             time.sleep(1)
+        # XCUITest exposes the keyboard at the start of its animation. Await
+        # completion before evaluating the entire sequence, including flicker.
+        events = self.events()[start:]
+        if expected and expected[-1] not in events:
+            wait_until(
+                "UIKit keyboard " + expected[-1], lambda: expected[-1] in self.events()[start:], KEYBOARD_TIMEOUT
+            )
+            events = self.events()[start:]
         changes = [initial]
-        for event in self.events()[start:]:
+        for event in events:
             # Only completed UIKit animations count as visible transitions.
             # An interrupted request still matters in app_never_asks_to above.
             if event in {"show", "hide"} and event != changes[-1]:
@@ -187,6 +206,12 @@ class IOSApp(App):
         # Passwords can take over the foreground several seconds after login.
         time.sleep(3)
         phone.tap(phone.by_label("Back to Spaces", CONNECT_TIMEOUT))
+        # A late password prompt can consume the first navigation tap.
+        # Retry only this setup step, and only on the original terminal.
+        time.sleep(1)
+        controls = phone.nodes()
+        if any(n.label == "Back to Spaces" for n in controls) and not any(n.id == "herd-new-session" for n in controls):
+            phone.tap(phone.by_label("Back to Spaces"))
         self.open_terminal()
 
 
@@ -258,9 +283,20 @@ class Returning(scenarios.Returning):
 class RapidToggling(scenarios.Scenario):
     def test_double_tapping_advances_twice(self) -> None:
         # XCUITest controls double-tap timing itself.
+        # The suggestions bar moves the 36 pt toggle upward by 27 pt on
+        # iPhone 17. Measure both hit regions, then use one fixed point.
+        self.app.enter("compose")
+        time.sleep(0.35)
+        compose = self.phone.by_id("terminal-mode-toggle").bounds
         self.app.enter("keys")
         self.app.expect_toggle_above_keyboard()
-        x, y = self.phone.by_id("terminal-mode-toggle").center
+        time.sleep(0.35)
+        keys = self.phone.by_id("terminal-mode-toggle").bounds
+        left, top = max(keys[0], compose[0]), max(keys[1], compose[1])
+        right, bottom = min(keys[2], compose[2]), min(keys[3], compose[3])
+        self.assertGreater(right, left, (keys, compose))
+        self.assertGreater(bottom, top, (keys, compose))
+        x, y = (left + right) // 2, (top + bottom) // 2
         with self.phone.transitions("hide", settle=True):
             assert isinstance(self.phone, IPhone)
             self.phone.driver.call("double", x, y)
