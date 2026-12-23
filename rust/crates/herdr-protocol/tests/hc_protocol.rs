@@ -887,3 +887,96 @@ fn desktop_auto_names_do_not_expose_projection_ids() {
     assert_eq!(result.workspaces[2].label, "tmp");
     assert_eq!(result.workspaces[3].label, "Space 4");
 }
+
+#[test]
+fn codex_title_frames_keep_the_same_tab_name_and_the_original_osc_title() {
+    use herdr_protocol::hc::projection::{self, View};
+    let mut documents = Documents::default();
+    documents.apply(
+        DocumentKey { machine: None, name: "herdr-app".into() },
+        Document { version: 1, value: json!({"spaces":[{"id":"s","tabs":[
+            {"id":"a","root":{"content":{"terminal":"t1"}}},
+            {"id":"b","name":"[ ! ] Action Required | Custom","root":{"content":{"terminal":"t2"}}}
+        ]}]}) },
+    ).unwrap();
+    for (program, raw, stable, activity) in [
+        (
+            "codex",
+            "[ ! ] Action Required | Task | repo",
+            Some("Task | repo"),
+            Some("Action required"),
+        ),
+        (
+            "codex",
+            "[ . ] Action Required | Task | repo",
+            Some("Task | repo"),
+            Some("Action required"),
+        ),
+        (
+            "codex",
+            "⠙ Task | repo",
+            Some("Task | repo"),
+            Some("Working"),
+        ),
+        (
+            "codex-raw",
+            "⠋ | Task | repo",
+            Some("Task | repo"),
+            Some("Working"),
+        ),
+        (
+            "codex",
+            "● ⠏ Task | repo",
+            Some("● Task | repo"),
+            Some("Working"),
+        ),
+        ("codex", "⠋", None, Some("Working")),
+        (
+            "codex",
+            "[ ! ] Action Required later",
+            Some("[ ! ] Action Required later"),
+            None,
+        ),
+        ("claude", "⠋ Task | repo", Some("⠋ Task | repo"), None),
+    ] {
+        let mut record = terminal("t1");
+        record["argv"] = json!([program]);
+        record["title"] = json!(raw);
+        let mut other = terminal("t2");
+        other["argv"] = json!(["codex"]);
+        other["title"] = json!(raw);
+        let state = snapshot(1, vec![record, other]);
+        let result = projection::project("0.1.19", &state, &documents, &View::default())
+            .unwrap()
+            .snapshot;
+        let pane = &result.panes[0];
+        assert_eq!(pane.terminal_title.as_deref(), Some(raw));
+        assert_eq!(pane.terminal_title_stripped.as_deref(), stable);
+        assert_eq!(pane.title.as_deref(), activity);
+        assert_eq!(result.tabs[0].label, stable.unwrap_or("tmp"));
+        assert_eq!(result.tabs[1].label, "[ ! ] Action Required | Custom");
+    }
+}
+
+#[test]
+fn codex_reported_message_takes_precedence_over_title_animation() {
+    use herdr_protocol::hc::projection::{self, View};
+    let mut record = terminal("t1");
+    record["title"] = json!("⠋ repo");
+    record["reported"] = json!(true);
+    record["status"] =
+        json!({"app":"codex","state":"blocked","title":"repo","msg":"Approve npm test?"});
+    let result = projection::project(
+        "0.1.19",
+        &snapshot(1, vec![record]),
+        &Documents::default(),
+        &View::default(),
+    )
+    .unwrap()
+    .snapshot;
+    assert_eq!(result.agents[0].title.as_deref(), Some("Approve npm test?"));
+    assert_eq!(
+        result.agents[0].terminal_title_stripped.as_deref(),
+        Some("repo")
+    );
+}

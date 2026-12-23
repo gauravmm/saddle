@@ -1525,6 +1525,7 @@ describe('AgentChatView activity presentation', () => {
 describe('AgentChatView pinned context', () => {
   let renderer: ReactTestRenderer;
   let turn: TranscriptTurn;
+  let agent: 'codex' | 'claude';
   const scrollToIndex = jest.fn();
   const scrollToEnd = jest.fn();
   const scrollToOffset = jest.fn();
@@ -1551,7 +1552,7 @@ describe('AgentChatView pinned context', () => {
   const activityButton = () => renderer.root.find(node => String(node.type) === 'Pressable'
     && node.props.accessibilityLabel?.startsWith('Current activity:'));
   const view = (options: Partial<React.ComponentProps<typeof AgentChatView>> = {}) => (
-    <AgentChatView {...chatView(chatState([turn])).props} contentInsets={{ ...CONTENT_INSETS, top: 24 }} {...options} />
+    <AgentChatView {...chatView(chatState([turn])).props} agent={agent} contentInsets={{ ...CONTENT_INSETS, top: 24 }} {...options} />
   );
   const scrollTo = (offset: number) => act(() => {
     const list = flatList(renderer);
@@ -1566,6 +1567,7 @@ describe('AgentChatView pinned context', () => {
   };
 
   beforeEach(() => {
+    agent = 'codex';
     jest.useFakeTimers();
     mockRenderChatCells = true;
     scrollToIndex.mockReset(); scrollToEnd.mockReset(); scrollToOffset.mockReset();
@@ -1594,13 +1596,7 @@ describe('AgentChatView pinned context', () => {
         } : null,
       });
     });
-    act(() => {
-      chatViewport(renderer).props.onLayout({ nativeEvent: { layout: { height: 400 } } });
-      flatList(renderer).props.onContentSizeChange(0, 2000);
-      flatList(renderer).props.onScroll(scrollEvent(1600, 2000));
-      flatList(renderer).props.onViewableItemsChanged({ viewableItems: [{ item: finalBlock(renderer, turn), isViewable: true }] });
-      flatList(renderer).props.onLoad();
-    });
+    measureViewport();
     scrollToIndex.mockClear(); scrollToEnd.mockClear(); scrollToOffset.mockClear();
   });
   afterEach(() => {
@@ -1711,6 +1707,7 @@ describe('AgentChatView pinned context', () => {
     kind => {
       if (kind === 'response') setParts([{ id: 'stream', type: 'text', text: 'Answer in progress' }]);
       if (kind === 'summary') setParts([{ id: 'summary', type: 'reasoning', text: 'Checking the result' }], 2);
+      const expected = { tool: 'Shell, echo active', response: 'Answer in progress', summary: 'Checking the result' }[kind];
       const activity = () => renderer.root.findAllByProps({ testID: 'chat-pinned-activity' });
       const footerHeight = () => flatList(renderer).props.ListFooterComponent.props.children.at(-1).props.height;
       const initialFooterHeight = footerHeight();
@@ -1730,10 +1727,10 @@ describe('AgentChatView pinned context', () => {
       // A small drag inside the bottom threshold leaves only the inline status.
       scrollTo(1580);
       expect(activity()).toHaveLength(0);
-      expect(workingLabel()).toBe('Working (0s)');
+      expect(workingLabel()).toBe(expected);
       scrollTo(180);
       expect(activity()).toHaveLength(1);
-      expect(workingLabel()).toBe('Working (0s)');
+      expect(workingLabel()).toBe(expected);
       act(() => { activityButton().props.onPress(); });
       expect(activity()).toHaveLength(0);
       expect(footerHeight()).toBe(initialFooterHeight);
@@ -1840,7 +1837,47 @@ describe('AgentChatView pinned context', () => {
     expect(renderer.root.findAllByProps({ testID: 'chat-working-status' })).toHaveLength(0);
     act(() => { renderer.update(view({ agentStatus: 'working', state: chatState([completed, { ...turn, id: 'next' }]) })); });
     scrollTo(1600);
-    expect(workingLabel()).toBe('Working (0s)');
+    expect(workingLabel()).toBe('Shell, echo active');
+  });
+
+  test('Codex shows a steady status and the current question without animation or a clock', () => {
+    expect(workingLabel()).toBe('Shell, echo active');
+    act(() => { jest.advanceTimersByTime(5_000); });
+    expect(workingLabel()).toBe('Shell, echo active');
+    const tool = turn.assistants[1].parts[0] as TranscriptToolPart;
+    setParts([{ ...tool, tool: 'request_user_input', state: {
+      ...tool.state, input: { question_summary: 'Which database?' },
+    } }]);
+    act(() => { renderer.update(view({ agentStatus: 'blocked', agentActivity: 'Needs input' })); });
+    expect(workingLabel()).toBe('Which database?');
+    scrollTo(180);
+    expect(activityButton().props.accessibilityLabel).toBe('Current activity: Which database?');
+    expect(activityButton().findAll(node => String(node.type) === 'ActivityIndicator')).toHaveLength(0);
+    expect(activityButton().findAll(node => String(node.type) === 'AnimatedView')).toHaveLength(0);
+    act(() => { activityButton().props.onPress(); });
+    expect(scrollToEnd).toHaveBeenCalledWith({ animated: true });
+  });
+
+  test('only a current blocked Codex turn can surface a recorded question', () => {
+    const notice: TranscriptPart = { type: 'notice', id: 'q', level: 'info', text: 'Codex asked a question.',
+      questions: [{ question: 'Which database?', multiple: false, options: [] }] };
+    setParts([notice]);
+    expect(workingLabel()).toBe('Working');
+    act(() => { renderer.update(view({ agentStatus: 'blocked' })); });
+    expect(workingLabel()).toBe('Which database?');
+    setParts([notice, { id: 'after', type: 'text', text: 'Resumed' }]);
+    act(() => { renderer.update(view({ agentStatus: 'blocked' })); });
+    expect(workingLabel()).toBe('Action required');
+  });
+
+  test('a live Codex approval replaces earlier tool activity and clears on completion', () => {
+    scrollTo(180);
+    act(() => { renderer.update(view({ agentStatus: 'blocked', agentActivity: 'Approve npm test?' })); });
+    expect(activityButton().props.accessibilityLabel).toBe('Current activity: Approve npm test?');
+    act(() => { renderer.update(view({ agentStatus: 'blocked', agentActivity: 'Approve npm test?',
+      state: chatState([{ ...turn, status: 'idle', details: { outcome: 'completed' } }]) })); });
+    expect(activityStrips()).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ testID: 'chat-working-status' })).toHaveLength(0);
   });
 
   test('a pending question takes priority over earlier progress', () => {
@@ -1860,7 +1897,7 @@ describe('AgentChatView pinned context', () => {
     const initialFooterHeight = footerHeight();
     setParts([]);
     expect(activityStrips()).toHaveLength(0);
-    expect(workingLabel()).toBe('Working (0s)');
+    expect(workingLabel()).toBe('Working');
     expect(footerHeight()).toBe(initialFooterHeight);
     setParts([{ id: 'summary', type: 'reasoning', text: '   \n<!-- hidden marker -->\n**Incomplete' }], 2);
     expect(activityStrips()).toHaveLength(0);
@@ -1916,7 +1953,24 @@ describe('AgentChatView pinned context', () => {
     expect(scrollToOffset).not.toHaveBeenCalled();
   });
 
+  function measureViewport() {
+    act(() => {
+      chatViewport(renderer).props.onLayout({ nativeEvent: { layout: { height: 400 } } });
+      flatList(renderer).props.onContentSizeChange(0, 2000);
+      flatList(renderer).props.onScroll(scrollEvent(1600, 2000));
+      flatList(renderer).props.onViewableItemsChanged({ viewableItems: [{ item: finalBlock(renderer, turn), isViewable: true }] });
+      flatList(renderer).props.onLoad();
+    });
+  }
+
+  function showTimedAgent() {
+    agent = 'claude';
+    act(() => { renderer.update(view()); });
+    measureViewport();
+  }
+
   test('counts from the recorded turn start through tool changes and time spent at the bottom', () => {
+    showTimedAgent();
     turn = { ...turn, startedAt: Date.now() - 5_000 };
     act(() => { renderer.update(view()); });
     expect(workingLabel()).toBe('Working (5s)');
@@ -1940,6 +1994,7 @@ describe('AgentChatView pinned context', () => {
   });
 
   test('reduced motion keeps the letters static and the timer outside the shimmer', () => {
+    showTimedAgent();
     const status = renderer.root.findByProps({ testID: 'chat-working-status' });
     const letters = status.findAll(node => String(node.type) === 'AnimatedView');
     expect(letters).toHaveLength('Working'.length);
@@ -1948,6 +2003,7 @@ describe('AgentChatView pinned context', () => {
   });
 
   test('preserves the fallback timer when following the latest output and resets it for a new turn', () => {
+    showTimedAgent();
     act(() => { jest.advanceTimersByTime(5_000); });
     expect(workingLabel()).toBe('Working (5s)');
     scrollTo(180);
@@ -2280,7 +2336,7 @@ describe('AgentChatView auto-follow', () => {
     const turnFooter = () => flatList(renderer).props.renderItem({ item: finalBlock(renderer, turn), target: 'Cell' });
     act(() => { rows = create(turnFooter()); });
     expect(rows!.root.findByProps({ accessibilityLabel: 'Turn details' })).toBeDefined();
-    expect(rows!.root.findByProps({ accessibilityLabel: 'Working (0s)' })).toBeDefined();
+    expect(rows!.root.findByProps({ accessibilityLabel: 'Working' })).toBeDefined();
     act(() => {
       flatList(renderer).props.onScrollBeginDrag(scrollEvent(600, 1_000));
       flatList(renderer).props.onScroll(scrollEvent(200, 1_000));
@@ -2290,7 +2346,7 @@ describe('AgentChatView auto-follow', () => {
     expect(renderer.root.findAllByProps({ testID: 'chat-working-status' })).toHaveLength(0);
     act(() => { flatList(renderer).props.onScroll(scrollEvent(600, 1_000)); });
     act(() => { rows!.update(turnFooter()); });
-    expect(rows!.root.findByProps({ accessibilityLabel: 'Working (2s)' })).toBeDefined();
+    expect(rows!.root.findByProps({ accessibilityLabel: 'Working' })).toBeDefined();
   });
 
   test('keeps completed response actions in the transcript while scrolling near the end', () => {

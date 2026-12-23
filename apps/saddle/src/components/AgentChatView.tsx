@@ -113,6 +113,7 @@ interface Props {
   retainContent?: boolean;
   agent: ChatAgent;
   agentStatus: AgentStatus;
+  agentActivity?: string;
   contentInsets: VisualContentInsets;
   animatedBottomInset?: SharedValue<number>;
   latestButtonBottom: number;
@@ -264,6 +265,7 @@ function currentActivity(blocks: ChatRow[], state: AgentChatState, turn?: Transc
   let progress: ChatActivity | undefined;
   let tool: ChatToolActivity | undefined;
   let question: ChatToolActivity | undefined;
+  let latestPart: TranscriptPart | undefined;
   let promptId: string | undefined;
   let beforeLatestPrompt = false;
   for (let index = blocks.length - 1; index >= 0; index--) {
@@ -277,11 +279,17 @@ function currentActivity(blocks: ChatRow[], state: AgentChatState, turn?: Transc
     }
     if (block.type !== 'part') continue;
     const part = block.part;
+    if (!beforeLatestPrompt) latestPart ??= part;
     if (part.type === 'tool' && isRunning(part)) {
       const presentation = toolPresentation(part);
       const detail = chatContextPreview(presentation.subtitle ?? '');
       const candidate = { id: block.id, activity: { title: presentation.title, detail } };
-      if (isQuestionTool(part)) question ??= { ...candidate, activity: { title: 'Question requested', detail } };
+      if (isQuestionTool(part)) {
+        const prompt = part.state.questions?.[0]?.question || textValue(part.state.input.question_summary);
+        question ??= { ...candidate, activity: prompt
+          ? { title: chatContextPreview(prompt), detail: '' }
+          : { title: 'Question requested', detail } };
+      }
       tool ??= candidate;
     }
     // Codex retains its useful status through tool calls. Some rollouts omit
@@ -295,7 +303,36 @@ function currentActivity(blocks: ChatRow[], state: AgentChatState, turn?: Transc
       if (preview) progress = { title: preview, detail: '' };
     }
   }
-  return { summary: summary ?? progress, tool: question ?? tool, promptId };
+  // Recorded notices have no resolution event. Only use the newest question
+  // when the host also confirms that the agent is waiting.
+  const notice = latestPart?.type === 'notice' ? latestPart.questions?.[0]?.question : undefined;
+  return { summary: summary ?? progress, tool: question ?? tool, question, notice, promptId };
+}
+
+function CodexActivityLine({ activity, onPress }: { activity: ChatActivity; onPress?: () => void }) {
+  const label = activity.detail ? `${activity.title}, ${activity.detail}` : activity.title;
+  const text = (
+    <Text testID={onPress ? undefined : 'chat-working-status'} numberOfLines={1}
+      accessibilityLabel={label}
+      className="text-[12px] leading-5 text-muted-foreground">
+      {activity.title}{activity.detail ? ` · ${activity.detail}` : ''}
+    </Text>
+  );
+  if (!onPress) return (
+    <View testID="chat-inline-working" className="justify-center" style={{ minHeight: CHAT_WORKING_STATUS_HEIGHT }}>
+      {text}
+    </View>
+  );
+  return (
+    <Pressable testID="chat-pinned-activity" accessibilityRole="button"
+      accessibilityLabel={`Current activity: ${label}`}
+      accessibilityHint="Jump to the latest output"
+      className="absolute inset-x-0 z-20 justify-center bg-background px-4"
+      style={{ bottom: CHAT_CONTEXT_GAP, height: CHAT_CONTEXT_HEIGHT }}
+      onPress={hapticPress(onPress)}>
+      {text}
+    </Pressable>
+  );
 }
 
 function ChatWorkingStatus({ startedAt, active }: { startedAt: number; active: boolean }) {
@@ -876,6 +913,7 @@ export function AgentChatView({
   retainContent = false,
   agent,
   agentStatus,
+  agentActivity,
   contentInsets,
   animatedBottomInset,
   latestButtonBottom,
@@ -1078,8 +1116,9 @@ export function AgentChatView({
   const workingIdentity = JSON.stringify([state.sessionId, latestTurn?.id]);
   const fallbackWorkingStart = useMemo(() => ({ identity: workingIdentity, startedAt: Date.now() }), [workingIdentity]);
   const workingStartedAt = latestTurn?.startedAt ?? fallbackWorkingStart.startedAt;
+  const codexBlocked = agent === 'codex' && agentStatus === 'blocked' && Boolean(latestTurn || agentActivity?.trim());
   const workActive = !history.hasNewer && state.status === 'live'
-    && (agentWorking || latestTurn?.status === 'working')
+    && (agentWorking || codexBlocked || latestTurn?.status === 'working')
     && latestTurn?.details?.outcome === undefined
     && latestTurn?.status !== 'error' && latestTurn?.status !== 'interrupted';
   const candidates = useMemo(() => workActive
@@ -1116,8 +1155,17 @@ export function AgentChatView({
   const viewportWidthRef = useRef<number | undefined>(undefined);
   const maxOffset = Math.max(0, scrollGeometry.contentHeight - scrollGeometry.viewportHeight);
   const awayFromLatest = history.hasNewer || (!followEnd && !nearEnd(scrollGeometry.offset, maxOffset));
-  const activity = useChatActivity(active && workActive && awayFromLatest,
+  const codexActivity = useMemo(() => {
+    if (agent !== 'codex' || !workActive) return undefined;
+    const reported = chatContextPreview(agentActivity ?? '');
+    if (codexBlocked) return candidates?.question?.activity ?? {
+      title: reported || chatContextPreview(candidates?.notice ?? '') || 'Action required', detail: '',
+    };
+    return candidates?.tool?.activity ?? candidates?.summary ?? { title: reported || CHAT_WORKING_LABEL, detail: '' };
+  }, [agent, workActive, agentActivity, codexBlocked, candidates]);
+  const recentActivity = useChatActivity(active && workActive && awayFromLatest && !codexBlocked,
     JSON.stringify([state.sessionId, latestTurn?.id, candidates?.promptId]), candidates?.summary, candidates?.tool);
+  const activity = recentActivity ?? (active && awayFromLatest && codexBlocked ? codexActivity : undefined);
   const scrollThumb = scrollThumbGeometry(
     scrollGeometry.offset,
     maxOffset,
@@ -1689,9 +1737,11 @@ export function AgentChatView({
   const lastRow = blocks.at(-1);
   const workingFooter = lastRow?.type === 'meta' && lastRow.turnId === latestTurn?.id ? lastRow : undefined;
   const tickWorking = active && viewportVisible && !awayFromLatest;
-  const workingStatus = useMemo(() => workActive
-    ? <ChatWorkingStatus key={workingIdentity} startedAt={workingStartedAt} active={tickWorking} />
-    : null, [workActive, workingIdentity, workingStartedAt, tickWorking]);
+  const workingStatus = useMemo(() => {
+    if (codexActivity) return <CodexActivityLine activity={codexActivity} />;
+    return workActive ? <ChatWorkingStatus key={workingIdentity} startedAt={workingStartedAt} active={tickWorking} /> : null;
+  }, [codexActivity, workActive, workingIdentity, workingStartedAt, tickWorking]);
+  const ActivityLine = agent === 'codex' ? CodexActivityLine : ChatActivityStrip;
   const blockMotion = useMemo(() => ({
     enabled: blockMotionEnabled, generation: preparation.generation, rows: blocks, width: motionViewportWidth,
     alignmentCorrection,
@@ -1921,7 +1971,7 @@ export function AgentChatView({
           style={floatingChromeStyle}
         >
           {activity && (
-            <ChatActivityStrip
+            <ActivityLine
               activity={activity}
               runningToolId={candidates?.tool?.id}
               onPress={() => {

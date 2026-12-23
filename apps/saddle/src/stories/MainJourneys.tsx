@@ -58,11 +58,12 @@ type DemoTask = readonly [
   label: string,
   status: AgentStatus,
   agent: string,
+  activity?: string,
 ];
 
 const tasksByHost: Record<string, readonly DemoTask[]> = {
   cherusci: [
-    ['whip-xr', 'Check keyboard & XR viewport', 'blocked', 'codex'],
+    ['whip-xr', 'Check keyboard & XR viewport', 'blocked', 'codex', 'Approve npm test -- viewport?'],
     ['whip-xr', 'Compare XR pitch dead-zone', 'working', 'pi'],
     ['docs', 'Update quick start guide', 'idle', 'codex'],
   ],
@@ -114,6 +115,7 @@ function queueFor(host: HostProfile): HerdHostQueue {
       tab_id: tab.tab_id,
       focused: tab.focused,
       agent: hostTasks[index][3],
+      title: hostTasks[index][4],
       agent_status: tab.agent_status,
       revision: 1,
       cwd: '/home/dev/' + tab.workspace_id.toLowerCase(),

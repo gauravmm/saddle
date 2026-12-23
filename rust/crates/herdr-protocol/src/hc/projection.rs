@@ -200,7 +200,7 @@ pub fn project(
                                 .or_else(|| {
                                     space_name.as_ref().filter(|_| tabs.len() == 1).cloned()
                                 })
-                                .or_else(|| nonempty(terminal?.title.as_deref().map(str::trim)))
+                                .or_else(|| display_title(terminal?).0)
                                 .or_else(|| folder_name(&terminal?.cwd))
                         })
                         .unwrap_or_else(|| format!("Tab {}", tab_index + 1));
@@ -584,6 +584,48 @@ fn program_agent(terminal: &Terminal) -> Option<&'static str> {
             .and_then(|program| executable_agent(program))
     }
 }
+
+fn terminal_agent(terminal: &Terminal) -> Option<&str> {
+    reported_status(terminal)
+        .and_then(|status| status.app.as_deref())
+        .filter(|app| !app.is_empty())
+        .map(|app| agent_kind(app).unwrap_or(app))
+        .or_else(|| program_agent(terminal))
+}
+
+// Codex rewrites OSC 0 on each frame. Keep a readable fallback for terminals
+// without status reports, but never use title text to change agent state.
+fn display_title(terminal: &Terminal) -> (Option<String>, Option<&'static str>) {
+    let title = terminal.title.as_deref().unwrap_or_default().trim();
+    if terminal_agent(terminal) != Some("codex") {
+        return (nonempty(Some(title)), None);
+    }
+    let (mic, text) = title.strip_prefix("● ").map_or(("", title), |s| ("● ", s));
+    let (suffix, activity) = if let Some(rest) = text
+        .strip_prefix("[ ! ] Action Required")
+        .or_else(|| text.strip_prefix("[ . ] Action Required"))
+    {
+        match rest {
+            "" => ("", "Action required"),
+            _ if rest.starts_with(" | ") => (&rest[3..], "Action required"),
+            _ => return (nonempty(Some(title)), None),
+        }
+    } else if let Some(rest) = text.strip_prefix(|c| "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏".contains(c)) {
+        match rest {
+            "" => ("", "Working"),
+            _ if rest.starts_with(' ') => (
+                rest.strip_prefix(" | ").unwrap_or(rest.trim_start()),
+                "Working",
+            ),
+            _ => return (nonempty(Some(title)), None),
+        }
+    } else {
+        return (nonempty(Some(title)), None);
+    };
+    let stable = format!("{mic}{suffix}");
+    (nonempty(Some(stable.trim())), Some(activity))
+}
+
 fn agent_status(terminal: &Terminal) -> HerdrAgentStatus {
     super::attention::status(terminal)
 }
@@ -618,10 +660,8 @@ fn project_pane(
     let app = status
         .and_then(|s| s.app.as_deref())
         .filter(|app| !app.is_empty());
-    let agent = app
-        .map(|app| agent_kind(app).unwrap_or(app))
-        .or_else(|| program_agent(terminal))
-        .map(str::to_owned);
+    let agent = terminal_agent(terminal).map(str::to_owned);
+    let (terminal_title_stripped, activity) = display_title(terminal);
     let display_agent = nonempty(app).or_else(|| agent.clone());
     let mut labels: HashMap<_, _> = terminal.labels.clone().into_iter().collect();
     // These are projection metadata, never user-supplied terminal labels.
@@ -652,11 +692,17 @@ fn project_pane(
         cwd: Some(terminal.cwd.clone()),
         foreground_cwd: terminal.foreground.as_ref().map(|f| f.cwd.clone()),
         label: nonempty(terminal.name.as_deref()),
+        title: match status {
+            Some(s) if agent.as_deref() == Some("codex") => {
+                nonempty(s.msg.as_deref().map(str::trim))
+                    .or_else(|| nonempty(s.title.as_deref().map(str::trim)))
+            }
+            Some(s) => nonempty(s.title.as_deref()).or_else(|| nonempty(s.msg.as_deref())),
+            None => nonempty(activity),
+        },
         agent,
-        title: status
-            .and_then(|s| nonempty(s.title.as_deref()).or_else(|| nonempty(s.msg.as_deref()))),
         terminal_title: nonempty(terminal.title.as_deref()),
-        terminal_title_stripped: nonempty(terminal.title.as_deref()),
+        terminal_title_stripped,
         display_agent,
         agent_status: agent_status(terminal),
         state_labels: Some(labels),

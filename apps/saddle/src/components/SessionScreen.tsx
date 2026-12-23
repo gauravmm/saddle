@@ -82,6 +82,7 @@ import {
   agentChatControlState,
   chatAgentForPane,
   chatAgentDisplayName,
+  paneDisplayStatus,
   type ChatAgent,
 } from '../lib/agentChatSession';
 import { agentChatStateFromNative } from '../lib/nativeAgentTranscript';
@@ -2083,9 +2084,10 @@ function SessionContent({
                                       )
                                     }
                                     agent={chatView.binding.agent}
+                                    agentActivity={selected ? activePane?.title : undefined}
                                     agentStatus={
                                       selected && activePane
-                                        ? activePane.agent_status
+                                        ? paneDisplayStatus(activePane)
                                         : chatTarget?.agentStatus ?? 'idle'
                                     }
                                     contentInsets={insets}

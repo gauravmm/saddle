@@ -1,8 +1,19 @@
 import type { RuntimeAgentKind } from 'react-native-saddle-ssh';
 import type { TerminalSession } from '../terminalSessions';
-import type { PaneInfo } from '../types';
+import type { AgentStatus, PaneInfo } from '../types';
 
 export type ChatAgent = RuntimeAgentKind;
+
+// A Codex approval can arrive while the host still reports "working".
+// Only reconcile the displayed state. Never drive notifications or mark a turn seen from OSC text.
+export function paneDisplayStatus(pane: Pick<PaneInfo, 'agent' | 'agent_status' | 'terminal_title'>): AgentStatus {
+  const status = pane.agent_status;
+  if (pane.agent !== 'codex' || (status !== 'working' && status !== 'unknown')) return status;
+  const title = pane.terminal_title?.trim() ?? '';
+  if (/^(?:● )?\[ [!.] \] Action Required(?: \| |$)/u.test(title)) return 'blocked';
+  if (status === 'unknown' && /^(?:● )?[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏](?: |$)/u.test(title)) return 'working';
+  return status;
+}
 
 const CHAT_AGENT_NAMES: Record<ChatAgent, string> = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', pi: 'Pi', agy: 'Antigravity CLI' };
 type ChatPane = Pick<PaneInfo, 'chat'>;

@@ -1121,7 +1121,6 @@ export const en = {
   'herd.hostCount_one': '{{count}} host',
   'herd.hostCount_other': '{{count}} hosts',
   'herd.mergedQueue': '{{hosts}} · merged queue',
-  'herd.focused': 'Focused',
   'herd.untitledTask': 'Untitled task',
   'herd.gitClean': 'clean',
   'herd.gitChanges': '{{count}} changed',

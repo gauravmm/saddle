@@ -1,8 +1,11 @@
 import type { HerdQueueAgent } from '../herdQueue';
 import { agentStatusPriority } from './agentStatusPriority';
+import { paneDisplayStatus } from './agentChatSession';
 
 export function herdStatus(item: HerdQueueAgent) {
-  return item.coreHierarchy?.groupStatus ?? item.agent.agent_status;
+  const group = item.coreHierarchy?.groupStatus;
+  const pane = paneDisplayStatus(item.agent);
+  return pane === 'blocked' || !group || group === item.agent.agent_status ? pane : group;
 }
 
 function compare(a: HerdQueueAgent, b: HerdQueueAgent) {

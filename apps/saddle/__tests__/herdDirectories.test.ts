@@ -23,3 +23,19 @@ test('separates duplicate folder names, preserves shell paths and ranks attentio
   expect(groups[0].items).toEqual([blocked, idle]);
   expect(groups[1].done).toBe(1);
 });
+
+test('Codex title activity only overrides missing or still-working display state', () => {
+  const item = windowAt('/repo', 'working');
+  item.agent.agent = 'codex';
+  item.agent.terminal_title = '[ ! ] Action Required | Task | repo';
+  item.coreHierarchy = { ancestors: [], depth: 0, descendantCount: 0, groupStatus: 'working', delegated: false };
+  expect(herdDirectories([item])[0].blocked).toBe(1);
+  item.agent.terminal_title = '⠼ Task | repo';
+  expect(herdDirectories([item])[0].blocked).toBe(0);
+  item.agent.terminal_title = '[ . ] Action Required | Task | repo';
+  item.agent.agent = 'claude';
+  expect(herdDirectories([item])[0].blocked).toBe(0);
+  item.agent.agent = 'codex';
+  item.agent.agent_status = item.coreHierarchy.groupStatus = 'done';
+  expect(herdDirectories([item])[0].done).toBe(1);
+});

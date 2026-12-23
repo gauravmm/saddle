@@ -19,6 +19,8 @@ Add a host with its SSH address, username and password or private key. Check the
 
 Open a regular SSH shell, or use **Herd** to browse running Herdr sessions. The feed groups windows by machine and directory. Tap **Needs you** to find blocked work, or search by project path or task name.
 
+Codex tabs keep a steady name while the agent works. Herd shows the reported activity below the name. In chat, a single line shows the current tool, progress, or question. Tap that line while reading earlier messages to jump to the latest output.
+
 ## Work from the terminal or chat
 
 - **Type directly** for commands, tab completion and interactive programs. Keystrokes go straight to the terminal. Hold Backspace on the key row to delete through a command recalled from shell history.

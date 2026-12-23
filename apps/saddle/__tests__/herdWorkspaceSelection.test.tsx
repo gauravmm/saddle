@@ -49,7 +49,6 @@ jest.mock('lucide-react-native/icons/circle-ellipsis', () => ('CircleEllipsis'))
 jest.mock('lucide-react-native/icons/copy', () => ('Copy'));
 jest.mock('lucide-react-native/icons/download', () => ('Download'));
 jest.mock('lucide-react-native/icons/external-link', () => ('ExternalLink'));
-jest.mock('lucide-react-native/icons/focus', () => ('Focus'));
 jest.mock('lucide-react-native/icons/gamepad-2', () => ('Gamepad2'));
 jest.mock('lucide-react-native/icons/globe', () => ('Globe2'));
 jest.mock('lucide-react-native/icons/layers', () => ('Layers3'));
@@ -440,6 +439,43 @@ describe('Herd workspace selection intent', () => {
       ...overrides,
     });
   }
+
+  test('both Codex approval phases keep a focused row steady while the host still reports working', () => {
+    const tray = agentTray();
+    const item = tray.agents[0];
+    const title = 'Explain terminal link handling | project';
+    const screen = (frame: string) => {
+      const terminal_title = `[ ${frame} ] Action Required | ${title}`;
+      return <HerdScreen {...tray} agents={[{ ...item, tabLabel: terminal_title, agent: {
+        ...item.agent, focused: true, agent_status: 'working', terminal_title, terminal_title_stripped: title,
+      } }]} />;
+    };
+    act(() => { renderer = create(screen('!')); });
+    for (const phase of ['!', '.']) {
+      act(() => { renderer.update(screen(phase)); });
+      expect(rowStatusLabels(renderer.root)).toEqual(['Blocked']);
+      expect(renderer.root.findAll(node => String(node.type) === 'Text' && node.props.children === title)).toHaveLength(1);
+      const row = renderer.root.find(node => String(node.type) === 'Pressable'
+        && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'));
+      expect(row.props.accessibilityLabel).toMatch(/Blocked$/);
+      expect(feedAgents(renderer.root)[0].agent.agent_status).toBe('working');
+    }
+  });
+
+  test('Codex keeps its name while its status line changes, then clears stale detail on idle', () => {
+    const tray = agentTray();
+    const item = tray.agents[0];
+    const screen = (agent_status: AgentStatus, title: string) =>
+      <HerdScreen {...tray} agents={[{ ...item, agent: { ...item.agent, agent_status, title } }]} />;
+    const labels = () => renderer.root.findAll(node => String(node.type) === 'Text').map(node => node.props.children);
+    act(() => { renderer = create(screen('working', 'Running tests')); });
+    expect(labels()).toEqual(expect.arrayContaining(['tab-1', 'Running tests']));
+    act(() => { renderer.update(screen('blocked', 'Approve npm test?')); });
+    expect(labels()).toEqual(expect.arrayContaining(['tab-1', 'Approve npm test?']));
+    expect(labels()).not.toContain('Running tests');
+    act(() => { renderer.update(screen('idle', 'Approve npm test?')); });
+    expect(labels()).not.toContain('Approve npm test?');
+  });
 
   test('search filters tabs and paths and clearing restores the current view', () => {
     const screenProps = agentTray();

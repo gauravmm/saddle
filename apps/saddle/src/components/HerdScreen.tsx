@@ -1,7 +1,6 @@
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import BookOpen from 'lucide-react-native/icons/book-open';
 import Copy from 'lucide-react-native/icons/copy';
-import Focus from 'lucide-react-native/icons/focus';
 import Globe2 from 'lucide-react-native/icons/globe';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import History from 'lucide-react-native/icons/rotate-ccw-clock';
@@ -67,7 +66,7 @@ import {
   shouldClaimHerdTabSwipe,
   shouldCloseHerdTabSwipe,
 } from '@/src/lib/herdTabSwipeActions';
-import { chatAgentForPane } from '@/src/lib/agentChatSession';
+import { chatAgentForPane, paneDisplayStatus } from '@/src/lib/agentChatSession';
 import { DEFAULT_SPRING_CONFIG } from '@/src/lib/motion';
 import { createWorkspaceAndSelect } from '@/src/lib/herdrCreationFlows';
 import { runWithInFlightGuard } from '@/src/lib/inFlightSubmission';
@@ -1787,6 +1786,10 @@ const AgentRow = memo(
       (preference?.sessionId?.trim() || agent.chat?.identityAvailable),
     );
     const status = herdStatus(item);
+    const detail = agentLabel === 'codex' && status !== 'idle' && status === paneDisplayStatus(agent)
+      ? agent.title?.trim() : undefined;
+    const subtitle = detail && detail !== rowLabel && detail.toLowerCase() !== status && detail !== 'Working'
+      ? detail : conversationTitle;
     const isBlocked = status === 'blocked';
     const rawState = busy
       ? t('herd.applyingAgentAction')
@@ -1972,7 +1975,7 @@ const AgentRow = memo(
                   host: item.hostLabel,
                 }) +
                 `, ${stateLabel}` +
-                (agent.focused ? `, ${t('herd.focused')}` : '')
+                (subtitle ? `, ${subtitle}` : '')
               }
               accessibilityRole="button"
               className="min-h-[62px] w-full flex-row items-center gap-2.5 px-3.5 py-2.5"
@@ -2012,9 +2015,6 @@ const AgentRow = memo(
                   {item.corePinned ? (
                     <Icon as={Pin} size={13} color={colors.textTertiary} />
                   ) : null}
-                  {agent.focused ? (
-                    <Icon as={Focus} size={13} color={colors.textTertiary} />
-                  ) : null}
                 </View>
 
                 {/* Leading agent icon directly to the left of space name */}
@@ -2038,12 +2038,12 @@ const AgentRow = memo(
                   </Text>
                 </View>
 
-                {conversationTitle ? (
+                {subtitle ? (
                   <Text
                     className="mt-0.5 text-[11px] leading-[15px] text-muted-foreground"
                     numberOfLines={1}
                   >
-                    {conversationTitle}
+                    {subtitle}
                   </Text>
                 ) : null}
               </View>
@@ -2090,7 +2090,13 @@ function herdAgentKey(item: HerdQueueAgent): string {
 }
 
 function herdAgentLabel(item: HerdQueueAgent): string {
-  return item.coreHierarchy?.delegated
-    ? item.agent.name || item.agent.title || item.agent.terminal_title_stripped || item.agent.terminal_id
-    : item.tabLabel;
+  const { agent } = item;
+  if (agent.agent === 'codex') {
+    if (item.coreHierarchy?.delegated) return agent.name || agent.terminal_title_stripped || agent.terminal_id;
+    if (!item.coreHierarchy && item.tabLabel === agent.terminal_title && agent.terminal_title_stripped) {
+      return agent.terminal_title_stripped;
+    }
+  }
+  if (!item.coreHierarchy?.delegated) return item.tabLabel;
+  return agent.name || agent.title || agent.terminal_title_stripped || agent.terminal_id;
 }
