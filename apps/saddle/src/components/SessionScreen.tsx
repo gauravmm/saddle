@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
@@ -425,7 +426,7 @@ function SessionContent({
     ? activeTarget.session.terminalId : undefined;
   const viewedPaneId = viewedTerminal ? activeTarget?.session.paneId : undefined;
   useViewedAgent(viewedNative, viewedTerminal);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!viewedPaneId) return;
     return suppressAgentAlertsForPane('viewed-pane', hostSessionId, viewedPaneId);
   }, [hostSessionId, viewedPaneId]);

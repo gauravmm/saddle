@@ -142,9 +142,28 @@ subscribeNotificationRuntimeChanges(hostId => {
     );
 });
 
+// Expo can present a previously scheduled alert after Rust has dismissed it
+// and the OS notification list has already been reconciled.
+const suppressedPanes = new Map<string, AlertTarget>();
+
+function paneSuppressed(hostId: unknown, paneId: unknown): boolean {
+  for (const pane of suppressedPanes.values()) {
+    if (pane.hostId === hostId && pane.paneId === paneId) return true;
+  }
+  return false;
+}
+
 Notifications.setNotificationHandler({
   handleNotification: notification => {
     const data = notification.request.content.data;
+    if (paneSuppressed(data?.hostId, data?.paneId)) {
+      return Promise.resolve({
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+        shouldShowBanner: false,
+        shouldShowList: false,
+      });
+    }
     if (data?.[QUIET_REPLACEMENT_DATA_KEY] === true) {
       return Promise.resolve({
         shouldPlaySound: false,
@@ -449,6 +468,8 @@ export function suppressAgentAlertsForPane(
   paneId: string,
 ): () => void {
   const owner = native();
+  const target = { hostId, paneId };
+  suppressedPanes.set(token, target);
   reportBackgroundFailure(
     Promise.all([
       runEffects(
@@ -462,6 +483,8 @@ export function suppressAgentAlertsForPane(
     'pane-alert-suppression',
   );
   return () => {
+    if (suppressedPanes.get(token) !== target) return;
+    suppressedPanes.delete(token);
     reportBackgroundFailure(
       runEffects(owner, owner.setSuppression(token, undefined)),
       'pane-alert-suppression-release',
@@ -659,7 +682,8 @@ async function performEffect(
               : channelId,
         },
       });
-      if (!quietReplacement && (Platform.OS === 'android' || Platform.OS === 'ios')) {
+      if (!quietReplacement && !paneSuppressed(request.hostId, request.paneId) &&
+          (Platform.OS === 'android' || Platform.OS === 'ios')) {
         await prepareSpokenAgentAlert(
           notificationId,
           channelId,

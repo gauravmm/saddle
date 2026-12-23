@@ -624,6 +624,23 @@ test.each(['all', 'pane', 'tab'] as const)(
   },
 );
 
+test('opening the pane while scheduling prevents late native playback', async () => {
+  const scheduled = deferred<string>();
+  jest.mocked(Notifications.scheduleNotificationAsync).mockReturnValueOnce(scheduled.promise);
+  const pending = alertAgent(agent, false, target);
+  const release = suppressAgentAlertsForPane('viewed-pane', target.hostId, target.paneId);
+  try {
+    scheduled.resolve('late');
+    await pending;
+    expect(prepareSpokenAgentAlert).not.toHaveBeenCalled();
+    expect(mockNative.completeEffect).toHaveBeenCalledWith(
+      'schedule', expect.objectContaining({ inner: { notificationId: 'late' } }),
+    );
+  } finally {
+    release();
+  }
+});
+
 test('honors cancelled admission before starting TTS and ignores duplicate effects', async () => {
   mockNative.alert.mockImplementation(speak);
   mockNative.beginEffect.mockReturnValueOnce(LocalAlertEffectAdmission.Skip);
@@ -923,6 +940,7 @@ test('reconcilePresentedAgentAlerts preemptively closes closed, working, stale-s
 
 test('suppressAgentAlertsForPane suppresses the pane and clears presented notifications', async () => {
   jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([
+    { request: { identifier: 'n-other', content: { data: { hostId: 'host-1', paneId: 'pane-2' } } } },
     { request: { identifier: 'n-viewed', content: { data: { hostId: 'host-1', paneId: 'pane-1' } } } },
   ] as unknown as Notifications.Notification[]);
   const release = suppressAgentAlertsForPane('viewed-pane', 'host-1', 'pane-1');
@@ -930,6 +948,16 @@ test('suppressAgentAlertsForPane suppresses the pane and clears presented notifi
   await Promise.resolve();
   expect(mockNative.setSuppression).toHaveBeenCalledWith('viewed-pane', expect.anything());
   expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('n-viewed');
+  expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith('n-other');
+  const present = (hostId: string, paneId: string) => notificationHandler.handleNotification({
+    request: { content: { data: { hostId, paneId } } },
+  } as unknown as Notifications.Notification);
+  expect(await present('host-1', 'pane-1')).toMatchObject({
+    shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false,
+  });
+  expect((await present('host-1', 'pane-2')).shouldShowBanner).toBe(true);
+  expect((await present('host-2', 'pane-1')).shouldShowBanner).toBe(true);
   release();
+  expect((await present('host-1', 'pane-1')).shouldShowBanner).toBe(true);
   expect(mockNative.setSuppression).toHaveBeenCalledWith('viewed-pane', undefined);
 });

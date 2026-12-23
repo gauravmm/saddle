@@ -1,6 +1,7 @@
 import { createRef, type ComponentProps } from 'react';
 import { Linking, Modal, Platform, type View } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { suppressAgentAlertsForPane } from '../src/services/alerts';
 import { SessionScreen } from '../src/components/SessionScreen';
 import { SessionExitGesture } from '../src/components/SessionExitGesture';
 import { EdgeBackGesture } from '../src/components/EdgeBackGesture';
@@ -336,6 +337,30 @@ test('a background upload joins the original draft after switching terminals', a
   expect(store.snapshot(first.key).text).toBe('Typed during upload');
   expect(store.snapshot(first.key).attachments).toEqual([expect.objectContaining(attachment)]);
   expect(store.snapshot(other.key).attachments).toHaveLength(0);
+});
+
+test('only the visible foreground pane owns alert suppression, including on resume', async () => {
+  const host = setup('codex');
+  const suppress = jest.mocked(suppressAgentAlertsForPane);
+  const releaseFirst = jest.fn();
+  const releaseSecond = jest.fn();
+  suppress.mockClear().mockReturnValueOnce(releaseFirst).mockReturnValueOnce(releaseSecond);
+  const [first] = host.props.terminalTargets;
+  first.session.kind = 'herdr';
+  const other = { ...first, key: 'other', session: { ...first.session, terminalId: 'other', paneId: 'split' } };
+  const screen = (activeTerminalId: string) => <SessionScreen {...host.props}
+    terminalTargets={[first, other]} terminalState={{ sessions: [first.session, other.session], activeTerminalId }} />;
+  await act(async () => { renderer = create(screen(first.session.terminalId)); });
+  expect(suppress).toHaveBeenLastCalledWith('viewed-pane', 'host-1', first.session.paneId);
+  act(() => renderer.update(screen(other.session.terminalId)));
+  expect(releaseFirst).toHaveBeenCalledTimes(1);
+  expect(suppress).toHaveBeenLastCalledWith('viewed-pane', 'host-1', 'split');
+  act(() => { for (const listener of mockAppStateListeners) listener('background'); });
+  expect(releaseSecond).toHaveBeenCalledTimes(1);
+  expect(suppress).toHaveBeenCalledTimes(2);
+  act(() => { for (const listener of mockAppStateListeners) listener('active'); });
+  expect(suppress).toHaveBeenCalledTimes(3);
+  expect(suppress).toHaveBeenLastCalledWith('viewed-pane', 'host-1', 'split');
 });
 
 test('a raw terminal receives every uploaded path with separators when the user returns to it', async () => {
