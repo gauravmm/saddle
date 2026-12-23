@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RuntimeAgentKind, RuntimeRemoteDirectoryListing } from 'react-native-saddle-ssh';
 
 import type { HerdHostQueue } from '../herdQueue';
+import { cn } from '../lib/utils';
 import { parentRemotePath, sortRemoteEntries } from '../lib/remoteFiles';
 import { agentKinds, agentNames, detectAgents, launcherCache, type LauncherChoice, type LauncherRemote } from '../services/sessionLauncher';
 import { AgentTypeIcon } from './AgentTypeIcon';
@@ -183,8 +184,19 @@ function FolderBrowser({ remote, busy, action, onCreate }: {
       ) : !listing ? <ActivityIndicator className="flex-1" /> : (
         <FlatList key={listing.path} data={listing.entries} className="flex-1 ios:rounded-xl" keyExtractor={entry => entry.path}
           ListEmptyComponent={<Text className="py-6 text-center text-muted-foreground">{t('launcher.empty')}</Text>}
-          renderItem={({ item }) => (
-            <Button variant="ghost" className="h-12 justify-start px-3 ios:bg-card ios:rounded-none ios:border-b-hairline ios:border-border" disabled={busy} accessibilityLabel={item.name} onPress={() => setPath(item.path)}>
+          renderItem={({ item, index }) => (
+            <Button
+              variant="ghost"
+              className={cn(
+                'h-12 justify-start px-3 ios:bg-card ios:rounded-none',
+                index === listing.entries.length - 1
+                  ? 'ios:rounded-b-xl'
+                  : 'ios:border-b-hairline ios:border-border',
+              )}
+              disabled={busy}
+              accessibilityLabel={item.name}
+              onPress={() => setPath(item.path)}
+            >
               <Icon as={Folder} size={18} className="ios:text-primary" />
               <Text numberOfLines={1} className="flex-1 ios:text-[17px] ios:font-normal">{item.name}</Text>
               <Icon as={ChevronRight} size={16} className="ios:text-muted-foreground" />
