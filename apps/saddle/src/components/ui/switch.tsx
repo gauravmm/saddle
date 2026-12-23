@@ -1,6 +1,6 @@
 import { cn } from '@/src/lib/utils';
 import * as SwitchPrimitives from '@rn-primitives/switch';
-import { Platform, View } from 'react-native';
+import { Platform, Switch as NativeSwitch, View } from 'react-native';
 
 type SwitchProps = Omit<React.ComponentProps<typeof SwitchPrimitives.Root>, 'children'> & {
   children?: React.ReactNode;
@@ -17,7 +17,9 @@ function Switch({ children, className, ...props }: SwitchProps) {
       {...props}
     >
       {children}
-      <View
+      {Platform.OS === 'ios' ? (
+        <NativeSwitch accessible={false} pointerEvents="none" value={props.checked} disabled={props.disabled} />
+      ) : <View
         className={cn(
           'h-7 w-12 shrink-0 flex-row items-center rounded-full border-2',
           props.checked ? 'border-primary bg-primary' : 'border-muted-foreground bg-muted',
@@ -32,7 +34,7 @@ function Switch({ children, className, ...props }: SwitchProps) {
               : 'size-4 translate-x-1 bg-muted-foreground',
           )}
         />
-      </View>
+      </View>}
     </SwitchPrimitives.Root>
   );
 }

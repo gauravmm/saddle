@@ -17,6 +17,7 @@ export const SECTION_TITLE_CLASS_NAME = 'text-[17px] font-semibold leading-6';
 type HeaderProps = {
   title: string;
   icon?: LucideIcon;
+  iconTint?: string;
   iconContent?: ReactNode;
   description?: string;
   titleContent?: ReactNode;
@@ -35,7 +36,7 @@ export function SectionCard({
   return (
     <GlassSurface
       className={cn(
-        'rounded-lg border border-white/30 dark:border-white/10',
+        'rounded-lg border border-white/30 ios:border-0 dark:border-white/10',
         className,
       )}
     >
@@ -47,6 +48,7 @@ export function SectionCard({
 export function SectionCardHeader({
   title,
   icon,
+  iconTint,
   iconContent,
   description,
   titleContent,
@@ -62,11 +64,11 @@ export function SectionCardHeader({
       onPress={hapticPress(onToggle)}
       size="content"
       variant="ghost"
-      className="min-h-[72px] w-full justify-start rounded-none bg-transparent px-4 py-3"
+      className="min-h-[72px] ios:min-h-16 ios:gap-3 w-full justify-start rounded-none bg-transparent px-4 py-3"
     >
       {iconContent || icon ? (
-        <GlassIconBadge>
-          {iconContent ?? (icon ? <Icon as={icon} size={20} /> : null)}
+        <GlassIconBadge className={iconTint}>
+          {iconContent ?? (icon ? <Icon as={icon} size={20} className={iconTint ? 'ios:text-white' : undefined} /> : null)}
         </GlassIconBadge>
       ) : null}
       <View className="min-w-0 flex-1">
@@ -74,7 +76,7 @@ export function SectionCardHeader({
           <Text className={SECTION_TITLE_CLASS_NAME}>{title}</Text>
         )}
         {description ? (
-          <Text className="mt-0.5 text-xs leading-[17px] text-muted-foreground">
+          <Text className="mt-0.5 text-xs ios:text-[13px] leading-[17px] text-muted-foreground">
             {description}
           </Text>
         ) : null}

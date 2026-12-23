@@ -1,10 +1,11 @@
 import { KeyboardAwareScrollView as ScrollView } from 'react-native-keyboard-controller';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import Plus from 'lucide-react-native/icons/plus';
 import { memo, useEffect, useState } from 'react';
 import { observeBackgroundMonitoring } from '../services/backgroundMonitoring';
 import { useCommittedCallbacks } from '../hooks/useCommittedCallbacks';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 
@@ -41,7 +42,7 @@ export function SettingsHeader({ onBack, onNewHost }: Pick<Props, 'onBack' | 'on
           className="size-12 items-center justify-center rounded-full"
           onPress={onBack}
         >
-          <Icon as={ArrowLeft} size={20} />
+          <Icon as={Platform.OS === 'ios' ? ChevronLeft : ArrowLeft} size={Platform.OS === 'ios' ? 26 : 20} className="ios:text-primary" />
         </Pressable>
       ) : null}
       <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold leading-7">
@@ -50,11 +51,11 @@ export function SettingsHeader({ onBack, onNewHost }: Pick<Props, 'onBack' | 'on
       <Pressable
         accessibilityLabel={t('hosts.add')}
         accessibilityRole="button"
-        className="min-h-12 flex-row items-center gap-2 rounded-full bg-secondary px-4"
+        className="min-h-12 flex-row items-center gap-2 rounded-full bg-secondary px-4 ios:bg-transparent ios:px-0"
         onPress={onNewHost}
       >
-        <Icon as={Plus} size={18} />
-        <Text className="text-sm font-semibold">{t('hosts.add')}</Text>
+        <Icon as={Plus} size={18} className="ios:text-primary" />
+        <Text className="text-sm font-semibold ios:text-[17px] ios:font-normal ios:text-primary">{t('hosts.add')}</Text>
       </Pressable>
     </GlassSurface>
   );

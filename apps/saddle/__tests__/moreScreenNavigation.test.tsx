@@ -21,6 +21,7 @@ jest.mock('../src/components/GlassSurface', () => ({ GlassSurface: 'GlassSurface
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('../src/components/ui/icon', () => ({ Icon: 'Icon' }));
 jest.mock('lucide-react-native/icons/arrow-left', () => 'ArrowLeft');
+jest.mock('lucide-react-native/icons/chevron-left', () => 'ChevronLeft');
 jest.mock('lucide-react-native/icons/plus', () => 'Plus');
 
 test('switching away and back reuses settings while actions and changed preferences stay current', () => {

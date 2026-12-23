@@ -21,6 +21,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   TextInput,
   View,
   type FlatListInstance,
@@ -561,7 +562,7 @@ const HerdScreenContent = memo(function HerdContent({
             onPress={hapticPress(() => toggleGroup(item.key))}
             className="min-h-12 flex-row items-center gap-2 px-1"
           >
-            <Text className="shrink text-[12.5px] font-semibold text-muted-foreground" numberOfLines={1} ellipsizeMode="head">
+            <Text className="shrink text-[12.5px] font-semibold ios:text-[15px] text-muted-foreground" numberOfLines={1} ellipsizeMode="head">
               {item.title || t('herd.unknownDirectory')}
             </Text>
             <Text className="font-mono text-[11px] text-muted-foreground">{item.count}</Text>
@@ -589,7 +590,7 @@ const HerdScreenContent = memo(function HerdContent({
                 The opaque parent masks scrolling rows beneath the warning tint. */}
             <View
               pointerEvents="none"
-              className="absolute inset-x-0 inset-y-2.5"
+              className="absolute inset-x-0 inset-y-2.5 ios:inset-y-1"
               style={{ backgroundColor: queue.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30') }}
             />
             <Pressable
@@ -603,7 +604,7 @@ const HerdScreenContent = memo(function HerdContent({
             >
               <View className="min-w-0 flex-1 flex-row items-center gap-2">
                 {queue.connected ? <MachineIcon value={host?.machineIcon} /> : <Icon as={WifiOff} size={16} color={colors.textSecondary} />}
-                <Text className="shrink text-[14px] font-semibold" numberOfLines={1} accessibilityRole="header">
+                <Text className="shrink text-[14px] font-semibold ios:text-[17px]" numberOfLines={1} accessibilityRole="header">
                   {queue.label}
                 </Text>
               </View>
@@ -616,7 +617,7 @@ const HerdScreenContent = memo(function HerdContent({
                   )}
                   <LatencySparkline samples={samples?.latencyHistory ?? []} fallbackLatencyMs={latency} />
                   <View className="size-7 items-center justify-center">
-                    <Icon as={Plus} size={15} color={colors.textSecondary} />
+                    <Icon as={Plus} size={Platform.OS === 'ios' ? 21 : 15} color={Platform.OS === 'ios' ? colors.link : colors.textSecondary} />
                   </View>
                 </View>
               ) : null}
@@ -1121,6 +1122,9 @@ function groupedLozengeBorder(
   position: 'only' | 'first' | 'middle' | 'last',
   borderColor: string,
 ) {
+  if (Platform.OS === 'ios') {
+    return { borderColor, borderTopWidth: position === 'middle' || position === 'last' ? StyleSheet.hairlineWidth : 0 };
+  }
   return {
     borderColor,
     borderTopWidth: 1,
@@ -1329,11 +1333,11 @@ function JumpButton({ top, color, label, onPress }: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Jump to ${label}`}
-      className="min-h-12 min-w-12 flex-row items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary"
+      className="min-h-12 min-w-12 flex-row items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary ios:rounded-full ios:bg-card ios:min-h-11 ios:px-3"
       onPress={hapticPress(onPress)}
     >
-      <Icon as={top ? ArrowUp : ArrowDownToLine} size={14} color={color ?? colors.textSecondary} />
-      <Text className="text-[12px] font-medium" style={{ color: color ?? colors.textSecondary }}>
+      <Icon as={top ? ArrowUp : ArrowDownToLine} size={14} color={color ?? (Platform.OS === 'ios' ? colors.link : colors.textSecondary)} />
+      <Text className="text-[12px] font-medium ios:text-[14px]" style={{ color: color ?? (Platform.OS === 'ios' ? colors.link : colors.textSecondary) }}>
         {label}
       </Text>
     </Pressable>
@@ -1552,7 +1556,7 @@ const AgentRow = memo(
               <View className="min-w-0 flex-1">
                 <View className="flex-row items-center gap-1.5">
                   <Text
-                    className="min-w-0 flex-1 text-[14px] font-semibold leading-[19px]"
+                    className="min-w-0 flex-1 text-[14px] font-semibold leading-[19px] ios:text-[17px] ios:font-medium ios:leading-[22px]"
                     style={readOnly ? { color: colors.textSecondary } : undefined}
                     numberOfLines={1}
                   >
@@ -1575,7 +1579,7 @@ const AgentRow = memo(
                     />
                   )}
                   <Text
-                    className="min-w-0 shrink font-mono text-[11.5px] leading-[15px] text-muted-foreground"
+                    className="min-w-0 shrink font-mono text-[11.5px] leading-[15px] ios:text-[13px] ios:leading-[18px] text-muted-foreground"
                     numberOfLines={1}
                   >
                     {gitLabel
@@ -1600,7 +1604,7 @@ const AgentRow = memo(
                   style={isBlocked ? { paddingTop: 6 } : undefined}
                 >
                   <Text
-                    className="text-[11px] font-semibold"
+                    className="text-[11px] font-semibold ios:text-[13px] ios:font-medium"
                     style={{ color: tone }}
                   >
                     {stateLabel}

@@ -17,6 +17,7 @@ jest.mock('react-native-reanimated', () => ({
   Easing: { inOut: jest.fn() }, cancelAnimation: jest.fn(), withTiming: jest.fn(),
 }));
 jest.mock('react-native', () => ({
+  Switch: 'NativeSwitch',
   View: 'View', Image: 'Image', Pressable: 'Pressable', Modal: 'Modal', ScrollView: 'ScrollView',
   NativeModules: { WhipDevice: { motionState: async () => null } }, Platform: { OS: 'android', select: () => undefined }, StyleSheet: { create: (styles: object) => styles },
   useColorScheme: () => 'light',
