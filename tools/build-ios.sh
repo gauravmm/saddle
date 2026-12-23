@@ -71,7 +71,14 @@ echo "==> 2/4 Syncing WebView terminal assets"
 node "$repo_dir/tools/sync-terminal-assets.ts" --ios
 
 echo "==> 3/4 Installing CocoaPods in apps/saddle/ios"
-(cd "$ios_dir" && pod install)
+(
+  cd "$ios_dir"
+  # ZeroBrew's Ruby can lack a default CA bundle on a fresh Mac.
+  if [[ "$(command -v pod)" == /opt/zerobrew/* && -r /etc/ssl/cert.pem ]]; then
+    export SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/cert.pem}"
+  fi
+  pod install
+)
 
 echo "==> 4/4 Building Saddle ($mode)"
 case "$mode" in
