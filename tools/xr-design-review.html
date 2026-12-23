@@ -1,11 +1,11 @@
 <section id="review" aria-labelledby="review-title">
   <small>Material Design 3 · 23 December 2026</small>
   <h2 id="review-title">Design review</h2>
-  <p class="intro">Only open findings are listed. Try the launcher proposal below to explore folder and agent selection using sample data. Select a finding to inspect its Android capture, or filter by Prominence to compare visual emphasis with likely use.</p>
+  <p class="intro">Only open findings are listed. The launcher proposal is on hold. Its preview uses sample data. Select a finding to inspect its Android capture, or filter by Prominence to compare visual emphasis with likely use.</p>
   <details class="method">
     <summary>Evidence, usage assumptions and design guidance</summary>
-    <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The original review used 30 emulator captures. This follow-up shows 33 captures, their accessibility labels and the
-      <a href="https://github.com/gauravmm/saddle/tree/837ad34d/apps/saddle/src">app source at 837ad34d</a>.
+    <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The original review used 30 emulator captures. This follow-up shows 35 captures, their accessibility labels and the
+      <a href="https://github.com/gauravmm/saddle/tree/dce344a6/apps/saddle/src">app source at dce344a6</a>.
       Sessions use sample data. The screenshots show the light app theme, including the dark terminal.</p>
     <p><b>How often?</b> Returning to a shell, checking blocked work and switching input modes are recurring tasks in these workflows. Adding a host and calibrating glasses are setup tasks. These are hypotheses about use. No production analytics were collected.</p>
     <p>Of 33 scripted keyboard scenarios, 31 tapped Show, 22 switched input mode, 10 used Open space and 4 added a host. Setup runs once per emulator and several scenarios repeat the same steps. Those counts describe test coverage only. Check the proposed ordering with people who use SSH, agents and glasses before moving controls.</p>
@@ -48,35 +48,10 @@
         </div>
       </details>
     </article>
-    <article id="R06" data-principle="Task priority" data-group="Prominence" data-frames="launcher-01 main-01 search-01" data-crop="52 475">
-      <h3>A healthy latency graph gets more room than New session</h3>
-      <p>On a narrow display the tiny + competes with a chart, while the browser and gear keep their places as host names clip. The search field can fold away on longer lists. Starting a shell and finding work likely recur more than inspecting healthy latency.</p>
-      <p>Keep the compact strip and latency signal. Show the trend on demand or when degraded, label the + where space allows and keep Search reachable when folded. Keep Add host in Settings, with a shortcut only on an empty feed.</p>
-    </article>
-    <article id="R07" data-principle="Mode visibility" data-group="Prominence" data-frames="terminal-02 terminal-05" data-crop="1270 340">
-      <h3>Typing mode competes with shortcut keys</h3>
-      <p>The speech bubble changes from live keystrokes to a local draft. It looks like a peer of Ctrl, Shift and Esc. The partly clipped interrupt key gives little warning of what is offscreen.</p>
-      <p>Keep a stable Keys / Draft indicator and a separate Hide control. Group the shortcuts beyond them with an overflow cue. Preserve the way the app learns shortcut order from local use.</p>
-    </article>
     <article id="R08" data-principle="Type scale" data-group="Prominence" data-frames="terminal-03 terminal-01 terminal-02" data-crop="0 410">
       <h3>The command output is the smallest thing to read</h3>
       <p>The default terminal type is at the bottom of its size range. On this phone, short output occupies a small corner above a large empty canvas. Dense character grids still matter for full-screen terminal tools.</p>
       <p>Offer a readable initial size alongside an explicit fit-to-columns choice. Keep pinch zoom and remember the preferred size. Check both short commands and an 80-column editor before changing the default.</p>
-    </article>
-    <article id="R09" data-principle="Progressive disclosure" data-group="Prominence" data-frames="add-02" data-crop="480 860">
-      <h3>Choosing an icon comes before the SSH address</h3>
-      <p>A display name and ten icon choices occupy the first part of host setup. Advanced connection options push Save below the fold. A blank password allows saving but leaves Connect disabled without explaining why.</p>
-      <p>Lead with destination, user and authentication. Keep the Herdr choice visible, collapse appearance and advanced overrides, and explain when a credential is needed to connect.</p>
-    </article>
-    <article id="R10" data-principle="Information architecture" data-group="Prominence" data-frames="settings-01 add-01" data-crop="0 830">
-      <h3>Setup and everyday settings have equal weight</h3>
-      <p>Seven expanded categories fill over four phone heights in the recorded settings. Head tracking comes first, while XR font size is under Terminal. The real screen also includes About and Downloads.</p>
-      <p>Show short category summaries with current values and retain remembered expansion. Group XR controls together and surface them when a display is connected. Give notification health and terminal preferences a short path.</p>
-    </article>
-    <article id="R11" data-principle="Contextual actions" data-group="Prominence" data-frames="xr-03 xr-02" data-crop="1200 774">
-      <h3>Calibration takes the first key position during typing</h3>
-      <p>With tracking active, the app places Set bottom ahead of usage-ranked shortcuts. The simulator shows the effect of calibration here. The angle changes, but the viewport can look identical.</p>
-      <p>Emphasize calibration on first use. Keep it reachable from XR controls afterward and confirm the saved angle or report missing tracking. Check whether glasses users recalibrate often before moving it.</p>
     </article>
     <article id="R12" data-principle="Chip semantics" data-group="Clarity" data-frames="search-02 main-02 main-03" data-crop="55 545">
       <h3>Selected chips look like filters but jump down the list</h3>
@@ -88,12 +63,12 @@
       <p>The amber strip and last-seen time say Orchard has gone away. Its cached Working and Done labels have exactly the same treatment as connected sessions.</p>
       <p>Keep the one-line timer and current strip height. Add a small offline glyph and qualify cached activity as last known for assistive technology. Keep the labels readable and preserve unread Done state.</p>
     </article>
-    <article id="R14" data-principle="Consequences of gestures" data-group="Clarity" data-frames="notification-01 settings-01" data-crop="482 586">
+    <article id="R14" data-principle="Consequences of gestures" data-group="Clarity" data-frames="notification-01 settings-02" data-crop="482 586">
       <h3>Swiping away the summary changes monitoring</h3>
       <p>The counts are useful, but dismissing this card pauses monitoring without a visible hint. The Settings row reflects eligibility to start, so it can offer Resume while monitoring is already running. The demo hardcodes it unavailable.</p>
       <p>Keep the compact card free of buttons. Explain “Swipe away to pause monitoring” when expanded. Show the actual running or paused state in Settings and offer Resume only when paused. Dismissing a Done alert remains independent.</p>
     </article>
-    <article id="R15" data-principle="Permission feedback" data-group="Clarity" data-frames="settings-01 add-01" data-crop="642 670">
+    <article id="R15" data-principle="Permission feedback" data-group="Clarity" data-frames="settings-02 add-01" data-crop="266 670">
       <h3>An On preference cannot guarantee notifications</h3>
       <p>The switch reflects Saddle’s preference. If Android denies permission, the preference can still read On. The denied state is a risk identified in code, outside this capture.</p>
       <p>Explain the benefit when requesting permission. If blocked, show the system status with a direct route to Android settings. Refresh on return and confirm whether a test notification was delivered.</p>
@@ -116,7 +91,7 @@
     <article id="R19" data-principle="Control feedback" data-group="Story only" data-frames="xr-01 xr-02" data-crop="1300 676">
       <h3>The simulator invites a tilt before it can show one</h3>
       <p>In Phone mode, Look up is the strongest action, but the fitted preview cannot pan. The instruction to switch to Glasses sits below those controls. Look up is a simulation button.</p>
-      <p>Put the instruction above the controls. Enable simulated tilt in Glasses mode and show the saved angle after calibration.</p>
+      <p>Put the instruction above the controls. Enable simulated tilt only in Glasses mode.</p>
     </article>
   </div>
   <a class="browse" href="#story-1">Browse all nine stories ↓</a>
