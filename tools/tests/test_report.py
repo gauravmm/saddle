@@ -1,5 +1,6 @@
 """xr_journey_report.write_report confines every read and write and escapes all text."""
 
+from hashlib import sha256
 import json
 import os
 import tempfile
@@ -43,6 +44,17 @@ class ReportTest(unittest.TestCase):
         self.assertIn("&lt;b&gt;nav&lt;/b&gt;", page)
         for raw in (hostile, '" onerror="', "<b>nav"):
             self.assertNotIn(raw, page)
+
+    def test_design_review_only_appears_with_its_recorded_frames(self) -> None:
+        capture = sha256(b"main-01.png" + PNG).hexdigest()
+        report = self.out / "index.html"
+        with mock.patch("xr_journey_report.REVIEW_CAPTURE", capture):
+            write_report(self.out, flows())
+            self.assertIn('<section id="review"', report.read_text())
+            (self.out / "main-01.png").write_bytes(PNG + b"new capture")
+            write_report(self.out, flows())
+            self.assertNotIn('href="#review"', report.read_text())
+            self.assertNotIn('<section id="review"', report.read_text())
 
     def assert_rejected(self, records: list[dict[str, Any]], output: Path | None = None) -> None:
         with self.assertRaises(ValueError):

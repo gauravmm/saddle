@@ -1,0 +1,280 @@
+<section id="review" aria-labelledby="review-title">
+  <small>Material Design 3 · 23 December 2026</small>
+  <h2 id="review-title">Design review</h2>
+  <p class="intro">Start with the controls that can hide a way out, close a tab or send input unexpectedly.
+    Each finding links to the full Android capture. Select Prominence to review how the space given to each control compares with its likely use.</p>
+  <details class="method">
+    <summary>Evidence, usage assumptions and design guidance</summary>
+    <p>Three independent Astra reviews covered the feed and setup, the terminal and chat, and system settings and accessibility. The review combines 30 emulator captures, their accessibility labels and the
+      <a href="https://github.com/gauravmm/saddle/tree/9be4f636/apps/saddle/src">app source at 9be4f636</a>.
+      Sessions use sample data. The screenshots show the light app theme, including the dark terminal.</p>
+    <p><b>How often?</b> Returning to a shell, checking blocked work and switching input modes are recurring tasks in these workflows. Adding a host and calibrating glasses are setup tasks. These are hypotheses about use. No production analytics were collected.</p>
+    <p>Of 32 scripted keyboard scenarios, 30 tapped Show, 20 switched input mode, 10 used Open space and 4 added a host. Setup runs once per emulator and several scenarios repeat the same steps. Those counts describe test coverage only. Check the proposed ordering with people who use SSH, agents and glasses before moving controls.</p>
+    <p>Verify on hardware with TalkBack, large type, dark mode and a wide window. The captures cannot establish spoken output, gesture conflicts or the behavior of a physical display.</p>
+    <p><b>Guidance</b> · <a href="https://developer.android.com/develop/ui/compose/components/button">Action emphasis</a> ·
+      <a href="https://developer.android.com/develop/ui/compose/components/chip">Chips</a> ·
+      <a href="https://developer.android.com/guide/topics/ui/accessibility/apps">Android accessibility</a> ·
+      <a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html">Control contrast</a> ·
+      <a href="https://reactnative.dev/docs/pressable">Touch bounds</a> ·
+      <a href="https://developer.android.com/design/ui/mobile/guides/home-screen/notifications">Notifications</a></p>
+  </details>
+  <div id="categories" role="group" aria-label="Filter design findings"></div>
+  <div id="findings">
+    <article id="R01" data-principle="Non-text contrast" data-group="Fix first" data-frames="terminal-01 main-04 launcher-05" data-crop="1940 460">
+      <h3>Back and Shells disappear against the terminal</h3>
+      <p>Both buttons sit to the right of the keyboard icon. Their icons measure about <b>1.00:1</b> against the canvas (#1A1C1E on #1A1B26). Someone switching shells can easily miss both exits.</p>
+      <p>Use the terminal theme’s icon color on a compact shared background. Verify at least 3:1 contrast in both themes, including over a custom background.</p>
+    </article>
+    <article id="R02" data-principle="Error prevention" data-group="Fix first" data-frames="main-01 search-02" data-crop="555 440">
+      <h3>A quick swipe can close active work</h3>
+      <p>On a connected, swipe-enabled tab, a fast 24 dp swipe to the left can request a remote close on release. The red × appears during the drag. The production code requires no confirmation. The demo cannot close a real session.</p>
+      <p>Reveal a labelled Close action on swipe. Ask before closing a working or blocked tab, and name the host and tab in the confirmation.</p>
+    </article>
+    <article id="R03" data-principle="Predictable actions" data-group="Fix first" data-frames="terminal-04 terminal-05" data-crop="1100 430">
+      <h3>The same arrow sends a draft or presses Enter</h3>
+      <p>An empty terminal composer still has an active Send button. With no draft or attachment, it sends Enter to the remote program. That can accept an unseen prompt.</p>
+      <p>Use a return symbol and the accessible name “Send Enter” when empty. Reserve the up arrow for sending a draft or attachments. Preserve the one-tap shortcut.</p>
+    </article>
+    <article id="R04" data-principle="Action hierarchy" data-group="Fix first" data-frames="launcher-04 launcher-02 launcher-03" data-crop="1370 705">
+      <h3>Running a command outranks opening the space</h3>
+      <p>The dark play button runs a prefilled command. The quieter Open action resumes a space. The sheet omits the host, and the space picker has no visible checkmark. A mistaken tap can run the command on a remote machine.</p>
+      <p>Show the host and selected space together, mark the current choice and make “Open space” easy to spot. Label “Run command” explicitly and keep the draft intact when opening.</p>
+    </article>
+    <article id="R05" data-principle="Visible states" data-group="Fix first" data-frames="add-01 settings-01" data-crop="265 410">
+      <h3>An enabled switch looks disabled</h3>
+      <p>Head tracking is off. Its track measures <b>1.25:1</b> against the row and the thumb about <b>1.31:1</b> against the track. The switch’s nominal touch area is about 44 × 44 dp, including extra padding.</p>
+      <p>Outline the off track and give the thumb a contrasting color. Aim for 3:1 on meaningful edges. Let the row toggle the setting, with a separate target for help.</p>
+    </article>
+    <article id="R06" data-principle="Task priority" data-group="Prominence" data-frames="launcher-01 main-01 search-01" data-crop="52 475">
+      <h3>A healthy latency graph gets more room than New session</h3>
+      <p>On a narrow display the tiny + competes with a chart, while the browser and gear keep their places as host names clip. The search field can fold away on longer lists. Starting a shell and finding work likely recur more than inspecting healthy latency.</p>
+      <p>Keep the compact strip and latency signal. Show the trend on demand or when degraded, label the + where space allows and keep Search reachable when folded. Keep Add host in Settings, with a shortcut only on an empty feed.</p>
+    </article>
+    <article id="R07" data-principle="Mode visibility" data-group="Prominence" data-frames="terminal-02 terminal-05" data-crop="1270 340">
+      <h3>Typing mode competes with shortcut keys</h3>
+      <p>The speech bubble changes from live keystrokes to a local draft. It looks like a peer of Ctrl, Shift and Esc. The partly clipped interrupt key gives little warning of what is offscreen.</p>
+      <p>Keep a stable Keys / Draft indicator and a separate Hide control. Group the shortcuts beyond them with an overflow cue. Preserve the way the app learns shortcut order from local use.</p>
+    </article>
+    <article id="R08" data-principle="Type scale" data-group="Prominence" data-frames="terminal-03 terminal-01 terminal-02" data-crop="0 410">
+      <h3>The command output is the smallest thing to read</h3>
+      <p>The default terminal type is at the bottom of its size range. On this phone, short output occupies a small corner above a large empty canvas. Dense character grids still matter for full-screen terminal tools.</p>
+      <p>Offer a readable initial size alongside an explicit fit-to-columns choice. Keep pinch zoom and remember the preferred size. Check both short commands and an 80-column editor before changing the default.</p>
+    </article>
+    <article id="R09" data-principle="Progressive disclosure" data-group="Prominence" data-frames="add-02" data-crop="480 860">
+      <h3>Choosing an icon comes before the SSH address</h3>
+      <p>A display name and ten icon choices occupy the first part of host setup. Advanced connection options push Save below the fold. A blank password allows saving but leaves Connect disabled without explaining why.</p>
+      <p>Lead with destination, user and authentication. Keep the Herdr choice visible, collapse appearance and advanced overrides, and explain when a credential is needed to connect.</p>
+    </article>
+    <article id="R10" data-principle="Information architecture" data-group="Prominence" data-frames="settings-01 add-01" data-crop="0 830">
+      <h3>Setup and everyday settings have equal weight</h3>
+      <p>Seven expanded categories fill over four phone heights in the recorded settings. Head tracking comes first, while XR font size is under Terminal. The real screen also includes About and Downloads.</p>
+      <p>Show short category summaries with current values and retain remembered expansion. Group XR controls together and surface them when a display is connected. Give notification health and terminal preferences a short path.</p>
+    </article>
+    <article id="R11" data-principle="Contextual actions" data-group="Prominence" data-frames="xr-03 xr-02" data-crop="1200 774">
+      <h3>Calibration takes the first key position during typing</h3>
+      <p>With tracking active, the app places Set bottom ahead of usage-ranked shortcuts. The simulator shows the effect of calibration here. The angle changes, but the viewport can look identical.</p>
+      <p>Emphasize calibration on first use. Keep it reachable from XR controls afterward and confirm the saved angle or report missing tracking. Check whether glasses users recalibrate often before moving it.</p>
+    </article>
+    <article id="R12" data-principle="Chip semantics" data-group="Clarity" data-frames="search-02 main-02 main-03" data-crop="55 545">
+      <h3>Selected chips look like filters but jump down the list</h3>
+      <p>Needs you jumps to the first blocked directory, even when folded. Search still offers hosts with no match. Choosing one can return to the top while leaving that host selected. All mixes window and saved-host counts.</p>
+      <p>Keep the unified feed. Style host links as jump actions, hide empty destinations during search and reveal the blocked row on arrival. Count windows and disconnected hosts separately.</p>
+    </article>
+    <article id="R13" data-principle="Freshness and feedback" data-group="Clarity" data-frames="main-03 main-01 add-03" data-crop="681 756">
+      <h3>Old activity still reads as live</h3>
+      <p>The amber strip and last-seen time say Orchard has gone away. Its cached Working and Done labels have exactly the same treatment as connected sessions.</p>
+      <p>Keep the one-line timer and current strip height. Add a small offline glyph and qualify cached activity as last known for assistive technology. Keep the labels readable and preserve unread Done state.</p>
+    </article>
+    <article id="R14" data-principle="Consequences of gestures" data-group="Clarity" data-frames="notification-01 settings-01" data-crop="482 586">
+      <h3>Swiping away the summary changes monitoring</h3>
+      <p>The counts are useful, but dismissing this card pauses monitoring without a visible hint. The Settings row reflects eligibility to start, so it can offer Resume while monitoring is already running. The demo hardcodes it unavailable.</p>
+      <p>Keep the compact card free of buttons. Explain “Swipe away to pause monitoring” when expanded. Show the actual running or paused state in Settings and offer Resume only when paused. Dismissing a Done alert remains independent.</p>
+    </article>
+    <article id="R15" data-principle="Permission feedback" data-group="Clarity" data-frames="settings-01 add-01" data-crop="642 670">
+      <h3>An On preference cannot guarantee notifications</h3>
+      <p>The switch reflects Saddle’s preference. If Android denies permission, the preference can still read On. The denied state is a risk identified in code, outside this capture.</p>
+      <p>Explain the benefit when requesting permission. If blocked, show the system status with a direct route to Android settings. Refresh on return and confirm whether a test notification was delivered.</p>
+    </article>
+    <article id="R16" data-principle="Accessible navigation" data-group="Clarity" data-frames="search-01 add-01 settings-01" data-crop="65 395">
+      <h3>Names and touch targets make navigation harder</h3>
+      <p>The search prompt says “spaces, hosts” while its accessible name says “tabs or paths.” The Settings back arrow exposes <b>common.back</b>. Chips are 32 dp tall, utility buttons 36 dp and Back 40 dp.</p>
+      <p>Use one search description and “Back to Herd.” Keep compact icons inside distinct 48 dp touch areas. Check parent bounds, adjacent taps and spoken labels with TalkBack.</p>
+    </article>
+    <article id="R17" data-principle="Touch separation" data-group="Clarity" data-frames="chat-02 chat-01 chat-03" data-crop="1180 690">
+      <h3>Copy sits beside the scrollbar’s drag area</h3>
+      <p>The narrow edge beside the outgoing message holds a small Copy icon and a tall scrollbar. The 40-unit drag region reaches the icon’s vicinity. Touch interception is a risk to test. The fixed purple bubble also draws more attention than the reply.</p>
+      <p>Leave a dedicated margin for scrolling, give Copy a full touch target and hide the bar when almost nothing scrolls. Try a quieter theme-aware outgoing color while retaining alignment.</p>
+    </article>
+    <article id="R18" data-principle="Scenario fidelity" data-group="Story only" data-frames="launcher-05 launcher-04" data-crop="0 420">
+      <h3>The sample prompt names a different machine</h3>
+      <p>Opening docs on Cherusci shows orchard and an earlier typecheck. The fixture uses a fixed transcript. This image cannot establish that the real app changed host or executed the draft.</p>
+      <p>Pass the selected machine and directory to the demo terminal. Start it at a clean prompt so the story demonstrates what Open space actually does.</p>
+    </article>
+    <article id="R19" data-principle="Control feedback" data-group="Story only" data-frames="xr-01 xr-02" data-crop="1300 676">
+      <h3>The simulator invites a tilt before it can show one</h3>
+      <p>In Phone mode, Look up is the strongest action, but the fitted preview cannot pan. The instruction to switch to Glasses sits below those controls. Look up is a simulation button.</p>
+      <p>Put the instruction above the controls. Enable simulated tilt in Glasses mode and show the saved angle after calibration.</p>
+    </article>
+  </div>
+  <a class="browse" href="#story-1">Browse all nine stories ↓</a>
+</section>
+<style>
+:root{--quiet:#455974;--tint:#e4edff;--edge:#ced9e7}
+body{max-width:1480px;background:#f6f8fc}
+header{display:flex;align-items:baseline;flex-wrap:wrap;gap:.35rem 1rem;padding:1.6rem 0 .75rem}
+header small{width:100%}
+h1{font-size:clamp(2rem,4vw,2.7rem)}
+nav{background:#f6f8fc;z-index:2;scrollbar-width:thin}
+nav a{display:flex;align-items:center;font-size:.85rem;padding:.5rem .8rem;min-height:46px}
+nav a:first-child{background:var(--ink);color:white;border-color:var(--ink)}
+nav a:first-child:focus-visible{outline-color:#a6dcff}
+#review{padding:2rem 0;max-width:1160px;margin:auto}
+#review h2{font-size:clamp(1.85rem,4vw,2.6rem)}
+.intro{font-size:1.05rem}
+.method{font-size:.94rem;margin:.6rem 0 1rem;max-width:85ch}
+.method summary{padding:.6rem 0}
+.method p{margin:.5rem 0}
+.method a{padding:0;border:none;color:var(--blue);white-space:normal;text-decoration:underline;background:none;font:inherit}
+#categories{scroll-margin-top:5.2rem;display:flex;flex-wrap:wrap;gap:.45rem}
+#categories button,.browse,.related{min-height:46px;padding:.6rem .85rem}
+#categories button[aria-pressed=true]{color:#0b3e92;background:var(--tint);border-color:#a3bfef}
+#categories span{font-variant-numeric:tabular-nums;margin-left:.45rem}
+#findings{margin:1rem 0;display:grid;gap:.85rem}
+#findings article{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,37%);gap:.55rem 2rem;
+  align-items:center;padding:clamp(1rem,2.1vw,1.6rem);background:white;border:1px solid var(--edge);
+  border-radius:1rem;scroll-margin-top:5.2rem}
+#findings article[hidden]{display:none}
+#findings article:target{outline:3px solid var(--blue)}
+#findings h3{font-size:clamp(1.09rem,1.6vw,1.25rem);line-height:1.26;letter-spacing:-.016em;margin:.5rem 0 .42rem}
+#findings p{font-size:.97rem;line-height:1.5}
+#findings p+p{color:var(--ink);margin-top:.7rem}
+#findings p+p:before{content:'Proposal  ';color:#075f58;font-weight:700;margin-right:.22rem}
+.permalink{white-space:normal;padding:.2rem 0;border:none;border-radius:0;color:var(--blue);font-size:.8rem;letter-spacing:.03em}
+.permalink:hover{text-decoration:underline}
+#findings [data-group="Fix first"] .permalink{color:#a13717}
+.evidence{padding:0;border-radius:.8rem;overflow:hidden;align-self:center;text-align:left;width:100%}
+.evidence span:not(.crop){display:flex;justify-content:space-between;gap:.6rem;padding:.65rem .75rem;background:#f5f8ff;
+  font-size:.83rem;color:#1552a7;min-height:44px;align-items:center}
+.crop{display:block;position:relative;overflow:hidden;width:100%}
+.crop img{position:absolute;left:0;width:100%;display:block;height:auto}
+.evidence:focus-visible{outline-offset:2px}
+.related,.browse{align-self:flex-start;display:inline-flex;align-items:center;white-space:normal;color:var(--blue)}
+li .review-links{display:flex;flex-wrap:wrap;gap:.3rem}
+.related{font-size:.85rem;min-height:44px;padding:.4rem .6rem;background:#edf3ff;border-color:transparent}
+#review .reference{display:inline-block;padding:.5rem .25rem;border:0;background:transparent;text-decoration:underline;
+  font-size:.86rem;color:var(--blue);white-space:normal}
+#review .other{font-size:.86rem;margin-top:.5rem;color:var(--quiet)}
+@media(max-width:780px){
+  header{padding:1rem 0 .5rem;gap:0}
+  nav{padding:.55rem 0}
+  #review{padding:1.4rem 0}
+  #findings article{grid-template-columns:minmax(0,1fr);gap:1rem;scroll-margin-top:4.5rem}
+  #categories button{padding:.5rem .72rem}
+  #findings p{font-size:.96rem}
+}
+@media print{
+  #findings article{break-inside:avoid}
+  #categories,.related,.browse{display:none}
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const items = [...document.querySelectorAll('#findings article')];
+  const groups = document.querySelector('#categories');
+  const frames = new Map([...document.querySelectorAll('button.frame')].map(b => [b.dataset.name.slice(0,-4), b]));
+  function filter(group) {
+    for (const button of groups.children) button.setAttribute('aria-pressed', String(button.dataset.group === group));
+    for (const item of items) item.hidden = group !== 'All' && item.dataset.group !== group;
+  }
+  for (const group of new Set(['All', ...items.map(item => item.dataset.group)])) {
+    const button = document.createElement('button');
+    button.textContent = button.dataset.group = group;
+    const total = document.createElement('span');
+    total.textContent = items.filter(item => group === 'All' || item.dataset.group === group).length;
+    button.append(total);
+    button.onclick = () => {
+      filter(group);
+      history.replaceState(null, '', group === 'Prominence' ? '#prominence' : '#review');
+    };
+    groups.append(button);
+  }
+  for (const item of items) {
+    const names = item.dataset.frames.split(' ');
+    const [top, height] = item.dataset.crop.split(' ').map(Number);
+    const copy = document.createElement('div');
+    const link = document.createElement('a');
+    link.className = 'permalink';
+    link.href = '#' + item.id;
+    link.textContent = [item.id, item.dataset.group, item.dataset.principle].join('  /  ');
+    copy.append(link, ...item.children);
+    const main = frames.get(names[0]);
+    const evidence = document.createElement('button');
+    evidence.className = 'evidence';
+    evidence.setAttribute('aria-label', 'Inspect ' + names[0] + ' for ' + copy.querySelector('h3').textContent);
+    const crop = document.createElement('span');
+    crop.className = 'crop';
+    crop.style.aspectRatio = '1080 / ' + height;
+    const image = main.querySelector('img').cloneNode();
+    image.alt = '';
+    image.removeAttribute('width');
+    image.removeAttribute('height');
+    image.style.top = (-100 * top / height) + '%';
+    crop.append(image);
+    const label = document.createElement('span');
+    const strong = document.createElement('b');
+    strong.textContent = 'Full screen ↗';
+    label.append(names[0], strong);
+    evidence.append(crop, label);
+    evidence.onclick = () => {
+      main.click();
+      const screen = document.querySelector('dialog .screen');
+      if (screen.classList.contains('tall')) {
+        screen.scrollTop = (top + height/2) * screen.querySelector('img').clientWidth / 1080 - screen.clientHeight/2;
+      }
+    };
+    const related = document.createElement('div');
+    related.className = 'other';
+    related.append('Compare ');
+    for (const name of names) {
+      const frame = frames.get(name);
+      if (frame !== main) {
+        const ref = document.createElement('button');
+        ref.className = 'reference';
+        ref.textContent = name;
+        ref.onclick = () => frame.click();
+        related.append(ref);
+      }
+      const card = frame.closest('li');
+      let links = card.querySelector('.review-links');
+      if (!links) {
+        links = document.createElement('div');
+        links.className = 'review-links';
+        frame.after(links);
+      }
+      const back = document.createElement('a');
+      back.className = 'related';
+      back.textContent = item.id;
+      back.href = '#' + item.id;
+      back.setAttribute('aria-label', item.id + ' · ' + copy.querySelector('h3').textContent);
+      back.title = copy.querySelector('h3').textContent;
+      links.append(back);
+    }
+    if (names.length > 1) copy.append(related);
+    item.replaceChildren(copy, evidence);
+  }
+  function reveal() {
+    const item = items.find(row => '#' + row.id === location.hash);
+    if (location.hash === '#prominence') {
+      filter('Prominence');
+      groups.scrollIntoView();
+      return;
+    }
+    if (!item) return;
+    if (item.hidden) filter('All');
+    item.scrollIntoView();
+  }
+  filter('All');
+  window.addEventListener('hashchange', reveal);
+  reveal();
+});
+</script>

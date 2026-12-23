@@ -1,6 +1,7 @@
 """Render a portable storyboard from an Android journey run using only the standard library."""
 
 from base64 import b64encode
+from hashlib import sha256
 from html import escape
 import json
 import os
@@ -12,6 +13,8 @@ from typing import Any, cast
 FLOW_ID = re.compile(r"[a-z0-9-]+")
 FLOW_TEXT = ("title", "goal")
 STEP_TEXT = ("action", "description")
+# The review cites pixels in a specific recording. Never attach it to different or partial frames.
+REVIEW_CAPTURE = "c9b3074afa9bad5671f6ae574b461454aa0808437e26d5e4ea292055d711be11"
 
 
 def validate_flows(flows: object) -> list[dict[str, Any]]:
@@ -98,6 +101,7 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
     links: list[str] = []
     sections: list[str] = []
     count = 0
+    capture = sha256()
     for number, flow in enumerate(flows, 1):
         title = escape(flow["title"])
         label = escape(flow.get("nav", flow["title"]))
@@ -109,6 +113,8 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
             if not png.startswith(b"\x89PNG") or len(png) < 24:
                 raise ValueError(f"{name} is not a PNG")
             width, height = unpack(">II", png[16:24])
+            capture.update(name.encode())
+            capture.update(png)
             tall = height > 2.35 * width
             image = b64encode(png).decode("ascii")
             action, description = escape(step["action"]), escape(step["description"])
@@ -120,7 +126,7 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
                   <div><h3>{action}</h3><p>{description}</p></div>
                 </div>
                 <button class="frame{" tall" if tall else ""}" data-name="{escape(name)}" aria-label="Enlarge step {index} of {title}">
-                  <img loading="lazy" alt="{description}" src="data:image/png;base64,{image}">
+                  <img loading="lazy" width="{width}" height="{height}" alt="{description}" src="data:image/png;base64,{image}">
                   <span aria-hidden="true">{"Full page ↓" if tall else "⤢"}</span>
                 </button>
                 {control_list(root, name)}
@@ -131,6 +137,10 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
             <h2>{title}</h2><p>{escape(flow["goal"])}</p>
             <ol>{"".join(cards)}</ol>
           </section>""")
+    review = ""
+    if capture.hexdigest() == REVIEW_CAPTURE:
+        review = Path(__file__).with_name("xr-design-review.html").read_text(encoding="utf-8")
+        links.insert(0, '<a href="#review">Design review</a>')
     page = (
         HEAD
         + f"""
@@ -140,7 +150,7 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]]) -> None:
           <p>{len(flows)} stories · {count} screens · Simulated backend</p>
         </header>
         <nav aria-label="Jump to a story">{"".join(links)}</nav>
-        <main>{"".join(sections)}</main>"""
+        <main>{review}{"".join(sections)}</main>"""
         + VIEWER
     )
     write_confined(root, "index.html", ".html", page.encode("utf-8"))
@@ -186,7 +196,7 @@ details div{padding:.4rem 0;border-bottom:1px solid var(--edge)}
   background:#e4efff;color:var(--blue);font-weight:700;font-size:.9rem}
 .frame{position:relative;cursor:zoom-in;margin-top:auto;background:#eaf0f7;
   display:grid;place-items:center;padding:.85rem;border-radius:.9rem}
-.frame img{width:100%;max-width:282px;border-radius:.6rem;box-shadow:0 4px 12px #14254418}
+.frame img{width:100%;height:auto;max-width:282px;border-radius:.6rem;box-shadow:0 4px 12px #14254418}
 .frame span{position:absolute;bottom:.4rem;right:.4rem;background:white;color:var(--blue);
   border-radius:50%;font-size:1.15rem;width:1.8rem;box-shadow:0 2px 8px #14254425}
 .frame.tall img{aspect-ratio:9/20;object-fit:cover;object-position:top}
@@ -240,7 +250,7 @@ VIEWER = """
 </dialog>
 <script>
 const modal = document.querySelector('dialog');
-const cards = [...document.querySelectorAll('li')];
+const cards = [...document.querySelectorAll('section[data-id] li')];
 const prev = modal.querySelector('#prev');
 const next = modal.querySelector('#next');
 let current = 0;
