@@ -80,6 +80,23 @@ def parse_keyboard(dump: str) -> Keyboard:
 
 
 class Phone:
+    can_dismiss_ime: ClassVar[bool] = True
+    double_tap_intervals: ClassVar[tuple[int | None, ...]] = (60, 150, 250)
+
+    def expect_direct_keyboard(self) -> None:
+        kind = self.expect_keyboard(True).input_type
+        assert kind & NO_SUGGESTIONS, f"input type {kind:#x} allows suggestions"
+        assert not kind & AUTO_CORRECT, f"input type {kind:#x} asks for autocorrect"
+
+    def move_cursor_left(self) -> None:
+        self.shell("input keyevent KEYCODE_DPAD_LEFT")
+
+    def hold(self, x: int, y: int, ms: int) -> None:
+        self.shell(f"input swipe {x} {y} {x} {y} {ms}")
+
+    def swipe(self, x: int, y: int, x2: int, y2: int) -> None:
+        self.shell(f"input swipe {x} {y} {x2} {y2} 300")
+
     def __init__(self, device: Device, screen: Screen) -> None:
         self.device = device
         self.screen = screen
@@ -175,8 +192,9 @@ class Phone:
     def tap_at(self, x: int, y: int) -> None:
         self.shell(f"input tap {x} {y}")
 
-    def double_tap_at(self, x: int, y: int, gap_ms: int) -> None:
+    def double_tap_at(self, x: int, y: int, gap_ms: int | None) -> None:
         """Two taps exactly this far apart by their own clock, which `input` cannot promise on a slow device."""
+        assert gap_ms is not None
         self.screen.double_tap(x, y, gap_ms)
 
     def fill(self, label: str, text: str, clear: int = 0) -> None:

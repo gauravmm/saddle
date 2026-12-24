@@ -134,6 +134,15 @@ class App:
         width, height = self.phone.size()
         self.phone.tap_at(width // 2, height * 3 // 10)
 
+    def compose_double_tap_target(self) -> tuple[int, int]:
+        self.enter("keys")
+        self.expect_modes_above_keyboard()
+        return self.phone.by_id(MODE_BUTTON + "compose").center
+
+    def expect_composer_focus(self, *, typing_next: bool = False) -> None:
+        if not self.bubble().focused:
+            raise AssertionError("Composer lost focus")
+
     def bubble(self) -> Node:
         return self.phone.by_id("terminal-compose-input")
 

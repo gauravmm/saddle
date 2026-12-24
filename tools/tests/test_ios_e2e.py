@@ -33,6 +33,19 @@ class IOSKeyboardTests(unittest.TestCase):
             },
         )
 
+    def test_same_native_scenario_classes_run_on_both_platforms(self) -> None:
+        common = {test.id(): type(test) for test in android.select(None, 0, 1) if isinstance(test, unittest.TestCase)}
+        portable = {test.id(): type(test) for test in ios.suite([]) if isinstance(test, unittest.TestCase)}
+        self.assertTrue(portable)
+        for name, cls in portable.items():
+            self.assertIs(common[name], cls)
+        self.assertEqual(cases(ios.suite(["Typing."])), cases(android.select(["Typing."], 0, 1)))
+        self.assertEqual(set(android.scenarios.ANDROID_ONLY), cases(android.select(None, 0, 1)) - cases(ios.suite([])))
+
+    def test_terminal_journey_input_matches_the_wire_contract(self) -> None:
+        self.assertEqual(android.scenarios.terminal_steps(), ("Keys", "pwd\n", "Compose", "Hide keyboard"))
+        self.assertIn("tools/xr-journeys.json", android.harness_inputs())
+
     def test_driver_refuses_production_or_wrong_fixture(self) -> None:
         for bundle in ["io.github.gauravmm.saddle", "io.github.gauravmm.saddle.journeys"]:
             with self.assertRaises(ValueError):

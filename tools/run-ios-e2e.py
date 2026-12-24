@@ -113,19 +113,24 @@ class IPhone(Phone):
     def backspace(self, count: int) -> None:
         self.driver.call("keys", "\b" * count)
 
-    def shell(self, command: str, timeout: int = 60) -> str:
-        # Two shared scenarios still express their gestures as Android input commands.
-        match command.split():
-            case ["input", "keyevent", "KEYCODE_DPAD_LEFT"]:
-                self.driver.call("left")
-            case ["input", "swipe", x, y, x2, y2, ms]:
-                if (x, y) == (x2, y2):
-                    self.driver.call("hold", x, y, int(ms) / 1000)
-                else:
-                    self.driver.call("swipe", x, y, x2, y2)
-            case _:
-                raise ValueError(command)
-        return ""
+    can_dismiss_ime = False
+    double_tap_intervals = (None,)  # XCUITest owns tap timing.
+
+    def expect_direct_keyboard(self) -> None:
+        self.expect_keyboard(True)  # UIKit has no Android inputType flags.
+
+    def move_cursor_left(self) -> None:
+        self.driver.call("left")
+        self.expect_keyboard(True)  # cursor keys temporarily use hardware input
+
+    def hold(self, x: int, y: int, ms: int) -> None:
+        self.driver.call("hold", x, y, ms / 1000)
+
+    def swipe(self, x: int, y: int, x2: int, y2: int) -> None:
+        self.driver.call("swipe", x, y, x2, y2)
+
+    def double_tap_at(self, x: int, y: int, gap_ms: int | None) -> None:
+        self.driver.call("double", x, y)
 
     def keyboard_top(self) -> int:
         return self.by_id("ios-keyboard").bounds[1]
@@ -224,120 +229,32 @@ class IOSApp(App):
             phone.tap(phone.by_label("Back to Spaces"))
         self.open_terminal()
 
+    def expect_composer_focus(self, *, typing_next: bool = False) -> None:
+        # XCUI focus is directional. Typing without tapping proves editor focus.
+        if not typing_next:
+            self.phone.type("z")
+            self.typed_draft("z")
+            self.phone.backspace(1)
 
-class ModeButtons(scenarios.ModeButtons):
-    def test_keys_to_compose(self) -> None:
-        self.app.enter("keys")
-        with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
-            self.app.enter("compose")
-        # XCUI's hasFocus reports directional focus. Prove editor focus by typing
-        # without touching the field, then undo the edit for the next case.
-        self.phone.type("z")
-        self.app.typed_draft("z")
-        self.phone.backspace(1)
-
-
-class Expanding(scenarios.Expanding):
-    def test_typing_goes_on_across_expand_and_collapse(self) -> None:
-        self.app.enter("compose")
-        self.phone.type("cat")
-        draft = self.app.typed_draft("cat")
-        self.phone.shell("input keyevent KEYCODE_DPAD_LEFT")
-        # XCUITest briefly switches to hardware input for a cursor key.
-        self.phone.expect_keyboard(True)
-        for label, letter, expected in (
-            ("Collapse input composer", "r", "cart"),
-            ("Expand input composer", "a", "carat"),
-        ):
-            with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
-                self.phone.tap(self.phone.by_id("terminal-compose-expand"))
-                self.phone.by_label(label)
-            self.phone.type(letter)
-            draft = self.app.typed_draft(expected)
-        mark = self.backend.mark()
-        self.phone.tap(self.phone.by_id("terminal-compose-send"))
-        self.backend.expect("t1", mark, scenarios.submitted(draft))
-
-
-class Typing(scenarios.Typing):
-    def test_keys_sends_a_misspelling_untouched(self) -> None:
-        # iOS has no Android inputType bitmask. Verify the same wire behaviour.
-        self.app.enter("keys")
-        mark = self.backend.mark()
-        self.phone.type("qiuck teh \n")
-        self.backend.expect("t1", mark, b"qiuck teh \r", settle=True)
-
-
-class Returning(scenarios.Returning):
-    def test_compose_keeps_the_draft_and_leaves_the_keyboard_alone(self) -> None:
-        # iPhone has no keyboard dismissal control. Test restoration from
-        # the background with the composer open and from the feed after hiding the keyboard.
-        for route, (leave, come_back) in self.away_and_back().items():
-            with self.subTest(route=route):
-                self.app.enter("compose")
-                self.phone.type("cat")
-                draft = self.app.typed_draft("cat")
-                if route == "herd":
-                    self.app.enter("hidden")
-                leave()
-                come_back()
-                if route == "herd":
-                    self.app.expect_mode("hidden")
-                    self.app.enter("compose")
-                self.app.expect_mode("compose")
-                self.app.expect_draft(draft)
-                self.discard_draft()
-
-
-class RapidToggling(scenarios.Scenario):
-    def test_double_tapping_compose_stays_in_compose(self) -> None:
-        # XCUITest controls double-tap timing itself.
+    def compose_double_tap_target(self) -> tuple[int, int]:
         # The suggestions bar moves the toolbar upward by 27 pt on
         # iPhone 17. Measure both hit regions, then use one fixed point.
-        self.app.enter("compose")
+        self.enter("compose")
         time.sleep(0.35)
         compose = self.phone.by_id(MODE_BUTTON + "compose").bounds
-        self.app.enter("keys")
-        self.app.expect_modes_above_keyboard()
+        self.enter("keys")
+        self.expect_modes_above_keyboard()
         time.sleep(0.35)
         keys = self.phone.by_id(MODE_BUTTON + "compose").bounds
         left, top = max(keys[0], compose[0]), max(keys[1], compose[1])
         right, bottom = min(keys[2], compose[2]), min(keys[3], compose[3])
-        self.assertGreater(right, left, (keys, compose))
-        self.assertGreater(bottom, top, (keys, compose))
-        x, y = (left + right) // 2, (top + bottom) // 2
-        with self.phone.transitions(settle=True):
-            assert isinstance(self.phone, IPhone)
-            self.phone.driver.call("double", x, y)
-        self.app.expect_mode("compose")
-        self.app.enter("keys")
-        mark = self.backend.mark()
-        self.phone.type("ok")
-        self.backend.expect("t1", mark, b"ok")
+        if right <= left or bottom <= top:
+            raise AssertionError(f"Compose targets do not overlap: {keys}, {compose}")
+        return (left + right) // 2, (top + bottom) // 2
 
 
 def suite(patterns: list[str]) -> unittest.TestSuite:
-    # Android Back, system IME dismissal, USB injection and adb tap timings are platform-specific.
-    loader = unittest.TestLoader()
-    if patterns:
-        loader.testNamePatterns = [f"*{pattern}*" for pattern in patterns]
-    tests = unittest.TestSuite()
-    for cls in [
-        scenarios.Harness,
-        ModeButtons,
-        Typing,
-        Expanding,
-        Returning,
-        scenarios.ColdStart,
-        scenarios.Dismissal,
-        RapidToggling,
-        scenarios.Browser,
-        scenarios.WorkspaceLauncher,
-    ]:
-        for name in loader.getTestCaseNames(cls):
-            if name != "test_keys_mode_survives_and_a_tap_restores":
-                tests.addTest(cls(name))
-    return tests
+    return scenarios.suite("ios", patterns)
 
 
 def main() -> int:
@@ -375,7 +292,7 @@ def main() -> int:
 
 
 def run_shard(patterns: list[str], index: int, count: int, output: Path) -> int:
-    return run(unittest.TestSuite(list(suite(patterns))[index::count]), output)
+    return run(scenarios.suite("ios", patterns, index, count), output)
 
 
 @contextmanager

@@ -37,21 +37,7 @@ def default_adb() -> str:
 
 
 def select(patterns: list[str] | None, shard: int, shards: int) -> unittest.TestSuite:
-    """Every `shards`-th scenario in name order, starting at `shard`."""
-    loader = unittest.TestLoader()
-    if patterns:
-        loader.testNamePatterns = [f"*{pattern}*" for pattern in patterns]
-    found: list[unittest.TestCase] = []
-
-    def collect(suite: unittest.TestSuite) -> None:
-        for test in suite:
-            if isinstance(test, unittest.TestSuite):
-                collect(test)
-            else:
-                found.append(test)
-
-    collect(loader.loadTestsFromModule(scenarios))
-    return unittest.TestSuite(sorted(found, key=lambda test: test.id())[shard::shards])
+    return scenarios.suite("android", patterns, shard, shards)
 
 
 def run_shard(options: argparse.Namespace, serial: str, suite: unittest.TestSuite, output: Path) -> bool:
@@ -83,11 +69,13 @@ def digest(path: Path) -> str:
 def harness_inputs() -> dict[str, str]:
     tools = ROOT / "tools"
     paths = [Path(__file__).resolve(), tools / "android_emulator.py", *sorted((tools / "keyboard_e2e").rglob("*"))]
-    return {
+    inputs = {
         str(p.relative_to(ROOT)): digest(p)
         for p in paths
         if p.is_file() and (p.name == "Dockerfile" or p.suffix in {".sh", ".java", ".xml", ".py"})
     }
+    inputs["tools/xr-journeys.json"] = digest(tools / "xr-journeys.json")
+    return inputs
 
 
 def save_run(output: Path, apk: Path, inputs: dict[str, str], apk_hash: str) -> None:

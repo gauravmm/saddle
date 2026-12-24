@@ -1,20 +1,56 @@
 """The terminal keyboard's lifecycle, on the real app, keyboard and shell.
 
-Each class is one scenario group. Android's own reports are the evidence: which way the keyboard
-moved and how often, its input type, and the bytes that reached the shell.
+Both native drivers run the same cases and inspect keyboard transitions and SSH bytes.
 """
 
 from collections.abc import Callable
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import sys
-from typing import ClassVar
+from typing import ClassVar, Literal
 import unittest
 
 from .app import CONTAINER, MODE_BUTTON, App, Mode
 from .backend import Backend
-from .phone import AUTO_CORRECT, NO_SUGGESTIONS, HardwareKeyboard, Phone
+from .phone import HardwareKeyboard, Phone
 from .wait import wait_until
+
+
+# New scenarios run on both platforms unless explicitly classified here.
+ANDROID_ONLY = {
+    "Back.test_keys_closes_in_one_press": "System Back",
+    "Back.test_compose_first_loses_the_keyboard_then_closes": "System Back",
+    "Back.test_expanded_composer_collapses_before_it_closes": "System Back",
+    "Back.test_hidden_leaves_the_terminal": "System Back",
+    "HardwareKeys.test_typing_reaches_the_shell_and_the_app_shows_nothing": "USB injection",
+    "Dismissal.test_keys_mode_survives_and_a_tap_restores": "IME dismissal",
+    "RapidToggling.test_switching": "ADB timing",
+}
+
+
+def suite(
+    platform: Literal["android", "ios"], patterns: list[str] | None, shard: int = 0, shards: int = 1
+) -> unittest.TestSuite:
+    loader = unittest.TestLoader()
+    if patterns:
+        loader.testNamePatterns = [f"*{pattern}*" for pattern in patterns]
+    found = [
+        cls(name)
+        for cls in vars(sys.modules[__name__]).values()
+        if isinstance(cls, type) and issubclass(cls, Scenario)
+        for name in loader.getTestCaseNames(cls)
+        if platform == "android" or f"{cls.__name__}.{name}" not in ANDROID_ONLY
+    ]
+    return unittest.TestSuite(sorted(found, key=lambda test: test.id())[shard::shards])
+
+
+def terminal_steps() -> tuple[str, str, str, str]:
+    """Replay the same mode labels and direct command as the native and Storybook journeys."""
+    flows = json.loads((Path(__file__).parents[1] / "xr-journeys.json").read_text())
+    (flow,) = (item for item in flows if item["id"] == "terminal")
+    _, keys, command, compose, _, hide = flow["steps"]
+    return keys["tap"], command["type"], compose["tap"], hide["tap"]
 
 
 def submitted(draft: str, bracketed: bool = True) -> bytes:
@@ -74,18 +110,19 @@ class Harness(Scenario):
         self.assertEqual(selected, [MODE_BUTTON + mode])
 
     def test_typing_on_the_real_keyboard_reaches_the_shell(self) -> None:
+        keys, command, compose, hide = terminal_steps()
         with self.phone.transitions("show"):
-            self.phone.tap(self.phone.by_label("Keys"))
+            self.phone.tap(self.phone.by_label(keys))
         self.check_selection("keys")
         mark = self.backend.mark()
-        self.phone.type("whoami\n")
-        self.backend.expect("t1", mark, b"whoami\r")
+        self.phone.type(command)
+        self.backend.expect("t1", mark, b"pwd\r")
         self.assertEqual(self.backend.received("t2", mark), b"")
         with self.phone.transitions(settle=True):
-            self.phone.tap(self.phone.by_label("Compose"))
+            self.phone.tap(self.phone.by_label(compose))
         self.check_selection("compose")
         with self.phone.transitions("hide"):
-            self.phone.tap(self.phone.by_label("Hide keyboard"))
+            self.phone.tap(self.phone.by_label(hide))
         self.check_selection("hidden")
 
 
@@ -106,7 +143,7 @@ class ModeButtons(Scenario):
         self.app.enter("keys")
         with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
             self.app.enter("compose")
-        self.assertTrue(self.app.bubble().focused)
+        self.app.expect_composer_focus()
 
     def test_compose_to_keys(self) -> None:
         self.app.enter("compose")
@@ -196,7 +233,7 @@ class Typing(Scenario):
         self.phone.expect_keyboard(True)
         x, y = self.phone.by_label("Backspace").center
         mark = self.backend.mark()
-        self.phone.shell(f"input swipe {x} {y} {x} {y} 1500")
+        self.phone.hold(x, y, 1500)
         self.phone.type("z")
         wait_until("typing resumes after release", lambda: b"z" in self.backend.received("t1", mark), 15)
         data = self.backend.received("t1", mark)
@@ -205,12 +242,10 @@ class Typing(Scenario):
 
     def test_keys_sends_a_misspelling_untouched(self) -> None:
         self.app.enter("keys")
-        kind = self.phone.expect_keyboard(True).input_type
+        self.phone.expect_direct_keyboard()
         mark = self.backend.mark()
         self.phone.type("qiuck teh \n")
         self.backend.expect("t1", mark, b"qiuck teh \r", settle=True)
-        self.assertTrue(kind & NO_SUGGESTIONS, f"input type {kind:#x} allows suggestions")
-        self.assertFalse(kind & AUTO_CORRECT, f"input type {kind:#x} asks for autocorrect")
 
     def test_compose_empty_sends_only_enter(self) -> None:
         self.app.enter("compose")
@@ -255,7 +290,7 @@ class Expanding(Scenario):
         self.app.enter("compose")
         self.phone.type("cat")
         self.app.typed_draft("cat")
-        self.phone.shell("input keyevent KEYCODE_DPAD_LEFT")
+        self.phone.move_cursor_left()
         draft = ""
         steps = (("Collapse input composer", "r", "cart"), ("Expand input composer", "a", "carat"))
         for next_label, letter, text in steps:
@@ -263,7 +298,7 @@ class Expanding(Scenario):
                 with self.phone.app_never_asks_to("hide"), self.phone.transitions(settle=True):
                     self.phone.tap(self.phone.by_id("terminal-compose-expand"))
                     self.phone.by_label(next_label)
-                self.assertTrue(self.app.bubble().focused)
+                self.app.expect_composer_focus(typing_next=True)
                 self.phone.type(letter)  # lands at the caret, not at an end
                 draft = self.app.typed_draft(text)
         mark = self.backend.mark()
@@ -311,13 +346,16 @@ class Returning(Scenario):
     def test_compose_keeps_the_draft_and_leaves_the_keyboard_alone(self) -> None:
         for name, (leave, come_back) in self.away_and_back().items():
             with self.subTest(route=name):
-                self.app.enter("hidden")  # the route before left the keyboard down
+                if self.phone.can_dismiss_ime:
+                    self.app.enter("hidden")  # restore the keyboard after the previous route
                 self.app.enter("compose")
                 self.phone.type("cat")
                 draft = self.app.typed_draft("cat")
-                self.phone.dismiss_keyboard()
-                self.phone.expect_keyboard(False)
-                with self.phone.transitions(settle=True):
+                # iPhone has no standalone keyboard dismissal control.
+                if self.phone.can_dismiss_ime:
+                    self.phone.dismiss_keyboard()
+                    self.phone.expect_keyboard(False)
+                with self.phone.transitions(settle=True) if self.phone.can_dismiss_ime else nullcontext():
                     if name == "herd":
                         self.app.enter("hidden")
                         self.app.expect_mode("hidden")
@@ -325,7 +363,7 @@ class Returning(Scenario):
                     come_back()
                 if name == "herd":
                     self.app.expect_mode("hidden")
-                    with self.phone.transitions("show", settle=True):
+                    with self.phone.transitions("show", settle=True) if self.phone.can_dismiss_ime else nullcontext():
                         self.app.enter("compose")
                 self.app.expect_mode("compose")
                 self.app.expect_draft(draft)
@@ -427,7 +465,7 @@ class Dismissal(Scenario):
         self.phone.expect_keyboard(True)
         width, height = self.phone.size()
         with self.phone.transitions(settle=True):
-            self.phone.shell(f"input swipe {width // 2} {height // 5} {width // 2} {height * 2 // 5} 300")
+            self.phone.swipe(width // 2, height // 5, width // 2, height * 2 // 5)
         self.app.expect_mode("keys")
 
 
@@ -451,14 +489,16 @@ class RapidToggling(Scenario):
         self.backend.expect("t1", mark, b"ok")
 
     def test_double_tapping_compose_stays_in_compose(self) -> None:
-        for gap_ms in (60, 150, 250):
+        for gap_ms in self.phone.double_tap_intervals:
             with self.subTest(gap_ms=gap_ms):
-                self.app.enter("keys")
-                self.app.expect_modes_above_keyboard()
-                x, y = self.phone.by_id(MODE_BUTTON + "compose").center
+                x, y = self.app.compose_double_tap_target()
                 with self.phone.transitions(settle=True):
                     self.phone.double_tap_at(x, y, gap_ms)
                 self.app.expect_mode("compose")
+        self.app.enter("keys")
+        mark = self.backend.mark()
+        self.phone.type("ok")
+        self.backend.expect("t1", mark, b"ok")
 
 
 class HardwareKeys(Scenario):
@@ -510,6 +550,16 @@ class WorkspaceLauncher(Scenario):
         self.assertEqual(self.backend.received("t2", mark), b"")
         self.app.enter("hidden")
         self.app.to_herd()
+        self.rename_space_and_add_shell()
+        self.rename_and_close_tab()
+        self.close_space()
+        self.app.open_terminal()
+        self.app.open_tab("t1")
+        self.app.enter("keys")
+        self.phone.type("ok")
+        self.backend.expect("t1", mark, b"ok")
+
+    def rename_space_and_add_shell(self) -> None:
         self.edit_space("docs")
         self.phone.fill("Space name", "qa", clear=len("docs"))
         self.phone.tap(self.phone.by_label("Save"))
@@ -535,10 +585,12 @@ class WorkspaceLauncher(Scenario):
         self.app.enter("keys")
         self.phone.type("new")
         self.backend.expect("added", mark, b"new")
+
+    def rename_and_close_tab(self) -> None:
         self.app.enter("hidden")
         self.phone.tap(self.phone.by_label("Shells"))
         x, y = self.phone.by_label("Open Terminal tab").center
-        self.phone.shell(f"input swipe {x} {y} {x} {y} 800")
+        self.phone.hold(x, y, 800)
         self.phone.tap(self.phone.by_label("Rename tab"))
         self.phone.fill("Tab name, optional", "probe", clear=len("Terminal"))
         self.phone.tap(self.phone.by_label("Save"))
@@ -548,10 +600,12 @@ class WorkspaceLauncher(Scenario):
         self.phone.trace.append("verified:tab-renamed")
         left, _, right, _ = row.bounds
         _, y = row.center
-        self.phone.shell(f"input swipe {right - 20} {y} {left + 20} {y} 300")
+        self.phone.swipe(right - 20, y, left + 20, y)
         self.phone.tap(self.phone.by_label("Close probe tab"))
         self.backend.expect_stopped("added")
         self.phone.trace.append("verified:tab-closed")
+
+    def close_space(self) -> None:
         self.edit_space("qa")
         self.phone.tap(self.phone.by_label("Close space"))
         self.phone.by_label("Close space?")
@@ -565,16 +619,11 @@ class WorkspaceLauncher(Scenario):
         wait_until("renamed space disappeared", removed, 15)
         self.backend.expect_stopped("pi", "added")
         self.phone.trace.append("verified:space-closed")
-        self.app.open_terminal()
-        self.app.open_tab("t1")
-        self.app.enter("keys")
-        self.phone.type("ok")
-        self.backend.expect("t1", mark, b"ok")
 
     def edit_space(self, title: str) -> None:
         header = self.phone.wait_for(title, lambda n: n.label.startswith(f"{title} on "))
         x, y = header.center
-        self.phone.shell(f"input swipe {x} {y} {x} {y} 800")
+        self.phone.hold(x, y, 800)
         self.phone.by_label("Space name")
         self.phone.trace.append("hold:space")
 
