@@ -27,17 +27,7 @@ def ios_flows() -> list[dict[str, Any]]:
     return shared
 
 
-def hold(driver: IOSDriver, label: str, hide: tuple[int, int] | None) -> None:
-    # XCUI can expose only the app root after the launcher sheet closes.
-    # Use geometry from this simulator's real terminal in that one case.
-    if hide and label == "Hide keyboard" and [c["label"] for c in driver.controls()] == ["Saddle"]:
-        driver.call("hold", *hide, 0.8)
-        driver.expect("Back to Spaces")
-    else:
-        driver.call("hold", *driver.expect(label).center, 0.8)
-
-
-def perform(driver: IOSDriver, step: dict[str, Any], hide: tuple[int, int] | None = None) -> None:
+def perform(driver: IOSDriver, step: dict[str, Any]) -> None:
     if "start" in step:
         driver.expect(step["start"])
     if step.get("scrollNavigationEnd"):
@@ -49,7 +39,7 @@ def perform(driver: IOSDriver, step: dict[str, Any], hide: tuple[int, int] | Non
     if "swipeLeft" in step:
         driver.swipe_left(step["swipeLeft"])
     elif "longPress" in step:
-        hold(driver, step["longPress"], hide)
+        driver.call("hold", *driver.expect(step["longPress"]).center, 0.8)
     elif "tap" in step:
         driver.tap(step["tap"])
     elif "type" in step:
@@ -73,17 +63,13 @@ def perform(driver: IOSDriver, step: dict[str, Any], hide: tuple[int, int] | Non
 
 
 def record(driver: IOSDriver, flow: dict[str, Any], output: Path) -> None:
-    steps = flow["steps"]
-    hide = None
-    if any(step.get("longPress") == "Hide keyboard" for step in steps):
-        driver.launch(["-SaddleJourney", "terminal"])
-        hide = driver.expect("terminal-mode-hidden").center
     driver.launch(["-SaddleJourney", flow["id"]])
+    steps = flow["steps"]
     if len(steps) > 1 and not any(key in steps[0] for key in ("tap", "longPress", "start", "field")):
         driver.expect(steps[1].get("tap") or steps[1].get("longPress") or steps[1]["field"])
     for step in steps:
         print(f"Recording iOS {step['image']} · {step['action']}", flush=True)
-        perform(driver, step, hide)
+        perform(driver, step)
         if flow["id"] == "terminal" and step is steps[0]:
             driver.expect("Terminal input")
         visible = driver.controls()

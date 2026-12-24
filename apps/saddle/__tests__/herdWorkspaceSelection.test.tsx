@@ -405,6 +405,30 @@ describe('Herd feed and new sessions', () => {
     }
   });
 
+  test('iOS dismisses the launcher before opening a shell in the selected remote folder', async () => {
+    const original = Platform.OS;
+    Platform.OS = 'ios';
+    try {
+      const remote = remoteHost();
+      const screenProps = props({ getLauncherRemote: () => remote });
+      act(() => { renderer = create(<HerdScreen {...screenProps} />); });
+      await openLauncher();
+      await act(async () => button('src').props.onPress());
+      act(() => { button('launcher.choose').props.onPress(); });
+      await act(async () => button('launcher.shell').props.onPress());
+      const sheet = renderer.root.find(node => String(node.type) === 'Modal' && node.props.visible);
+      await act(async () => button('launcher.startHere').props.onPress());
+      expect(sheet.props.visible).toBe(false);
+      expect(screenProps.onCreateWorkspace).not.toHaveBeenCalled();
+      await act(async () => { sheet.props.onDismiss(); });
+      expect(screenProps.onCreateWorkspace).toHaveBeenCalledWith('host-1', '/home/dev/src', 'shell');
+      expect(screenProps.onCreateWorkspace).toHaveBeenCalledTimes(1);
+      expect(screenProps.onAddPane).not.toHaveBeenCalled();
+    } finally {
+      Platform.OS = original;
+    }
+  });
+
   test('long pressing a space renames it by ID', async () => {
     const screenProps = multiTray();
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });

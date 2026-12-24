@@ -103,8 +103,17 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
   const missing = (value: LauncherChoice) => value !== 'shell' && available && !available.includes(value);
   // Keep the sheet mounted through UIKit dismissal. Navigating first can
   // leave an empty modal intercepting all touches on the new terminal.
-  const [pendingPane, setPendingPane] = useState<LauncherChoice>();
+  const [pendingLaunch, setPendingLaunch] = useState<{ choice: LauncherChoice; path?: string }>();
   const adding = 'add' in onCreate;
+  const launch = ({ choice, path }: { choice: LauncherChoice; path?: string }) => {
+    if (path !== undefined && 'folder' in onCreate) return onCreate.folder(path, choice);
+    if (path === undefined && adding) return onCreate.add(choice);
+  };
+  const start = (path?: string) => {
+    const request = { choice: selected, path };
+    if (Platform.OS === 'ios') setPendingLaunch(request);
+    else return launch(request);
+  };
   const back = () => {
     if (busy) return;
     if (expanded) setExpanded(false);
@@ -112,8 +121,8 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
   };
   return (
     <Modal animationType="fade" onRequestClose={back} transparent statusBarTranslucent
-      visible={!pendingPane} onDismiss={() => {
-        if (adding && pendingPane) void onCreate.add(pendingPane);
+      visible={!pendingLaunch} onDismiss={() => {
+        if (pendingLaunch) void launch(pendingLaunch);
       }}>
       <View className="flex-1 justify-end bg-black/50 ios:bg-black/30">
         <Pressable accessibilityLabel={t('herd.closeTabLauncher')} className="flex-1" disabled={busy} onPress={onClose} />
@@ -156,12 +165,12 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
           </ScrollView>}
           {adding ? !expanded && (
             <Button className="my-3 h-12 rounded-full" disabled={busy} accessibilityLabel={t('launcher.startHere', { agent: name(selected) })}
-              onPress={() => Platform.OS === 'ios' ? setPendingPane(selected) : onCreate.add(selected)}>
+              onPress={() => start()}>
               <Text>{t('launcher.startHere', { agent: name(selected) })}</Text>
             </Button>
           ) : <View className="mt-3 flex-1" style={{ display: expanded ? 'none' : 'flex' }}>
             <FolderBrowser remote={remote} busy={busy} action={t('launcher.startHere', { agent: name(selected) })}
-              onCreate={path => onCreate.folder(path, selected)} />
+              onCreate={start} />
           </View>}
           </>}
         </View>
@@ -247,7 +256,7 @@ function FolderBrowser({ remote, busy, action, onCreate }: {
   remote?: LauncherRemote;
   busy: boolean;
   action: string;
-  onCreate: (path: string) => Promise<void>;
+  onCreate: (path: string) => Promise<void> | void;
 }) {
   const { t } = useTranslation();
   const [listing, setListing] = useState<RuntimeRemoteDirectoryListing>();

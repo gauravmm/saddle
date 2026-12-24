@@ -64,14 +64,6 @@ class IOSJourneysTest(unittest.TestCase):
             driver.call.assert_any_call("keys", "viewport")
             driver.fill.assert_called_once()
 
-    def test_missing_launcher_tree_requires_shells_to_open_at_measured_position(self) -> None:
-        driver = mock.Mock()
-        driver.controls.return_value = [{"id": "", "label": "Saddle"}]
-        with mock.patch.object(ios_journeys.time, "sleep"):
-            ios_journeys.perform(driver, {"longPress": "Hide keyboard"}, (31, 709))
-        driver.call.assert_called_once_with("hold", 31, 709, 0.8)
-        driver.expect.assert_called_once_with("Back to Spaces")
-
     def test_shared_label_matches_native_expanded_value(self) -> None:
         driver = IOSDriver("io.github.gauravmm.saddle.journeys", Path("unused"), journeys=True)
         item = Node("", "expanded, 2 windows, 1 blocked", "docs", (0, 0, 20, 20), False, False, False)
