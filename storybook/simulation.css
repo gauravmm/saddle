@@ -176,8 +176,44 @@
 }
 .simulation .task {
   padding: 10px;
+  position: relative;
   font-weight: 600;
   font-size: calc(14px * var(--scale));
+}
+.simulation .sim-pins {
+  margin-block: 8px;
+}
+.simulation .pane-mark {
+  display: flex;
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  color: var(--muted);
+}
+.simulation .pin-track {
+  display: flex;
+  width: 36px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--muted);
+}
+.simulation .pin-track[data-checked='true'] {
+  background: var(--ink);
+  justify-content: flex-end;
+}
+.simulation .pin-track::after {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.simulation .pane-mark.attention {
+  width: 7px;
+  height: 7px;
+  margin: 3px;
+  border-radius: 50%;
+  background: #ad241e;
 }
 .simulation .task + .task {
   border-top: 1px solid var(--line);

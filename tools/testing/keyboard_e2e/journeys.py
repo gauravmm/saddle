@@ -317,6 +317,45 @@ def journeys() -> list[dict[str, Any]]:
                 ),
             ],
         },
+        {
+            "id": "pins",
+            "nav": "Pinned panes",
+            "title": "Keep a pane above the machine list",
+            "goal": "Keep shortcuts in view while the original panes stay in their spaces.",
+            "steps": [
+                step(
+                    "Review a blocked pin",
+                    "The attention dot takes the place of the pin. Needs you counts the task once.",
+                    fullHeight=True,
+                    start="Jump to Needs you · 1",
+                    expect="Open pinned Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?",
+                ),
+                step(
+                    "Hold the docs pane",
+                    "The pane menu includes a pin switch.",
+                    longPress="Open Update quick start guide terminal on Cherusci, Idle",
+                    expect="Pin agent",
+                ),
+                step(
+                    "Pin the docs pane",
+                    "Herdr stores the pin on the terminal.",
+                    tap="Pin agent",
+                ),
+                step(
+                    "Compare the shortcuts",
+                    "Cherusci:docs identifies the source. The original row stays under Cherusci.",
+                    tap="Close",
+                    expect="Open pinned Update quick start guide terminal on Cherusci, Idle",
+                    fullHeight=True,
+                ),
+                step(
+                    "Open the pinned pane",
+                    "The shortcut opens the same terminal as the original row.",
+                    tap="Open pinned Update quick start guide terminal on Cherusci, Idle",
+                    settle=3000,
+                ),
+            ],
+        },
     ]
     for flow in flows:
         for index, item in enumerate(flow["steps"], 1):

@@ -10,6 +10,8 @@ export default function JourneyApp({ flow }: { flow: string }) {
       return <MainJourneys initialSettings />;
     case 'empty':
       return <MainJourneys empty />;
+    case 'pins':
+      return <MainJourneys pins />;
     case 'main':
     case 'search':
     case 'add':

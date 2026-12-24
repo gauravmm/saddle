@@ -217,7 +217,7 @@ function Actions({ shell, editable, busy }) {
           ' · ',
         )}
         preference={shell ? undefined : { sessionId: previewSession }}
-        corePinned={shell ? undefined : pinned}
+        corePinned={pinned}
         onPinChange={pin}
         onMarkUnread={() => select('Mark unread')}
         onEditSpace={editable ? () => select('Edit space') : undefined}
@@ -235,6 +235,8 @@ export const AgentActions = {
   async play(ctx) {
     const ui = within(ctx.canvas.getByTestId('specimen'));
     if (ctx.args.shell) {
+      await expect(ui.getByText('Pin pane')).toBeVisible();
+      await expect(ui.queryByText('Mark unread')).toBeNull();
       await expect(ui.queryByText('Session details')).toBeNull();
       await expect(ui.queryByText('Restart agent')).toBeNull();
     } else if (!ctx.args.busy) {

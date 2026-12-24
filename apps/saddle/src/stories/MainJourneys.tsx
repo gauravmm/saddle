@@ -25,7 +25,7 @@ const complete = () => Promise.resolve();
 const unavailable = (): Promise<never> =>
   Promise.reject(new Error('This action is unavailable in the offline recording.'));
 
-function profile(name: string): HostProfile {
+function profile(name: string, index = initialHosts.length): HostProfile {
   const id = name.toLowerCase();
   return {
     id,
@@ -37,7 +37,7 @@ function profile(name: string): HostProfile {
     authMode: 'key',
     herdrCommand: 'hc',
     sessionName: 'default',
-    createdAt: '2026-10-01',
+    createdAt: new Date(Date.UTC(2026, 9, 1 + index)).toISOString(),
     updatedAt: '2026-10-01',
   };
 }
@@ -130,9 +130,10 @@ const demoTelemetry = new Map(Object.entries({
 
 // Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
 export function MainJourneys({
-  empty = false, singleHost = false, initialSettings = false, initialTerminal = false, onOpenBrowser = ignore,
+  empty = false, pins = false, singleHost = false, initialSettings = false, initialTerminal = false, onOpenBrowser = ignore,
 }: {
   empty?: boolean;
+  pins?: boolean;
   singleHost?: boolean;
   initialSettings?: boolean;
   initialTerminal?: boolean;
@@ -144,6 +145,7 @@ export function MainJourneys({
   ));
   const [connectedIds, setConnectedIds] = useState<string[]>(singleHost ? ['cherusci'] : ['cherusci', 'orchard']);
   const [closed, setClosed] = useState<string[]>([]);
+  const [pinned, setPinned] = useState<string[]>(pins ? ['cherusci-terminal-0'] : []);
   const [names, setNames] = useState<Record<string, string>>({});
   const [lastSeen] = useState(() => Date.now() - 67 * 60_000);
   const [page, setPage] = useState<'feed' | 'settings' | 'add'>(initialSettings ? 'settings' : 'feed');
@@ -191,13 +193,13 @@ export function MainJourneys({
         ...space, label: names[queue.id + '/' + space.workspace_id] ?? space.label,
       })),
     }));
-  // In the app the native core orders this list.
   const agents: HerdQueueAgent[] = queues
     .flatMap(queue =>
       queue.agents.map((agent, i) => ({
         hostId: queue.id,
         hostLabel: queue.label,
         agent,
+        corePinned: pinned.includes(agent.terminal_id),
         workspaceLabel: names[queue.id + '/' + agent.workspace_id] ?? agent.workspace_id,
         tabLabel: queue.tabs[i].label,
         primaryLabel: queue.tabs[i].label,
@@ -230,6 +232,10 @@ export function MainJourneys({
           onConnectSavedHost={connect}
           onOpenBrowser={onOpenBrowser}
           onOpenSettings={() => setPage('settings')}
+          onSetAgentPinned={(_, id, value) => {
+            setPinned(previous => value ? [...previous, id] : previous.filter(key => key !== id));
+            return complete();
+          }}
           onCreateWorkspace={(hostId, cwd) => {
             setTerminalTab({ tab: cwd.split('/').pop() || 'Shell', hostId, cwd });
             return complete();

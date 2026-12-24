@@ -27,6 +27,7 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Server from 'lucide-react-native/icons/server';
 import Trash from 'lucide-react-native/icons/trash-2';
 import Plus from 'lucide-react-native/icons/plus';
+import Pin from 'lucide-react-native/icons/pin';
 import Search from 'lucide-react-native/icons/search';
 import terminalPalettes from '@/src/lib/terminalPalettes.json';
 import { feedTargetHeight } from '@/src/lib/listStyles';
@@ -129,6 +130,7 @@ function Field({ name, value = '' }) {
 }
 
 const blockedTitle = tasksByHost.cherusci[0][1];
+const docsTitle = tasksByHost.cherusci[2][1];
 const spaces = initialHosts.flatMap(host => {
   const tasks = tasksByHost[host.toLowerCase()] ?? [];
   return [...new Set(tasks.map(t => t[0]))].map(space => [
@@ -152,11 +154,11 @@ function Jump({ label, blocked }) {
   );
 }
 
-function PaneRow({ host, space, task, offline, compact, sidebar }) {
-  const { current } = useContext(Replay);
+function PaneRow({ host, space, task, offline, compact, sidebar, shortcut }) {
+  const { current, pins } = useContext(Replay);
   const [title, state, activity] = task;
   const name =
-    'Open ' +
+    (shortcut ? 'Open pinned ' : 'Open ') +
     title +
     ' terminal on ' +
     host +
@@ -183,7 +185,7 @@ function PaneRow({ host, space, task, offline, compact, sidebar }) {
         {title}
         <br />
         <small>
-          ◉　{space}
+          ◉　{shortcut ? host + ':' + space : space}
           {activity && (
             <>
               <br />
@@ -193,6 +195,15 @@ function PaneRow({ host, space, task, offline, compact, sidebar }) {
         </small>
       </Action>
       <strong>{state}</strong>
+      {state === 'Blocked' && !offline ? (
+        <span className="pane-mark attention" aria-hidden />
+      ) : (
+        pins.includes(title) && (
+          <span className="pane-mark" aria-hidden>
+            <Pin size={13} color="currentColor" />
+          </span>
+        )
+      )}
       {swipe && (
         <div className="sim-swipe">
           {compact && (
@@ -249,7 +260,7 @@ function SpacePicker({ empty }) {
 }
 
 function Feed({ single, added, empty, sidebar }) {
-  const { history, current } = useContext(Replay);
+  const { history, current, pins } = useContext(Replay);
   const query = history.find(
     s => s.field === 'Search spaces, hosts and paths',
   )?.text;
@@ -265,7 +276,7 @@ function Feed({ single, added, empty, sidebar }) {
   const hosts = single || query ? ['Cherusci'] : ['Cherusci', 'Orchard'];
   const disconnected = query
     ? []
-    : [...(added ? ['Studio'] : []), ...initialHosts.slice(hosts.length)];
+    : [...initialHosts.slice(hosts.length), ...(added ? ['Studio'] : [])];
   const offlineCount =
     disconnected.length + (empty || !hosts.includes('Orchard') ? 0 : 1);
   const nav = useRef();
@@ -278,7 +289,7 @@ function Feed({ single, added, empty, sidebar }) {
       <div className="sim-row sim-toolbar">
         <div className="sim-row sim-nav" ref={nav}>
           {!empty && <Jump label="Needs you · 1" blocked />}
-          {hosts.map(host => (
+          {[...hosts, ...disconnected].map(host => (
             <Jump key={host} label={host} />
           ))}
           {offlineCount > 0 && <Jump label={'Offline · ' + offlineCount} />}
@@ -294,6 +305,24 @@ function Feed({ single, added, empty, sidebar }) {
         <Search size={18} color="#686c70" />
         <Field name="Search spaces, hosts and paths" value={query} />
       </div>
+      {pins.length > 0 && (
+        <div className="sim-group sim-pins">
+          {spaces.flatMap(([host, space, tasks]) =>
+            tasks
+              .filter(([title]) => pins.includes(title))
+              .map(task => (
+                <PaneRow
+                  key={task[0]}
+                  host={host}
+                  space={space}
+                  task={task}
+                  shortcut
+                  sidebar={sidebar}
+                />
+              )),
+          )}
+        </div>
+      )}
       {hosts.map(host => {
         const offline = !empty && host === 'Orchard';
         const Machine = offline
@@ -621,17 +650,19 @@ function Settings({ form, expanded, platform }) {
 }
 
 function Session({ platform, standalone, single }) {
-  const { current, next, advance } = useContext(Replay);
+  const { current, next, advance, pins } = useContext(Replay);
   const [expanded, expand] = useState(current.spacesVisible ?? true);
   const [other, select] = useState(null);
   if (platform !== 'android-unfolded')
     return <Terminal standalone={standalone} />;
 
-  const home = standalone
-    ? { host: 'Orchard', space: 'whip', title: 'Shell' }
-    : single
-      ? { host: 'Cherusci', space: 'docs', title: 'docs' }
-      : { host: 'Orchard', space: 'docs', title: tasksByHost.orchard[1][1] };
+  const home = pins.length
+    ? { host: 'Cherusci', space: 'docs', title: docsTitle }
+    : standalone
+      ? { host: 'Orchard', space: 'whip', title: 'Shell' }
+      : single
+        ? { host: 'Cherusci', space: 'docs', title: 'docs' }
+        : { host: 'Orchard', space: 'docs', title: tasksByHost.orchard[1][1] };
   const active = other ?? home;
   const sidebar = {
     active,
@@ -781,8 +812,40 @@ function Glasses({ step }) {
 }
 
 function Screen({ id, step, platform }) {
-  const { current } = useContext(Replay);
+  const { current, pins } = useContext(Replay);
   switch (id) {
+    case 'pins':
+      if (current.tap?.startsWith('Open pinned '))
+        return <Session platform={platform} />;
+      return (
+        <>
+          <Feed />
+          {(current.longPress || current.tap === 'Pin agent') && (
+            <Overlay sheet>
+              <div className="sim-row">
+                <div className="grow">
+                  <b>{docsTitle}</b>
+                  <br />
+                  <small>Codex · docs · Cherusci</small>
+                </div>
+                <Action name="Close">×</Action>
+              </div>
+              <Action name="Pin agent">
+                <span className="sim-row">
+                  <Pin size={17} />
+                  <span className="grow">Pin agent</span>
+                  <span
+                    className="pin-track"
+                    data-checked={pins.includes(docsTitle)}
+                  />
+                </span>
+              </Action>
+              <Action name="Edit space">Edit space ›</Action>
+              <Action name="Close space" kind="danger" />
+            </Overlay>
+          )}
+        </>
+      );
     case 'empty':
       return (
         <>
@@ -859,12 +922,16 @@ function Screen({ id, step, platform }) {
 export function Simulation({ flow, platform, step, onStep, scale = 1 }) {
   const current = flow.steps[step];
   const next = flow.steps[step + 1];
+  const history = flow.steps.slice(0, step + 1);
+  const pins = flow.id === 'pins' ? [blockedTitle] : [];
+  if (history.some(action => action.tap === 'Pin agent')) pins.push(docsTitle);
   return (
     <Replay.Provider
       value={{
         current,
         next,
-        history: flow.steps.slice(0, step + 1),
+        history,
+        pins,
         advance: () => onStep(step + 1),
       }}
     >
@@ -940,6 +1007,18 @@ export async function playJourney(
         await expect(
           ui.queryByLabelText(action.expect) || ui.getByText(action.expect),
         ).toBeVisible();
+      if (args.frames[platform].id === 'pins' && action.tap === 'Close') {
+        const shortcuts = surface.querySelector('.sim-pins');
+        await expect(shortcuts).toHaveTextContent('Cherusci:docs');
+        await expect(shortcuts.querySelectorAll('.attention')).toHaveLength(1);
+        await expect(shortcuts.querySelectorAll('.pane-mark svg')).toHaveLength(
+          1,
+        );
+        await expect(ui.getByLabelText('Jump to Needs you · 1')).toBeVisible();
+        await expect(
+          ui.getByLabelText(/^Open Update quick start guide/),
+        ).toBeVisible();
+      }
       if (args.frames[platform].id === 'empty') {
         await expect(
           surface.querySelectorAll('.sim-space, .sim-singles'),
@@ -996,6 +1075,8 @@ export async function playJourney(
             'Jump to Needs you · 1',
             'Jump to Cherusci',
             'Jump to Orchard',
+            'Jump to Build',
+            'Jump to Workshop',
             'Jump to Offline · 3',
           ]);
           for (const jump of jumps)
