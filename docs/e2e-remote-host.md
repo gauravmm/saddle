@@ -93,9 +93,9 @@ From the repository root on the build machine, rebuild the fixture app and re-re
 tools/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py
 ```
 
-The report is written locally to `artifacts/journeys/index.html`. Add `--flow terminal` (repeatable) to re-record only some flows and keep the other frames.
+The recorder writes a local diagnostic report to `artifacts/journeys/index.html`. Build and check the [Storybook gallery](README.build.md#storybook) with the captured frames. Add `--flow terminal` (repeatable) to re-record only some flows and keep the other frames.
 
-- Recording all 9 flows (39 frames) takes about 3 minutes, including booting and stopping the emulator.
+- Recording all Android flows takes about 3 minutes, including booting and stopping the emulator.
 - A rebuild after a change to JavaScript or the recorder takes about 1 minute, because Gradle reuses the native build. A JavaScript change needs no other route; a first build, or one after native changes, takes much longer.
 - A change to `tools/xr-journeys.json` alone needs no rebuild.
 
