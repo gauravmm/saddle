@@ -2,7 +2,6 @@ import { createRef, type ComponentProps } from 'react';
 import { Linking, Modal, Platform, type View } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { suppressAgentAlertsForPane } from '../src/services/alerts';
-import { terminalPalettes } from '../src/lib/terminalPalette';
 import { SessionScreen } from '../src/components/SessionScreen';
 import { SessionExitGesture } from '../src/components/SessionExitGesture';
 import { EdgeBackGesture } from '../src/components/EdgeBackGesture';
@@ -402,13 +401,9 @@ test('edge exit reuses rail navigation and retains the terminal across visibilit
   const gesture = () => renderer.root.findByType(SessionExitGesture);
   expect(gesture().props.enabled).toBe(true);
   expect(gesture().props.onExit).toBe(host.props.onExit);
-  const back = renderer.root.findByProps({ accessibilityLabel: 'session.backToHerd' });
-  expect(back.parent!.props.className).toContain('bg-terminal-surface');
-  expect(back.findByType('ChevronLeft' as never).props.color).toBe(terminalPalettes.light.text);
-  const shells = renderer.root.findByProps({ accessibilityLabel: 'session.shells' });
-  expect(shells.parent).toBe(back.parent);
-  expect(shells.findByType('PanelsTopLeft' as never).props.color).toBe(terminalPalettes.light.text);
-  act(() => { back.props.onPress(); });
+  expect(surface.findAllByProps({ accessibilityLabel: 'session.backToHerd' })).toHaveLength(0);
+  expect(surface.findAllByProps({ accessibilityLabel: 'session.shells' })).toHaveLength(0);
+  act(() => { gesture().props.onExit(); });
   expect(host.props.onExit).toHaveBeenCalledTimes(1);
 
   host.props.visible = false;
@@ -526,7 +521,7 @@ test('shell navigation is only shown on demand and reserves no terminal space', 
   const sheet = () => renderer.root.findAllByType(Modal).find(node => node.findAllByType(TerminalTabRail).length)!;
   expect(surface.props.sessionChromeInset ?? 0).toBe(0);
   expect(sheet().props.visible).toBe(false);
-  act(() => { renderer.root.findByProps({ accessibilityLabel: 'session.shells' }).props.onPress(); });
+  act(() => { surface.props.onOpenShells(); });
   expect(sheet().props.visible).toBe(true);
   expect(renderer.root.findByType(SessionExitGesture).props.enabled).toBe(false);
   act(() => { sheet().props.onRequestClose(); });
@@ -790,6 +785,7 @@ test('the Spaces toggle leaves Back and the active renderer intact', () => {
   expect(show.props.accessibilityHint).toBe('session.paneNeedsYou');
   act(() => { show.props.onPress(); });
   expect(sidebar.toggle).toHaveBeenCalledTimes(2);
+  act(() => { terminal.props.onOpenShells(); });
   act(() => { renderer.root.findByProps({ accessibilityLabel: 'session.backToHerd' }).props.onPress(); });
   expect(props.onExit).toHaveBeenCalledTimes(1);
   act(() => renderer.update(<SessionScreen {...props} />));

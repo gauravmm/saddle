@@ -9,14 +9,15 @@ import json
 from pathlib import Path
 import re
 import sys
+import time
 from typing import ClassVar, Literal
 import unittest
 
-from .app import CONTAINER, MODE_BUTTON, App, Mode
+from .app import CONNECT_TIMEOUT, CONTAINER, MODE_BUTTON, App, Mode
 from .backend import Backend
 from .journeys import journey
 from .launcher_journey import live_launcher_steps
-from .phone import UI_TIMEOUT, HardwareKeyboard, Phone
+from .phone import PACKAGE, UI_TIMEOUT, HardwareKeyboard, Phone
 from .wait import wait_until
 
 
@@ -27,6 +28,7 @@ ANDROID_ONLY = {
     "Back.test_expanded_composer_collapses_before_it_closes": "System Back",
     "Back.test_hidden_leaves_the_terminal": "System Back",
     "HardwareKeys.test_typing_reaches_the_shell_and_the_app_shows_nothing": "USB injection",
+    "MachineRoutes.test_direct_failure_and_recovery": "ADB reverse and Android notification keys",
     "Dismissal.test_keys_mode_survives_and_a_tap_restores": "IME dismissal",
     "RapidToggling.test_switching": "ADB timing",
     "Unfolding.test_spaces_toggle_preserves_terminal_draft": "Android display resize",
@@ -68,7 +70,7 @@ class Scenario(unittest.TestCase):
             Scenario.seeded = True
             self.phone.wait_for("a terminal input mode", lambda node: node.id.startswith(CONTAINER))
         self.app.enter("hidden")
-        self.app.open_tab("t1")  # Shells is on the hidden-mode toolbar.
+        self.app.open_tab("t1")
 
     def run(self, result: unittest.TestResult | None = None) -> unittest.TestResult | None:
         before = len(result.failures) + len(result.errors) if result else 0
@@ -635,11 +637,105 @@ class HardwareKeys(Scenario):
         self.app.expect_mode("keys")
 
 
+class MachineRoutes(Scenario):
+    """Two SSH connections to distinct machines, with B also reachable through A."""
+
+    def setUp(self) -> None:
+        # Keep the extra host profile, Core labels and SSH outages out of other cases.
+        Scenario.seeded = False
+        self.branch = self.enterContext(Backend(switchable=True))
+        self.gateway = self.enterContext(self.branch.gateway())
+        self.branch.trace = self.phone.trace
+        self.client = App(self.phone, self.branch)
+        self.client.seed()
+        self.addCleanup(self.phone.device.run, "reverse", "--remove", f"tcp:{self.branch.port}")
+        self.client.to_herd()
+        port = f"tcp:{self.gateway.port}"
+        self.phone.device.run("reverse", port, port)
+        self.addCleanup(self.phone.device.run, "reverse", "--remove", port)
+        self.client.add_host("localhost", self.gateway.port, self.gateway.password)
+
+    def expect_rows(self, via: bool, status: str) -> str:
+        """Both machines have t1 and t2. Only B's t2 is an agent."""
+        owner = "127.0.0.1, via localhost" if via else "127.0.0.1"
+        target = f"Open t1 terminal on {owner}"
+        expected = sorted(
+            [
+                "Open t1 terminal on localhost",
+                "Open t2 terminal on localhost",
+                target,
+                f"Open t2 terminal on {owner}, {status}",
+            ]
+        )
+        labels: list[str] = []
+
+        def matched() -> bool:
+            labels[:] = [
+                node.label
+                for node in self.phone.nodes()
+                if node.visible and node.label.startswith("Open ") and " terminal on " in node.label
+            ]
+            # Synthetic tabs use the qualified Core address on the gateway.
+            return sorted(label.replace("Open branch/", "Open ") if via else label for label in labels) == expected
+
+        wait_until(f"one row per terminal: {expected}", matched, CONNECT_TIMEOUT, lambda: str(labels))
+        return next(label for label in labels if label.endswith(f"t1 terminal on {owner}"))
+
+    def alerts(self) -> list[str]:
+        # Expo uses ID 0 and a unique tag. Exclude the SSH foreground service.
+        keys = self.phone.shell("cmd notification list").splitlines()
+        return [key for key in keys if f"|{PACKAGE}|0|" in key]
+
+    def probe(self, phase: str) -> None:
+        via = phase == "via"
+        self.branch.report_status("t2", "working")
+        target = self.expect_rows(via, "Working")
+        self.phone.trace.append(f"verified:route:{phase}")
+        self.phone.tap(self.phone.by_label(target))
+        self.phone.by_id("terminal-surface")
+        self.client.enter("keys")
+        branch, gateway = self.branch.mark(), self.gateway.mark()
+        self.phone.type(phase)
+        self.branch.expect("t1", branch, phase.encode(), settle=True)
+        self.assertEqual(self.branch.received("t2", branch), b"")
+        for terminal in ("t1", "t2"):
+            self.assertEqual(self.gateway.received(terminal, gateway), b"")
+        self.client.enter("hidden")
+
+        # Spaces suppresses alerts while visible. Keep t1 open through delivery.
+        wait_until("previous alert cleared", lambda: not self.alerts(), UI_TIMEOUT)
+        self.branch.report_status("t2", "blocked")
+        wait_until("Android posts the blocked alert", self.alerts, UI_TIMEOUT)
+        first = self.alerts()
+        self.assertEqual(len(first), 1)
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            self.assertEqual(self.alerts(), first)
+            time.sleep(0.1)
+        self.phone.trace.append(f"verified:single-alert:{phase}")
+        self.client.to_herd()
+        self.expect_rows(via, "Blocked")
+        self.phone.by_label("Jump to Needs you · 1")
+
+    def test_direct_failure_and_recovery(self) -> None:
+        self.probe("direct")
+        self.branch.set_direct(False)
+        self.phone.trace.append("direct:down")
+        self.probe("via")
+        self.branch.set_direct(True)
+        self.phone.trace.append("direct:up")
+        self.probe("restored")
+
+
 class WorkspaceLauncher(Scenario):
     """Use the recorder as a local Pi stand-in and verify the actual process directory."""
 
     def launch_step(self, name: str) -> None:
         step = self.actions[name]
+        if "longPress" in step:
+            self.app.open_shells()
+            self.checkpoint("launcher:" + name)
+            return
         if "tapId" in step:
             target = self.phone.by_id(step["tapId"])
         elif "tapPrefix" in step:
@@ -678,6 +774,7 @@ class WorkspaceLauncher(Scenario):
         self.assertEqual(self.backend.received("t1", mark), b"")
         self.assertEqual(self.backend.received("t2", mark), b"")
         self.app.enter("hidden")
+        self.launch_step("shells")
         self.launch_step("return")
         self.rename_space_and_add_shell()
         self.verify_journey("launcher")
@@ -733,7 +830,7 @@ class WorkspaceLauncher(Scenario):
 
     def rename_and_close_tab(self) -> None:
         self.app.enter("hidden")
-        self.phone.tap(self.phone.by_label("Shells"))
+        self.app.open_shells()
         x, y = self.phone.by_label("Open Terminal tab").center
         self.phone.hold(x, y, 800)
         self.phone.tap(self.phone.by_label("Rename tab"))

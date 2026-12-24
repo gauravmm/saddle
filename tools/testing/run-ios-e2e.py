@@ -224,6 +224,7 @@ class IOSApp(App):
         phone.tap(phone.by_label("Trust host", CONNECT_TIMEOUT))
         # Passwords can take over the foreground several seconds after login.
         time.sleep(3)
+        self.open_shells()
         phone.tap(phone.by_label("Back to Spaces", CONNECT_TIMEOUT))
         # A late password prompt can consume the first navigation tap.
         # Retry only this setup step, and only on the original terminal.

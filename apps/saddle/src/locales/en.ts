@@ -948,6 +948,7 @@ export const en = {
   'session.showSpaces': 'Show Spaces',
   'session.paneNeedsYou': 'A pane needs you',
   'session.shells': 'Shells',
+  'session.shellsHint': 'Hold to switch shells or return to Spaces',
   'session.openTab': 'Open {{tab}} tab',
   'session.closeTab': 'Close {{tab}} tab',
   'session.newTab': 'New tab',

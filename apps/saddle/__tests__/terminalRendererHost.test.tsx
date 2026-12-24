@@ -1582,8 +1582,9 @@ describe('TerminalRendererHost lifecycle', () => {
     expect(injected.join('\n')).not.toContain('window.herdrFit');
   });
 
-  const scrollToVisualBottom = (paneScrolls: Parameters<typeof createClient>[0], offsetFromBottom: number) => {
+  const scrollToVisualBottom = (paneScrolls: Parameters<typeof createClient>[0], offsetFromBottom: number, localScrollback = false) => {
     const client = createClient(paneScrolls);
+    client.terminal.localScrollback = localScrollback;
     const target = createTarget('term-1', client, { offset_from_bottom: offsetFromBottom, max_offset_from_bottom: 100, viewport_rows: 24 });
     const callbacks = createCallbacks();
     const handle = createRef<TerminalRendererHandle>();
@@ -1611,6 +1612,12 @@ describe('TerminalRendererHost lifecycle', () => {
 
   test('scrollToVisualBottom still invokes the reveal when remote rows are already latest', () => {
     const { client, injected } = scrollToVisualBottom({}, 0);
+    expect(client.scrollTerminal).not.toHaveBeenCalled();
+    expect(injected.join('\n')).toContain('window.herdrScrollToVisualBottom');
+  });
+
+  test('jumping through local history never sends stale scroll rows to the remote terminal', () => {
+    const { client, injected } = scrollToVisualBottom({}, 17, true);
     expect(client.scrollTerminal).not.toHaveBeenCalled();
     expect(injected.join('\n')).toContain('window.herdrScrollToVisualBottom');
   });

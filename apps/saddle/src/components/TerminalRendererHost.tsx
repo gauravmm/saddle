@@ -1143,6 +1143,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       if (
         !alternateScreen
         && entry.target.session.kind !== 'ssh'
+        && !entry.target.client.terminal.localScrollback
         && entry.target.session.status === 'connected'
         && currentScroll
         && currentScroll.offset_from_bottom > 0

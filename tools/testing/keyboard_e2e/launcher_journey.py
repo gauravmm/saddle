@@ -16,6 +16,7 @@ SHARED_CHECKPOINTS = (
     "projects",
     "docs",
     "start-here",
+    "shells",
     "return",
     "add-pane",
 )
@@ -47,6 +48,11 @@ def _shared(host: str, projects: str, agent: str, launch: str, space: str) -> di
             if launch == "Shell"
             else f"{launch} starts in the docs folder on {host}.",
         ),
+        "shells": {
+            "action": "Hold the keyboard-off button",
+            "longPress": "Hide keyboard",
+            "description": "Switch shells or go back to Spaces without keeping extra buttons on the terminal.",
+        },
         "return": tap("Return to the feed", "Back to Spaces", "Existing sessions open directly from their feed rows."),
         "add-pane": tap(
             "Add a pane",

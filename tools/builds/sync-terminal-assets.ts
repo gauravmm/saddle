@@ -641,7 +641,6 @@ const terminalSessionHtml = `<!doctype html>
       scheduleCursorGeometry();
       const atVisualBottom = terminalAtVisualBottom({
         state: terminalBoundaryScrollState,
-        bottomAllowancePx: bottomAllowance,
         alternateScreen,
       });
       reportTerminalVisualScrollState(atVisualBottom);
@@ -664,7 +663,10 @@ const terminalSessionHtml = `<!doctype html>
     window.herdrSetVisualInsets = options => {
       const nextInputOffset = Number(options?.scrollOffsetFromBottom);
       const nextInputMaximum = Number(options?.maxScrollOffsetFromBottom);
-      if (Number.isFinite(nextInputOffset) && Number.isFinite(nextInputMaximum)) {
+      // Local buffers own their viewport. A stale snapshot must not override a
+      // swipe or a jump to the latest output before the next React render.
+      if (!localScrollback && !offlineScrollback
+        && Number.isFinite(nextInputOffset) && Number.isFinite(nextInputMaximum)) {
         const normalizedInputMaximum = Math.max(0, nextInputMaximum);
         const normalizedInputOffset = Math.max(0, Math.min(normalizedInputMaximum, nextInputOffset));
         const inputOffsetChanged = normalizedInputOffset !== remoteVisualInputOffset;

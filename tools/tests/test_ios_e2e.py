@@ -28,6 +28,7 @@ class IOSKeyboardTests(unittest.TestCase):
                 "Back.test_expanded_composer_collapses_before_it_closes",
                 "Back.test_hidden_leaves_the_terminal",
                 "HardwareKeys.test_typing_reaches_the_shell_and_the_app_shows_nothing",
+                "MachineRoutes.test_direct_failure_and_recovery",
                 "Dismissal.test_keys_mode_survives_and_a_tap_restores",
                 "RapidToggling.test_switching",
                 "Unfolding.test_spaces_toggle_preserves_terminal_draft",

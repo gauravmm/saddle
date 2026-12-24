@@ -247,11 +247,18 @@
         "id": "launcher-10"
       },
       {
+        "checkpoint": "shells",
+        "action": "Hold the keyboard-off button",
+        "longPress": "Hide keyboard",
+        "description": "Switch shells or go back to Spaces without keeping extra buttons on the terminal.",
+        "id": "launcher-11"
+      },
+      {
         "checkpoint": "return",
         "action": "Return to the feed",
         "tap": "Back to Spaces",
         "description": "Existing sessions open directly from their feed rows.",
-        "id": "launcher-11"
+        "id": "launcher-12"
       },
       {
         "checkpoint": "add-pane",
@@ -259,7 +266,7 @@
         "tap": "Add pane to whip-xr on Cherusci",
         "description": "The plus beside a space starts another agent or shell there without choosing a folder.",
         "expect": "Close session launcher",
-        "id": "launcher-12"
+        "id": "launcher-13"
       }
     ]
   },

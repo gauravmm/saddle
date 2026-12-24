@@ -29,22 +29,29 @@ class App:
         phone.shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
         phone.device.run("reverse", f"tcp:{port}", f"tcp:{port}")
         phone.launch()
+        self.add_host("127.0.0.1", port, self.backend.password)
+        self.open_terminal()
+
+    def add_host(self, address: str, port: int, password: str) -> None:
+        """Connect an isolated test endpoint and return to the feed."""
+        if address not in ("127.0.0.1", "localhost"):
+            raise ValueError("Test endpoints must be on loopback")
+        phone = self.phone
         phone.tap(phone.by_label("Settings", CONNECT_TIMEOUT))
         phone.tap(phone.by_label("Add host", CONNECT_TIMEOUT))
         # Dismiss the keyboard before targeting the next field, even on the same row.
-        phone.fill("SSH host or IP", "127.0.0.1")
+        phone.fill("SSH host or IP", address)
         self._close_form_keyboard()
         phone.fill("Port", str(port), clear=len("22"))
         self._close_form_keyboard()
         phone.fill("SSH user", USERNAME)
         self._close_form_keyboard()
-        phone.fill("SSH password", self.backend.password)
+        phone.fill("SSH password", password)
         self._close_form_keyboard()
         phone.scroll_down()
         phone.tap(phone.by_label("Connect"))
         phone.tap(phone.by_label("Trust host", CONNECT_TIMEOUT))
-        phone.tap(phone.by_label("Back to Spaces", CONNECT_TIMEOUT))
-        self.open_terminal()
+        self.to_herd()
 
     def _close_form_keyboard(self) -> None:
         self.phone.expect_keyboard(True)  # without a keyboard, Back leaves the form
@@ -62,8 +69,13 @@ class App:
         self.phone.tap(row)
         self.phone.by_id("terminal-surface")
 
+    def open_shells(self) -> None:
+        self.phone.hold(*self.phone.by_id(MODE_BUTTON + "hidden", CONNECT_TIMEOUT).center, 800)
+        self.phone.by_label("Back to Spaces")
+        self.phone.trace.append("hold:terminal-mode-hidden")
+
     def open_tab(self, terminal: str) -> None:
-        self.phone.tap(self.phone.by_label("Shells"))
+        self.open_shells()
         label = f"Open {terminal} tab"
         self.phone.tap(self.phone.by_label(label))
 
@@ -76,6 +88,7 @@ class App:
         self.phone.trace.append(f"verified:tab:{terminal}")
 
     def to_herd(self) -> None:
+        self.open_shells()
         self.phone.tap(self.phone.by_label("Back to Spaces"))
         self.expect_herd()
 

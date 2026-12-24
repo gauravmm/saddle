@@ -228,22 +228,14 @@ test('bottom reveal reverses pixel by pixel before remote rows move', () => {
   expect(scroll(consumed, CELL_HEIGHT)).toMatchObject({ offsetFromBottom: 1, rowScrollDelta: 1, visualOffset: 0 });
 });
 
-test('visual bottom requires latest rows and the full bottom reveal', () => {
-  expect(terminalAtVisualBottom({
-    state: state(1, 10),
-    bottomAllowancePx: BOTTOM_ALLOWANCE,
-  })).toBe(false);
-  expect(terminalAtVisualBottom({
-    state: scroll(state(0, 10), -40),
-    bottomAllowancePx: BOTTOM_ALLOWANCE,
-  })).toBe(false);
-  expect(terminalAtVisualBottom({
-    state: scroll(state(0, 10), -BOTTOM_ALLOWANCE),
-    bottomAllowancePx: BOTTOM_ALLOWANCE,
-  })).toBe(true);
+test('returning to live rows needs no extra pull past the controls', () => {
+  const history = state(1, 10);
+  const latest = scroll(history, -CELL_HEIGHT);
+  expect(terminalAtVisualBottom({ state: history })).toBe(false);
+  expect(terminalAtVisualBottom({ state: latest })).toBe(true);
+  expect(terminalAtVisualBottom({ state: scroll(latest, -40) })).toBe(true);
   expect(terminalAtVisualBottom({
     state: scroll(state(0, 0), 30, { topAllowancePx: TOP_PULL_ALLOWANCE }),
-    bottomAllowancePx: 0,
   })).toBe(false);
 });
 
@@ -392,10 +384,7 @@ test('chrome allowance changes preserve partial reveals and track fully revealed
     bottomAllowancePx: 183,
   });
   expect(resizedFull).toMatchObject({ boundaryRevealPx: 183, boundaryAllowancePx: 183 });
-  expect(terminalAtVisualBottom({
-    state: resizedFull,
-    bottomAllowancePx: 183,
-  })).toBe(true);
+  expect(terminalAtVisualBottom({ state: resizedFull })).toBe(true);
 });
 
 test('alternate screen has no normal-buffer visual bottom reveal', () => {
@@ -411,7 +400,6 @@ test('alternate screen has no normal-buffer visual bottom reveal', () => {
   });
   expect(terminalAtVisualBottom({
     state: result,
-    bottomAllowancePx: BOTTOM_ALLOWANCE,
     alternateScreen: true,
   })).toBe(false);
 });

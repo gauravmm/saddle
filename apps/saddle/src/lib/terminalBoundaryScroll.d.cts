@@ -33,7 +33,6 @@ export function terminalBoundaryVisualOffset(input: {
 
 export function terminalAtVisualBottom(input: {
   state?: Partial<TerminalBoundaryScrollState>;
-  bottomAllowancePx: number;
   alternateScreen?: boolean;
 }): boolean;
 

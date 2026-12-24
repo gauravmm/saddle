@@ -21,7 +21,6 @@ function terminalBoundaryVisualOffset({
 
 function terminalAtVisualBottom({
   state,
-  bottomAllowancePx,
   alternateScreen = false,
 }) {
   if (alternateScreen) return false;
@@ -31,13 +30,10 @@ function terminalAtVisualBottom({
   );
   if (offset !== 0) return false;
 
-  const allowance = Math.max(0, terminalBoundaryFiniteNumber(bottomAllowancePx));
-  if (allowance === 0) {
-    return state?.boundary !== 'top'
-      || Math.max(0, terminalBoundaryFiniteNumber(state.boundaryRevealPx)) === 0;
-  }
-  return state?.boundary === 'bottom'
-    && Math.max(0, terminalBoundaryFiniteNumber(state.boundaryRevealPx)) >= allowance;
+  // Native cursor clearance can already lift the input above the controls.
+  // Pulling the last row farther up is optional, even with floating chrome.
+  return state?.boundary !== 'top'
+    || Math.max(0, terminalBoundaryFiniteNumber(state.boundaryRevealPx)) === 0;
 }
 
 function terminalBoundaryScrollToVisualBottom({

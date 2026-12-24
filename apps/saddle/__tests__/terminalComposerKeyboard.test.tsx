@@ -1260,6 +1260,7 @@ describe.each(['android', 'ios'] as const)(
       const latestButtons = () => renderer.root.findAll(
         node => node.props.accessibilityLabel === 'Jump to latest terminal output',
       );
+      expect(latestButtons()).toHaveLength(0);
       act(() => { terminal.props.onVisualScrollState(scrollTarget, false); });
       expect(latestButtons()).toHaveLength(1);
       act(() => {
@@ -1499,6 +1500,7 @@ describe.each(['android', 'ios'] as const)(
       const sessionChromeInset = terminalSessionChromeHeight(2);
       mount({ sessionChromeInset });
       const terminal = ui('TerminalRendererHost');
+      act(() => { terminal.props.onVisualScrollState(target, false); });
       const latest = renderer.root.findByProps({ accessibilityLabel: 'Jump to latest terminal output' });
       const latestBottom = () => {
         const buttonBottom: number = latest.props.style[0]?.bottom ?? 0;
@@ -1618,11 +1620,14 @@ describe('input modes', () => {
   };
 
   test('each mode shows exactly its own controls', async () => {
-    mount();
+    const onOpenShells = jest.fn();
+    mount({ onOpenShells });
     expect(shownMode()).toBe('hidden');
     const bar = () => byTestID(`terminal-input-${shownMode()}`)[0];
     const buttons = () => bar().findAll(node => String(node.type) === 'Button');
     expect(buttons().map(node => node.props.testID)).toEqual(['terminal-mode-hidden', 'terminal-mode-keys', 'terminal-mode-compose']);
+    act(() => buttons()[0].props.onLongPress());
+    expect(onOpenShells).toHaveBeenCalledTimes(1);
     expect(byTestID('terminal-key-row')).toHaveLength(0);
     expect(byTestID('terminal-surface')).toHaveLength(1);
 

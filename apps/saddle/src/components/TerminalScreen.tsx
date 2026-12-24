@@ -176,6 +176,7 @@ interface Props {
   historyEntries: readonly string[];
   compact?: boolean;
   sessionControls?: ReactNode;
+  onOpenShells?: () => void;
   sidebarControl?: ReactNode;
   sidebarWidth?: number;
   sessionChromeInset?: number;
@@ -378,6 +379,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       historyEntries,
       compact = false,
       sessionControls,
+      onOpenShells,
       sidebarControl,
       sidebarWidth = 0,
       sessionChromeInset = 0,
@@ -562,9 +564,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const scrollThumb = alternateScreen
       ? null
       : terminalScrollThumb(scrollPosition);
-    const atVisualBottom = activeTarget
-      ? visualBottomByTarget[activeTarget.key] ?? false
-      : false;
+    // Wait for the renderer to report scrollback before covering live output.
+    const atVisualBottom = !activeTarget || visualBottomByTarget[activeTarget.key] !== false;
     const title = reportedTitle || sessionTitle;
     const keysActive = terminalViewVisible && inputMode === 'keys';
     // Discrete visibility is only for content spacing; visual chrome uses native frames.
@@ -1607,6 +1608,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       return (
         <TerminalControlButton
           testID={`terminal-mode-${mode}`}
+          onLongPress={mode === 'hidden' && onOpenShells ? hapticPress(onOpenShells) : undefined}
+          accessibilityHint={mode === 'hidden' && onOpenShells ? t('session.shellsHint') : undefined}
           accessibilityLabel={label}
           accessibilityState={{ selected, disabled }}
           accessibilityValue={marked ? { text: t('terminal.unsentDraft') } : undefined}

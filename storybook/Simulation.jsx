@@ -722,7 +722,7 @@ function Terminal({ standalone, sidebarControl, pane, children }) {
             ? pane.host.toLowerCase() + ' ~/' + pane.space + ' $ '
             : pins.length
               ? 'cherusci ~/docs $ '
-              : current.tap === 'Start Shell here'
+              : current.tap === 'Start Shell here' || current.checkpoint === 'shells'
                 ? 'cherusci ~/projects/docs $ '
                 : 'orchard ~/docs $ '}
         {command && command + '/home/dev/whip\norchard ~/whip $ '}
@@ -748,12 +748,7 @@ function Terminal({ standalone, sidebarControl, pane, children }) {
             {draft && mode !== 'Compose' && <span className="sim-draft" />}
           </Action>
         </div>
-        {children ||
-          (keyboard ? (
-            'CTRL　SHIFT　ESC　TAB'
-          ) : (
-            <Action name="Back to Spaces">←</Action>
-          ))}
+        {children || (keyboard && 'CTRL　SHIFT　ESC　TAB')}
       </div>
       {keyboard && (
         <div className="sim-keyboard">
@@ -885,6 +880,15 @@ function Screen({ id, step, platform }) {
     case 'settings':
       return <Settings expanded={step > 0} platform={platform} />;
     case 'launcher':
+      if (current.checkpoint === 'shells') return (
+        <>
+          <Session platform={platform} single />
+          <Overlay>
+            <div className="sim-row"><strong className="grow">Shells</strong><Action name="Back to Spaces" /><Action name="Close">×</Action></div>
+            <p>Shell　＋</p>
+          </Overlay>
+        </>
+      );
       if (current.tap?.startsWith('Start '))
         return <Session platform={platform} single />;
       return (

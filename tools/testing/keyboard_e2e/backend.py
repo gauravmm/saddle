@@ -1,5 +1,7 @@
 """Containerised SSH server that records what the terminal sends."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 import os
@@ -9,7 +11,7 @@ import secrets
 import subprocess
 import time
 from types import TracebackType
-from typing import Any
+from typing import Any, Literal
 
 from .wait import wait_until
 
@@ -55,14 +57,16 @@ class Mark:
 class Backend:
     """One disposable container, published on loopback only."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, switchable: bool = False) -> None:
         self.password = secrets.token_hex(12)
+        self.switchable = switchable
         self.container = ""
         self.port = 0
         self.sessions: dict[str, int] = {}
         self.trace: list[str] = []
 
     def __enter__(self) -> "Backend":
+        port = 2223 if self.switchable else 2222
         self.container = docker(
             "run",
             "--detach",
@@ -70,15 +74,18 @@ class Backend:
             "--label",
             "saddle.keyboard-e2e=1",
             "--publish",
-            "127.0.0.1::2222",
+            f"127.0.0.1::{port}",
             "--env",
             "SADDLE_E2E_PASSWORD",
             IMAGE,
             secret=self.password,
         ).strip()
         try:
-            self.port = int(docker("port", self.container, "2222/tcp").splitlines()[0].rpartition(":")[2])
+            self.port = int(docker("port", self.container, f"{port}/tcp").splitlines()[0].rpartition(":")[2])
             wait_until("sshd is listening", lambda: "Server listening" in self.logs(), 20)
+            if self.switchable:
+                self._allow_ssh(self, "127.0.0.1")
+                self.set_direct(True)
             for name in TERMINALS:
                 self._start_terminal(name)
         except BaseException:
@@ -91,12 +98,64 @@ class Backend:
     ) -> None:
         self.close()
 
+    def _run(self, *args: str) -> str:
+        return docker(
+            *("exec", "--user", USERNAME, "--workdir", f"/home/{USERNAME}", "--env", f"HOME=/home/{USERNAME}"),
+            self.container,
+            *args,
+        )
+
+    def _allow_ssh(self, source: "Backend", address: str) -> None:
+        """Install disposable client and host public keys. Private keys stay in their containers."""
+        source._run("mkdir", "-p", "-m700", ".ssh")
+        source._run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", ".ssh/id_ed25519")
+        client = source._run("cat", ".ssh/id_ed25519.pub")
+        self._run("mkdir", "-p", "-m700", ".ssh")
+        self._run("sh", "-c", 'printf %s "$1" >> .ssh/authorized_keys', "sh", client)
+        host = self._run("cat", "/etc/ssh/ssh_host_ed25519_key.pub")
+        source._run("sh", "-c", 'printf %s "$1" > .ssh/known_hosts', "sh", f"[{address}]:2222 {host}")
+
+    def set_direct(self, enabled: bool) -> None:
+        """Cut all phone connections and retries together, leaving the Core and gateway SSH untouched."""
+        if not self.switchable:
+            raise BackendError("Direct switching requires a switchable backend")
+        # Only the phone uses this port forward. The gateway reaches sshd on the Docker bridge.
+        ssh = ("ssh", "-S", ".ssh/direct", "-p", "2222", "-o", "BatchMode=yes")
+        if enabled:
+            self._run(*ssh, "-MfgN", "-o", "ExitOnForwardFailure=yes", "-L", "2223:127.0.0.1:2222", "127.0.0.1")
+        else:
+            self._run(*ssh, "-O", "exit", "127.0.0.1")
+
+    @contextmanager
+    def gateway(self) -> Iterator["Backend"]:
+        """A second, directly reachable Core with this same backend configured as a remote machine."""
+        with Backend() as gateway:
+            address = docker("inspect", "-f", "{{.NetworkSettings.Networks.bridge.IPAddress}}", self.container).strip()
+            self._allow_ssh(gateway, address)
+            gateway._run("hc", "machine", "add", "--name", "branch", "--via", f"ssh -o BatchMode=yes -p 2222 {address}")
+            core = json.loads(self._run("hc", "server", "status"))["core"]["id"]
+
+            def connected() -> bool:
+                machines = json.loads(gateway._run("hc", "machine", "ls"))["machines"]
+                return any(m.get("id") == core and m["state"] == "connected" for m in machines)
+
+            wait_until("gateway reaches the direct host's Core", connected, 20)
+            yield gateway
+
+    def report_status(self, terminal: str, state: Literal["working", "blocked"]) -> None:
+        """Report an agent transition from the recorder's own PTY using Core's OSC 7501 protocol."""
+        output = f"/proc/{self.sessions[terminal]}/fd/1"
+        self._run("sh", "-c", 'printf "%s" "$1" > "$2"', "sh", f"\x1b]7501;state={state}:app=pi\x07", output)
+
+        def reported() -> bool:
+            status = json.loads(self._run("hc", "get", terminal)).get("status")
+            return status is not None and status["state"] == state
+
+        wait_until(f"{terminal} reports {state}", reported, 10)
+
     def _start_terminal(self, name: str) -> None:
         """Start one Herdr terminal running the recorder and learn which recording is its own."""
-        docker(
-            *("exec", "--user", USERNAME, "--workdir", f"/home/{USERNAME}", "--env", f"HOME=/home/{USERNAME}"),
-            *(self.container, "hc", "run", "--bg", "recorder"),
-        )
+        self._run("hc", "run", "--bg", "recorder")
         count = len(self.sessions) + 1
         wait_until(f"terminal {name} is recording", lambda: len(self._opened()) == count, 20)
         self.sessions[name] = self._opened()[-1]

@@ -230,6 +230,23 @@ describe.each([
     expect(terminal.focus).not.toHaveBeenCalled();
   });
 
+  test('the local viewport controls jump visibility through live output, a swipe and a jump', async () => {
+    const { bridge, report, terminal, touch } = await setup();
+    bridge.herdrConfigure(key, { localScrollback: true });
+    const buffer = terminal.buffer.active;
+    buffer.viewportY = buffer.baseY = 10;
+    terminal.scrollToBottom.mockImplementation(() => { buffer.viewportY = buffer.baseY; });
+    const insets = { bottom: 84, scrollOffsetFromBottom: 0, maxScrollOffsetFromBottom: 10 };
+    bridge.herdrSetVisualInsets(key, insets);
+    touch('touchstart', 200);
+    touch('touchmove', 216);
+    touch('touchend', 216);
+    bridge.herdrScrollToVisualBottom(key);
+    bridge.herdrSetVisualInsets(key, { ...insets, bottom: 120, scrollOffsetFromBottom: 1 });
+    expect(report.mock.calls.filter(([message]) => message.type === 'visual-scroll-state')
+      .map(([message]) => message.atVisualBottom)).toEqual([true, false, true]);
+  });
+
   test('swipes report scroll coordinates and visual-bottom transitions with inset geometry', async () => {
     const { bridge, report, root, touch } = await setup();
     bridge.herdrSetVisualInsets(key, {

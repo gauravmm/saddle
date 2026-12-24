@@ -37,7 +37,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { AppSessionProjection, RuntimeTransferProgress } from 'react-native-saddle-ssh';
 import WebView from 'react-native-webview';
-import PanelsTopLeft from 'lucide-react-native/icons/panels-top-left';
 import { browserRegistry } from '../browser/registry';
 import { supportsBrowserControl } from '../browser/native';
 import { OpenBrowserButton } from '../browser/OpenBrowserButton';
@@ -99,7 +98,7 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Text } from './ui/text';
-import { terminalPalettes, terminalThemeClass, useTerminalScheme } from '../lib/terminalPalette';
+import { terminalThemeClass, useTerminalScheme } from '../lib/terminalPalette';
 import { TerminalBackground } from './TerminalBackground';
 import { TerminalScreen } from './TerminalScreen';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
@@ -233,7 +232,6 @@ function SessionContent({
 }: Props & { deferRefresh: boolean }) {
   const { colors } = useTheme();
   const scheme = useTerminalScheme();
-  const terminalColors = terminalPalettes[scheme];
   const { t } = useTranslation();
   const appGlassEnabled = useAppGlassEnabled();
   const safeAreaInsets = useSafeAreaInsets();
@@ -995,7 +993,11 @@ function SessionContent({
           <Pressable className="absolute inset-0" accessibilityLabel={t('common.close')} onPress={closeShellMenu} />
           <View className="max-h-[75%] rounded-3xl bg-background p-4">
             <View className="mb-2 flex-row items-center justify-between">
-              <Text className="text-lg font-semibold">{t('session.shells')}</Text>
+              <Text className="flex-1 text-lg font-semibold">{t('session.shells')}</Text>
+              <Button variant="ghost" accessibilityLabel={t('session.backToHerd')}
+                onPress={hapticPress(() => { closeShellMenu(); onExit(); })}>
+                <Text>{t('session.backToHerd')}</Text>
+              </Button>
               <Button variant="ghost" accessibilityLabel={t('common.close')} onPress={closeShellMenu}>
                 <X size={18} color={colors.text} />
               </Button>
@@ -1135,33 +1137,14 @@ function SessionContent({
             activeTarget={activeTarget}
             targets={terminalTargets}
             compact
-            sessionControls={
-              <View className={cn('ml-1 flex-row items-center rounded-full bg-terminal-surface', terminalThemeClass(scheme))}>
-                <Button
-                  accessibilityLabel={t('session.backToHerd')}
-                  variant="ghost"
-                  className="size-12 rounded-full p-0 active:bg-terminal-raised dark:active:bg-terminal-raised"
-                  onPress={hapticPress(onExit)}
-                >
-                  <ChevronLeft size={21} color={terminalColors.text} />
-                </Button>
-                <Button
-                  accessibilityLabel={t('session.shells')}
-                  variant="ghost"
-                  className="size-11 rounded-full p-0 active:bg-terminal-raised dark:active:bg-terminal-raised"
-                  onPress={hapticPress(() => setShellMenuOpen(true))}
-                >
-                  <PanelsTopLeft size={18} color={terminalColors.text} />
-                </Button>
-                {browserRuntimeIdRef.current && (
-                  <OpenBrowserButton
-                    disabled={!client}
-                    runtimeId={browserRuntimeIdRef.current}
-                    paneId={activePane?.pane_id}
-                  />
-                )}
-              </View>
-            }
+            onOpenShells={() => setShellMenuOpen(true)}
+            sessionControls={browserRuntimeIdRef.current && (
+              <OpenBrowserButton
+                disabled={!client}
+                runtimeId={browserRuntimeIdRef.current}
+                paneId={activePane?.pane_id}
+              />
+            )}
             latencyMs={latencyMs}
             latencyWarningActive={latencyWarningActive}
             visible={visible && (Boolean(activeTarget) || !client)}
