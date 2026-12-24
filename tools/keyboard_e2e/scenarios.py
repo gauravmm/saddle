@@ -536,12 +536,20 @@ class WorkspaceLauncher(Scenario):
         self.phone.type("new")
         self.backend.expect("added", mark, b"new")
         self.app.enter("hidden")
+        self.phone.tap(self.phone.by_label("Shells"))
+        x, y = self.phone.by_label("Open Terminal tab").center
+        self.phone.shell(f"input swipe {x} {y} {x} {y} 800")
+        self.phone.tap(self.phone.by_label("Rename tab"))
+        self.phone.fill("Tab name, optional", "probe", clear=len("Terminal"))
+        self.phone.tap(self.phone.by_label("Save"))
+        self.phone.by_id("terminal-surface")
         self.app.to_herd()
-        row = self.phone.wait_for("new tab", lambda n: n.label.startswith("Open Terminal terminal on "))
+        row = self.phone.wait_for("renamed tab", lambda n: n.label.startswith("Open probe terminal on "))
+        self.phone.trace.append("verified:tab-renamed")
         left, _, right, _ = row.bounds
         _, y = row.center
         self.phone.shell(f"input swipe {right - 20} {y} {left + 20} {y} 300")
-        self.phone.tap(self.phone.by_label("Close Terminal tab"))
+        self.phone.tap(self.phone.by_label("Close probe tab"))
         self.backend.expect_stopped("added")
         self.phone.trace.append("verified:tab-closed")
         self.edit_space("qa")
