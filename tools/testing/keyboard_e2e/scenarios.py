@@ -766,6 +766,63 @@ class WorkspaceLauncher(Scenario):
         self.phone.trace.append("hold:space")
 
 
+class WorkspacePins(Scenario):
+    """A pinned shell is a shortcut to the same live terminal."""
+
+    def toggle_pin(self, label: str) -> None:
+        phone = self.phone
+        phone.hold(*phone.by_label(label).center, 800)
+        phone.trace.append("hold:" + label)
+        phone.tap(phone.by_label("Pin pane"))
+
+        # Close is disabled while the host saves the change. Never retry the toggle.
+        def dismissed() -> bool:
+            nodes = [node for node in phone.nodes() if node.visible]
+            if not any(node.label == "Pin pane" for node in nodes):
+                return True
+            close = next((node for node in nodes if node.label == "Close"), None)
+            if close:
+                phone.tap(close)
+            return False
+
+        wait_until("the pane actions close", dismissed, UI_TIMEOUT)
+        self.app.expect_herd()
+
+    def test_pin_open_and_unpin_a_shell(self) -> None:
+        phone = self.phone
+        original = "Open t1 terminal on 127.0.0.1"
+        pinned = "Open pinned t1 terminal on 127.0.0.1"
+        self.app.to_herd()
+        self.toggle_pin(original)
+        shortcut = phone.by_label(pinned)
+        header = phone.by_id("herd-new-session")
+        self.assertLessEqual(shortcut.bounds[3], header.bounds[1])
+        self.assertGreaterEqual(phone.by_label(original).bounds[1], header.bounds[3])
+        phone.trace.append("verified:pane-pinned")
+
+        phone.tap(shortcut)
+        phone.trace.append("tap:pinned-t1")  # The native test ID includes the host and pane IDs.
+        phone.by_id("terminal-surface")
+        self.app.enter("keys")
+        mark = self.backend.mark()
+        phone.type("pin")
+        self.backend.expect("t1", mark, b"pin", settle=True)
+        self.assertEqual(self.backend.received("t2", mark), b"")
+
+        self.app.enter("hidden")
+        self.app.to_herd()
+        self.toggle_pin(pinned)
+
+        def only_original() -> bool:
+            labels = [node.label for node in phone.nodes() if node.visible]
+            return pinned not in labels and labels.count(original) == 1
+
+        wait_until("only the original t1 row remains", only_original, UI_TIMEOUT)
+        phone.trace.append("verified:pane-unpinned")
+        phone.tap(phone.by_label(original))
+        phone.by_id("terminal-surface")
+
+
 class Browser(Scenario):
     """Manual browsing is a temporary session. Do not navigate off the dummy emulator."""
 

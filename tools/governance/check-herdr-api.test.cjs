@@ -37,6 +37,18 @@ test('closing a tab cannot stand in for closing its space, even with the same wi
   assert.deepEqual(evaluate(cases, required, []).missing, []);
 });
 
+test('a pinned shell must route input and unpin in the same scenario', () => {
+  const flow = 'Pin, open and unpin a shell pane';
+  const steps = flows[flow];
+  for (const [effect, operation] of [['verified:pane-pinned', /pane\.pin/], ['verified:pane-unpinned', /pane\.unpin/]]) {
+    const weaker = {...flows, [flow]: steps.filter(step => step !== effect)};
+    assert.throws(() => validate(policy, methods, calls, weaker), operation);
+  }
+  const trace = steps.filter(step => step !== 'verified:bytes:t1');
+  const cases = new Map([['shortcut', {rendered: [], trace}], ['typing', {rendered: [], trace: ['verified:bytes:t1']}]]);
+  assert.equal(evaluate(cases, {[flow]: steps}, []).missing[0].next, 'verified:bytes:t1');
+});
+
 test('only dispatch counts, including for channel tracking and the raw handshake', () => {
   const rust = `
     let ignored = Session::hello_request();

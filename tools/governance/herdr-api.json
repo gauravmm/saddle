@@ -35,6 +35,8 @@
     "tab.close": ["Close a tab", "verified:tab-closed"],
     "tab.focus": ["Switch the active shell", "verified:bytes:t2"],
     "pane.focus": ["Return to the feed and reopen a terminal", "see:terminal-surface"],
+    "pane.pin": ["Pin, open and unpin a shell pane", "verified:pane-pinned"],
+    "pane.unpin": ["Pin, open and unpin a shell pane", "verified:pane-unpinned"],
     "terminal.type": ["Direct typing reaches SSH", "verified:bytes:t1"],
     "terminal.submit": ["Send a composed message", "verified:bytes:t1"]
   }

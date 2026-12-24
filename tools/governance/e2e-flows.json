@@ -3,6 +3,7 @@
   "Launch Pi in a remote folder": ["tap:herd-new-session", "tap:launcher-new-session", "tap:launcher-agent", "tap:Pi", "tap:test projects", "tap:docs", "tap:Start Pi here", "verified:process-directory", "verified:bytes:pi"],
   "Rename a space": ["hold:space", "tap:save-space", "verified:space-renamed"],
   "Add a pane to a space": ["tap:add-pane", "tap:Shell", "tap:Start Shell here", "verified:bytes:added"],
+  "Pin, open and unpin a shell pane": ["hold:Open t1 terminal on 127.0.0.1", "tap:Pin pane", "verified:pane-pinned", "tap:pinned-t1", "see:terminal-surface", "type:keys", "verified:bytes:t1", "hold:Open pinned t1 terminal on 127.0.0.1", "tap:Pin pane", "verified:pane-unpinned"],
   "Rename a tab": ["tap:Shells", "tap:Rename tab", "verified:tab-renamed"],
   "Close a tab": ["tap:Close probe tab", "verified:tab-closed"],
   "Close a space": ["hold:space", "tap:Close space", "tap:confirm-close-space", "verified:space-closed", "verified:bytes:t1"],
