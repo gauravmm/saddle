@@ -27,7 +27,6 @@ jest.mock('../src/services/appStorage', () => ({
   },
 }));
 jest.mock('lucide-react-native/icons/wifi-off', () => 'WifiOff');
-jest.mock('lucide-react-native/icons/arrow-down-to-line', () => 'ArrowDownToLine');
 jest.mock('lucide-react-native/icons/arrow-up', () => 'ArrowUp');
 jest.mock('lucide-react-native/icons/chevron-down', () => 'ChevronDown');
 jest.mock('lucide-react-native/icons/check', () => 'Check');
@@ -649,8 +648,8 @@ describe('Herd feed and new sessions', () => {
     });
   }
 
-  test('Needs you expands the hidden blocked pane and Settings scrolls with the links', () => {
-    const screen = agentTray({ onOpenSettings: jest.fn(), queues: [queue([])] });
+  test('text jumps expand blocked panes and only Settings stays outside the scrollable shortcuts', () => {
+    const screen = agentTray({ onOpenSettings: jest.fn(), onOpenBrowser: jest.fn(), queues: [queue([])] });
     screen.agents[0].agent.agent_status = 'blocked';
     act(() => { renderer = create(<HerdScreen {...screen} />); });
     act(() => { button('herd.spaceOnHost').props.onPress(); });
@@ -659,7 +658,12 @@ describe('Herd feed and new sessions', () => {
     expect(feedAgents(renderer.root)).toEqual(screen.agents);
     const bar = renderer.root.findByProps({ testID: 'spaces-navigation' });
     expect(bar.props.horizontal).toBe(true);
-    act(() => { bar.findByProps({ accessibilityLabel: 'settings.title' }).props.onPress(); });
+    expect(bar.findAllByProps({ accessibilityLabel: 'settings.title' })).toHaveLength(0);
+    expect(button('settings.title').parent).toBe(bar.parent);
+    expect(bar.findAllByType('Icon' as never)).toHaveLength(1);
+    act(() => { bar.findByProps({ accessibilityLabel: 'terminal.openBrowser' }).props.onPress(); });
+    expect(screen.onOpenBrowser).toHaveBeenCalledTimes(1);
+    act(() => { button('settings.title').props.onPress(); });
     expect(screen.onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -699,7 +703,7 @@ describe('Herd feed and new sessions', () => {
     expect(sticky()).toEqual([1, 3, 6]);
     act(() => { button('herd.searchAgents').props.onChangeText('Second task'); });
     expect(feedAgents(renderer.root)).toEqual([second]);
-    expect(button('Jump to All · 1')).toBeDefined();
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'Jump to All · 1' })).toHaveLength(0);
     expect(button('Jump to Offline · 1')).toBeDefined();
     expect(button('herd.searchAgents').props.placeholder).toBe('herd.searchAgents');
     expect(button('herd.openAgentTerminal, Offline, last known Idle')).toBeDefined();

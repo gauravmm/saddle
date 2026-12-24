@@ -1,5 +1,3 @@
-import ArrowUp from 'lucide-react-native/icons/arrow-up';
-import ArrowDownToLine from 'lucide-react-native/icons/arrow-down-to-line';
 import WifiOff from 'lucide-react-native/icons/wifi-off';
 import Copy from 'lucide-react-native/icons/copy';
 import Globe2 from 'lucide-react-native/icons/globe';
@@ -500,11 +498,6 @@ const HerdScreenContent = memo(function HerdContent({
     });
   }, [feedItems]);
 
-  const jumpToTop = () => {
-    const offset = searchQuery || searchFocusedRef.current ? 0 : SEARCH_BAR_SLOT_HEIGHT;
-    scrollOffsetRef.current = offset;
-    flatListRef.current?.scrollToOffset({ offset, animated: true });
-  };
   const [revealBlocked, setRevealBlocked] = useState(false);
   useEffect(() => {
     if (!revealBlocked) return;
@@ -519,7 +512,6 @@ const HerdScreenContent = memo(function HerdContent({
     if (group?.kind === 'space' && !group.expanded) toggleGroup(group.key);
     setRevealBlocked(true);
   };
-  const windowCount = new Set(visibleRows.map(herdTabKey)).size;
   const offlineCount = disconnectedHosts.length + feedItems.filter(item =>
     item.kind === 'host-header' && !item.queue.connected).length;
   const offlineIndex = feedItems.findIndex(item => item.kind === 'offline-host' ||
@@ -704,14 +696,14 @@ const HerdScreenContent = memo(function HerdContent({
 
   return (
     <View className="flex-1 bg-background">
-      <View className="px-4 py-1">
+      <View className="flex-row items-center px-4 py-1">
         <ScrollView
+          className="min-w-0 flex-1"
           testID="spaces-navigation"
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerClassName="grow flex-row items-center gap-1"
         >
-          <JumpButton top label={`All · ${windowCount}`} onPress={jumpToTop} />
           {blockedCount > 0 && (
             <JumpButton label={`Needs you · ${blockedCount}`} color={colors.blocked} onPress={jumpToBlocked} />
           )}
@@ -732,17 +724,17 @@ const HerdScreenContent = memo(function HerdContent({
               <Icon as={Globe2} size={18} color={colors.textSecondary} />
             </Pressable>
           )}
-          {onOpenSettings && (
-            <Pressable
-              accessibilityLabel={t('settings.title')}
-              accessibilityRole="button"
-              className="size-12 items-center justify-center rounded-full"
-              onPress={hapticPress(onOpenSettings)}
-            >
-              <Icon as={SettingsIcon} size={18} color={colors.textSecondary} />
-            </Pressable>
-          )}
         </ScrollView>
+        {onOpenSettings && (
+          <Pressable
+            accessibilityLabel={t('settings.title')}
+            accessibilityRole="button"
+            className="size-12 items-center justify-center rounded-full"
+            onPress={hapticPress(onOpenSettings)}
+          >
+            <Icon as={SettingsIcon} size={18} color={colors.textSecondary} />
+          </Pressable>
+        )}
       </View>
 
       <FlatList
@@ -1328,8 +1320,7 @@ const LatencySparkline = memo(function LatencySparklineComponent({
   );
 });
 
-function JumpButton({ top, color, label, onPress }: {
-  top?: boolean;
+function JumpButton({ color, label, onPress }: {
   color?: string;
   label: string;
   onPress: () => void;
@@ -1339,10 +1330,9 @@ function JumpButton({ top, color, label, onPress }: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Jump to ${label}`}
-      className="min-h-12 min-w-12 flex-row items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary ios:rounded-full ios:bg-card ios:min-h-11 ios:px-3"
+      className="min-h-12 min-w-12 items-center justify-center rounded-lg px-2 active:bg-secondary ios:rounded-full ios:bg-card ios:min-h-11 ios:px-3"
       onPress={hapticPress(onPress)}
     >
-      <Icon as={top ? ArrowUp : ArrowDownToLine} size={14} color={color ?? colors[listStyles.actionColor]} />
       <Text className={listStyles.action} style={{ color: color ?? colors[listStyles.actionColor] }}>
         {label}
       </Text>
