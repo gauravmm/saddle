@@ -155,9 +155,6 @@
   padding-left: 4px;
   align-items: flex-end;
 }
-.xp-feed .xp-heading > :not(button) {
-  padding-bottom: 8px;
-}
 .xp-feed .xp-heading button {
   flex-direction: row;
   align-items: flex-end;

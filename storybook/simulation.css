@@ -449,3 +449,70 @@
 .simulation .sim-space .grow button {
   width: 100%;
 }
+
+.space-picker-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) var(--feed-target, 44px);
+  gap: 8px;
+}
+
+.simulation .sim-singles .task {
+  border: 0;
+}
+.simulation .task.revealed {
+  position: relative;
+}
+.simulation .sim-swipe {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+}
+.simulation .sim-swipe > div {
+  border-radius: 0;
+  padding: 0;
+}
+.simulation .sim-swipe button {
+  height: 100%;
+  width: 96px;
+  text-align: center;
+}
+.simulation .sim-swipe .sim-plus {
+  background: #2c3033;
+  color: white;
+}
+.simulation .sim-swipe .sim-plus button {
+  width: var(--feed-target);
+}
+.simulation .space-picker-row button {
+  width: 100%;
+  min-height: var(--feed-target);
+}
+.simulation .space-picker-row button [dir] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.simulation .sim-picker .space-picker-row {
+  grid-template-columns: minmax(0, 1fr) 48px;
+  gap: 0;
+}
+.simulation .sim-picker .space-picker-row button {
+  min-height: 48px;
+}
+.simulation .sim-picker .space-picker-row > div:first-child button {
+  padding: 0 12px;
+}
+.simulation .sim-picker .space-picker-row > div:nth-child(2) button [dir] {
+  justify-content: center;
+}
+.simulation[data-simulation='ios'] .sim-swipe .sim-plus {
+  background: #007aff;
+}
+.simulation .task.revealed > :is(.grow, strong) {
+  transform: translateX(-96px);
+}
+.simulation .sim-singles .task.revealed > :is(.grow, strong) {
+  transform: translateX(calc(-96px - var(--feed-target)));
+}

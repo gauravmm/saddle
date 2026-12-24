@@ -1,4 +1,4 @@
-"""Measure every type of machine boundary independently on both pinned devices."""
+"""Measure compact and grouped feed boundaries and the existing-space picker."""
 
 import json
 from pathlib import Path
@@ -12,34 +12,66 @@ class MachineSpacingTest(unittest.TestCase):
     def test_each_boundary_in_both_coordinate_systems(self) -> None:
         root = Path(self.enterContext(TemporaryDirectory()))
         for ios in (False, True):
-            for shifted in ("", "main-01", "main-10", "empty-01", "empty-row", "plus"):
-                for frame, previous, following in (
-                    ("main-01", "Open Update quick start guide terminal on Cherusci, Idle", "Edit Orchard"),
-                    ("main-10", "docs on Cherusci", "Edit Orchard"),
-                    ("empty-01", "Connect to Build", "Connect to Workshop"),
-                ):
-                    height = 44 if ios else 48
-                    tops = {
-                        "Settings": 0,
-                        "Jump to Needs you · 1": 0,
-                        "New session on Cherusci": 52,
-                        "whip-xr on Cherusci, 2 windows": 52 + height,
-                        "scratch on Cherusci, No panes": 52 + height,
-                        "Add pane to scratch on Cherusci": 52 + height + (4 if shifted == "plus" else 0),
-                        "New session on Orchard": 52 + 2 * height + (44 if shifted == "empty-row" else 8),
-                        previous: 160 if ios or frame != "main-01" else 159,
-                        following: 160 + height + (12 if shifted == frame else 8),
-                    }
-                    scale = 1 if ios else 2.625
-                    controls = [
-                        {"label": label, "bounds": [0, round(top * scale), 120, round((top + height) * scale)]}
-                        for label, top in tops.items()
-                    ]
-                    (root / f"{frame}.ui.json").write_text(json.dumps({"visible": controls}))
-                if shifted:
-                    with self.assertRaisesRegex(
-                        ValueError, "empty-01" if shifted in ("empty-row", "plus") else shifted
-                    ):
+            height = 44 if ios else 48
+            border = 0 if ios else 1
+            scale = 1 if ios else 2.625
+            for shifted in ("", "main-01", "main-02", "empty-01", "empty-02", "launcher-02"):
+                with self.subTest(ios=ios, shifted=shifted):
+
+                    def frame(
+                        name: str, controls: dict[str, tuple[int, int, int]], scale: float = scale, height: int = height
+                    ) -> None:
+                        visible = [
+                            {"label": label, "bounds": [round(n * scale) for n in (left, top, right, top + height)]}
+                            for label, (left, top, right) in controls.items()
+                        ]
+                        (root / f"{name}.ui.json").write_text(json.dumps({"visible": visible}))
+
+                    host = 52
+                    single = host + height + 8 + border
+                    group = single + height + 8 + border
+                    frame(
+                        "main-01",
+                        {
+                            "Settings": (250, 0, 300),
+                            "Jump to Needs you · 1": (0, 0, 100),
+                            "New session or add pane on Cherusci": (0, host, 300),
+                            "Open Update quick start guide terminal on Cherusci, Idle": (0, single, 300),
+                            "whip-xr on Cherusci, 2 windows": (0, group, 250),
+                            "Open Compare XR pitch dead-zone terminal on Cherusci": (0, 320, 300),
+                            "Edit Orchard": (0, 320 + height + (12 if shifted == "main-01" else 8) + border, 300),
+                        },
+                    )
+                    frame(
+                        "main-02",
+                        {
+                            "whip-xr on Cherusci": (0, group, 250),
+                            "Edit Orchard": (0, group + height + (12 if shifted == "main-02" else 8), 300),
+                        },
+                    )
+                    frame(
+                        "empty-01",
+                        {
+                            "Connect to Build": (0, 250, 300),
+                            "Connect to Workshop": (0, 250 + height + (12 if shifted == "empty-01" else 8), 300),
+                        },
+                    )
+                    frame(
+                        "empty-02",
+                        {
+                            "Add pane to scratch on Cherusci": (0, 220, 300 - height),
+                            "Remove empty space scratch": (300 - height, 220, 296 if shifted == "empty-02" else 300),
+                        },
+                    )
+                    frame(
+                        "launcher-02",
+                        {
+                            "Add pane to docs on Cherusci": (0, 220, 300 if shifted == "launcher-02" else 300 - height),
+                            "Add pane to whip-xr on Cherusci": (0, 220 + height, 300 - height),
+                        },
+                    )
+                    if shifted:
+                        with self.assertRaisesRegex(ValueError, shifted):
+                            check_machine_spacing(root, ios)
+                    else:
                         check_machine_spacing(root, ios)
-                else:
-                    check_machine_spacing(root, ios)

@@ -17,6 +17,8 @@ import Monitor from 'lucide-react-native/icons/monitor';
 import WifiOff from 'lucide-react-native/icons/wifi-off';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Server from 'lucide-react-native/icons/server';
+import Trash from 'lucide-react-native/icons/trash-2';
+import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
 import { feedTargetHeight } from '@/src/lib/listStyles';
 import { measureFeed } from './feedLayout';
@@ -33,55 +35,58 @@ const target = s =>
   s?.field ||
   (s?.type && terminalInput);
 
-function Action({ name, children, kind = '' }) {
+function Action({ name, children, kind = '', swipeable = false }) {
   const { next, advance } = useContext(Replay);
   const active = target(next) === name;
   const down = useRef(null);
   const gesture = active && (next.longPress || next.swipeLeft);
-  if (gesture) {
+  const content = (
+    <Text
+      style={{ color: 'inherit', fontSize: 'inherit', fontWeight: 'inherit' }}
+    >
+      {children || name}
+    </Text>
+  );
+  // Keep the same DOM and metrics when the next guided step enables swiping.
+  if (gesture || swipeable) {
     return (
-      <button
-        type="button"
-        aria-label={name}
-        className={kind}
-        onContextMenu={event => event.preventDefault()}
-        onPointerDown={e => {
-          down.current = { x: e.clientX, time: performance.now() };
-          if (e.currentTarget.hasPointerCapture && e.isTrusted)
-            e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerCancel={() => (down.current = null)}
-        onPointerUp={e => {
-          const start = down.current;
-          down.current = null;
-          if (
-            start &&
-            (next.longPress
-              ? performance.now() - start.time >= 650
-              : start.x - e.clientX >= 36)
-          )
-            advance();
-        }}
-        onClick={e => {
-          if (e.detail === 0) advance();
-        }}
-      >
-        {children}
-      </button>
+      <div className={kind}>
+        <button
+          type="button"
+          disabled={!active}
+          aria-label={name}
+          onContextMenu={event => event.preventDefault()}
+          onPointerDown={e => {
+            down.current = { x: e.clientX, time: performance.now() };
+            if (e.currentTarget.hasPointerCapture && e.isTrusted)
+              e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerCancel={() => (down.current = null)}
+          onPointerUp={e => {
+            const start = down.current;
+            down.current = null;
+            if (
+              gesture &&
+              start &&
+              (next.longPress
+                ? performance.now() - start.time >= 650
+                : start.x - e.clientX >= 36)
+            )
+              advance();
+          }}
+          onClick={e => {
+            if (!gesture || e.detail === 0) advance();
+          }}
+        >
+          {content}
+        </button>
+      </div>
     );
   }
   return (
     <div className={kind}>
       <Button accessibilityLabel={name} disabled={!active} onPress={advance}>
-        <Text
-          style={{
-            color: 'inherit',
-            fontSize: 'inherit',
-            fontWeight: 'inherit',
-          }}
-        >
-          {children || name}
-        </Text>
+        {content}
       </Button>
     </div>
   );
@@ -134,6 +139,90 @@ function Jump({ label, blocked }) {
     <Action name={'Jump to ' + label} kind={blocked ? 'jump danger' : 'jump'}>
       {label}
     </Action>
+  );
+}
+
+function PaneRow({ host, space, task, offline, compact }) {
+  const { current } = useContext(Replay);
+  const [title, state, activity] = task;
+  const name =
+    'Open ' +
+    title +
+    ' terminal on ' +
+    host +
+    ', ' +
+    (offline ? 'Offline, last known ' : '') +
+    state +
+    (activity ? ', ' + activity : '');
+  const swipe = current.swipeLeft === name;
+  return (
+    <div className={'sim-row task ' + state + (swipe ? ' revealed' : '')}>
+      <Action name={name} kind="grow" swipeable>
+        {title}
+        <br />
+        <small>
+          ◉　{space}
+          {activity && (
+            <>
+              <br />
+              {activity}
+            </>
+          )}
+        </small>
+      </Action>
+      <strong>{state}</strong>
+      {swipe && (
+        <div className="sim-swipe">
+          {compact && (
+            <Action
+              kind="sim-plus"
+              name={'Add pane to ' + space + ' on ' + host}
+            >
+              <Plus size={18} color="currentColor" />
+            </Action>
+          )}
+          <Action kind="close" name={'Close ' + title + ' tab'}>
+            Close
+          </Action>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SpacePicker({ empty }) {
+  const host = 'Cherusci';
+  const available = empty
+    ? emptyWorkspaces.cherusci.map(name => [name, 0])
+    : spaces
+        .filter(([h]) => h === host)
+        .map(([, name, entries]) => [name, entries.length]);
+  return (
+    <Overlay sheet>
+      <b>{host}</b>
+      <Action name="New session" kind="primary" />
+      <h3>Add a pane to an existing space</h3>
+      <div className="sim-group sim-picker">
+        {available.map(([space, count]) => (
+          <div key={space} className="space-picker-row">
+            <Action name={'Add pane to ' + space + ' on ' + host}>
+              <span>{space}</span>
+              <small>
+                {count
+                  ? count + ' pane' + (count === 1 ? '' : 's')
+                  : 'No panes'}
+              </small>
+            </Action>
+            {!count && (
+              <Action name={'Remove empty space ' + space}>
+                <Trash size={17} color="#b3251b" />
+              </Action>
+            )}
+          </div>
+        ))}
+      </div>
+      <Action name="Cancel" />
+    </Overlay>
   );
 }
 
@@ -193,6 +282,8 @@ function Feed({ single, added, empty }) {
           : spaces.filter(
               ([h, space]) => h === host && (!query || space === 'whip-xr'),
             );
+        const singles = groups.filter(([, , tasks]) => tasks.length === 1);
+        const multi = groups.filter(([, , tasks]) => tasks.length > 1);
         return (
           <section key={host} className={offline ? 'offline' : ''}>
             <div className="sim-row machine">
@@ -207,18 +298,33 @@ function Feed({ single, added, empty }) {
                     ? '32ms　⌁⌁⌁'
                     : '14ms　⌁⌁⌁'}
               </small>
-              {!offline && <Action name={'New session on ' + host}>＋</Action>}
+              {!offline && (
+                <Action name={'New session or add pane on ' + host}>＋</Action>
+              )}
             </div>
-            {!groups.length && <div className="sim-empty">No spaces</div>}
-            {groups.map(([, space, tasks]) => {
+            {!singles.length && !multi.length && (
+              <div className="sim-empty">No spaces</div>
+            )}
+            {!!singles.length && (
+              <div className="sim-group sim-singles">
+                {singles.map(([, space, [task]]) => (
+                  <PaneRow
+                    key={space}
+                    space={space}
+                    task={task}
+                    host={host}
+                    offline={offline}
+                    compact
+                  />
+                ))}
+              </div>
+            )}
+            {multi.map(([, space, tasks]) => {
               const entries = query ? tasks.slice(0, 1) : tasks;
               const key = space + ' on ' + host;
               const status = entries[0]?.[1];
-              const count = !entries.length
-                ? 'No panes'
-                : entries.length === 1
-                  ? '1 window'
-                  : entries.length + ' windows';
+              const count =
+                entries.length === 1 ? '1 window' : entries.length + ' windows';
               const badge = ['Blocked', 'Done'].includes(status)
                 ? '1 ' + status.toLowerCase()
                 : '';
@@ -232,10 +338,8 @@ function Feed({ single, added, empty }) {
                     >
                       <span className="sim-title">
                         <span className="sim-space-name">{space}</span>
-                        <span className="sim-count">
-                          {entries.length || count}
-                        </span>
-                        {entries.length > 0 && (
+                        <span className="sim-count">{entries.length}</span>
+                        {!query && (
                           <span className="fold">
                             {badge && (
                               <span
@@ -265,44 +369,15 @@ function Feed({ single, added, empty }) {
                   </div>
                   {!closed && entries.length > 0 && (
                     <div className="sim-group">
-                      {entries.map(([title, state, activity]) => {
-                        const name =
-                          'Open ' +
-                          title +
-                          ' terminal on ' +
-                          host +
-                          ', ' +
-                          (offline ? 'Offline, last known ' : '') +
-                          state +
-                          (activity ? ', ' + activity : '');
-                        const swipe = current.swipeLeft === name;
-                        return (
-                          <div key={title} className={'sim-row task ' + state}>
-                            <Action name={name} kind="grow">
-                              {title}
-                              <br />
-                              <small>
-                                ◉　{space}
-                                {activity && (
-                                  <>
-                                    <br />
-                                    {activity}
-                                  </>
-                                )}
-                              </small>
-                            </Action>
-                            <strong>{state}</strong>
-                            {swipe && (
-                              <Action
-                                kind="close"
-                                name={'Close ' + title + ' tab'}
-                              >
-                                Close
-                              </Action>
-                            )}
-                          </div>
-                        );
-                      })}
+                      {entries.map(task => (
+                        <PaneRow
+                          key={task[0]}
+                          task={task}
+                          host={host}
+                          space={space}
+                          offline={offline}
+                        />
+                      ))}
                     </div>
                   )}
                 </div>
@@ -376,7 +451,7 @@ function Editor({ tab }) {
 
 function Launcher() {
   const { history, current } = useContext(Replay);
-  const pane = current.tap?.startsWith('Add pane');
+  const pane = current.tap?.match(/^Add pane to (.+) on Cherusci$/)?.[1];
   const agents = [
     'Shell',
     'Codex',
@@ -398,7 +473,7 @@ function Launcher() {
         <b>{pane ? 'Add pane' : 'New session'}</b>
         <Action name="Close session launcher">✕</Action>
       </div>
-      <small>{pane && 'whip-xr · '}Cherusci</small>
+      <small>{pane && pane + ' · '}Cherusci</small>
       <Action name={'Choose agent, ' + agent} kind="sim-card">
         Agent　　 ◉ {agent}　⌄
       </Action>
@@ -619,16 +694,24 @@ function Screen({ id, step, platform }) {
   const { current } = useContext(Replay);
   switch (id) {
     case 'empty':
-      return <Feed empty />;
+      return (
+        <>
+          <Feed empty />
+          {current.tap?.startsWith('New session or add pane') && (
+            <SpacePicker empty />
+          )}
+        </>
+      );
     case 'main':
     case 'search':
       if (current.tap?.startsWith('Open ')) return <Terminal />;
       return (
         <>
           <Feed />
-          {(current.longPress || current.tap?.startsWith('Close ')) && (
-            <Editor tab={id === 'search'} />
-          )}
+          {current.tap?.startsWith('Add pane to ') && <Launcher />}
+          {(current.longPress ||
+            current.tap === 'Close space' ||
+            current.tap?.endsWith(' tab')) && <Editor tab={id === 'search'} />}
         </>
       );
     case 'add':
@@ -641,7 +724,11 @@ function Screen({ id, step, platform }) {
       return (
         <>
           <Feed single />
-          {step > 0 && current.tap !== 'Back to Spaces' && <Launcher />}
+          {current.tap?.startsWith('New session or add pane') ? (
+            <SpacePicker />
+          ) : (
+            step > 0 && current.tap !== 'Back to Spaces' && <Launcher />
+          )}
         </>
       );
     case 'terminal':
@@ -744,7 +831,7 @@ export async function playJourney(
           for (const [key, top] of Object.entries(positions)) {
             await expect(
               Math.abs(previousPositions[key] - top),
-              key + ' · ' + action.tap,
+              key + ' · step ' + index + ' · ' + action.tap,
             ).toBeLessThanOrEqual(1);
           }
       }
@@ -753,17 +840,25 @@ export async function playJourney(
           ui.queryByLabelText(action.expect) || ui.getByText(action.expect),
         ).toBeVisible();
       if (args.frames[platform].id === 'empty') {
-        const scratch = ui.getByLabelText('scratch on Cherusci, No panes');
-        await expect(within(scratch).getByText('No panes')).toBeVisible();
-        await expect(scratch.querySelector('.fold')).toBeNull();
-        await expect(surface.querySelectorAll('.sim-empty')).toHaveLength(1);
-        await document.fonts.ready;
-        measureFeed(surface);
-        await expect(ui.getByText('No spaces')).toBeVisible();
         await expect(
-          ui.getByLabelText('Add pane to scratch on Cherusci'),
+          surface.querySelectorAll('.sim-space, .sim-singles'),
+        ).toHaveLength(0);
+        await expect(surface.querySelectorAll('.sim-empty')).toHaveLength(2);
+        if (index === 0) {
+          await document.fonts.ready;
+          measureFeed(surface);
+          await expect(ui.queryByText('scratch')).toBeNull();
+        } else {
+          await expect(
+            ui.getByLabelText('Add pane to scratch on Cherusci'),
+          ).toBeVisible();
+          await expect(
+            ui.getByLabelText('Remove empty space scratch'),
+          ).toBeVisible();
+        }
+        await expect(
+          ui.getByLabelText('New session or add pane on Orchard'),
         ).toBeVisible();
-        await expect(ui.getByLabelText('New session on Orchard')).toBeVisible();
         await expect(
           ui.getByLabelText('Connect to Workshop'),
         ).toHaveTextContent('Connect');
@@ -771,7 +866,24 @@ export async function playJourney(
           ui.queryByText('DISCONNECTED HOSTS'),
         ).not.toBeInTheDocument();
       }
-      if (args.frames[platform].id === 'main' && index < 4) {
+      if (feed && index === 0) {
+        await expect(
+          Array.from(
+            surface.querySelectorAll('.sim-singles'),
+            list => list.children.length,
+          ),
+        ).toEqual([1, 3]);
+        await expect(
+          ui.queryByLabelText('Add pane to docs on Cherusci'),
+        ).toBeNull();
+      }
+      if (feed && action.swipeLeft) {
+        await expect(
+          ui.getByLabelText('Add pane to docs on Cherusci'),
+        ).toBeVisible();
+        await expect(ui.getByText('Close')).toBeVisible();
+      }
+      if (feed && index < 4) {
         if (index === 0) {
           const jumps = ui.getAllByLabelText(/^Jump to /);
           await expect(

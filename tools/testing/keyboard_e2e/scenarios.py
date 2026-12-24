@@ -624,6 +624,12 @@ class WorkspaceLauncher(Scenario):
         self.phone.fill("Space name", "qa", clear=len("docs"))
         self.phone.tap(self.phone.by_label("Save"))
         self.phone.trace.append("tap:save-space")
+        # Saving collapses the editor back to a compact single-pane row.
+        row = self.phone.by_id("herd-single-qa")
+        left, _, right, _ = row.bounds
+        _, y = row.center
+        inset = (right - left) // 4
+        self.phone.swipe(right - inset, y, left + inset, y)
         self.launch_step("add-pane")
         self.phone.trace.append("tap:add-pane")
         self.launch_step("pane-menu")
@@ -672,16 +678,20 @@ class WorkspaceLauncher(Scenario):
         self.app.expect_herd()
 
         def removed() -> bool:
-            return not any(n.label.startswith(("qa on ", "Add pane to qa on ")) for n in self.phone.nodes())
+            return not any(
+                n.id == "herd-single-qa" or n.label.startswith(("qa on ", "Add pane to qa on "))
+                for n in self.phone.nodes()
+            )
 
         wait_until("renamed space disappeared", removed, 15)
         self.backend.expect_stopped("pi", "added")
         self.phone.trace.append("verified:space-closed")
 
     def edit_space(self, title: str) -> None:
-        header = self.phone.wait_for(title, lambda n: n.label.startswith(f"{title} on "))
+        header = self.phone.by_id(f"herd-single-{title}")
         x, y = header.center
         self.phone.hold(x, y, 800)
+        self.phone.tap(self.phone.by_label("Edit space"))
         self.phone.by_label("Space name")
         self.phone.trace.append("hold:space")
 

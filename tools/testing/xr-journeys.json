@@ -62,54 +62,40 @@
         "id": "main-08"
       },
       {
-        "action": "Collapse docs on Cherusci",
-        "tap": "docs on Cherusci, 1 window",
-        "fullHeight": true,
-        "description": "The docs space on Orchard stays open independently.",
-        "id": "main-09"
-      },
-      {
-        "action": "Fold the first machine",
+        "action": "Fold the last group",
         "scrollToStart": true,
         "tap": "whip-xr on Cherusci, 2 windows, 1 blocked",
         "fullHeight": true,
-        "description": "Both spaces on Cherusci are closed. Its blocked count stays visible above Orchard.",
+        "description": "The single docs pane stays above the collapsed group.",
+        "id": "main-09"
+      },
+      {
+        "action": "Swipe the docs pane left",
+        "swipeLeft": "Open Update quick start guide terminal on Cherusci, Idle",
+        "expect": "Add pane to docs on Cherusci",
+        "description": "The single pane exposes Add pane and Close without an extra space header.",
         "id": "main-10"
       },
       {
-        "action": "Collapse the last space",
-        "tap": "api-server on Orchard, 1 window",
-        "fullHeight": true,
-        "description": "The last space on the last machine closes directly above the offline host strips.",
+        "action": "Add another pane to docs",
+        "tap": "Add pane to docs on Cherusci",
+        "expect": "Close session launcher",
+        "description": "The launcher targets the same space without asking for a folder.",
         "id": "main-11"
       },
       {
-        "action": "Collapse herdr-core",
-        "tap": "herdr-core on Orchard, 1 window",
-        "fullHeight": true,
-        "description": "Only the release notes space remains visible on Orchard.",
+        "action": "Keep one pane",
+        "tap": "Close session launcher",
+        "expect": "Open Update quick start guide terminal on Cherusci, Idle",
+        "description": "Dismiss the launcher to return to the feed.",
         "id": "main-12"
-      },
-      {
-        "action": "Fold the last machine",
-        "tap": "docs on Orchard, 1 window, 1 done",
-        "fullHeight": true,
-        "description": "All spaces are closed on both machines. Orchard still shows one completed task.",
-        "id": "main-13"
-      },
-      {
-        "action": "Reopen docs on Orchard",
-        "tap": "docs on Orchard, 1 window, 1 done",
-        "expect": "Open Publish release notes terminal on Orchard, Offline, last known Done",
-        "description": "The matching space on Cherusci stays closed.",
-        "id": "main-14"
       },
       {
         "action": "Open a session",
         "tap": "Open Publish release notes terminal on Orchard, Offline, last known Done",
         "settle": 3000,
         "description": "The shell opens with the recent output for this project.",
-        "id": "main-15"
+        "id": "main-13"
       }
     ]
   },
@@ -193,57 +179,64 @@
     "steps": [
       {
         "action": "Choose a host",
-        "start": "New session on Cherusci",
+        "start": "New session or add pane on Cherusci",
         "scrollToStart": true,
         "description": "The host strip determines where the session will run.",
         "id": "launcher-01"
       },
       {
+        "checkpoint": "machine",
+        "action": "Choose a destination",
+        "tap": "New session or add pane on Cherusci",
+        "description": "Start a new session or choose a space on this machine.",
+        "id": "launcher-02"
+      },
+      {
         "checkpoint": "browse",
         "action": "Browse remote folders",
-        "tap": "New session on Cherusci",
+        "tap": "New session",
         "description": "The launcher opens at the remote home directory.",
-        "id": "launcher-02"
+        "id": "launcher-03"
       },
       {
         "checkpoint": "agent-menu",
         "action": "Check available agents",
         "tap": "Choose agent, Codex",
         "description": "Dimmed agents remain selectable. Choosing one checks availability again.",
-        "id": "launcher-03"
+        "id": "launcher-04"
       },
       {
         "checkpoint": "choose-agent",
         "action": "Select Claude Code",
         "tap": "Claude Code",
         "description": "Saddle remembers the choice for Cherusci.",
-        "id": "launcher-04"
+        "id": "launcher-05"
       },
       {
         "checkpoint": "projects",
         "action": "Visit projects",
         "tap": "projects",
         "description": "The action starts Claude Code in the current folder.",
-        "id": "launcher-05"
+        "id": "launcher-06"
       },
       {
         "checkpoint": "docs",
         "action": "Choose docs",
         "tap": "docs",
         "description": "The full remote path stays visible, even in a folder with no children.",
-        "id": "launcher-06"
+        "id": "launcher-07"
       },
       {
         "action": "Change the agent",
         "tap": "Choose agent, Claude Code",
         "description": "The check marks the current choice.",
-        "id": "launcher-07"
+        "id": "launcher-08"
       },
       {
         "action": "Select Shell",
         "tap": "Shell",
         "description": "Changing the agent keeps the selected folder.",
-        "id": "launcher-08"
+        "id": "launcher-09"
       },
       {
         "checkpoint": "start-here",
@@ -251,14 +244,14 @@
         "tap": "Start Shell here",
         "description": "The new shell opens in the docs folder on Cherusci.",
         "settle": 3000,
-        "id": "launcher-09"
+        "id": "launcher-10"
       },
       {
         "checkpoint": "return",
         "action": "Return to the feed",
         "tap": "Back to Spaces",
         "description": "Existing sessions open directly from their feed rows.",
-        "id": "launcher-10"
+        "id": "launcher-11"
       },
       {
         "checkpoint": "add-pane",
@@ -266,7 +259,7 @@
         "tap": "Add pane to whip-xr on Cherusci",
         "description": "The plus beside a space starts another agent or shell there without choosing a folder.",
         "expect": "Close session launcher",
-        "id": "launcher-11"
+        "id": "launcher-12"
       }
     ]
   },
@@ -431,15 +424,22 @@
     "id": "empty",
     "nav": "Empty states",
     "title": "Find where to start a session",
-    "goal": "Distinguish an empty space, a host without spaces and a disconnected host.",
+    "goal": "Find a space without panes from its machine and recognize disconnected hosts.",
     "steps": [
       {
         "action": "Review empty hosts and spaces",
         "fullHeight": true,
-        "start": "Add pane to scratch on Cherusci",
-        "expect": "New session on Orchard",
-        "description": "Scratch has no panes. Orchard has no spaces. Build and Workshop offer Connect.",
+        "start": "New session or add pane on Cherusci",
+        "expect": "New session or add pane on Orchard",
+        "description": "Only active spaces appear in the feed. Build and Workshop offer Connect.",
         "id": "empty-01"
+      },
+      {
+        "action": "Find an empty space",
+        "tap": "New session or add pane on Cherusci",
+        "expect": "Remove empty space scratch",
+        "description": "The picker offers a new pane or removal for scratch.",
+        "id": "empty-02"
       }
     ]
   }

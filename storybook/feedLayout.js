@@ -50,6 +50,23 @@ function inspect(surface, width, scale) {
       'Machine gap before ' + machine.textContent,
     );
   }
+  for (const list of all(surface, '.sim-singles')) {
+    check(
+      list.previousElementSibling.matches('.machine'),
+      'Singles must be first',
+    );
+    check(
+      box(list).top - box(list.previousElementSibling).bottom === 0,
+      'Gap before singles',
+    );
+    for (const row of all(list, '.task')) {
+      check(
+        getComputedStyle(row).borderTopWidth === '0px',
+        'Single pane divider',
+      );
+      check(!row.querySelector('.sim-space, .fold'), 'Single space header');
+    }
+  }
   const spaces = all(surface, '.sim-space');
   for (const space of spaces) {
     const previous = space.parentElement.previousElementSibling;

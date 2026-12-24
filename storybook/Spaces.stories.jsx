@@ -128,7 +128,7 @@ function SingleRow({ host, name, pane, open, plus }) {
   );
 }
 
-function Machine({ machine, showEmpty, open }) {
+function Machine({ machine, open }) {
   const { host, spaces } = machine;
   const [folded, setFolded] = useState([]);
   const plus = name => (
@@ -168,17 +168,7 @@ function Machine({ machine, showEmpty, open }) {
         </div>
       )}
       {spaces.map(({ name, panes }) => {
-        if (!panes.length)
-          return (
-            showEmpty && (
-              <div key={name} className="xp-row xp-heading sim-space">
-                <b>{name}</b>
-                <small>No panes</small>
-                {plus(name)}
-              </div>
-            )
-          );
-        if (panes.length === 1) return null;
+        if (panes.length < 2) return null;
         const closed = folded.includes(name);
         return (
           <div key={name}>
@@ -219,7 +209,6 @@ function Machine({ machine, showEmpty, open }) {
 function Experiment() {
   const [machines, setMachines] = useState(seed);
   const [revision, reset] = useState(0);
-  const [showEmpty, setEmpty] = useState(false);
   const [dialog, open] = useState(null);
   const selected = machines.find(m => m.host === dialog?.host);
   function launch(event) {
@@ -240,19 +229,10 @@ function Experiment() {
     <main className="xp-feed">
       <nav>
         <b>Single-pane spaces</b>
-        <label>
-          <input
-            type="checkbox"
-            checked={showEmpty}
-            onChange={e => setEmpty(e.target.checked)}
-          />{' '}
-          Show empty spaces
-        </label>
         <button
           onClick={() => {
             setMachines(seed());
             reset(n => n + 1);
-            setEmpty(false);
           }}
         >
           Reset
@@ -275,7 +255,6 @@ function Experiment() {
                 <Machine
                   key={revision + machine.host}
                   machine={machine}
-                  showEmpty={showEmpty}
                   open={open}
                 />
               ))}
@@ -385,7 +364,7 @@ function Experiment() {
               </button>
               <h2>Add a pane to an existing space</h2>
               {selected.spaces.map(({ name, panes }) => (
-                <div className="xp-row" key={name}>
+                <div className="space-picker-row" key={name}>
                   <button onClick={() => open({ ...dialog, name })}>
                     {name}
                     <small>
@@ -470,25 +449,23 @@ export const SinglePane = {
       await expect(
         device.getByRole('button', { name: 'docs 2' }),
       ).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(canvas.getByText('Show empty spaces'));
-    for (const device of [android, ios]) {
-      const hint = device.getByText('No panes');
-      await expect(hint).toBeVisible();
-      const plus = device.getByLabelText('Add pane to scratch on Cherusci');
-      for (const label of [device.getByText('scratch'), hint]) {
-        await expect(
-          Math.abs(
-            label.getBoundingClientRect().bottom -
-              plus.getBoundingClientRect().bottom,
-          ),
-        ).toBeLessThanOrEqual(1);
-      }
-    }
-    await userEvent.click(canvas.getByText('Show empty spaces'));
+    await expect(android.queryByText('scratch')).toBeNull();
     await expect(ios.queryByText('scratch')).toBeNull();
     await userEvent.click(
       ios.getByLabelText('New session or add pane on Cherusci'),
     );
+    const checkTrashColumn = async () => {
+      const rows = canvasElement.querySelectorAll('.space-picker-row');
+      await expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        const inset =
+          row.getBoundingClientRect().right -
+          row.firstElementChild.getBoundingClientRect().right;
+        await expect(inset).toBe(52);
+      }
+    };
+    await checkTrashColumn();
+    await expect(canvas.getByText('No panes')).toBeVisible();
     const trash = () => canvas.getByLabelText('Remove empty space scratch');
     await expect(canvas.getAllByLabelText(/Remove empty space/)).toHaveLength(
       1,
@@ -501,6 +478,7 @@ export const SinglePane = {
     await userEvent.click(trash());
     await userEvent.click(canvas.getByText('Remove'));
     await expect(canvas.queryByText('scratch')).toBeNull();
+    await checkTrashColumn();
     await userEvent.click(canvas.getByText('Cancel'));
     await userEvent.click(canvas.getByText('Reset'));
     await userEvent.click(

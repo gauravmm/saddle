@@ -16,7 +16,7 @@ def check_collapse(output: Path) -> None:
         if ("Open Check keyboard & XR viewport terminal on Cherusci" in labels) != expanded:
             raise ValueError(f"{frame}: expected whip-xr expanded={expanded}")
         positions: list[list[int]] = []
-        for label in ("New session on Cherusci", "whip-xr on Cherusci"):
+        for label in ("New session or add pane on Cherusci", "whip-xr on Cherusci"):
             if labels.count(label) != 1:
                 raise ValueError(f"{frame}: expected one {label}")
             bounds: list[int] | None = controls[labels.index(label)].get("bounds")
@@ -34,35 +34,43 @@ def check_machine_spacing(output: Path, ios: bool) -> None:
     """Check native tap rectangles on the pinned iPhone and Android emulator."""
     scale = 1 if ios else 2.625  # iOS reports points, Android reports physical pixels.
 
-    def box(frame: str, label: str) -> tuple[float, float]:
+    def bounds(frame: str, label: str) -> list[float]:
         controls = json.loads(read_confined(output, f"{frame}.ui.json", ".json"))["visible"]
         matches = [item.get("bounds") for item in controls if item["label"].split(",")[0] == label]
         if len(matches) != 1 or not matches[0] or len(matches[0]) != 4:
             raise ValueError(f"{frame}: missing or ambiguous bounds for {label}")
-        _, top, _, bottom = matches[0]
-        return top / scale, bottom / scale
+        return [value / scale for value in matches[0]]
+
+    def box(frame: str, label: str) -> tuple[float, float]:
+        _, top, _, bottom = bounds(frame, label)
+        return top, bottom
 
     def check(name: str, actual: float, expected: float) -> None:
         if abs(actual - expected) > 1 / scale + 1e-9:
             raise ValueError(f"{name}: expected {expected}, measured {actual:.2f}")
 
-    for label in ("New session on Cherusci", "whip-xr on Cherusci", "Jump to Needs you · 1", "Settings"):
+    for label in ("New session or add pane on Cherusci", "whip-xr on Cherusci", "Jump to Needs you · 1", "Settings"):
         top, bottom = box("main-01", label)
         check(label, bottom - top, 44 if ios else 48)
-    check("First space", box("main-01", "whip-xr on Cherusci")[0] - box("main-01", "New session on Cherusci")[1], 0)
-
-    empty = box("empty-01", "scratch on Cherusci")
-    add = box("empty-01", "Add pane to scratch on Cherusci")
-    check("empty-01 title", empty[1] - empty[0], 44 if ios else 48)
-    check("empty-01 plus top", add[0] - empty[0], 0)
-    check("empty-01 plus bottom", add[1] - empty[1], 0)
-
-    # The Android pane's accessibility rectangle ends inside its 1 dp card border.
-    for frame, previous, following, border in (
-        ("main-01", "Open Update quick start guide terminal on Cherusci", "Edit Orchard", 0 if ios else 1),
-        ("main-10", "docs on Cherusci", "Edit Orchard", 0),
-        ("empty-01", "scratch on Cherusci", "New session on Orchard", 0),
+    # Android puts the accessibility rectangle just inside the 1 dp card border.
+    border = 0 if ios else 1
+    single = "Open Update quick start guide terminal on Cherusci"
+    for frame, previous, following, inset in (
+        ("main-01", "New session or add pane on Cherusci", single, border),
+        ("main-01", single, "whip-xr on Cherusci", border),
+        ("main-01", "Open Compare XR pitch dead-zone terminal on Cherusci", "Edit Orchard", border),
+        ("main-02", "whip-xr on Cherusci", "Edit Orchard", 0),
         ("empty-01", "Connect to Build", "Connect to Workshop", 0),
     ):
-        gap = box(frame, following)[0] - box(frame, previous)[1] - border
+        gap = box(frame, following)[0] - box(frame, previous)[1] - inset
         check(f"{frame} after {previous}", gap, 8)
+
+    # Compare the trailing edges in two sheets on the same device. The normal
+    # launcher has no empty spaces at all, but must keep the delete column.
+    empty = bounds("empty-02", "Add pane to scratch on Cherusci")
+    trash = bounds("empty-02", "Remove empty space scratch")
+    check("empty-02 trash column", trash[2] - trash[0], 44 if ios else 48)
+    check("empty-02 trash alignment", empty[2], trash[0])
+    for space in ("docs", "whip-xr"):
+        normal = bounds("launcher-02", f"Add pane to {space} on Cherusci")
+        check(f"launcher-02 reserved column for {space}", normal[2], empty[2])

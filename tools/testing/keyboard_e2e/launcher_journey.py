@@ -8,7 +8,17 @@ from typing import Any
 
 type Step = dict[str, Any]
 
-SHARED_CHECKPOINTS = ("browse", "agent-menu", "choose-agent", "projects", "docs", "start-here", "return", "add-pane")
+SHARED_CHECKPOINTS = (
+    "machine",
+    "browse",
+    "agent-menu",
+    "choose-agent",
+    "projects",
+    "docs",
+    "start-here",
+    "return",
+    "add-pane",
+)
 
 
 def _shared(host: str, projects: str, agent: str, launch: str, space: str) -> dict[str, Step]:
@@ -16,9 +26,12 @@ def _shared(host: str, projects: str, agent: str, launch: str, space: str) -> di
         return {"action": action, "tap": label, "description": description}
 
     actions = {
-        "browse": tap(
-            "Browse remote folders", f"New session on {host}", "The launcher opens at the remote home directory."
+        "machine": tap(
+            "Choose a destination",
+            f"New session or add pane on {host}",
+            "Start a new session or choose a space on this machine.",
         ),
+        "browse": tap("Browse remote folders", "New session", "The launcher opens at the remote home directory."),
         "agent-menu": tap(
             "Check available agents",
             "Choose agent, Codex",
@@ -51,7 +64,7 @@ def launcher() -> dict[str, Any]:
     steps: list[Step] = [
         {
             "action": "Choose a host",
-            "start": actions["browse"]["tap"],
+            "start": actions["machine"]["tap"],
             "scrollToStart": True,
             "description": "The host strip determines where the session will run.",
         }
@@ -85,7 +98,11 @@ def launcher() -> dict[str, Any]:
 def live_launcher_steps() -> dict[str, Step]:
     """Resolve varying host and saved-choice labels via native IDs on both devices."""
     steps = _shared("127.0.0.1", "test projects", "Pi", "Pi", "qa")
-    for name, test_id in (("browse", "herd-new-session"), ("agent-menu", "launcher-agent")):
+    for name, test_id in (
+        ("machine", "herd-new-session"),
+        ("browse", "launcher-new-session"),
+        ("agent-menu", "launcher-agent"),
+    ):
         del steps[name]["tap"]
         steps[name]["tapId"] = test_id
     steps["add-pane"]["tapPrefix"] = steps["add-pane"].pop("tap").removesuffix("127.0.0.1")
