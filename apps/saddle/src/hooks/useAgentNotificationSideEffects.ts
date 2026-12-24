@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import type { RuntimeAgentStatusTransition } from 'react-native-saddle-ssh';
+import type { AppSessionProjection, RuntimeAgentStatusTransition } from 'react-native-saddle-ssh';
 
 import type { HostManagementController } from './useHostManagement';
 import type { useAgentNotifications } from './useAgentNotifications';
@@ -12,6 +12,7 @@ import { credentialTransactions, nativeHost } from '../services/credentialTransa
 import { beginNotificationNavigation, notificationNavigationFailed, notificationTerminalReady, notificationTerminalSelected } from '../services/notificationNavigationDiagnostics';
 import { tabNameForAgent } from '../lib/agentStatusEvents';
 import {
+  type AgentNotificationTarget,
   parseAgentNotificationTarget,
   notificationNavigationErrors,
   restoreAgentNotificationTarget,
@@ -31,6 +32,11 @@ import {
 } from '../services/devicePreferences';
 import { recordNetworkDiagnostic } from '../services/networkDiagnostics';
 import type { PaneInfo } from '../types';
+
+function ownerKey(session: AppSessionProjection, paneId: string) {
+  const route = session.paneRoutes?.[paneId];
+  return JSON.stringify([route?.ownerSessionId ?? session.id, route?.ownerPaneId ?? paneId]);
+}
 
 interface AgentStateChange {
   view: SessionRuntimeStore['state'];
@@ -73,11 +79,21 @@ export function useAgentNotificationSideEffects({
 
   // Route changes can arrive on another connection without a status edge.
   // Handle them before delivery, even while React is rendering an older view.
+  const lastAlert = useRef(new Map<string, { source: string; turn: string; status: string }>());
   const routeRevision = useRef(-1);
   const syncRoutes = useCallback((view: SessionRuntimeStore['state']) => {
     if (view.revision < routeRevision.current) return;
     routeRevision.current = view.revision;
     updateAgentAlertRoutes(view.sessions);
+    if (lastAlert.current.size) {
+      const live = new Set<string>();
+      for (const session of view.sessions) {
+        for (const agent of session.hostState?.snapshot?.agents ?? []) {
+          live.add(ownerKey(session, agent.pane_id));
+        }
+      }
+      for (const key of lastAlert.current.keys()) if (!live.has(key)) lastAlert.current.delete(key);
+    }
   }, []);
   useLayoutEffect(() => {
     if (state.revision > routeRevision.current) syncRoutes(state);
@@ -108,7 +124,7 @@ export function useAgentNotificationSideEffects({
         const route = session.paneRoutes?.[paneId];
         if (route?.selected === false) continue;
         const agent = agents.find(item => item.pane_id === paneId);
-        if (status !== agent?.agent_status) continue;
+        if (!agent || status !== agent.agent_status) continue;
         const ownerSession = route && view.sessions.find(item => item.id === route.ownerSessionId);
         const owner = ownerSession && sessionProfilesRef.current.get(ownerSession.hostId);
         const finishedWorking =
@@ -117,6 +133,18 @@ export function useAgentNotificationSideEffects({
           (finishedWorking || status === 'blocked' || status === 'done') &&
           !isCoreAgentSeen(agent);
 
+        // A gateway can report the same turn one event later than the direct
+        // link. Keep normal same-source transitions under native alert policy.
+        const key = ownerKey(session, paneId);
+        const turn = agent.state_labels?.['hc.turn'];
+        if (wouldAlert && turn && /^[1-9]\d*$/.test(turn)) {
+          const prior = lastAlert.current.get(key);
+          const source = JSON.stringify([sessionId, paneId]);
+          lastAlert.current.set(key, { source, turn, status });
+          if (prior && prior.source !== source && prior.turn === turn && prior.status === status) continue;
+        } else {
+          lastAlert.current.delete(key);
+        }
         if (!wouldAlert) {
           reportBackgroundFailure(
             dismissAgentAlertsForPane(sessionId, paneId),
@@ -147,12 +175,10 @@ export function useAgentNotificationSideEffects({
               foreground,
               delivery: agentAlertLevelRef.current,
               timeoutMs: persistentAlertDurationSecondsRef.current * 1_000,
-              tabName: agent
-                ? tabNameForAgent(agent, snapshot.tabs)
-                : undefined,
+              tabName: tabNameForAgent(agent, snapshot.tabs),
               hostName: owner?.name.trim() || owner?.host || hostName,
               workspaceName: snapshot.workspaces.find(
-                workspace => workspace.workspace_id === agent?.workspace_id,
+                workspace => workspace.workspace_id === agent.workspace_id,
               )?.label,
             },
           ),
@@ -219,11 +245,7 @@ export function useAgentNotificationNavigation({
     const checkNavigation = () => {
       if (!attached.current || !navigation.notificationCurrent(token)) throw new Error('Notification navigation superseded');
     };
-    try {
-      await appCore.connectionCore.waitSessionInitialization();
-      checkNavigation();
-      const target = routeAgentNotification(getState(), requested);
-      if (target.hostId !== requested.hostId) appCore.connectionCore.prioritizeNotificationHost(target.hostId);
+    const prepare = async (target: AgentNotificationTarget) => {
       const host = hosts.getHosts().find(item => item.id === target.hostId);
       if (!host) throw new Error('This notification belongs to a removed host');
       let runtime: LiveRuntime | undefined;
@@ -273,16 +295,46 @@ export function useAgentNotificationNavigation({
         },
       });
       checkCurrent();
-      hosts.closeEditor();
-      hosts.setError(null);
-      const incarnation = String(native!.runtimeIncarnation);
-      notificationTerminalSelected(resolved.sessionId, resolved.pane.terminal_id, incarnation);
-      openPaneTerminal(resolved.sessionId, resolved.pane, true);
-      const terminal = getState().sessions.find(session => session.id === resolved.sessionId)
-        ?.terminalRail.terminals.find(item => item.terminalId === resolved.pane.terminal_id);
-      if (terminal?.status === 'connected') notificationTerminalReady(resolved.sessionId, resolved.pane.terminal_id, incarnation);
-      notifications.consume(target.notificationId);
-      recordNetworkDiagnostic('info', 'notification-terminal-selected', { ...target, terminalId: resolved.pane.terminal_id, elapsedMs: Date.now() - started });
+      return { resolved, checkCurrent, incarnation: String(native!.runtimeIncarnation) };
+    };
+    try {
+      await appCore.connectionCore.waitSessionInitialization();
+      checkNavigation();
+      // A reconnect can change the winning route during any connection or
+      // refresh wait. Revalidate the new runtime before opening, even if
+      // the old one still has a fresh copy of the same pane.
+      let previousHost = requested.hostId;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const target = routeAgentNotification(getState(), requested);
+        if (target.hostId !== previousHost) appCore.connectionCore.prioritizeNotificationHost(target.hostId);
+        previousHost = target.hostId;
+        const routeChanged = () => {
+          checkNavigation();
+          const latest = routeAgentNotification(getState(), requested);
+          return latest.hostId !== target.hostId || latest.paneId !== target.paneId;
+        };
+        let prepared;
+        try {
+          prepared = await prepare(target);
+        } catch (error) {
+          if (routeChanged()) continue;
+          throw error;
+        }
+        if (routeChanged()) continue;
+        const { resolved, checkCurrent, incarnation } = prepared;
+        checkCurrent();
+        hosts.closeEditor();
+        hosts.setError(null);
+        notificationTerminalSelected(resolved.sessionId, resolved.pane.terminal_id, incarnation);
+        openPaneTerminal(resolved.sessionId, resolved.pane, true);
+        const terminal = getState().sessions.find(session => session.id === resolved.sessionId)
+          ?.terminalRail.terminals.find(item => item.terminalId === resolved.pane.terminal_id);
+        if (terminal?.status === 'connected') notificationTerminalReady(resolved.sessionId, resolved.pane.terminal_id, incarnation);
+        notifications.consume(target.notificationId);
+        recordNetworkDiagnostic('info', 'notification-terminal-selected', { ...target, terminalId: resolved.pane.terminal_id, elapsedMs: Date.now() - started });
+        return;
+      }
+      throw new Error(notificationNavigationErrors.connectionChanged);
     } catch (error) {
       if (attached.current && navigation.notificationCurrent(token)) {
         navigation.failNotification(token, String(error));

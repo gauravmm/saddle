@@ -60,6 +60,7 @@ test('only the selected route can alert, even before the new connection view ren
 
   event(initial, 'a', 'remote');
   expect(reconcilePresentedAgentAlerts).toHaveBeenCalledWith('a', [agent('p1', 't1')]);
+  initial.sessions[1].hostState!.snapshot!.agents[0].state_labels = { 'hc.turn': '7' };
   event(initial, 'b', 'p1');
   event(initial, 'a', 'p1');
   expect(jest.mocked(transitionAgentAlert).mock.calls.map(call => call[2])).toEqual([
@@ -70,9 +71,14 @@ test('only the selected route can alert, even before the new connection view ren
   event(fallback, 'a', 'remote', false);
   event(initial, 'b', 'p1');
   expect(transitionAgentAlert).toHaveBeenCalledTimes(2);
+  const forwarded = fallback.sessions[0].hostState!.snapshot!.agents[0];
+  forwarded.state_labels = { 'hc.turn': '7' };
+  event(fallback, 'a', 'remote');
+  expect(transitionAgentAlert).toHaveBeenCalledTimes(2);
+  forwarded.state_labels = { 'hc.turn': '8' };
   event(fallback, 'a', 'remote');
   expect(transitionAgentAlert).toHaveBeenLastCalledWith(
-    agent('remote', 'lab/t1'), 'blocked', { hostId: 'a', paneId: 'remote' },
+    forwarded, 'blocked', { hostId: 'a', paneId: 'remote' },
     expect.objectContaining({ enabled: true, hostName: 'Studio B' }),
   );
   const restored = projection(3, true);

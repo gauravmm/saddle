@@ -45,7 +45,7 @@ function setup(viaGateway = false) {
   const core = { prioritizeNotificationHost: jest.fn(), waitSessionInitialization: jest.fn(async () => {}),
     waitConnection: jest.fn(async () => {}), notificationRuntimeCurrent: jest.fn(() => true) };
   const connect = jest.fn(async () => { runtimesRef.current.set('host', runtime); return true; });
-  const hosts = { getHosts: () => [host], closeEditor: jest.fn(), setError: jest.fn() };
+  const hosts = { getHosts: () => viaGateway ? [host, { id: 'host' }] : [host], closeEditor: jest.fn(), setError: jest.fn() };
   const handled = new Set<string>();
   const consume = jest.fn((id: string) => { handled.add(id); });
   const openPaneTerminal = jest.fn((id: string, _pane: unknown, _focus?: boolean) => { navigation.showTerminal(id); });
@@ -60,7 +60,7 @@ function setup(viaGateway = false) {
     return null;
   }
   act(() => { root = create(<Harness tap={null} />); });
-  return { state, hostState, native, runtime, runtimesRef, core, connect, hosts, consume, openPaneTerminal, destinations,
+  return { state, session, gateway, hostState, native, runtime, runtimesRef, core, connect, hosts, consume, openPaneTerminal, destinations,
     reconnect: () => { connected = false; },
     tap: async (id: string, paneId = 'pane') => {
       await act(async () => { root.update(<Harness tap={response(id, paneId)} />); });
@@ -77,6 +77,21 @@ test('a tap for a disconnected host uses its live gateway without reconnecting t
     pane_id: 'lab/pane', terminal_id: 'lab/t1',
   }), true);
   expect(f.consume).toHaveBeenCalledWith('from-direct');
+});
+
+test('a direct connection recovered during a gateway wait takes over the pending tap', async () => {
+  const f = setup(true), waiting = gate();
+  f.core.waitConnection.mockReturnValueOnce(waiting.promise);
+  await f.tap('recovering');
+  expect(f.core.waitConnection).toHaveBeenCalledWith('gateway');
+  f.session.connectionStatus = 'ready';
+  f.gateway.paneRoutes['lab/pane'].selected = false;
+  f.runtimesRef.current.set('host', { ...f.runtime, profile: { id: 'host' } });
+  await act(async () => { waiting.release(); });
+  expect(f.core.waitConnection).toHaveBeenLastCalledWith('host');
+  expect(f.openPaneTerminal).toHaveBeenCalledTimes(1);
+  expect(f.openPaneTerminal).toHaveBeenCalledWith('host', expect.objectContaining({ pane_id: 'pane' }), true);
+  expect(f.consume).toHaveBeenCalledTimes(1);
 });
 
 test('a fresh tap selects only its terminal without connection or snapshot work', async () => {

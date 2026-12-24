@@ -46,18 +46,20 @@ export function parseAgentNotificationTarget(
 export function routeAgentNotification(
   { sessions }: AppCoreProjection, target: AgentNotificationTarget,
 ): AgentNotificationTarget {
-  const original = sessions.find(s => s.hostId === target.hostId);
-  const route = original?.paneRoutes?.[target.paneId];
-  const owner = target.ownerHostId
-    ? sessions.find(s => s.hostId === target.ownerHostId)
-    : route ? sessions.find(s => s.id === route.ownerSessionId) : original;
-  const localId = target.ownerPaneId ?? route?.ownerPaneId ?? target.paneId;
-  if (!owner) return target;
+  // An old gateway alias can be reassigned. Start from the owner saved
+  // with the alert, even if its session hasn't been restored yet.
+  const hostId = target.ownerHostId ?? target.hostId;
+  const paneId = target.ownerPaneId ?? target.paneId;
+  const source = sessions.find(s => s.hostId === hostId);
+  const route = source?.paneRoutes?.[paneId];
+  const owner = route ? sessions.find(s => s.id === route.ownerSessionId) : source;
+  if (!owner) return { ...target, hostId, paneId };
+  const localId = route?.ownerPaneId ?? paneId;
   for (const session of sessions) {
     if (session.connectionStatus !== 'ready' || session.hostState?.freshness !== 'fresh') continue;
-    for (const [paneId, candidate] of Object.entries(session.paneRoutes ?? {})) {
+    for (const [candidateId, candidate] of Object.entries(session.paneRoutes ?? {})) {
       if (candidate.selected && candidate.ownerSessionId === owner.id && candidate.ownerPaneId === localId) {
-        return { ...target, hostId: session.hostId, paneId };
+        return { ...target, hostId: session.hostId, paneId: candidateId };
       }
     }
   }

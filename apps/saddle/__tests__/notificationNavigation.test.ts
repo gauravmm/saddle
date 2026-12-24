@@ -81,6 +81,21 @@ describe('agent notification navigation', () => {
     expect(routeAgentNotification({ ...state, sessions: [direct] }, saved)).toMatchObject(alert);
   });
 
+  test('a saved owner survives gateway alias reuse and can move to another direct profile', () => {
+    const saved = { notificationId: 'saved', hostId: 'a', paneId: 'lab/p', ownerHostId: 'b', ownerPaneId: 'p' };
+    const gateway = session('via', 'a', [pane('lab/p', 'lab/t1')]);
+    const other = session('other', 'c', [pane('p', 't1')]);
+    gateway.paneRoutes = { 'lab/p': { ownerSessionId: 'other', ownerPaneId: 'p', selected: true } };
+    const state = { revision: 1, sessions: [gateway, other] };
+    expect(routeAgentNotification(state, saved)).toMatchObject({ hostId: 'b', paneId: 'p' });
+
+    const old = session('old', 'b', [pane('p', 't1')]);
+    const current = session('current', 'd', [pane('p', 't1')]);
+    old.paneRoutes = { p: { ownerSessionId: 'current', ownerPaneId: 'p', selected: false } };
+    state.sessions.push(old, current);
+    expect(routeAgentNotification(state, saved)).toMatchObject({ hostId: 'd', paneId: 'p' });
+  });
+
   test('parses a default notification tap with its host and pane', () => {
     expect(parseAgentNotificationTarget(
       response({ hostId: 'savior', paneId: 'w1:p4' }),
