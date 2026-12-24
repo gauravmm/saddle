@@ -1,7 +1,6 @@
 """Render a portable storyboard from Android and iOS journey runs using only the standard library."""
 
 from base64 import b64encode
-from hashlib import sha256
 from html import escape
 import json
 import os
@@ -13,8 +12,6 @@ from typing import Any, cast
 FLOW_ID = re.compile(r"[a-z0-9-]+")
 FLOW_TEXT = ("title", "goal")
 STEP_TEXT = ("action", "description")
-# The review cites pixels in a specific recording. Never attach it to different or partial frames.
-REVIEW_CAPTURE = "c7aaa20894b660daab4866ab55d2432b24c962897d752ba616bb4a3e329f52de"
 
 
 def validate_flows(flows: object) -> list[dict[str, Any]]:
@@ -105,7 +102,6 @@ def platform_report(output_dir: Path, flows: list[dict[str, Any]], platform: str
     links: list[str] = []
     sections: list[str] = []
     count = 0
-    capture = sha256()
     for number, flow in enumerate(flows, 1):
         title = escape(flow["title"])
         label = escape(flow.get("nav", flow["title"]))
@@ -117,8 +113,6 @@ def platform_report(output_dir: Path, flows: list[dict[str, Any]], platform: str
             if not png.startswith(b"\x89PNG") or len(png) < 24:
                 raise ValueError(f"{name} is not a PNG")
             width, height = unpack(">II", png[16:24])
-            capture.update(name.encode())
-            capture.update(png)
             tall = height > 2.35 * width
             image = b64encode(png).decode("ascii")
             action, description = escape(step["action"]), escape(step["description"])
@@ -141,10 +135,6 @@ def platform_report(output_dir: Path, flows: list[dict[str, Any]], platform: str
             <h2>{title}</h2><p>{escape(flow["goal"])}</p>
             <ol>{"".join(cards)}</ol>
           </section>""")
-    review = ""
-    if platform == "android" and capture.hexdigest() == REVIEW_CAPTURE:
-        review = Path(__file__).with_name("xr-design-review.html").read_text(encoding="utf-8")
-        links.insert(0, '<a href="#review">Design review</a>')
     return f"""
       <div id="{platform}" class="platform">
         <header>
@@ -152,7 +142,7 @@ def platform_report(output_dir: Path, flows: list[dict[str, Any]], platform: str
           <p>{len(flows)} stories · {count} screens · Simulated backend</p>
         </header>
         <nav aria-label="Jump to a story">{"".join(links)}</nav>
-        <main>{review}{"".join(sections)}</main>
+        <main>{"".join(sections)}</main>
       </div>"""
 
 
@@ -161,16 +151,15 @@ def write_report(output_dir: Path, flows: list[dict[str, Any]], platform: str = 
     write_confined(output_root(output_dir), "index.html", ".html", page.encode())
 
 
-def write_combined(  # noqa: PLR0913 - two recordings with flows and optional review and design comparison
+def write_combined(
     android: Path,
     flows: list[dict[str, Any]],
     ios: Path,
     ios_flows: list[dict[str, Any]],
     *,
-    require_review: bool = False,
     ios_like: Path | None = None,
 ) -> None:
-    """Embed the recordings in one offline page with independent frame and review scopes."""
+    """Embed the recordings in one offline page with independent frame scopes."""
     roots = [output_root(path) for path in (android, ios, ios_like) if path is not None]
     if len(set(roots)) != len(roots):
         raise ValueError("Each platform requires its own recording directory")
@@ -183,10 +172,6 @@ def write_combined(  # noqa: PLR0913 - two recordings with flows and optional re
         switch += '<button aria-controls="ios-like" aria-pressed="false">ios-like</button>'
     switch += "</div>"
     android_page = platform_report(android, flows, "android")
-    if require_review and '<section id="review"' not in android_page:
-        raise ValueError(
-            "The Android capture does not match the reviewed frames. Check the recording and review first."
-        )
     page = HEAD + switch + android_page + platform_report(ios, ios_flows, "ios")
     if ios_like is not None:
         page += platform_report(ios_like, ios_flows, "ios-like")

@@ -1,6 +1,5 @@
 """xr_journey_report.write_report confines every read and write and escapes all text."""
 
-from hashlib import sha256
 import json
 import os
 import tempfile
@@ -45,14 +44,12 @@ class ReportTest(unittest.TestCase):
         for raw in (hostile, '" onerror="', "<b>nav"):
             self.assertNotIn(raw, page)
 
-    def test_combined_shares_step_names_but_scopes_the_review_to_android(self) -> None:
+    def test_combined_shares_step_names_with_separate_navigation(self) -> None:
         ios = self.tmp / "ios"
         ios.mkdir()
         (ios / "main-01.png").write_bytes(PNG)
-        with mock.patch("xr_journey_report.REVIEW_CAPTURE", sha256(b"main-01.png" + PNG).hexdigest()):
-            write_combined(self.out, flows(), ios, flows(title="iOS <script>"))
+        write_combined(self.out, flows(), ios, flows(title="iOS <script>"))
         page = (self.out / "index.html").read_text()
-        self.assertEqual(page.count('<section id="review"'), 1)
         self.assertIn('aria-controls="ios"', page)
         self.assertIn('href="#ios-story-1"', page)
         self.assertIn('href="#story-1"', page)
@@ -73,21 +70,15 @@ class ReportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             write_combined(self.out, flows(), ios, flows(), ios_like=ios)
 
-    def test_review_regeneration_preserves_ids_and_bytes_and_rejects_unreviewed_evidence(self) -> None:
+    def test_combined_regeneration_preserves_bytes(self) -> None:
         ios = self.tmp / "ios"
         ios.mkdir()
         (ios / "main-01.png").write_bytes(PNG)
         page = self.out / "index.html"
-        with mock.patch("xr_journey_report.REVIEW_CAPTURE", sha256(b"main-01.png" + PNG).hexdigest()):
-            write_combined(self.out, flows(), ios, flows(), require_review=True)
-            original = page.read_bytes()
-            review = Path(__file__).parents[1] / "xr-design-review.html"
-            self.assertIn(review.read_text().encode(), original)
-            page.unlink()
-            write_combined(self.out, flows(), ios, flows(), require_review=True)
-            self.assertEqual(original, page.read_bytes())
-        with self.assertRaisesRegex(ValueError, "reviewed frames"):
-            write_combined(self.out, flows(), ios, flows(), require_review=True)
+        write_combined(self.out, flows(), ios, flows())
+        original = page.read_bytes()
+        page.unlink()
+        write_combined(self.out, flows(), ios, flows())
         self.assertEqual(original, page.read_bytes())
 
     def test_combined_never_uses_android_as_a_missing_ios_recording(self) -> None:
@@ -96,17 +87,6 @@ class ReportTest(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             write_combined(self.out, flows(), self.tmp, flows())
         self.assertFalse((self.out / "index.html").exists())
-
-    def test_design_review_only_appears_with_its_recorded_frames(self) -> None:
-        capture = sha256(b"main-01.png" + PNG).hexdigest()
-        report = self.out / "index.html"
-        with mock.patch("xr_journey_report.REVIEW_CAPTURE", capture):
-            write_report(self.out, flows())
-            self.assertIn('<section id="review"', report.read_text())
-            (self.out / "main-01.png").write_bytes(PNG + b"new capture")
-            write_report(self.out, flows())
-            self.assertNotIn('href="#review"', report.read_text())
-            self.assertNotIn('<section id="review"', report.read_text())
 
     def assert_rejected(self, records: list[dict[str, Any]], output: Path | None = None) -> None:
         with self.assertRaises(ValueError):
