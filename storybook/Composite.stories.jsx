@@ -1,3 +1,4 @@
+import { AgentActionsContent } from '@/src/components/AgentActionsPopup';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { expect, within } from 'storybook/test';
@@ -178,4 +179,66 @@ export const TerminalOutput = {
       )}
     </View>
   ),
+};
+
+const previewSession = 'd8de9e16-3723-44ae-b10f-02528dcec597';
+function Actions({ shell, editable, busy }) {
+  const [pinned, pin] = useState(false);
+  const [action, select] = useState('');
+  const [space, label] = tasksByHost.cherusci[2];
+  if (action)
+    return (
+      <Button onPress={() => select('')}>
+        <Text>{action} · Reopen sheet</Text>
+      </Button>
+    );
+  return (
+    <View className="w-full rounded-t-[28px] bg-card px-5 py-4">
+      <AgentActionsContent
+        visible
+        busy={busy}
+        label={shell ? 'Terminal' : label}
+        kind={shell ? undefined : 'codex'}
+        agentName={shell ? 'Shell' : 'Codex'}
+        context={[shell ? 'Shell' : 'Codex', space, initialHosts[0]].join(
+          ' · ',
+        )}
+        preference={shell ? undefined : { sessionId: previewSession }}
+        corePinned={shell ? undefined : pinned}
+        onPinChange={pin}
+        onMarkUnread={() => select('Mark unread')}
+        onEditSpace={editable ? () => select('Edit space') : undefined}
+        onCopy={() => select('New Codex')}
+        onRestart={() => select('Restart agent')}
+        onClose={() => select('Closed')}
+      />
+    </View>
+  );
+}
+export const AgentActions = {
+  args: { shell: false, editable: true, busy: false, width: 384 },
+  render: args => <Actions key={String(args.shell)} {...args} />,
+  async play(ctx) {
+    const ui = within(ctx.canvas.getByTestId('specimen'));
+    if (ctx.args.shell) {
+      await expect(ui.queryByText('Session details')).toBeNull();
+      await expect(ui.queryByText('Restart agent')).toBeNull();
+    } else if (!ctx.args.busy) {
+      await expect(ui.queryByText(previewSession)).toBeNull();
+      await expect(ui.getByText('New Codex in this folder…')).toBeVisible();
+      const details = ui.getByText('Session details');
+      await ctx.userEvent.click(details);
+      await expect(ui.getByText(previewSession)).toBeVisible();
+      await ctx.userEvent.click(details);
+      await expect(ui.queryByText(previewSession)).toBeNull();
+      const toggle = ui.getByRole('switch');
+      await ctx.userEvent.click(toggle);
+      await expect(toggle).toHaveAttribute('aria-checked', 'true');
+      await ctx.userEvent.click(toggle);
+      await ctx.userEvent.click(ui.getByRole('heading'));
+    }
+    if (ctx.args.editable)
+      await expect(ui.getByText('Edit space')).toBeVisible();
+    await check(ctx);
+  },
 };

@@ -123,6 +123,18 @@ try {
     await page
       .locator('#storybook-root[data-checked="true"]')
       .waitFor({ timeout: 20000 });
+    if (story.id === 'components-composite--agent-actions') {
+      await page.goto(
+        base + 'iframe.html?viewMode=story&id=' + story.id + '&args=shell:true',
+      );
+      await page
+        .locator('#storybook-root[data-checked="true"]')
+        .waitFor({ timeout: 20000 });
+      assert.equal(
+        await page.getByText('Terminal', { exact: true }).count(),
+        1,
+      );
+    }
     if (story.id === 'components-composite--slash-commands') {
       await page.goto(
         base + 'iframe.html?viewMode=story&id=' + story.id + '&args=scale:1.5',

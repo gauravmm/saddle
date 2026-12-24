@@ -26,6 +26,9 @@ jest.mock('../src/services/appStorage', () => ({
     setItem: async (key: string, value: string) => { mockStorage.set(key, value); },
   },
 }));
+jest.mock('lucide-react-native/icons/mail', () => 'Mail');
+jest.mock('lucide-react-native/icons/pencil', () => 'Pencil');
+jest.mock('lucide-react-native/icons/info', () => 'Info');
 jest.mock('lucide-react-native/icons/wifi-off', () => 'WifiOff');
 jest.mock('lucide-react-native/icons/arrow-up', () => 'ArrowUp');
 jest.mock('lucide-react-native/icons/chevron-down', () => 'ChevronDown');
@@ -139,7 +142,8 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: jest.fn(() => ({ bottom: 0 })),
 }));
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, values?: { count?: number; duration?: string; host?: string; tab?: string }) =>
+  useTranslation: () => ({ t: (key: string, values?: { agent?: string; count?: number; duration?: string; host?: string; tab?: string }) =>
+    key === 'herd.newAgentInFolder' ? `New ${values?.agent} in this folder…` :
     key === 'launcher.machine' ? `New session or add pane on ${values?.host}` : key === 'herd.confirmCloseTab' ? `${values?.tab} on ${values?.host}` : key === 'hosts.lastSeen'
     ? `Last seen ${values?.duration} ago` : key === 'herd.gitChanges'
     ? `${values?.count} changed` : key === 'herd.gitClean' ? 'clean' : key }),
@@ -960,6 +964,11 @@ describe('Herd feed and new sessions', () => {
   });
 
 
+  function menuRow(label: string) {
+    return renderer.root.findByType(AgentActionsPopup).find(node =>
+      String(node.type) === 'Pressable' && node.props.accessibilityLabel === label);
+  }
+
   function openAgentMenu() {
     const row = renderer.root.find(
       node =>
@@ -1041,7 +1050,7 @@ describe('Herd feed and new sessions', () => {
     const tray = agentTray();
     act(() => { renderer = create(<HerdScreen {...tray} />); });
     openAgentMenu();
-    act(() => { renderer.root.findByType(AgentActionsPopup).props.onEditSpace(); });
+    act(() => { menuRow('herd.editSpace').props.onPress(); });
     expect(button('herd.spaceName').props.value).toBe('space-a');
     act(() => { button('herd.closeSpace').props.onPress(); });
     expect(renderer.root.findByProps({ title: 'herd.closeWorkspaceTitle' }).props.destructive).toBe(true);
@@ -1060,7 +1069,7 @@ describe('Herd feed and new sessions', () => {
       expect(row.findByProps({ children: 'space-a' })).toBeDefined();
       act(() => { row.props.onLongPress(); });
       const sheet = renderer.root.find(node => String(node.type) === 'Modal' && node.props.visible);
-      act(() => { button('herd.editSpace').props.onPress(); });
+      act(() => { menuRow('herd.editSpace').props.onPress(); });
       expect(sheet.props.visible).toBe(false);
       expect(renderer.root.findAllByProps({ title: 'herd.editSpace' })).toHaveLength(0);
       act(() => { sheet.props.onDismiss(); });
@@ -1249,13 +1258,14 @@ describe('Herd feed and new sessions', () => {
     act(() => { renderer.update(<HerdScreen {...tray} agents={tray.agents.map(item => ({ ...item, corePinned: false }))} />); });
     const menu = renderer.root.findByType(AgentActionsPopup);
     expect(menu.props.corePinned).toBe(false);
-    await act(async () => menu.props.onPinChange(true));
+    const pin = menu.find(node => String(node.type) === 'Switch' && node.props.accessibilityLabel === 'herd.pinAgent');
+    await act(async () => pin.props.onCheckedChange(true));
     expect(onSetAgentPinned).toHaveBeenCalledWith('host-1', tray.agents[0].agent.terminal_id, true);
-    await act(async () => menu.props.onMarkUnread());
+    await act(async () => menuRow('herd.markUnread').props.onPress());
     expect(onMarkAgentUnread).toHaveBeenCalledWith('host-1', tray.agents[0].agent.terminal_id);
   });
 
-  test('long press opens a glass actions menu instead of remote files', () => {
+  test('long press opens the pane actions sheet with the pane title and source', () => {
     const onOpenFiles = jest.fn();
     act(() => {
       renderer = create(<HerdScreen {...agentTray({ onOpenFiles })} />);
@@ -1269,6 +1279,10 @@ describe('Herd feed and new sessions', () => {
     expect(
       menu.findAll(node => String(node.type) === 'GlassSurface'),
     ).toHaveLength(1);
+    const labels = menu.findAll(node => String(node.type) === 'Text').map(node => node.props.children);
+    expect(labels).toContain('tab-1');
+    expect(labels).toContain('Codex · space-a · Host 1');
+    expect(labels).not.toContain('herd.agentActions');
     expect(onOpenFiles).not.toHaveBeenCalled();
   });
 
@@ -1277,6 +1291,10 @@ describe('Herd feed and new sessions', () => {
     act(() => { renderer = create(<HerdScreen {...tray} />); });
     openAgentMenu();
     const menu = renderer.root.findByType(AgentActionsPopup);
+    expect(menu.findAllByProps({ selectable: true })).toHaveLength(0);
+    expect(menuRow('herd.sessionDetails').props.accessibilityState.expanded).toBe(false);
+    act(() => { menuRow('herd.sessionDetails').props.onPress(); });
+    expect(menuRow('herd.sessionDetails').props.accessibilityState.expanded).toBe(true);
     expect(menu.findByProps({ selectable: true }).props.children).toBe('session-1');
 
     act(() => {
@@ -1294,6 +1312,8 @@ describe('Herd feed and new sessions', () => {
     expect(tray.onCopyAgent).not.toHaveBeenCalled();
     expect(tray.onRestartAgent).not.toHaveBeenCalled();
     expect(menu.props.visible).toBe(true);
+    act(() => { menuRow('herd.sessionDetails').props.onPress(); });
+    expect(menu.findAllByProps({ selectable: true })).toHaveLength(0);
   });
 
   test.each(['id', 'path'] as const)(
@@ -1309,6 +1329,7 @@ describe('Herd feed and new sessions', () => {
       act(() => { renderer = create(<HerdScreen {...tray} />); });
       openAgentMenu();
       const menu = renderer.root.findByType(AgentActionsPopup);
+      act(() => { menuRow('herd.sessionDetails').props.onPress(); });
       expect(menu.findByProps({ selectable: true }).props.children).toBe(value);
       expect(menu.findAll(node => String(node.type) === 'Text' &&
         node.props.children === (kind === 'id' ? 'herd.sessionId' : 'herd.sessionPath'))).toHaveLength(1);
@@ -1317,7 +1338,7 @@ describe('Herd feed and new sessions', () => {
           node.props.accessibilityLabel === 'herd.copySession').props.onPress();
       });
       expect(Clipboard.setString).toHaveBeenLastCalledWith(value);
-      expect(menu.findAll(node => ['herd.restart', 'herd.copyAgent', 'herd.reverseControl']
+      expect(menu.findAll(node => ['herd.restartAgent', 'New Pi in this folder…', 'herd.reverseControl']
         .includes(node.props.accessibilityLabel))).toHaveLength(0);
     },
   );
@@ -1330,43 +1351,52 @@ describe('Herd feed and new sessions', () => {
       act(() => { renderer = create(<HerdScreen {...tray} />); });
       openAgentMenu();
       const menu = renderer.root.findByType(AgentActionsPopup);
-      expect(menu.findAll(node => String(node.type) === 'Button' &&
-        ['herd.restart', 'herd.copySession'].includes(node.props.accessibilityLabel))).toHaveLength(0);
-      expect(menu.find(node => String(node.type) === 'Button' &&
-        node.props.accessibilityLabel === 'herd.copyAgent').props.disabled).toBe(false);
+      expect(menu.findAll(node => ['herd.restartAgent', 'herd.sessionDetails', 'herd.copySession']
+        .includes(node.props.accessibilityLabel))).toHaveLength(0);
+      expect(menuRow('New Codex in this folder…').props.disabled).toBe(false);
     },
   );
 
   test('hides unsupported controls for a plain terminal tab', () => {
-    const tray = agentTray();
+    const tray = agentTray({ onSetAgentPinned: jest.fn(), onMarkAgentUnread: jest.fn() });
+    tray.agents[0].corePinned = false;
     tray.agents[0].agent.agent = undefined;
     tray.agents[0].control = undefined;
     act(() => { renderer = create(<HerdScreen {...tray} />); });
     openAgentMenu();
     const menu = renderer.root.findByType(AgentActionsPopup);
-    expect(menu.findAll(node => ['herd.restart', 'herd.copyAgent', 'herd.reverseControl', 'herd.copySession']
-      .includes(node.props.accessibilityLabel))).toHaveLength(0);
-    expect(menu.findAll(node => String(node.type) === 'Text' &&
-      node.props.children === 'herd.noAgentActions')).toHaveLength(0);
-    expect(menu.props.onEditSpace).toEqual(expect.any(Function));
+    const actions = menu.findAll(node => ['Switch', 'Pressable'].includes(String(node.type))
+      && node.props.accessibilityLabel !== 'common.close');
+    expect(actions.map(node => node.props.accessibilityLabel)).toEqual(['herd.editSpace']);
   });
 
-  test('a busy agent requires confirmation before restarting', async () => {
+  test('a shell in a multi-pane space offers no empty actions sheet', () => {
+    const tray = multiTray();
+    for (const pane of tray.agents) {
+      pane.agent.agent = undefined;
+      pane.control = undefined;
+    }
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
+    const rows = renderer.root.findAll(node => String(node.type) === 'Pressable'
+      && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'));
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.props.onLongPress).toBeUndefined();
+      const actions = row.props.accessibilityActions.map((action: { name: string }) => action.name);
+      expect(actions).not.toContain('agent-actions');
+      expect(actions).toContain('open-files');
+      expect(actions).toContain('close-tab');
+    }
+  });
+
+  test.each<AgentStatus>(['working', 'blocked'])('a %s agent requires confirmation before restarting', async status => {
     const onRestartAgent = jest.fn().mockResolvedValue(undefined);
     const tray = agentTray({ onRestartAgent });
-    tray.agents[0].agent.agent_status = 'working';
-    act(() => {
-      renderer = create(<HerdScreen {...tray} />);
-    });
+    tray.agents[0].agent.agent_status = status;
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
     openAgentMenu();
-    const restart = renderer.root.find(
-      node =>
-        String(node.type) === 'Button' &&
-        node.props.accessibilityLabel === 'herd.restart',
-    );
-    expect(restart.findAll(node => String(node.type) === 'Text')).toHaveLength(
-      0,
-    );
+    const restart = menuRow('herd.restartAgent');
+    expect(restart.findByProps({ children: 'herd.restartAgent' })).toBeTruthy();
     act(() => {
       restart.props.onPress();
     });
@@ -1387,7 +1417,7 @@ describe('Herd feed and new sessions', () => {
     ['', undefined],
     ['  My copy  ', 'My copy'],
   ])(
-    'Copy prompts before creating with optional name %s',
+    'New agent prompts before creating with optional name %s',
     async (draft, label) => {
       const onCopyAgent = jest.fn().mockResolvedValue(undefined);
       const onRestartAgent = jest.fn();
@@ -1400,16 +1430,8 @@ describe('Herd feed and new sessions', () => {
         );
       });
       openAgentMenu();
-      const copy = renderer.root
-        .findByType(AgentActionsPopup)
-        .find(
-          node =>
-            String(node.type) === 'Button' &&
-            node.props.accessibilityLabel === 'herd.copyAgent',
-        );
-      expect(copy.findAll(node => String(node.type) === 'Text')).toHaveLength(
-        0,
-      );
+      const copy = menuRow('New Codex in this folder…');
+      expect(copy.findByProps({ children: 'New Codex in this folder…' })).toBeTruthy();
       act(() => {
         copy.props.onPress();
       });
@@ -1417,9 +1439,10 @@ describe('Herd feed and new sessions', () => {
       const prompt = renderer.root.find(
         node =>
           String(node.type) === 'ResourceEditorSheet' &&
-          node.props.title === 'herd.copyAgent',
+          node.props.title === 'New Codex in this folder…',
       );
       expect(prompt.props.visible).toBe(true);
+      expect(prompt.props.saveLabel).toBe('common.create');
       const input = prompt.find(
         node =>
           String(node.type) === 'Input' &&
@@ -1436,26 +1459,43 @@ describe('Herd feed and new sessions', () => {
     },
   );
 
-  test('cancelling the Copy name prompt creates nothing', () => {
+  test('iOS waits for dismissal before starting a new agent in the current folder', () => {
+    const original = Platform.OS;
+    Platform.OS = 'ios';
+    try {
+      const tray = agentTray();
+      tray.agents[0].agent.agent = 'claude';
+      tray.agents[0].control = undefined;
+      act(() => { renderer = create(<HerdScreen {...tray} />); });
+      openAgentMenu();
+      const sheet = renderer.root.findByType(AgentActionsPopup).find(node => String(node.type) === 'Modal');
+      const editor = () => renderer.root.findAll(node =>
+        String(node.type) === 'ResourceEditorSheet' && node.props.visible);
+      act(() => { menuRow('New Claude Code in this folder…').props.onPress(); });
+      expect(sheet.props.visible).toBe(false);
+      expect(editor()).toHaveLength(0);
+      act(() => { sheet.props.onDismiss(); });
+      expect(editor()[0].props.title).toBe('New Claude Code in this folder…');
+      expect(tray.onCopyAgent).not.toHaveBeenCalled();
+    } finally {
+      Platform.OS = original;
+    }
+  });
+
+  test('cancelling the new agent name prompt creates nothing', () => {
     const onCopyAgent = jest.fn();
     act(() => {
       renderer = create(<HerdScreen {...agentTray({ onCopyAgent })} />);
     });
     openAgentMenu();
-    const copy = renderer.root
-      .findByType(AgentActionsPopup)
-      .find(
-        node =>
-          String(node.type) === 'Button' &&
-          node.props.accessibilityLabel === 'herd.copyAgent',
-      );
+    const copy = menuRow('New Codex in this folder…');
     act(() => {
       copy.props.onPress();
     });
     const prompt = renderer.root.find(
       node =>
         String(node.type) === 'ResourceEditorSheet' &&
-        node.props.title === 'herd.copyAgent',
+        node.props.title === 'New Codex in this folder…',
     );
     act(() => {
       prompt.props.onClose();

@@ -31,7 +31,7 @@ export default {
             content: [
               resolve('../apps/saddle/src/components/ui/*.tsx'),
               resolve(
-                '../apps/saddle/src/components/{SettingsDetails,CollapsibleSectionCard,GlassControls,GlassSurface,SettingsChoiceRow,TerminalSearchBar,TerminalSlashCommands,ComposerUploadRows,FloatingWarningBanner}.tsx',
+                '../apps/saddle/src/components/{AgentActionsPopup,SettingsDetails,CollapsibleSectionCard,GlassControls,GlassSurface,SettingsChoiceRow,TerminalSearchBar,TerminalSlashCommands,ComposerUploadRows,FloatingWarningBanner}.tsx',
               ),
               resolve('*.stories.jsx'),
             ],
@@ -56,10 +56,12 @@ export default {
         resolveId(source, importer) {
           if (
             source === 'expo-blur' ||
+            source === 'react-native-safe-area-context' ||
             source === '@rn-primitives/portal' ||
             source === '../services/interactionFeedback' ||
             (source === './app-ui' &&
-              importer?.endsWith('/CollapsibleSectionCard.tsx'))
+              (importer?.endsWith('/CollapsibleSectionCard.tsx') ||
+                importer?.endsWith('/AgentActionsPopup.tsx')))
           )
             return resolve('NativeServices.mjs');
         },

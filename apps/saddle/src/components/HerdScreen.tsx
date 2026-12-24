@@ -1,5 +1,4 @@
 import WifiOff from 'lucide-react-native/icons/wifi-off';
-import Copy from 'lucide-react-native/icons/copy';
 import Globe2 from 'lucide-react-native/icons/globe';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Plus from 'lucide-react-native/icons/plus';
@@ -66,12 +65,12 @@ import { colorWithAlpha, radii, sessionTabStatusColor, statusColor, useTheme } f
 import type { AgentInfo, HostProfile } from '@/src/types';
 import { herdSpaces, herdStatus } from '../lib/herdSpaces';
 import { SessionLauncher } from './SessionLauncher';
-import type { LauncherChoice, LauncherRemote } from '../services/sessionLauncher';
+import { agentKinds, agentNames, type LauncherChoice, type LauncherRemote } from '../services/sessionLauncher';
 import { useAppFontScale } from '../hooks/useAppFontScale';
 import { feedTargetHeight, listStyles } from '../lib/listStyles';
 import { MachineIcon } from './MachineIcon';
 import { hapticPress } from './app-ui';
-import { AgentActionsPopup } from './AgentActionsPopup';
+import { agentActionState, AgentActionsPopup } from './AgentActionsPopup';
 import { AgentTypeIcon } from './AgentTypeIcon';
 import { AppAlertPopup, type AppAlertContent } from './AppAlertPopup';
 import { ConfirmationPopup } from './ConfirmationPopup';
@@ -539,8 +538,28 @@ const HerdScreenContent = memo(function HerdContent({
   const menuItem = agentMenuTarget
     ? agents.find(item => herdPaneKey(item) === herdPaneKey(agentMenuTarget))
     : undefined;
+  const agentName = (item?: HerdQueueAgent | null) => {
+    const kind = item?.agent.agent?.trim() || item?.agent.agent_session?.agent.trim();
+    const known = agentKinds.find(value => value === kind);
+    return known ? agentNames[known] : kind || t('launcher.shell');
+  };
+  const menuName = agentName(menuItem);
+  const hasActions = useCallback((item: HerdQueueAgent, editable?: boolean) => {
+    const state = agentActionState({
+      kind: item.agent.agent,
+      corePinned: item.corePinned,
+      preference: item.control,
+      session: item.agent.agent_session,
+    });
+    return !!(editable || state.sessionValue || (state.launch && onCopyAgent) ||
+      (state.restart && onRestartAgent) || (state.attention && (onSetAgentPinned || onMarkAgentUnread)));
+  }, [onCopyAgent, onRestartAgent, onSetAgentPinned, onMarkAgentUnread]);
   const menuPreference = menuItem?.control;
   const editableSingle = menuItem && feedItems.some(row => row.kind === 'agent' && row.editable && row.item === menuItem);
+  const menuAvailable = !!menuItem && onlineIds.has(menuItem.hostId) && hasActions(menuItem, editableSingle);
+  useEffect(() => {
+    if (agentMenuTarget && !menuAvailable) setAgentMenuTarget(null);
+  }, [agentMenuTarget, menuAvailable]);
   const singleAction = useCallback((item: HerdQueueAgent, action: 'add' | 'edit' | 'close') => {
     const hostId = item.hostId;
     const spaceId = item.agent.workspace_id;
@@ -721,7 +740,7 @@ const HerdScreenContent = memo(function HerdContent({
             onCloseTab={requestClose}
             busy={agentActionKey === herdPaneKey(item.item)}
             actionPending={agentActionKey !== null || closingTabKey !== null}
-            onActions={setAgentMenuTarget}
+            onActions={hasActions(item.item, item.editable) ? setAgentMenuTarget : undefined}
           />
         </AnimationVisibilityProvider>
       );
@@ -734,6 +753,7 @@ const HerdScreenContent = memo(function HerdContent({
       feedItems,
       requestClose,
       singleAction,
+      hasActions,
       closingTabKey,
       normalizedSearch,
       savedHosts,
@@ -1035,8 +1055,10 @@ const HerdScreenContent = memo(function HerdContent({
                 onMarkAgentUnread(menuItem.hostId, menuItem.agent.terminal_id));
             }
           : undefined}
-        visible={!!menuItem && onlineIds.has(menuItem.hostId)}
+        visible={menuAvailable}
         label={menuItem ? herdAgentLabel(menuItem) : ''}
+        context={[menuName, menuItem?.workspaceLabel, menuItem?.hostLabel].filter(Boolean).join(' · ')}
+        agentName={menuName}
         kind={menuItem?.agent.agent}
         session={menuItem?.agent.agent_session}
         preference={menuPreference}
@@ -1062,11 +1084,11 @@ const HerdScreenContent = memo(function HerdContent({
       />
       <ResourceEditorSheet
         visible={copyTarget !== null && onlineIds.has(copyTarget.hostId)}
-        title={t('herd.copyAgent')}
+        title={t('herd.newAgentInFolder', { agent: agentName(copyTarget) })}
         context={copyTarget?.tabLabel}
-        icon={Copy}
+        icon={Plus}
         busy={agentActionKey !== null}
-        saveLabel={t('herd.copyAgent')}
+        saveLabel={t('common.create')}
         onClose={() => setCopyTarget(null)}
         onSave={async () => {
           if (!copyTarget || !onCopyAgent) return;
@@ -1431,7 +1453,7 @@ const AgentRow = memo(
     onCloseTab: (item: HerdQueueAgent) => void;
     onOpenTerminal: (hostId: string, agent: AgentInfo) => void;
     onOpenFiles: (hostId: string, agent: AgentInfo) => void;
-    onActions: (item: HerdQueueAgent) => void;
+    onActions?: (item: HerdQueueAgent) => void;
     busy: boolean;
     actionPending: boolean;
   }) {
@@ -1599,7 +1621,7 @@ const AgentRow = memo(
                 readOnly || actionPending
                   ? undefined
                   : [
-                      { name: 'agent-actions', label: t('herd.agentActions') },
+                      ...(onActions ? [{ name: 'agent-actions', label: t('herd.agentActions') }] : []),
                       {
                         name: 'open-files',
                         label: t('terminal.openFiles'),
@@ -1629,7 +1651,7 @@ const AgentRow = memo(
               onAccessibilityAction={event => {
                 if (readOnly || actionPending) return;
                 if (event.nativeEvent.actionName === 'agent-actions') {
-                  onActions(item);
+                  onActions?.(item);
                 } else if (event.nativeEvent.actionName === 'open-files') {
                   onOpenFiles(item.hostId, agent);
                 } else if (event.nativeEvent.actionName === 'add-pane') {
@@ -1644,7 +1666,7 @@ const AgentRow = memo(
               }}
               onPress={hapticPress(() => revealed ? settle(false) : onOpenTerminal(item.hostId, agent))}
               onLongPress={
-                readOnly || actionPending
+                readOnly || actionPending || !onActions
                   ? undefined
                   : hapticPress(() => onActions(item))
               }
