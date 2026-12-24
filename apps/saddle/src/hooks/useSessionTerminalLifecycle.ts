@@ -225,6 +225,14 @@ export function useSessionTerminalLifecycle({
     [navigation, requireRuntime, select, terminals, t],
   );
 
+  const closeSpace = useCallback(
+    async (sessionId: string, workspaceId: string) => {
+      await requireRuntime(sessionId).client.native.closeWorkspace(workspaceId);
+      publishControls();
+    },
+    [publishControls, requireRuntime],
+  );
+
   const closeTab = useCallback(
     async (sessionId: string, tabId: string) => {
       await requireRuntime(sessionId).client.native.closeTab(tabId);
@@ -281,6 +289,7 @@ export function useSessionTerminalLifecycle({
       createWorkspace,
       addPane,
       renameSpace,
+      closeSpace,
       closeTab,
       restartAgent,
       copyAgent,
@@ -288,6 +297,7 @@ export function useSessionTerminalLifecycle({
     }),
     [
       activatePaneTerminal,
+      closeSpace,
       closeTab,
       closeTerminal,
       createWorkspace,

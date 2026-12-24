@@ -192,6 +192,7 @@ export function AppShell({
         onCreateWorkspace={sessions.createWorkspace}
         onAddPane={sessions.addPane}
         onRenameSpace={sessions.renameSpace}
+        onCloseSpace={sessions.closeSpace}
         onCloseTab={sessions.closeTab}
         onRestartAgent={sessions.restartAgent}
         onCopyAgent={sessions.copyAgent}

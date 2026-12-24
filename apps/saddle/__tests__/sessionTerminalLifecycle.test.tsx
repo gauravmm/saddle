@@ -300,6 +300,29 @@ test('space actions target the Herdr identity and open exactly the new root pane
   expect(options.select).toHaveBeenCalledWith(profile.id);
 });
 
+test('closing a space uses one workspace request and publishes only after success', async () => {
+  const client = new HerdrClient();
+  const runtime = nativeRuntime();
+  const failure = new Error('workspace busy');
+  const closeWorkspace = jest.fn().mockRejectedValueOnce(failure).mockResolvedValue(undefined);
+  Object.assign(runtime, { closeWorkspace });
+  await client.connect(profile);
+  const update = setup(client);
+  await update();
+  const publish = jest.mocked(update.options.commitAppCore);
+  publish.mockClear();
+
+  await expect(lifecycle.closeSpace('missing', 'ws-2')).rejects.toThrow('app.hostSessionUnavailable');
+  await expect(lifecycle.closeSpace(profile.id, 'ws-2')).rejects.toBe(failure);
+  expect(publish).not.toHaveBeenCalled();
+  expect(closeWorkspace.mock.calls).toEqual([['ws-2']]);
+
+  await lifecycle.closeSpace(profile.id, 'ws-3');
+  expect(closeWorkspace.mock.calls).toEqual([['ws-2'], ['ws-3']]);
+  expect(publish).toHaveBeenCalledTimes(1);
+  expect(runtime.requestHerdrApi).not.toHaveBeenCalled();
+});
+
 test('partial launch opens the surviving pane and surfaces the failure without retrying', async () => {
   const client = new HerdrClient();
   const runtime = nativeRuntime();

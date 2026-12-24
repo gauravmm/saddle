@@ -105,6 +105,7 @@ export interface SessionRuntimeController {
   addPane: (sessionId: string, workspaceId: string, choice: LauncherChoice) => Promise<void>;
   renameSpace: (sessionId: string, workspaceId: string, label: string) => Promise<void>;
   createWorkspace: (sessionId: string, cwd: string, choice: LauncherChoice) => Promise<void>;
+  closeSpace: (sessionId: string, workspaceId: string) => Promise<void>;
   closeTab: (sessionId: string, tabId: string) => Promise<void>;
   restartAgent: (sessionId: string, terminalId: string) => Promise<void>;
   copyAgent: (
@@ -294,6 +295,7 @@ export function useSessionRuntimeManager({
       createWorkspace: terminal.createWorkspace,
       addPane: terminal.addPane,
       renameSpace: terminal.renameSpace,
+      closeSpace: terminal.closeSpace,
       closeTab: terminal.closeTab,
       restartAgent: terminal.restartAgent,
       copyAgent: terminal.copyAgent,
