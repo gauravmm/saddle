@@ -299,7 +299,7 @@
       {
         "action": "Draft a message",
         "field": "Message or command…",
-        "text": "Run the viewport tests, then summarise any failures.",
+        "text": "Run the viewport tests, then report any failures.",
         "description": "The up arrow sends the draft. I can review and edit it first.",
         "id": "terminal-05"
       },

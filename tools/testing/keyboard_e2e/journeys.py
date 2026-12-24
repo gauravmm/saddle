@@ -200,7 +200,7 @@ def journeys() -> list[dict[str, Any]]:
                     "Draft a message",
                     "The up arrow sends the draft. I can review and edit it first.",
                     field="Message or command…",
-                    text="Run the viewport tests, then summarise any failures.",
+                    text="Run the viewport tests, then report any failures.",
                 ),
                 step(
                     "Hide the keyboard and keep the draft",
