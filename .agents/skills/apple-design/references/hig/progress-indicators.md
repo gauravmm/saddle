@@ -1,13 +1,10 @@
 # Progress indicators
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/progress-indicators>
-> Section: Components › Status
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-09-12 (Combined guidance common to all platforms.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/progress-indicators> Section: Components › Status Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-09-12 (Combined guidance common to all platforms.)
 
 Progress indicators let people know that your app isn’t stalled while it loads content or performs lengthy operations.
 
----
+______________________________________________________________________
 
 Some progress indicators also give people a way to estimate how long they have to wait for something to complete. All progress indicators are transient, appearing only while an operation is ongoing and disappearing after it completes.
 
@@ -66,7 +63,7 @@ In macOS, an indeterminate progress indicator can have a bar or circular appeara
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| September 12, 2023 | Combined guidance common to all platforms. |
-| June 5, 2023 | Updated guidance to reflect changes in watchOS 10. |
+| Date               | Changes                                            |
+| ------------------ | -------------------------------------------------- |
+| September 12, 2023 | Combined guidance common to all platforms.         |
+| June 5, 2023       | Updated guidance to reflect changes in watchOS 10. |

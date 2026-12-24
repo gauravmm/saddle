@@ -1,13 +1,10 @@
 # Modality
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/modality>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-12-05 (Enhanced guidance for in-depth modal experiences and clarified guidance on multiple modal views.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/modality> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-12-05 (Enhanced guidance for in-depth modal experiences and clarified guidance on multiple modal views.)
 
 Modality is a design technique that presents content in a separate, dedicated mode that prevents interaction with the parent view and requires an explicit action to dismiss.
 
----
+______________________________________________________________________
 
 Presenting content modally can:
 
@@ -44,10 +41,10 @@ To provide a temporary experience, like viewing media, or to help people perform
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date             | Changes                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
 | December 5, 2023 | Enhanced guidance for in-depth modal experiences and clarified guidance on multiple modal views. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| June 21, 2023    | Updated to include guidance for visionOS.                                                        |
 
 ## Related guidelines
 

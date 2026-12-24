@@ -1,13 +1,10 @@
 # Labels
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/labels>
-> Section: Components › Layout and organization
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-06-05 (Updated guidance to reflect changes in watchOS 10.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/labels> Section: Components › Layout and organization Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-06-05 (Updated guidance to reflect changes in watchOS 10.)
 
 A label is a static piece of text that people can read and often copy, but not edit.
 
----
+______________________________________________________________________
 
 Labels display text throughout the interface, in buttons, menu items, and views, helping people understand the current context and what they can do next.
 
@@ -29,12 +26,12 @@ The guidance below can help you use a label to display text. In some cases, guid
 
 **Use system-provided label colors to communicate relative importance.** The system defines four label colors that vary in appearance to help you give text different levels of visual importance. For additional guidance, see [Color](color.md).
 
-| System color | Example usage | iOS, iPadOS, tvOS, visionOS | macOS |
-| --- | --- | --- | --- |
-| Label | Primary information | [label](https://developer.apple.com/documentation/uikit/uicolor/label) | [labelColor](https://developer.apple.com/documentation/appkit/nscolor/labelcolor) |
-| Secondary label | A subheading or supplemental text | [secondaryLabel](https://developer.apple.com/documentation/uikit/uicolor/secondarylabel) | [secondaryLabelColor](https://developer.apple.com/documentation/appkit/nscolor/secondarylabelcolor) |
-| Tertiary label | Text that describes an unavailable item or behavior | [tertiaryLabel](https://developer.apple.com/documentation/uikit/uicolor/tertiarylabel) | [tertiaryLabelColor](https://developer.apple.com/documentation/appkit/nscolor/tertiarylabelcolor) |
-| Quaternary label | Watermark text | [quaternaryLabel](https://developer.apple.com/documentation/uikit/uicolor/quaternarylabel) | [quaternaryLabelColor](https://developer.apple.com/documentation/appkit/nscolor/quaternarylabelcolor) |
+| System color     | Example usage                                       | iOS, iPadOS, tvOS, visionOS                                                                | macOS                                                                                                 |
+| ---------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Label            | Primary information                                 | [label](https://developer.apple.com/documentation/uikit/uicolor/label)                     | [labelColor](https://developer.apple.com/documentation/appkit/nscolor/labelcolor)                     |
+| Secondary label  | A subheading or supplemental text                   | [secondaryLabel](https://developer.apple.com/documentation/uikit/uicolor/secondarylabel)   | [secondaryLabelColor](https://developer.apple.com/documentation/appkit/nscolor/secondarylabelcolor)   |
+| Tertiary label   | Text that describes an unavailable item or behavior | [tertiaryLabel](https://developer.apple.com/documentation/uikit/uicolor/tertiarylabel)     | [tertiaryLabelColor](https://developer.apple.com/documentation/appkit/nscolor/tertiarylabelcolor)     |
+| Quaternary label | Watermark text                                      | [quaternaryLabel](https://developer.apple.com/documentation/uikit/uicolor/quaternarylabel) | [quaternaryLabelColor](https://developer.apple.com/documentation/appkit/nscolor/quaternarylabelcolor) |
 
 **Make useful label text selectable.** If a label contains useful information — like an error message, a location, or an IP address — consider letting people select and copy it for pasting elsewhere.
 
@@ -48,8 +45,8 @@ The guidance below can help you use a label to display text. In some cases, guid
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes                                            |
+| ------------ | -------------------------------------------------- |
 | June 5, 2023 | Updated guidance to reflect changes in watchOS 10. |
 
 ## Related guidelines

@@ -1,13 +1,10 @@
 # Text views
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/text-views>
-> Section: Components › Content
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-06-05 (Updated guidance to reflect changes in watchOS 10.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/text-views> Section: Components › Content Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-06-05 (Updated guidance to reflect changes in watchOS 10.)
 
 A text view displays multiline, styled text content, which can optionally be editable.
 
----
+______________________________________________________________________
 
 Text views can be any height and allow scrolling when the content extends outside of the view. By default, content within a text view is aligned to the leading edge and uses the system label color. In iOS, iPadOS, and visionOS, if a text view is editable, a keyboard appears when people select the view.
 
@@ -29,8 +26,8 @@ Text views can be any height and allow scrolling when the content extends outsid
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes                                            |
+| ------------ | -------------------------------------------------- |
 | June 5, 2023 | Updated guidance to reflect changes in watchOS 10. |
 
 ## Related guidelines

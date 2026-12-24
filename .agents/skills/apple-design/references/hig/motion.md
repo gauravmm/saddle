@@ -1,13 +1,10 @@
 # Motion
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/motion>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-09-09 (Added guidance for Liquid Glass.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/motion> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-09-09 (Added guidance for Liquid Glass.)
 
 Beautiful, fluid motions bring the interface to life, conveying status, providing feedback and instruction, and enriching the visual experience of your app or game.
 
----
+______________________________________________________________________
 
 Many system components automatically include motion, letting you offer familiar and consistent experiences throughout your app or game. System components might also adjust their motion in response to factors like accessibility settings or different input methods. For example, the movement of [Liquid Glass](materials.md#liquid-glass) responds to direct touch interaction with greater emphasis to reinforce the feeling of a tactile experience, but produces a more subdued effect when a person interacts using a trackpad.
 
@@ -43,12 +40,12 @@ If you design custom motion, follow the guidelines below.
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| September 9, 2025 | Added guidance for Liquid Glass. |
-| June 10, 2024 | Added game-specific examples and enhanced guidance for using motion in games. |
-| February 2, 2024 | Enhanced guidance for minimizing peripheral motion in visionOS apps. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date              | Changes                                                                       |
+| ----------------- | ----------------------------------------------------------------------------- |
+| September 9, 2025 | Added guidance for Liquid Glass.                                              |
+| June 10, 2024     | Added game-specific examples and enhanced guidance for using motion in games. |
+| February 2, 2024  | Enhanced guidance for minimizing peripheral motion in visionOS apps.          |
+| June 21, 2023     | Updated to include guidance for visionOS.                                     |
 
 ## Related guidelines
 

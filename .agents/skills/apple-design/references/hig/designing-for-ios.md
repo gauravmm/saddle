@@ -1,12 +1,10 @@
 # Designing for iOS
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/designing-for-ios>
-> Section: Getting started
-> Platforms covered: iOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/designing-for-ios> Section: Getting started Platforms covered: iOS
 
 People depend on their iPhone to help them stay connected, play games, view media, accomplish tasks, and track personal data in any location and while on the go.
 
----
+______________________________________________________________________
 
 As you begin designing your app or game for iOS, start by understanding the following fundamental device characteristics and patterns that distinguish the iOS experience. Using these characteristics and patterns to inform your design decisions can help you provide an app or game that iPhone users appreciate.
 

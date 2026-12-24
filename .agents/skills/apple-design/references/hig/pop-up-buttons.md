@@ -1,13 +1,10 @@
 # Pop-up buttons
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/pop-up-buttons>
-> Section: Components › Menus and actions
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
-> Last change on Apple's site: 2023-10-24 (Added artwork.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/pop-up-buttons> Section: Components › Menus and actions Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted) Last change on Apple's site: 2023-10-24 (Added artwork.)
 
 A pop-up button displays a menu of mutually exclusive options.
 
----
+______________________________________________________________________
 
 After people choose an item from a pop-up button’s menu, the menu closes, and the button can update its content to indicate the current selection.
 
@@ -37,9 +34,9 @@ After people choose an item from a pop-up button’s menu, the menu closes, and 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| October 24, 2023 | Added artwork. |
+| Date               | Changes                                                                          |
+| ------------------ | -------------------------------------------------------------------------------- |
+| October 24, 2023   | Added artwork.                                                                   |
 | September 14, 2022 | Added a guideline on using a pop-up button in a popover or modal view in iPadOS. |
 
 ## Related guidelines

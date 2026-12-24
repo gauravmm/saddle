@@ -1,13 +1,10 @@
 # Widgets
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/widgets>
-> Section: Components › System experiences
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to watchOS, visionOS omitted)
-> Last change on Apple's site: 2026-10-13 (Added guidance for Apple HomeView, and updated watchOS specifications.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/widgets> Section: Components › System experiences Platforms covered: iOS, iPadOS, macOS (guidance specific to watchOS, visionOS omitted) Last change on Apple's site: 2026-10-13 (Added guidance for Apple HomeView, and updated watchOS specifications.)
 
 A widget provides quick access to essential information and focused interactions from your app or game in additional contexts.
 
----
+______________________________________________________________________
 
 Widgets help people organize and personalize their devices by displaying timely, glanceable content and offering specific functionality. They appear in various contexts for a consistent experience across platforms. For example, a person might place a Weather widget:
 
@@ -35,13 +32,13 @@ System family widgets offer a broad range of sizes and may include one or more i
 
 The following table shows supported contexts for each system family widget size:
 
-| Widget size | iPhone | iPad | Mac | Apple Vision Pro |
-| --- | --- | --- | --- | --- |
-| System small | Home Screen, Today View, StandBy, CarPlay, and Apple HomeView | Home Screen, Today View, and Lock Screen | Desktop and Notification Center | Horizontal and vertical surfaces |
-| System medium | Home Screen and Today View | Home Screen and Today View | Desktop and Notification Center | Horizontal and vertical surfaces |
-| System large | Home Screen and Today View | Home Screen and Today View | Desktop and Notification Center | Horizontal and vertical surfaces |
-| System extra large | Not supported | Home Screen and Today View | Desktop and Notification Center | Horizontal and vertical surfaces |
-| System extra large portrait | Not supported | Not supported | Not supported | Horizontal and vertical surfaces |
+| Widget size                 | iPhone                                                        | iPad                                     | Mac                             | Apple Vision Pro                 |
+| --------------------------- | ------------------------------------------------------------- | ---------------------------------------- | ------------------------------- | -------------------------------- |
+| System small                | Home Screen, Today View, StandBy, CarPlay, and Apple HomeView | Home Screen, Today View, and Lock Screen | Desktop and Notification Center | Horizontal and vertical surfaces |
+| System medium               | Home Screen and Today View                                    | Home Screen and Today View               | Desktop and Notification Center | Horizontal and vertical surfaces |
+| System large                | Home Screen and Today View                                    | Home Screen and Today View               | Desktop and Notification Center | Horizontal and vertical surfaces |
+| System extra large          | Not supported                                                 | Home Screen and Today View               | Desktop and Notification Center | Horizontal and vertical surfaces |
+| System extra large portrait | Not supported                                                 | Not supported                            | Not supported                   | Horizontal and vertical surfaces |
 
 ### Accessory widgets
 
@@ -51,12 +48,12 @@ Accessory widgets display a very limited amount of information because of their 
 
 They appear on the following devices:
 
-| Widget size | iPhone | iPad | Apple Watch |
-| --- | --- | --- | --- |
-| Accessory circular | Lock Screen | Lock Screen | Watch complications and in the Smart Stack |
-| Accessory corner | Not supported | Not supported | Watch complications |
-| Accessory inline | Lock Screen | Lock Screen | Watch complications |
-| Accessory rectangular | Lock Screen | Lock Screen | Watch complications and in the Smart Stack |
+| Widget size           | iPhone        | iPad          | Apple Watch                                |
+| --------------------- | ------------- | ------------- | ------------------------------------------ |
+| Accessory circular    | Lock Screen   | Lock Screen   | Watch complications and in the Smart Stack |
+| Accessory corner      | Not supported | Not supported | Watch complications                        |
+| Accessory inline      | Lock Screen   | Lock Screen   | Watch complications                        |
+| Accessory rectangular | Lock Screen   | Lock Screen   | Watch complications and in the Smart Stack |
 
 ### Appearances
 
@@ -87,14 +84,14 @@ Each appearance described above includes a [rendering mode](#rendering-modes) th
 
 The following table lists the occurrences for each rendering mode per platform:
 
-| Platform | Full-color | Accented | Vibrant |
-| --- | --- | --- | --- |
-| iPhone | Home Screen, Today view, StandBy and CarPlay (with the background removed) | Home Screen and Today view | Lock Screen, StandBy in Night Mode |
-| iPad | Home Screen and Today view | Home Screen and Today view | Lock Screen |
-| Apple Watch | Smart Stack, complications | Smart Stack, complications | Not supported |
-| Mac | Desktop and Notification Center | Not supported | Desktop |
-| Apple Vision Pro | Horizontal and vertical surfaces | Horizontal and vertical surfaces | Not supported |
-| Apple HomeView | Home Screen, Modular face (with the background removed) | Home Screen, Modular face (with the background removed) | Modular face in Night Mode |
+| Platform         | Full-color                                                                 | Accented                                                | Vibrant                            |
+| ---------------- | -------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------- |
+| iPhone           | Home Screen, Today view, StandBy and CarPlay (with the background removed) | Home Screen and Today view                              | Lock Screen, StandBy in Night Mode |
+| iPad             | Home Screen and Today view                                                 | Home Screen and Today view                              | Lock Screen                        |
+| Apple Watch      | Smart Stack, complications                                                 | Smart Stack, complications                              | Not supported                      |
+| Mac              | Desktop and Notification Center                                            | Not supported                                           | Desktop                            |
+| Apple Vision Pro | Horizontal and vertical surfaces                                           | Horizontal and vertical surfaces                        | Not supported                      |
+| Apple HomeView   | Home Screen, Modular face (with the background removed)                    | Home Screen, Modular face (with the background removed) | Modular face in Night Mode         |
 
 For additional design guidance, see [Rendering modes](#rendering-modes). For developer guidance, see [Preparing widgets for additional platforms, contexts, and appearances](https://developer.apple.com/documentation/widgetkit/preparing-widgets-for-additional-contexts-and-appearances) and [WidgetRenderingMode](https://developer.apple.com/documentation/widgetkit/widgetrenderingmode).
 
@@ -134,7 +131,7 @@ To remain relevant and useful, widgets periodically refresh their information bu
 
 ### Adding interactivity
 
-People tap or click a widget to launch its corresponding app. It can also include buttons and toggles to offer additional functionality without launching the app. For example, the Reminders widget includes toggles to mark a task as completed.  When people interact with your widget in areas that aren’t buttons or toggles, the interaction launches your app.
+People tap or click a widget to launch its corresponding app. It can also include buttons and toggles to offer additional functionality without launching the app. For example, the Reminders widget includes toggles to mark a task as completed. When people interact with your widget in areas that aren’t buttons or toggles, the interaction launches your app.
 
 **Offer simple, relevant functionality and reserve complexity for your app.** Useful widgets offer an easy way to complete a task or action that’s directly related to its content.
 
@@ -148,7 +145,7 @@ Widgets scale to adapt to the screen sizes of different devices and onscreen are
 
 As you design for various devices and scale factors, use the values listed in [Specifications](#specifications) and the [Apple Design Resources](https://developer.apple.com/design/resources/) for guidance; for your production widget, use [SwiftUI](https://developer.apple.com/documentation/swiftui) to ensure flexibility.
 
-**In general, use standard margins to ensure legibility.** Use the standard margin width for widgets — 16 points for most widgets — to avoid crowding their edges and creating a cluttered appearance. If you need to use tighter margins — for example, to create content groupings for graphics, buttons, or background shapes — setting margins of 11 points can work well. Additionally, note that widgets use smaller margins on the desktop on Mac and on the Lock Screen, including in StandBy. For developer guidance, see [padding(_:_:)](https://developer.apple.com/documentation/swiftui/view/padding(_:_:)).
+**In general, use standard margins to ensure legibility.** Use the standard margin width for widgets — 16 points for most widgets — to avoid crowding their edges and creating a cluttered appearance. If you need to use tighter margins — for example, to create content groupings for graphics, buttons, or background shapes — setting margins of 11 points can work well. Additionally, note that widgets use smaller margins on the desktop on Mac and on the Lock Screen, including in StandBy. For developer guidance, see [`padding(_:_:)`](<https://developer.apple.com/documentation/swiftui/view/padding(_:_:)>).
 
 **Coordinate the corner radius of your content with the corner radius of the widget.** To ensure that your content looks good within a widget’s rounded corners, use a SwiftUI container to apply the correct corner radius. For developer guidance, see [ContainerRelativeShape](https://developer.apple.com/documentation/swiftui/containerrelativeshape).
 
@@ -160,7 +157,7 @@ As you design for various devices and scale factors, use the values listed in [S
 
 **Avoid rasterizing text.** Always use text elements and styles to ensure that your text scales well and to allow VoiceOver to speak your content.
 
-> **Note:** In iOS, iPadOS, and visionOS, widgets support Dynamic Type sizes from Large to AX5 when you use [Font](https://developer.apple.com/documentation/swiftui/font) to choose a system font or [custom(_:size:)](https://developer.apple.com/documentation/swiftui/font/custom(_:size:)) to choose a custom font. For more information about Dynamic Type sizes, see [Supporting Dynamic Type](typography.md#supporting-dynamic-type).
+> **Note:** In iOS, iPadOS, and visionOS, widgets support Dynamic Type sizes from Large to AX5 when you use [Font](https://developer.apple.com/documentation/swiftui/font) to choose a system font or [custom(\_:size:)](<https://developer.apple.com/documentation/swiftui/font/custom(_:size:)>) to choose a custom font. For more information about Dynamic Type sizes, see [Supporting Dynamic Type](typography.md#supporting-dynamic-type).
 
 ### Using color
 
@@ -178,9 +175,9 @@ As you design for various devices and scale factors, use the values listed in [S
 
 ### Accented
 
-**Group widget components into an accented and a primary group.**  The accented rendering mode divides the widget’s view hierarchy into an accent group and a primary group. On iPhone, iPad, and Mac, the system tints primary and accented content white. On Apple Watch, the system tints primary content white and accented content in the color of the watch face.
+**Group widget components into an accented and a primary group.** The accented rendering mode divides the widget’s view hierarchy into an accent group and a primary group. On iPhone, iPad, and Mac, the system tints primary and accented content white. On Apple Watch, the system tints primary content white and accented content in the color of the watch face.
 
-For developer guidance, see [widgetAccentable(_:)](https://developer.apple.com/documentation/swiftui/view/widgetaccentable(_:)) and [Optimizing your widget for accented rendering mode and Liquid Glass](https://developer.apple.com/documentation/widgetkit/optimizing-your-widget-for-accented-rendering-mode-and-liquid-glass).
+For developer guidance, see [widgetAccentable(\_:)](<https://developer.apple.com/documentation/swiftui/view/widgetaccentable(_:)>) and [Optimizing your widget for accented rendering mode and Liquid Glass](https://developer.apple.com/documentation/widgetkit/optimizing-your-widget-for-accented-rendering-mode-and-liquid-glass).
 
 ### Vibrant
 
@@ -240,55 +237,55 @@ As you design your widgets, use the following values for guidance.
 ### iOS dimensions
 
 | Screen size (portrait, pt) | Small (pt) | Medium (pt) | Large (pt) | Circular (pt) | Rectangular (pt) | Inline (pt) |
-| --- | --- | --- | --- | --- | --- | --- |
-| 430×932 | 170x170 | 364x170 | 364x382 | 76x76 | 172x76 | 257x26 |
-| 428x926 | 170x170 | 364x170 | 364x382 | 76x76 | 172x76 | 257x26 |
-| 414x896 | 169x169 | 360x169 | 360x379 | 76x76 | 160x72 | 248x26 |
-| 414x736 | 159x159 | 348x157 | 348x357 | 76x76 | 170x76 | 248x26 |
-| 393x852 | 158x158 | 338x158 | 338x354 | 72x72 | 160x72 | 234x26 |
-| 390x844 | 158x158 | 338x158 | 338x354 | 72x72 | 160x72 | 234x26 |
-| 375x812 | 155x155 | 329x155 | 329x345 | 72x72 | 157x72 | 225x26 |
-| 375x667 | 148x148 | 321x148 | 321x324 | 68x68 | 153x68 | 225x26 |
-| 360x780 | 155x155 | 329x155 | 329x345 | 72x72 | 157x72 | 225x26 |
-| 320x568 | 141x141 | 292x141 | 292x311 | N/A | N/A | N/A |
+| -------------------------- | ---------- | ----------- | ---------- | ------------- | ---------------- | ----------- |
+| 430×932                    | 170x170    | 364x170     | 364x382    | 76x76         | 172x76           | 257x26      |
+| 428x926                    | 170x170    | 364x170     | 364x382    | 76x76         | 172x76           | 257x26      |
+| 414x896                    | 169x169    | 360x169     | 360x379    | 76x76         | 160x72           | 248x26      |
+| 414x736                    | 159x159    | 348x157     | 348x357    | 76x76         | 170x76           | 248x26      |
+| 393x852                    | 158x158    | 338x158     | 338x354    | 72x72         | 160x72           | 234x26      |
+| 390x844                    | 158x158    | 338x158     | 338x354    | 72x72         | 160x72           | 234x26      |
+| 375x812                    | 155x155    | 329x155     | 329x345    | 72x72         | 157x72           | 225x26      |
+| 375x667                    | 148x148    | 321x148     | 321x324    | 68x68         | 153x68           | 225x26      |
+| 360x780                    | 155x155    | 329x155     | 329x345    | 72x72         | 157x72           | 225x26      |
+| 320x568                    | 141x141    | 292x141     | 292x311    | N/A           | N/A              | N/A         |
 
 ### iPadOS dimensions
 
-| Screen size (portrait, pt) | Target | Small (pt) | Medium (pt) | Large (pt) | Extra large (pt) |
-| --- | --- | --- | --- | --- | --- |
-| 768x1024 | Canvas | 141x141 | 305.5x141 | 305.5x305.5 | 634.5x305.5 |
-| 768x1024 | Device | 120x120 | 260x120 | 260x260 | 540x260 |
-| 744x1133 | Canvas | 141x141 | 305.5x141 | 305.5x305.5 | 634.5x305.5 |
-| 744x1133 | Device | 120x120 | 260x120 | 260x260 | 540x260 |
-| 810x1080 | Canvas | 146x146 | 320.5x146 | 320.5x320.5 | 669x320.5 |
-| 810x1080 | Device | 124x124 | 272x124 | 272x272 | 568x272 |
-| 820x1180 | Canvas | 155x155 | 342x155 | 342x342 | 715.5x342 |
-| 820x1180 | Device | 136x136 | 300x136 | 300x300 | 628x300 |
-| 834x1112 | Canvas | 150x150 | 327.5x150 | 327.5x327.5 | 682x327.5 |
-| 834x1112 | Device | 132x132 | 288x132 | 288x288 | 600x288 |
-| 834x1194 | Canvas | 155x155 | 342x155 | 342x342 | 715.5x342 |
-| 834x1194 | Device | 136x136 | 300x136 | 300x300 | 628x300 |
-| 954x1373 * | Canvas | 162x162 | 350x162 | 350x350 | 726x350 |
-| 954x1373 * | Device | 162x162 | 350x162 | 350x350 | 726x350 |
-| 970x1389 * | Canvas | 162x162 | 350x162 | 350x350 | 726x350 |
-| 970x1389 * | Device | 162x162 | 350x162 | 350x350 | 726x350 |
-| 1024x1366 | Canvas | 170x170 | 378.5x170 | 378.5x378.5 | 795x378.5 |
-| 1024x1366 | Device | 160x160 | 356x160 | 356x356 | 748x356 |
-| 1192x1590 * | Canvas | 188x188 | 412x188 | 412x412 | 860x412 |
-| 1192x1590 * | Device | 188x188 | 412x188 | 412x412 | 860x412 |
+| Screen size (portrait, pt) | Target | Small (pt) | Medium (pt) | Large (pt)  | Extra large (pt) |
+| -------------------------- | ------ | ---------- | ----------- | ----------- | ---------------- |
+| 768x1024                   | Canvas | 141x141    | 305.5x141   | 305.5x305.5 | 634.5x305.5      |
+| 768x1024                   | Device | 120x120    | 260x120     | 260x260     | 540x260          |
+| 744x1133                   | Canvas | 141x141    | 305.5x141   | 305.5x305.5 | 634.5x305.5      |
+| 744x1133                   | Device | 120x120    | 260x120     | 260x260     | 540x260          |
+| 810x1080                   | Canvas | 146x146    | 320.5x146   | 320.5x320.5 | 669x320.5        |
+| 810x1080                   | Device | 124x124    | 272x124     | 272x272     | 568x272          |
+| 820x1180                   | Canvas | 155x155    | 342x155     | 342x342     | 715.5x342        |
+| 820x1180                   | Device | 136x136    | 300x136     | 300x300     | 628x300          |
+| 834x1112                   | Canvas | 150x150    | 327.5x150   | 327.5x327.5 | 682x327.5        |
+| 834x1112                   | Device | 132x132    | 288x132     | 288x288     | 600x288          |
+| 834x1194                   | Canvas | 155x155    | 342x155     | 342x342     | 715.5x342        |
+| 834x1194                   | Device | 136x136    | 300x136     | 300x300     | 628x300          |
+| 954x1373 \*                | Canvas | 162x162    | 350x162     | 350x350     | 726x350          |
+| 954x1373 \*                | Device | 162x162    | 350x162     | 350x350     | 726x350          |
+| 970x1389 \*                | Canvas | 162x162    | 350x162     | 350x350     | 726x350          |
+| 970x1389 \*                | Device | 162x162    | 350x162     | 350x350     | 726x350          |
+| 1024x1366                  | Canvas | 170x170    | 378.5x170   | 378.5x378.5 | 795x378.5        |
+| 1024x1366                  | Device | 160x160    | 356x160     | 356x356     | 748x356          |
+| 1192x1590 \*               | Canvas | 188x188    | 412x188     | 412x412     | 860x412          |
+| 1192x1590 \*               | Device | 188x188    | 412x188     | 412x412     | 860x412          |
 
-** When Display Zoom is set to More Space.*
+\*\* When Display Zoom is set to More Space.\*
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| October 13, 2026 | Added guidance for Apple HomeView, and updated watchOS specifications. |
-| December 16, 2025 | Updated guidance for all platforms, and added guidance for visionOS and CarPlay. |
-| January 17, 2025 | Corrected watchOS widget dimensions. |
-| June 10, 2024 | Updated to include guidance for accented widgets in iOS 18 and iPadOS 18. |
-| June 5, 2023 | Updated guidance to include widgets in watchOS, widgets on the iPad Lock Screen, and updates for iOS 17, iPadOS 17, and macOS 14. |
-| November 3, 2022 | Added guidance for widgets on the iPhone Lock Screen and updated design comprehensives for iPhone 14, iPhone 14 Pro, and iPhone 14 Pro Max. |
+| Date              | Changes                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| October 13, 2026  | Added guidance for Apple HomeView, and updated watchOS specifications.                                                                      |
+| December 16, 2025 | Updated guidance for all platforms, and added guidance for visionOS and CarPlay.                                                            |
+| January 17, 2025  | Corrected watchOS widget dimensions.                                                                                                        |
+| June 10, 2024     | Updated to include guidance for accented widgets in iOS 18 and iPadOS 18.                                                                   |
+| June 5, 2023      | Updated guidance to include widgets in watchOS, widgets on the iPad Lock Screen, and updates for iOS 17, iPadOS 17, and macOS 14.           |
+| November 3, 2022  | Added guidance for widgets on the iPhone Lock Screen and updated design comprehensives for iPhone 14, iPhone 14 Pro, and iPhone 14 Pro Max. |
 
 ## Related guidelines
 

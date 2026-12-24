@@ -1,13 +1,10 @@
 # AirPlay
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/airplay>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-05-02 (Consolidated guidance into one page.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/airplay> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-05-02 (Consolidated guidance into one page.)
 
 AirPlay lets people stream media content wirelessly from iOS, iPadOS, macOS, and tvOS devices to Apple TV, HomePod, and TVs and speakers that support AirPlay.
 
----
+______________________________________________________________________
 
 ## Best practices
 
@@ -59,32 +56,32 @@ Use a custom color when other technology icons also appear in the same color.
 
 **Always use *AirPlay* as a noun.**
 
-|  | Example text |
-| --- | --- |
-| ✓ | Use AirPlay to listen on your speaker |
-| ✗ | AirPlay to your speaker |
-| ✗ | You can AirPlay with [App Name] |
+|     | Example text                          |
+| --- | ------------------------------------- |
+| ✓   | Use AirPlay to listen on your speaker |
+| ✗   | AirPlay to your speaker               |
+| ✗   | You can AirPlay with [App Name]       |
 
 **Use terms like *works with*, *use*, *supports*, and *compatible*.**
 
-|  | Example text |
-| --- | --- |
-| ✓ | [App Name] is compatible with AirPlay |
-| ✓ | AirPlay-enabled speaker |
-| ✓ | You can use AirPlay with [App Name] |
-| ✗ | [App Name] has AirPlay |
+|     | Example text                          |
+| --- | ------------------------------------- |
+| ✓   | [App Name] is compatible with AirPlay |
+| ✓   | AirPlay-enabled speaker               |
+| ✓   | You can use AirPlay with [App Name]   |
+| ✗   | [App Name] has AirPlay                |
 
 **Use the name *Apple* with the name *AirPlay* if desired.**
 
-|  | Example text |
-| --- | --- |
-| ✓ | Compatible with Apple AirPlay |
+|     | Example text                  |
+| --- | ----------------------------- |
+| ✓   | Compatible with Apple AirPlay |
 
 **Refer to AirPlay if appropriate and to add clarity.** If your content is specific to AirPlay, you can use Airplay to make that clear. You can also refer to AirPlay in technical specifications.
 
-|  | Example text |
-| --- | --- |
-| ✓ | [App Name] now supports AirPlay |
+|     | Example text                    |
+| --- | ------------------------------- |
+| ✓   | [App Name] now supports AirPlay |
 
 ## Platform considerations
 
@@ -92,6 +89,6 @@ Use a custom color when other technology icons also appear in the same color.
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date        | Changes                              |
+| ----------- | ------------------------------------ |
 | May 2, 2023 | Consolidated guidance into one page. |

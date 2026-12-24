@@ -1,15 +1,12 @@
 # Edit menus
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/edit-menus>
-> Section: Components › Menus and actions
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
-> Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/edit-menus> Section: Components › Menus and actions Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted) Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
 
 An edit menu lets people make changes to selected content in the current view, in addition to offering related commands like Copy, Select, Translate, and Look Up.
 
----
+______________________________________________________________________
 
-In addition to text, an edit menu’s commands can apply to many types of selectable content, such as images, files, and objects like contact cards, charts, or map locations. In iOS, iPadOS, and visionOS, the system automatically detects the data type of a selected item, which can result in the addition of a related action to the edit menu. For example, selecting an address can add an  item like *Get directions* to the edit menu.
+In addition to text, an edit menu’s commands can apply to many types of selectable content, such as images, files, and objects like contact cards, charts, or map locations. In iOS, iPadOS, and visionOS, the system automatically detects the data type of a selected item, which can result in the addition of a related action to the edit menu. For example, selecting an address can add an item like *Get directions* to the edit menu.
 
 Edit menus can look and behave slightly differently in different platforms.
 
@@ -56,9 +53,9 @@ To learn about the order of items in a macOS app’s Edit menu, see [Edit menu](
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date               | Changes                                                       |
+| ------------------ | ------------------------------------------------------------- |
+| June 21, 2023      | Updated to include guidance for visionOS.                     |
 | September 14, 2022 | Added guidance on supporting both edit-menu styles in iPadOS. |
 
 ## Related guidelines

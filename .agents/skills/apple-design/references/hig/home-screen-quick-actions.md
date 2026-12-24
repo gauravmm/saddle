@@ -1,12 +1,10 @@
 # Home Screen quick actions
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/home-screen-quick-actions>
-> Section: Components › Menus and actions
-> Platforms covered: iOS, iPadOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/home-screen-quick-actions> Section: Components › Menus and actions Platforms covered: iOS, iPadOS
 
 Home Screen quick actions give people a way to perform app-specific actions from the Home Screen.
 
----
+______________________________________________________________________
 
 People can get a menu of available quick actions when they touch and hold an app icon (on a 3D Touch device, people can press on the icon with increased pressure to see the menu). For example, Mail includes quick actions that open the Inbox or the VIP mailbox, initiate a search, and create a new message. In addition to app-specific actions, a Home Screen quick action menu also lists items for removing the app and editing the Home Screen.
 

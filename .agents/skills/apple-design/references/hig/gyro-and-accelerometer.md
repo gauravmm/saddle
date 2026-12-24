@@ -1,12 +1,10 @@
 # Gyroscope and accelerometer
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/gyro-and-accelerometer>
-> Section: Inputs
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/gyro-and-accelerometer> Section: Inputs Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
 
 On-device gyroscopes and accelerometers can supply data about a device’s movement in the physical world.
 
----
+______________________________________________________________________
 
 You can use accelerometer and gyroscope data to provide experiences based on real-time, motion-based information in apps and games that run in iOS, iPadOS, and watchOS. tvOS apps can use gyroscope data from the Siri Remote. For developer guidance, see [Core Motion](https://developer.apple.com/documentation/coremotion).
 

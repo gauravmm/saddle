@@ -1,13 +1,10 @@
 # Layout
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/layout>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-09-09 (Updated guidance to reflect current best practices.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/layout> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-09-09 (Updated guidance to reflect current best practices.)
 
 A consistent layout that adapts across display sizes, orientations, and multitasking configurations helps people understand and enjoy your app or game on all their devices.
 
----
+______________________________________________________________________
 
 Your layout provides the structure for people to understand your content from the moment they open your app. Familiar relationships between controls and content let people use and discover features right away, and make your design feel at home on every platform.
 
@@ -25,7 +22,7 @@ Apple provides templates and layout guides that can help you integrate Apple tec
 
 **Differentiate controls from content.** Take advantage of the Liquid Glass material on all platforms that support it to provide a distinct appearance for your controls. Instead of applying a solid or semi-opaque background color beneath controls, use a scroll edge effect to visually elevate controls above content. For guidance, see [Scroll views](scroll-views.md). For full-screen background content, be sure to extend it underneath sidebars, toolbars, and tab bars to fit the entire screen or window.
 
-If scaling a background image to the full window edge results in components like sidebars or inspectors covering important parts of the image, you can use a background extension effect to flip and blur the image, mirroring it beneath adjacent components and providing the appearance that the background image extends beneath them. For developer guidance, see [backgroundExtensionEffect()](https://developer.apple.com/documentation/swiftui/view/backgroundextensioneffect()) and [UIBackgroundExtensionView](https://developer.apple.com/documentation/uikit/uibackgroundextensionview).
+If scaling a background image to the full window edge results in components like sidebars or inspectors covering important parts of the image, you can use a background extension effect to flip and blur the image, mirroring it beneath adjacent components and providing the appearance that the background image extends beneath them. For developer guidance, see [backgroundExtensionEffect()](<https://developer.apple.com/documentation/swiftui/view/backgroundextensioneffect()>) and [UIBackgroundExtensionView](https://developer.apple.com/documentation/uikit/uibackgroundextensionview).
 
 ## Adaptability
 
@@ -91,19 +88,19 @@ A *safe area* defines the area within a window that isn’t covered on the edge 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| September 9, 2026 | Updated guidance to reflect current best practices. |
-| September 9, 2025 | Added specifications for iPhone 17, iPhone Air, iPhone 17 Pro, iPhone 17 Pro Max, Apple Watch SE 3, Apple Watch Series 11, and Apple Watch Ultra 3. |
-| June 9, 2025 | Added guidance for Liquid Glass. |
-| March 7, 2025 | Added specifications for iPhone 16e, iPad 11-inch, iPad Air 11-inch, and iPad Air 13-inch. |
-| September 9, 2024 | Added specifications for iPhone 16, iPhone 16 Plus, iPhone 16 Pro, iPhone 16 Pro Max, and Apple Watch Series 10. |
-| June 10, 2024 | Made minor corrections and organizational updates. |
-| February 2, 2024 | Enhanced guidance for avoiding system controls in iPadOS app layouts, and added specifications for 10.9-inch iPad Air and 8.3-inch iPad mini. |
-| December 5, 2023 | Clarified guidance on centering content in a visionOS window. |
-| September 15, 2023 | Added specifications for iPhone 15 Pro Max, iPhone 15 Pro, iPhone 15 Plus, iPhone 15, Apple Watch Ultra 2, and Apple Watch SE. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| September 14, 2022 | Added specifications for iPhone 14 Pro Max, iPhone 14 Pro, iPhone 14 Plus, iPhone 14, and Apple Watch Ultra. |
+| Date               | Changes                                                                                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| September 9, 2026  | Updated guidance to reflect current best practices.                                                                                                 |
+| September 9, 2025  | Added specifications for iPhone 17, iPhone Air, iPhone 17 Pro, iPhone 17 Pro Max, Apple Watch SE 3, Apple Watch Series 11, and Apple Watch Ultra 3. |
+| June 9, 2025       | Added guidance for Liquid Glass.                                                                                                                    |
+| March 7, 2025      | Added specifications for iPhone 16e, iPad 11-inch, iPad Air 11-inch, and iPad Air 13-inch.                                                          |
+| September 9, 2024  | Added specifications for iPhone 16, iPhone 16 Plus, iPhone 16 Pro, iPhone 16 Pro Max, and Apple Watch Series 10.                                    |
+| June 10, 2024      | Made minor corrections and organizational updates.                                                                                                  |
+| February 2, 2024   | Enhanced guidance for avoiding system controls in iPadOS app layouts, and added specifications for 10.9-inch iPad Air and 8.3-inch iPad mini.       |
+| December 5, 2023   | Clarified guidance on centering content in a visionOS window.                                                                                       |
+| September 15, 2023 | Added specifications for iPhone 15 Pro Max, iPhone 15 Pro, iPhone 15 Plus, iPhone 15, Apple Watch Ultra 2, and Apple Watch SE.                      |
+| June 21, 2023      | Updated to include guidance for visionOS.                                                                                                           |
+| September 14, 2022 | Added specifications for iPhone 14 Pro Max, iPhone 14 Pro, iPhone 14 Plus, iPhone 14, and Apple Watch Ultra.                                        |
 
 ## Related guidelines
 

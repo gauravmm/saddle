@@ -1,13 +1,10 @@
 # Text fields
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/text-fields>
-> Section: Components › Selection and input
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-06-05 (Updated guidance to reflect changes in watchOS 10.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/text-fields> Section: Components › Selection and input Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-06-05 (Updated guidance to reflect changes in watchOS 10.)
 
 A text field is a rectangular area in which people enter or edit small, specific pieces of text.
 
----
+______________________________________________________________________
 
 ## Best practices
 
@@ -49,8 +46,8 @@ A text field is a rectangular area in which people enter or edit small, specific
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes                                            |
+| ------------ | -------------------------------------------------- |
 | June 5, 2023 | Updated guidance to reflect changes in watchOS 10. |
 
 ## Related guidelines

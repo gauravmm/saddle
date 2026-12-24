@@ -1,13 +1,10 @@
 # Generative AI
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/generative-ai>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-06-08 (Added guidance for letting people refine results and providing feedback during content generation, and updated guidance for choosing a model type.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/generative-ai> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-06-08 (Added guidance for letting people refine results and providing feedback during content generation, and updated guidance for choosing a model type.)
 
 Generative AI empowers you to enhance your app or game with dynamic content and offer intelligent features that unlock new levels of creativity, connection, and productivity.
 
----
+______________________________________________________________________
 
 Generative artificial intelligence uses [machine learning](machine-learning.md) models to create and transform text, images, and other content. Use it to offer novel, delightful features that help people express themselves creatively, communicate effectively, and complete tasks more easily. For instance, generative AI can enable people to edit text, create imaginative stories and images, or interact with a character in a game that uses AI-generated dialog.
 
@@ -81,10 +78,10 @@ Generative artificial intelligence uses [machine learning](machine-learning.md) 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes                                                                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | June 8, 2026 | Added guidance for letting people refine results and providing feedback during content generation, and updated guidance for choosing a model type. |
-| June 9, 2025 | New page. |
+| June 9, 2025 | New page.                                                                                                                                          |
 
 ## Related guidelines
 

@@ -1,13 +1,10 @@
 # Sheets
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/sheets>
-> Section: Components › Presentation
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-03-24 (Updated guidance for button placement.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/sheets> Section: Components › Presentation Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-03-24 (Updated guidance for button placement.)
 
 A sheet helps people perform a scoped task that’s closely related to their current context.
 
----
+______________________________________________________________________
 
 A sheet is useful for requesting specific information from people or presenting a simple task that they can complete before returning to the parent view. For example, a sheet might let people supply information needed to complete an action, such as attaching a file or choosing a location to save it.
 
@@ -71,13 +68,13 @@ In macOS, a sheet is a cardlike view with rounded corners that floats on top of 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| March 24, 2026 | Updated guidance for button placement. |
-| March 29, 2024 | Added guidance to use form or page sheet styles in iPadOS apps. |
+| Date             | Changes                                                                        |
+| ---------------- | ------------------------------------------------------------------------------ |
+| March 24, 2026   | Updated guidance for button placement.                                         |
+| March 29, 2024   | Added guidance to use form or page sheet styles in iPadOS apps.                |
 | December 5, 2023 | Recommended using a split view to offer supplementary items in a visionOS app. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| June 5, 2023 | Updated guidance for using sheets in watchOS. |
+| June 21, 2023    | Updated to include guidance for visionOS.                                      |
+| June 5, 2023     | Updated guidance for using sheets in watchOS.                                  |
 
 ## Related guidelines
 

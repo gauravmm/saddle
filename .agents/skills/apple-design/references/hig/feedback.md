@@ -1,12 +1,10 @@
 # Feedback
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/feedback>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/feedback> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
 
 Feedback helps people know what’s happening, discover what they can do next, understand the results of actions, and avoid mistakes.
 
----
+______________________________________________________________________
 
 Providing clear, consistent feedback as people interact with your app or game can make it feel intuitive and encourage deeper exploration. Feedback can communicate several different things, such as:
 

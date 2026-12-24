@@ -1,13 +1,10 @@
 # Images
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/images>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-12-16 (Added guidance for spatial photos and spatial scenes in visionOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/images> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-12-16 (Added guidance for spatial photos and spatial scenes in visionOS.)
 
 To make sure your artwork looks great on all devices you support, learn how the system displays content and how to deliver art at the appropriate scale factors.
 
----
+______________________________________________________________________
 
 ## Resolution
 
@@ -19,11 +16,11 @@ When creating bitmap images, you specify a *scale factor* which determines the r
 
 **Provide high-resolution assets for all bitmap images in your app, for every device you support.** As you add each image to your project’s asset catalog, identify its scale factor by appending “@1x,” “@2x,” or “@3x” to its filename. Use the following values for guidance; for additional scale factors, see [Layout](layout.md).
 
-| Platform | Scale factors |
-| --- | --- |
-| iPadOS, watchOS | @2x |
-| iOS | @2x and @3x |
-| macOS, tvOS | @1x and @2x |
+| Platform        | Scale factors |
+| --------------- | ------------- |
+| iPadOS, watchOS | @2x           |
+| iOS             | @2x and @3x   |
+| macOS, tvOS     | @1x and @2x   |
 
 **In general, design images at the lowest resolution and scale them up to create high-resolution assets.** When you use resizable vectorized shapes, you might want to position control points at whole values so that they’re cleanly aligned at 1x. This positioning allows the points to remain cleanly aligned to the raster grid at higher resolutions, because 2x and 3x are multiples of 1x.
 
@@ -31,13 +28,13 @@ When creating bitmap images, you specify a *scale factor* which determines the r
 
 As you create different types of images, consider the following recommendations.
 
-| Image type | Format |
-| --- | --- |
-| Bitmap or raster work | De-interlaced PNG files |
-| PNG graphics that don’t require full 24-bit color | An 8-bit color palette |
-| Photos | JPEG files, optimized as necessary, or HEIC files |
-| Stereo or spatial photos | Stereo HEIC |
-| Flat icons, interface icons, and other flat artwork that requires high-resolution scaling | PDF or SVG files |
+| Image type                                                                                | Format                                            |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Bitmap or raster work                                                                     | De-interlaced PNG files                           |
+| PNG graphics that don’t require full 24-bit color                                         | An 8-bit color palette                            |
+| Photos                                                                                    | JPEG files, optimized as necessary, or HEIC files |
+| Stereo or spatial photos                                                                  | Stereo HEIC                                       |
+| Flat icons, interface icons, and other flat artwork that requires high-resolution scaling | PDF or SVG files                                  |
 
 ## Best practices
 
@@ -51,9 +48,9 @@ As you create different types of images, consider the following recommendations.
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| December 16, 2025 | Added guidance for spatial photos and spatial scenes in visionOS. |
-| December 5, 2023 | Clarified guidance on choosing a resolution for a rasterized image in a visionOS app. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| September 14, 2022 | Added specifications for Apple Watch Ultra. |
+| Date               | Changes                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| December 16, 2025  | Added guidance for spatial photos and spatial scenes in visionOS.                     |
+| December 5, 2023   | Clarified guidance on choosing a resolution for a rasterized image in a visionOS app. |
+| June 21, 2023      | Updated to include guidance for visionOS.                                             |
+| September 14, 2022 | Added specifications for Apple Watch Ultra.                                           |

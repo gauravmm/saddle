@@ -1,13 +1,10 @@
 # Apple In-App Purchase
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/apple-in-app-purchase>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-09-17 (Rebranded as Apple In-App Purchase and refined guidance to reflect current best practices.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/apple-in-app-purchase> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-09-17 (Rebranded as Apple In-App Purchase and refined guidance to reflect current best practices.)
 
 People can use Apple In-App Purchase to pay for digital goods and services, like premium content and subscriptions, securely within your app.
 
----
+______________________________________________________________________
 
 You can also promote and offer your Apple In-App Purchase items directly through the App Store.
 
@@ -50,7 +47,7 @@ People can use Family Sharing to share access to their purchased content, such a
 
 ### Providing help
 
-Sometimes, people need help with a purchase or want to request a refund. To help make this experience convenient, you can present custom UI within your app that provides assistance, offers alternative solutions, and helps people initiate the system-provided refund flow. For developer guidance, see [beginRefundRequest(for:in:)](https://developer.apple.com/documentation/storekit/transaction/beginrefundrequest(for:in:)-65tph); for related guidance specific to auto-renewable subscriptions, see [Helping people manage their subscriptions](#helping-people-manage-their-subscriptions).
+Sometimes, people need help with a purchase or want to request a refund. To help make this experience convenient, you can present custom UI within your app that provides assistance, offers alternative solutions, and helps people initiate the system-provided refund flow. For developer guidance, see [beginRefundRequest(for:in:)](<https://developer.apple.com/documentation/storekit/transaction/beginrefundrequest(for:in:)-65tph>); for related guidance specific to auto-renewable subscriptions, see [Helping people manage their subscriptions](#helping-people-manage-their-subscriptions).
 
 **Provide help that customers can view before they request a refund.** In addition to including a link to the system-provided refund flow, your custom purchase-help screen can provide assistance you tailor to your app. For example, your custom screen might help people resolve problems with missing purchases, answer frequently asked questions about the in-app purchases you offer, and give people ways to submit feedback or contact you directly for support.
 
@@ -117,7 +114,7 @@ For developer guidance on implementing offer codes, see [Offer codes](https://de
 
 **Tell people how to redeem a custom code.** Because people can’t redeem a custom code by entering it in their App Store account settings, it’s important to let them know that they can redeem it through a redemption URL or within your app.
 
-**Consider supporting offer redemption within your app.** The system automatically provides screens that present the offer-redemption flow, whether people redeem the offer in your app or in the App Store. When you use StoreKit API to let people redeem offer codes within your app, the only custom UI you need to create is one that initiates the system-provided flow. For developer guidance, see [presentOfferCodeRedeemSheet(from:options:)](https://developer.apple.com/documentation/storekit/appstore/presentoffercoderedeemsheet(from:options:)-89agc) and [offerCodeRedemption(options:isPresented:onCompletion:)](https://developer.apple.com/documentation/swiftui/view/offercoderedemption(options:ispresented:oncompletion:)). There are several natural places to provide this custom UI. For example, you could add a “Redeem Code” button to your paywall, onboarding screens, or your app’s settings screen.
+**Consider supporting offer redemption within your app.** The system automatically provides screens that present the offer-redemption flow, whether people redeem the offer in your app or in the App Store. When you use StoreKit API to let people redeem offer codes within your app, the only custom UI you need to create is one that initiates the system-provided flow. For developer guidance, see [presentOfferCodeRedeemSheet(from:options:)](<https://developer.apple.com/documentation/storekit/appstore/presentoffercoderedeemsheet(from:options:)-89agc>) and [offerCodeRedemption(options:isPresented:onCompletion:)](<https://developer.apple.com/documentation/swiftui/view/offercoderedemption(options:ispresented:oncompletion:)>). There are several natural places to provide this custom UI. For example, you could add a “Redeem Code” button to your paywall, onboarding screens, or your app’s settings screen.
 
 After people tap your custom redeem button, the system automatically provides a series of code-redemption screens like the ones shown below.
 
@@ -131,7 +128,7 @@ Supporting subscription management means people can upgrade, downgrade, or cance
 
 **Provide summaries of the customer’s subscriptions.** In particular, people appreciate viewing the upcoming renewal date without having to search for it. Consider displaying this information in a settings or account screen, near the subscription-management option. For developer guidance, see [Product.SubscriptionInfo](https://developer.apple.com/documentation/storekit/product/subscriptioninfo).
 
-**Consider using the system-provided subscription-management UI.** Using StoreKit APIs lets you present a consistent experience that helps people manage or cancel their subscriptions without leaving your app. For developer guidance, see [showManageSubscriptions(in:)](https://developer.apple.com/documentation/storekit/appstore/showmanagesubscriptions(in:)).
+**Consider using the system-provided subscription-management UI.** Using StoreKit APIs lets you present a consistent experience that helps people manage or cancel their subscriptions without leaving your app. For developer guidance, see [showManageSubscriptions(in:)](<https://developer.apple.com/documentation/storekit/appstore/showmanagesubscriptions(in:)>).
 
 **Encourage a subscriber to keep their subscription or resubscribe later.** When someone attempts to cancel, consider reminding them what they’d lose access to, suggesting a different plan, or offering a discount to encourage them to stay subscribed. If someone still cancels, consider reaching out later with a personalized, discounted offer to resubscribe. For developer guidance, see [Retention Messaging API](https://developer.apple.com/documentation/retentionmessaging) and [Win-back offers](https://developer.apple.com/app-store/subscriptions/#win-back-offers).
 
@@ -143,8 +140,8 @@ Supporting subscription management means people can upgrade, downgrade, or cance
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| September 17, 2026 | Rebranded as Apple In-App Purchase and refined guidance to reflect current best practices. |
-| September 12, 2023 | Updated artwork and guidance for redeeming offer codes. |
-| November 3, 2022 | Added a guideline for displaying the total billing price for every in-app purchase item and consolidated guidance into one page. |
+| Date               | Changes                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| September 17, 2026 | Rebranded as Apple In-App Purchase and refined guidance to reflect current best practices.                                       |
+| September 12, 2023 | Updated artwork and guidance for redeeming offer codes.                                                                          |
+| November 3, 2022   | Added a guideline for displaying the total billing price for every in-app purchase item and consolidated guidance into one page. |

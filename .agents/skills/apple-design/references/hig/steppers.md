@@ -1,12 +1,10 @@
 # Steppers
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/steppers>
-> Section: Components › Selection and input
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/steppers> Section: Components › Selection and input Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
 
 A stepper is a two-segment control that people use to increase or decrease an incremental value.
 
----
+______________________________________________________________________
 
 A stepper sits next to a field that displays its current value, because the stepper itself doesn’t display a value.
 

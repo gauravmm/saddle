@@ -1,13 +1,10 @@
 # Search fields
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/search-fields>
-> Section: Components › Navigation and search
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-06-08 (Updated terminology and refined guidance for search as a tab in iOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/search-fields> Section: Components › Navigation and search Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-06-08 (Updated terminology and refined guidance for search as a tab in iOS.)
 
 A search field lets people search a collection of content for specific terms they enter.
 
----
+______________________________________________________________________
 
 A search field is an editable text field that displays a Search icon, a Clear button, and placeholder text where people can enter what they are searching for. Search fields can use a [scope bar](#scope-bars-and-tokens) as well as [tokens](#scope-bars-and-tokens) to help filter and refine the scope of their search. Across each platform, there are different patterns for accessing search based on the goals and design of your app.
 
@@ -98,12 +95,12 @@ The placement and behavior of the search field in iPadOS and macOS is similar. I
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Updated terminology and refined guidance for search as a tab in iOS. |
-| June 9, 2025 | Updated guidance for search placement in iOS, consolidated iPadOS and macOS platform considerations, and added guidance for tokens. |
-| September 12, 2023 | Combined guidance common to all platforms. |
-| June 5, 2023 | Added guidance for using search fields in watchOS. |
+| Date               | Changes                                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| June 8, 2026       | Updated terminology and refined guidance for search as a tab in iOS.                                                                |
+| June 9, 2025       | Updated guidance for search placement in iOS, consolidated iPadOS and macOS platform considerations, and added guidance for tokens. |
+| September 12, 2023 | Combined guidance common to all platforms.                                                                                          |
+| June 5, 2023       | Added guidance for using search fields in watchOS.                                                                                  |
 
 ## Related guidelines
 

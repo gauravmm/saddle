@@ -1,12 +1,10 @@
 # Color wells
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/color-wells>
-> Section: Components › Selection and input
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/color-wells> Section: Components › Selection and input Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
 
 A color well lets people adjust the color of text, shapes, guides, and other onscreen elements.
 
----
+______________________________________________________________________
 
 A color well displays a color picker when people tap or click it. This color picker can be the system-provided one or a custom interface that you design.
 

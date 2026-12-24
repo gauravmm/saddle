@@ -1,13 +1,10 @@
 # Dark Mode
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/dark-mode>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS omitted)
-> Last change on Apple's site: 2024-08-06 (Added art contrasting the light and dark appearances.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/dark-mode> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS omitted) Last change on Apple's site: 2024-08-06 (Added art contrasting the light and dark appearances.)
 
 Dark Mode is a systemwide appearance setting that uses a dark color palette to provide a comfortable viewing experience tailored for low-light environments.
 
----
+______________________________________________________________________
 
 In iOS, iPadOS, macOS, and tvOS, people often choose Dark Mode as their default interface style, and they generally expect all apps and games to respect their preference. In Dark Mode, the system uses a dark color palette for all screens, views, menus, and controls, and may also use greater perceptual contrast to make foreground content stand out against the darker backgrounds.
 
@@ -65,8 +62,8 @@ When people choose the graphite accent color in General settings, macOS causes w
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date           | Changes                                               |
+| -------------- | ----------------------------------------------------- |
 | August 6, 2024 | Added art contrasting the light and dark appearances. |
 
 ## Related guidelines

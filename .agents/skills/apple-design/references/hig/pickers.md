@@ -1,13 +1,10 @@
 # Pickers
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/pickers>
-> Section: Components › Selection and input
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-06-05 (Updated guidance for using pickers in watchOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/pickers> Section: Components › Selection and input Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-06-05 (Updated guidance for using pickers in watchOS.)
 
 A picker displays one or more scrollable lists of distinct values that people can choose from.
 
----
+______________________________________________________________________
 
 The system provides several styles of pickers, each of which offers different types of selectable values and has a different appearance. The exact values shown in a picker, and their order, depend on the device language.
 
@@ -57,8 +54,8 @@ For developer guidance, see [NSDatePicker](https://developer.apple.com/documenta
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes                                        |
+| ------------ | ---------------------------------------------- |
 | June 5, 2023 | Updated guidance for using pickers in watchOS. |
 
 ## Related guidelines

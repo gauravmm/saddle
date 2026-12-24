@@ -1,13 +1,10 @@
 # Sliders
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/sliders>
-> Section: Components › Selection and input
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/sliders> Section: Components › Selection and input Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS, watchOS omitted) Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
 
 A slider is a horizontal track with a control, called a thumb, that people can adjust between a minimum and maximum value.
 
----
+______________________________________________________________________
 
 As a slider’s value changes, the portion of track between the minimum value and the thumb fills with color. A slider can optionally display left and right icons that illustrate the meaning of the minimum and maximum values.
 
@@ -47,8 +44,8 @@ In a circular slider, the thumb appears as a small circle. Tick marks, when pres
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date          | Changes                                   |
+| ------------- | ----------------------------------------- |
 | June 21, 2023 | Updated to include guidance for visionOS. |
 
 ## Related guidelines

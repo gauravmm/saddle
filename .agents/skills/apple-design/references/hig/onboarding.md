@@ -1,13 +1,10 @@
 # Onboarding
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/onboarding>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2024-06-10 (Clarified different approaches to onboarding and added a guideline on displaying a splash screen.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/onboarding> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2024-06-10 (Clarified different approaches to onboarding and added a guideline on displaying a splash screen.)
 
 Onboarding can help people get a quick start using your app or game.
 
----
+______________________________________________________________________
 
 Ideally, people can understand your app or game simply by experiencing it, but if onboarding is necessary, design a flow that’s fast, fun, and optional. When available, onboarding occurs after [launching](launching.md) is complete — it isn’t part of the launch experience.
 
@@ -45,10 +42,10 @@ Ideally, people can understand your app or game simply by experiencing it, but i
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date          | Changes                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------- |
 | June 10, 2024 | Clarified different approaches to onboarding and added a guideline on displaying a splash screen. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| June 21, 2023 | Updated to include guidance for visionOS.                                                         |
 
 ## Related guidelines
 

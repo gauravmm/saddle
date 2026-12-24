@@ -1,13 +1,10 @@
 # Machine learning
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/machine-learning>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-06-08 (Made minor updates for clarity.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/machine-learning> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-06-08 (Made minor updates for clarity.)
 
 Machine learning enables apps and games to learn from data and usage patterns, letting you improve existing experiences and create engaging new ones.
 
----
+______________________________________________________________________
 
 In addition to providing familiar features like image recognition and content recommendations, your app can use machine learning to forge deep connections with people and help them accomplish more with less effort.
 
@@ -279,11 +276,11 @@ An important part of the design process is to identify the scenarios where limit
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Made minor updates for clarity. |
-| October 24, 2023 | Added art to Corrections section. |
-| May 2, 2023 | Consolidated guidance into one page. |
+| Date             | Changes                              |
+| ---------------- | ------------------------------------ |
+| June 8, 2026     | Made minor updates for clarity.      |
+| October 24, 2023 | Added art to Corrections section.    |
+| May 2, 2023      | Consolidated guidance into one page. |
 
 ## Related guidelines
 

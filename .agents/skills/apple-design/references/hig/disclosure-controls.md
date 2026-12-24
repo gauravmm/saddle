@@ -1,12 +1,10 @@
 # Disclosure controls
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/disclosure-controls>
-> Section: Components › Layout and organization
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/disclosure-controls> Section: Components › Layout and organization Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
 
 Disclosure controls reveal and hide information and functionality related to specific controls or views.
 
----
+______________________________________________________________________
 
 ## Best practices
 

@@ -1,61 +1,42 @@
 # Design principles
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/design-principles>
-> Section: Getting started
-> Platforms covered: All Apple platforms
-> Last change on Apple's site: 2026-06-08 (Reintroduced design principles.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/design-principles> Section: Getting started Platforms covered: All Apple platforms Last change on Apple's site: 2026-06-08 (Reintroduced design principles.)
 
 Explore fundamental principles that guide design across Apple platforms.
 
----
+______________________________________________________________________
 
 The most successful and enduring designs are based on a deep understanding of how people think, feel, and interact with the world. The principles here reflect this reality, and form the foundation for guidance throughout the Human Interface Guidelines. There’s no one right way to apply these principles. Instead, they’re tools to help you weigh competing priorities and make key decisions on the path to a great design.
 
-**Purpose**
-
-**Make something meaningful.**
+## Purpose — Make something meaningful
 
 Design starts with intention. Identify what matters most to the people you’re designing for. Focus on making those things great, and you’ll create an experience that people truly value.
 
-**Agency**
-
-**Let people do things their own way.**
+## Agency — Let people do things their own way
 
 An interface exists to help people accomplish their goals. Give them the freedom to act, keep them informed about what’s happening, and make it easy to recover from mistakes.
 
-**Responsibility**
-
-**Act in people’s best interest.**
+## Responsibility — Act in people’s best interest
 
 Your work has an impact on people’s lives. Earn their trust by prioritizing safety and privacy, and being transparent about what your product does and why.
 
-**Familiarity**
-
-**Build on what people know.**
+## Familiarity — Build on what people know
 
 Drawing on concepts people already understand helps them feel immediately at home. Ground your experience in established physical and digital patterns and apply them consistently throughout your design.
 
-**Flexibility**
-
-**Adapt to diverse contexts and needs.**
+## Flexibility — Adapt to diverse contexts and needs
 
 People use your software in ways as unique as they are. The more your design acknowledges this, the more people feel welcome to use it. Be mindful of experiences other than yours, and try to support as many devices, types of interaction, and perspectives as possible.
 
-**Simplicity**
-
-**Be clear and direct.**
+## Simplicity — Be clear and direct
 
 A well-designed experience removes the unnecessary, with every element earning its place. When your interface is logically organized and straightforward to navigate, it’s easier to get things done.
 
-**Craft**
-
-**Care about every detail.**
+## Craft — Care about every detail
 
 Your design is a reflection of how much you care. It shows your dedication to delivering the best possible experience for people. Take the time to do the work well.
 
-**Delight**
-
-**Make it human.**
+## Delight — Make it human
 
 People remember how a product makes them feel. Think about the emotions that are right for your experience, and aim to deliver them in a way that’s satisfying, enriching, and a joy to use.
 
@@ -127,6 +108,6 @@ People remember how a product makes them feel. Think about the emotions that are
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes                         |
+| ------------ | ------------------------------- |
 | June 8, 2026 | Reintroduced design principles. |

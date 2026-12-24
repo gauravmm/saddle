@@ -1,13 +1,10 @@
 # Launching
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/launching>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2024-06-10 (Added guidance on displaying a splash screen.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/launching> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2024-06-10 (Added guidance on displaying a splash screen.)
 
 A streamlined launch experience helps people start using your app or game immediately.
 
----
+______________________________________________________________________
 
 Launching begins when someone opens your app or game, includes an initial download, and ends when the first screen is ready. After launching completes, you might offer an [onboarding](onboarding.md) experience, which can give people a high-level view of your app or game.
 
@@ -43,10 +40,10 @@ Launching begins when someone opens your app or game, includes an initial downlo
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date          | Changes                                       |
+| ------------- | --------------------------------------------- |
 | June 10, 2024 | Added guidance on displaying a splash screen. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| June 21, 2023 | Updated to include guidance for visionOS.     |
 
 ## Related guidelines
 

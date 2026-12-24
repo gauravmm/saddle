@@ -1,13 +1,10 @@
 # Accessibility
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/accessibility>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-06-09 (Added guidance and links for Assistive Access, Switch Control, and Accessibility Nutrition Labels.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/accessibility> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-06-09 (Added guidance and links for Assistive Access, Switch Control, and Accessibility Nutrition Labels.)
 
 Accessible user interfaces empower everyone to have a great experience with your app or game.
 
----
+______________________________________________________________________
 
 When you design for accessibility, you reach a larger audience and create a more inclusive experience. An accessible interface allows people to experience your app or game regardless of their capabilities or how they use their devices. Accessibility makes information and interactions available to everyone. An accessible interface is:
 
@@ -25,20 +22,20 @@ The people who use your interface may be blind, color blind, or have low vision 
 
 **Use recommended defaults for custom type sizes.** Each platform has different default and minimum sizes for system-defined type styles to promote readability. If you’re using custom type styles, follow the recommended defaults.
 
-| Platform | Default size | Minimum size |
-| --- | --- | --- |
-| iOS, iPadOS | 17 pt | 11 pt |
-| macOS | 13 pt | 10 pt |
+| Platform    | Default size | Minimum size |
+| ----------- | ------------ | ------------ |
+| iOS, iPadOS | 17 pt        | 11 pt        |
+| macOS       | 13 pt        | 10 pt        |
 
 **Bear in mind that font weight can also impact how easy text is to read.** If you’re using a custom font with a thin weight, aim for larger than the recommended sizes to increase legibility. For more guidance, see [Typography](typography.md).
 
 **Strive to meet color contrast minimum standards.** To ensure all information in your app is legible, it’s important that there’s enough contrast between foreground text and icons and background colors. Two popular standards of measure for color contrast are the [Web Content Accessibility Guidelines (WCAG)](https://www.w3.org/TR/WCAG/) and the Accessible Perceptual Contrast Algorithm (APCA). Use standard contrast calculators to ensure your UI meets acceptable levels. [Accessibility Inspector](https://developer.apple.com/documentation/accessibility/accessibility-inspector) uses the following values from WCAG Level AA as guidance in determining whether your app’s colors have an acceptable contrast.
 
-| Text size | Text weight | Minimum contrast ratio |
-| --- | --- | --- |
-| Up to 17 pts | All | 4.5:1 |
-| 18 pts | All | 3:1 |
-| All | Bold | 3:1 |
+| Text size    | Text weight | Minimum contrast ratio |
+| ------------ | ----------- | ---------------------- |
+| Up to 17 pts | All         | 4.5:1                  |
+| 18 pts       | All         | 3:1                    |
+| All          | Bold        | 3:1                    |
 
 If your app doesn’t provide this minimum contrast by default, ensure it at least provides a higher contrast color scheme when the system setting Increase Contrast is turned on. If your app supports [Dark Mode](dark-mode.md), make sure to check the minimum contrast in both light and dark appearances.
 
@@ -71,10 +68,10 @@ Ensure your interface offers a comfortable experience for people with limited de
 
 **Offer sufficiently sized controls.** Controls that are too small are hard for many people to interact with and select. Strive to meet the recommended minimum control size for each platform to ensure controls and menus are comfortable for all when tapping and clicking.
 
-| Platform | Default control size | Minimum control size |
-| --- | --- | --- |
-| iOS, iPadOS | 44x44 pt | 28x28 pt |
-| macOS | 28x28 pt | 20x20 pt |
+| Platform    | Default control size | Minimum control size |
+| ----------- | -------------------- | -------------------- |
+| iOS, iPadOS | 44x44 pt             | 28x28 pt             |
+| macOS       | 28x28 pt             | 20x20 pt             |
 
 **Consider spacing between controls as important as size.** Include enough padding between elements to reduce the chance that someone taps the wrong control. In general, it works well to add about 12 points of padding around elements that include a bezel. For elements without a bezel, about 24 points of padding works well around the element’s visible edges.
 
@@ -134,13 +131,13 @@ For developer guidance, see [Assistive Access](https://developer.apple.com/docum
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 9, 2025 | Added guidance and links for Assistive Access, Switch Control, and Accessibility Nutrition Labels. |
-| March 7, 2025 | Expanded and refined all guidance. Moved Dynamic Type guidance to the Typography page, and moved VoiceOver guidance to a new VoiceOver page. |
-| June 10, 2024 | Added a link to Apple’s Unity plug-ins for supporting Dynamic Type. |
-| December 5, 2023 | Updated visionOS Zoom lens artwork. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date             | Changes                                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| June 9, 2025     | Added guidance and links for Assistive Access, Switch Control, and Accessibility Nutrition Labels.                                           |
+| March 7, 2025    | Expanded and refined all guidance. Moved Dynamic Type guidance to the Typography page, and moved VoiceOver guidance to a new VoiceOver page. |
+| June 10, 2024    | Added a link to Apple’s Unity plug-ins for supporting Dynamic Type.                                                                          |
+| December 5, 2023 | Updated visionOS Zoom lens artwork.                                                                                                          |
+| June 21, 2023    | Updated to include guidance for visionOS.                                                                                                    |
 
 ## Related guidelines
 

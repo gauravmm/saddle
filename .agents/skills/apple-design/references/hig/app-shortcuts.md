@@ -1,13 +1,10 @@
 # App Shortcuts
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/app-shortcuts>
-> Section: Components › System experiences
-> Platforms covered: iOS, iPadOS (guidance specific to visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-06-08 (Added guidance for adopting app schemas.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/app-shortcuts> Section: Components › System experiences Platforms covered: iOS, iPadOS (guidance specific to visionOS, watchOS omitted) Last change on Apple's site: 2026-06-08 (Added guidance for adopting app schemas.)
 
 An App Shortcut gives people access to your app’s key functions or content throughout the system.
 
----
+______________________________________________________________________
 
 People can initiate App Shortcuts using features like Siri, Spotlight, and the Shortcuts app; using hardware features like the Action button on iPhone or Apple Watch; or by [squeezing](apple-pencil-and-scribble.md#squeeze) Apple Pencil.
 
@@ -42,7 +39,7 @@ As a person engages with an App Shortcut, your app can respond in a variety of w
 - [Snippets](snippets.md) are great for custom views that display static information or dialog options, like showing the weather at a person’s location or confirming an order. For developer guidance, see [Displaying static and interactive snippets](https://developer.apple.com/documentation/appintents/displaying-static-and-interactive-snippets).
 - [Live Activities](live-activities.md) offer continuous access to information that’s likely to remain relevant and change over a period of time, and are great for timers and countdowns that appear until an event is complete. For developer guidance, see [LiveActivityIntent](https://developer.apple.com/documentation/appintents/liveactivityintent).
 
-**Provide enough detail for interaction on audio-only devices.** People can receive responses on audio-only devices such as AirPods and HomePod too, and may not always be able to see content onscreen. Include all critical information in the full dialogue text of your App Shortcuts. For developer guidance, see [init(full:supporting:systemImageName:)](https://developer.apple.com/documentation/appintents/intentdialog/init(full:supporting:systemimagename:)).
+**Provide enough detail for interaction on audio-only devices.** People can receive responses on audio-only devices such as AirPods and HomePod too, and may not always be able to see content onscreen. Include all critical information in the full dialogue text of your App Shortcuts. For developer guidance, see [init(full:supporting:systemImageName:)](<https://developer.apple.com/documentation/appintents/intentdialog/init(full:supporting:systemimagename:)>).
 
 ## Editorial guidelines
 
@@ -66,11 +63,11 @@ App Shortcuts aren’t supported in macOS. However, actions you create for your 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Added guidance for adopting app schemas. |
-| January 17, 2025 | Updated and streamlined guidance. |
-| June 5, 2023 | New page. |
+| Date             | Changes                                  |
+| ---------------- | ---------------------------------------- |
+| June 8, 2026     | Added guidance for adopting app schemas. |
+| January 17, 2025 | Updated and streamlined guidance.        |
+| June 5, 2023     | New page.                                |
 
 ## Related guidelines
 

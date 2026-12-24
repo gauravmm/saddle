@@ -1,12 +1,10 @@
 # Rating indicators
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/rating-indicators>
-> Section: Components › Status
-> Platforms covered: macOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/rating-indicators> Section: Components › Status Platforms covered: macOS
 
 A rating indicator uses a series of horizontally arranged graphical symbols — by default, stars — to communicate a ranking level.
 
----
+______________________________________________________________________
 
 A rating indicator doesn’t display partial symbols; it rounds the value to display complete symbols only. Within a rating indicator, symbols are always the same distance apart and don’t expand or shrink to fit the component’s width.
 
@@ -18,12 +16,12 @@ A rating indicator doesn’t display partial symbols; it rounds the value to dis
 
 ## Platform considerations
 
-*No additional considerations for macOS.  Not supported in iOS, iPadOS, tvOS, visionOS, or watchOS.*
+*No additional considerations for macOS. Not supported in iOS, iPadOS, tvOS, visionOS, or watchOS.*
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date               | Changes   |
+| ------------------ | --------- |
 | September 23, 2022 | New page. |
 
 ## Related guidelines

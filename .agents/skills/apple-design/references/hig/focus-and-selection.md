@@ -1,13 +1,10 @@
 # Focus and selection
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/focus-and-selection>
-> Section: Inputs
-> Platforms covered: iPadOS, macOS (guidance specific to tvOS, visionOS omitted)
-> Last change on Apple's site: 2023-10-24 (Clarified the difference between focus effects and the visionOS hover effect.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/focus-and-selection> Section: Inputs Platforms covered: iPadOS, macOS (guidance specific to tvOS, visionOS omitted) Last change on Apple's site: 2023-10-24 (Clarified the difference between focus effects and the visionOS hover effect.)
 
 Focus helps people visually confirm the object that their interaction targets.
 
----
+______________________________________________________________________
 
 Focus supports simplified, component-based navigation. Using inputs like a remote, game controller, or keyboard, people bring focus to the components they want to interact with.
 
@@ -54,10 +51,10 @@ The *highlighted* appearance — in which the component’s text uses the app’
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date             | Changes                                                                       |
+| ---------------- | ----------------------------------------------------------------------------- |
 | October 24, 2023 | Clarified the difference between focus effects and the visionOS hover effect. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| June 21, 2023    | Updated to include guidance for visionOS.                                     |
 
 ## Related guidelines
 

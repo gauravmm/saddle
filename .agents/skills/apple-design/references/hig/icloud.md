@@ -1,13 +1,10 @@
 # iCloud
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/icloud>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-06-09 (Added guidance for synchronizing game data through iCloud.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/icloud> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-06-09 (Added guidance for synchronizing game data through iCloud.)
 
 iCloud is a service that lets people seamlessly access the content they care about — photos, videos, documents, and more — from any device, without performing explicit synchronization.
 
----
+______________________________________________________________________
 
 A fundamental aspect of iCloud is transparency. People don’t need to know where content resides. They can just assume they’re always accessing the latest version.
 
@@ -39,6 +36,6 @@ A fundamental aspect of iCloud is transparency. People don’t need to know wher
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes                                                    |
+| ------------ | ---------------------------------------------------------- |
 | June 9, 2025 | Added guidance for synchronizing game data through iCloud. |

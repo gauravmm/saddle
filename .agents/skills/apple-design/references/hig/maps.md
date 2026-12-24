@@ -1,13 +1,10 @@
 # Maps
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/maps>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2024-12-18 (Added guidance for place cards and included additional artwork.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/maps> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2024-12-18 (Added guidance for place cards and included additional artwork.)
 
 A map displays outdoor or indoor geographical data in your app or on your website.
 
----
+______________________________________________________________________
 
 A map uses a familiar interface that supports much of the same functionality as the system-provided Maps app, such as zooming, panning, and rotation. A map can also include annotations and overlays and show routing information, and you can configure it to use a standard graphical view, a satellite image-based view, or a view that’s a hybrid of both.
 
@@ -57,9 +54,9 @@ Place cards display rich place information in your app or website, such as opera
 
 ### Displaying place cards in a map
 
-You can present a place card that appears directly in your map anytime someone selects a place. This is a great way to provide place information in a map with multiple places that you specify, like a map of bookstores that an author plans to visit on their book signing tour. For developer guidance, see [mapItemDetailSelectionAccessory(_:)](https://developer.apple.com/documentation/mapkit/mapcontent/mapitemdetailselectionaccessory(_:)), [mapView(_:selectionAccessoryFor:)](https://developer.apple.com/documentation/mapkit/mkmapviewdelegate/mapview(_:selectionaccessoryfor:)), and [selectionAccessory](https://developer.apple.com/documentation/mapkitjs/annotation/selectionaccessory).
+You can present a place card that appears directly in your map anytime someone selects a place. This is a great way to provide place information in a map with multiple places that you specify, like a map of bookstores that an author plans to visit on their book signing tour. For developer guidance, see [mapItemDetailSelectionAccessory(\_:)](<https://developer.apple.com/documentation/mapkit/mapcontent/mapitemdetailselectionaccessory(_:)>), [mapView(\_:selectionAccessoryFor:)](<https://developer.apple.com/documentation/mapkit/mkmapviewdelegate/mapview(_:selectionaccessoryfor:)>), and [selectionAccessory](https://developer.apple.com/documentation/mapkitjs/annotation/selectionaccessory).
 
-You can also display place cards for other places on a map, such as points of interest, territories, and physical features, to provide valuable context to people about nearby places. For developer guidance, see [mapFeatureSelectionAccessory(_:)](https://developer.apple.com/documentation/swiftui/view/mapfeatureselectionaccessory(_:)), [mapView(_:selectionAccessoryFor:)](https://developer.apple.com/documentation/mapkit/mkmapviewdelegate/mapview(_:selectionaccessoryfor:)), and [selectableMapFeatureSelectionAccessory](https://developer.apple.com/documentation/mapkitjs/map/selectablemapfeatureselectionaccessory).
+You can also display place cards for other places on a map, such as points of interest, territories, and physical features, to provide valuable context to people about nearby places. For developer guidance, see [mapFeatureSelectionAccessory(\_:)](<https://developer.apple.com/documentation/swiftui/view/mapfeatureselectionaccessory(_:)>), [mapView(\_:selectionAccessoryFor:)](<https://developer.apple.com/documentation/mapkit/mkmapviewdelegate/mapview(_:selectionaccessoryfor:)>), and [selectableMapFeatureSelectionAccessory](https://developer.apple.com/documentation/mapkitjs/map/selectablemapfeatureselectionaccessory).
 
 > **Developer note:** In websites, you can embed a custom map that displays a place card by default for a single place that you specify. For developer guidance, see [Displaying place information using the Maps Embed API](https://developer.apple.com/documentation/mapkitjs/displaying-place-information-using-the-maps-embed-api).
 
@@ -82,13 +79,13 @@ Full callout style place cards appear differently depending on a person’s devi
 
 **Avoid duplicating information.** Consider what information you already display in your app or website when you choose a place card style. For example, the full callout style place card might display information that your app already shows. In this case, the compact callout or caption style might be a better complement.
 
-**Keep the location on your map visible when displaying a place card.** This helps people maintain a sense of where the location is on your map while getting detailed place information. You can set an offset distance for your place card and point it to the selected location. For developer guidance, see [offset(_:)](https://developer.apple.com/documentation/swiftui/view/offset(_:)), [accessoryOffset](https://developer.apple.com/documentation/mapkit/mkannotationview/accessoryoffset), and [selectionAccessoryOffset](https://developer.apple.com/documentation/mapkitjs/annotation/selectionaccessoryoffset).
+**Keep the location on your map visible when displaying a place card.** This helps people maintain a sense of where the location is on your map while getting detailed place information. You can set an offset distance for your place card and point it to the selected location. For developer guidance, see [offset(\_:)](<https://developer.apple.com/documentation/swiftui/view/offset(_:)>), [accessoryOffset](https://developer.apple.com/documentation/mapkit/mkannotationview/accessoryoffset), and [selectionAccessoryOffset](https://developer.apple.com/documentation/mapkitjs/annotation/selectionaccessoryoffset).
 
 ### Adding place cards outside of a map
 
-You can also display place information outside of a map in your app or website. For example, you might want to display a list of places rather than a map, like in search results or a store locator, and present a place card when people select one. For developer guidance, see [mapItemDetailSelectionAccessory(_:)](https://developer.apple.com/documentation/mapkit/mapcontent/mapitemdetailselectionaccessory(_:)), [mapItemDetail(_:)](https://developer.apple.com/documentation/mapkit/mkselectionaccessory/mapitemdetail(_:)), and [PlaceDetail](https://developer.apple.com/documentation/mapkitjs/placedetail).
+You can also display place information outside of a map in your app or website. For example, you might want to display a list of places rather than a map, like in search results or a store locator, and present a place card when people select one. For developer guidance, see [mapItemDetailSelectionAccessory(\_:)](<https://developer.apple.com/documentation/mapkit/mapcontent/mapitemdetailselectionaccessory(_:)>), [mapItemDetail(\_:)](<https://developer.apple.com/documentation/mapkit/mkselectionaccessory/mapitemdetail(_:)>), and [PlaceDetail](https://developer.apple.com/documentation/mapkitjs/placedetail).
 
-> **Important:** If you don’t display a place card directly within a map view, you must include a map in the place card. For developer guidance, see [mapItemDetailSheet(item:displaysMap:)](https://developer.apple.com/documentation/swiftui/view/mapitemdetailsheet(item:displaysmap:)) and [init(mapItem:displaysMap:)](https://developer.apple.com/documentation/mapkit/mkmapitemdetailviewcontroller/init(mapitem:displaysmap:)).
+> **Important:** If you don’t display a place card directly within a map view, you must include a map in the place card. For developer guidance, see [mapItemDetailSheet(item:displaysMap:)](<https://developer.apple.com/documentation/swiftui/view/mapitemdetailsheet(item:displaysmap:)>) and [init(mapItem:displaysMap:)](<https://developer.apple.com/documentation/mapkit/mkmapitemdetailviewcontroller/init(mapitem:displaysmap:)>).
 
 **Use location-related cues in surrounding content to help communicate that people can open a place card.** For example, you can display place names and addresses alongside a button for more details to help indicate that people can interact with it to get place information. For a space-efficient design, you can include a map pin icon with a place name to help communicate that people can open a place card.
 
@@ -118,8 +115,8 @@ Apps connected with specific venues like shopping malls and stadiums can design 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| December 18, 2024 | Added guidance for place cards and included additional artwork. |
-| September 12, 2023 | Added artwork. |
+| Date               | Changes                                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| December 18, 2024  | Added guidance for place cards and included additional artwork.                                                      |
+| September 12, 2023 | Added artwork.                                                                                                       |
 | September 23, 2022 | Added guidelines for presenting custom information, refined best practices, and consolidated guidance into one page. |

@@ -1,13 +1,10 @@
 # Toggles
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/toggles>
-> Section: Components › Selection and input
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2024-03-29 (Enhanced guidance for using switches in macOS apps, clarified when a checkbox has a title, and added artwork for radio buttons.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/toggles> Section: Components › Selection and input Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2024-03-29 (Enhanced guidance for using switches in macOS apps, clarified when a checkbox has a title, and added artwork for radio buttons.)
 
 A toggle lets people choose between a pair of opposing states, like on and off, using a different appearance to indicate each state.
 
----
+______________________________________________________________________
 
 A toggle can have various styles, such as switch and checkbox, and different platforms can use these styles in different ways. For guidance, see [Platform considerations](#platform-considerations).
 
@@ -29,7 +26,7 @@ In addition to toggles, all platforms also support buttons that behave like togg
 
 **Change the default color of a switch only if necessary.** The default green color tends to work well in most cases, but you might want to use your app’s accent color instead. Be sure to use a color that provides enough contrast with the uncolored appearance to be perceptible.
 
-**Outside of a list, use a button that behaves like a toggle, not a switch.** For example, the Phone app uses a toggle on the filter button to let users filter their recent calls.  The app adds a blue highlight to indicate when the toggle is active, and removes it when the toggle is inactive.
+**Outside of a list, use a button that behaves like a toggle, not a switch.** For example, the Phone app uses a toggle on the filter button to let users filter their recent calls. The app adds a blue highlight to indicate when the toggle is active, and removes it when the toggle is inactive.
 
 **Avoid supplying a label that explains the button’s purpose.** The interface icon you create — combined with the alternative background appearances you supply — help people understand what the button does. For developer guidance, see [changesSelectionAsPrimaryAction](https://developer.apple.com/documentation/uikit/uibutton/changesselectionasprimaryaction).
 
@@ -75,10 +72,10 @@ A radio button’s state is either selected (a filled circle) or deselected (an 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| March 29, 2024 | Enhanced guidance for using switches in macOS apps, clarified when a checkbox has a title, and added artwork for radio buttons. |
-| September 12, 2023 | Updated artwork. |
+| Date               | Changes                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| March 29, 2024     | Enhanced guidance for using switches in macOS apps, clarified when a checkbox has a title, and added artwork for radio buttons. |
+| September 12, 2023 | Updated artwork.                                                                                                                |
 
 ## Related guidelines
 

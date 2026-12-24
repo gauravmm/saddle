@@ -1,13 +1,10 @@
 # Toolbars
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/toolbars>
-> Section: Components › Menus and actions
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-12-16 (Updated guidance for Liquid Glass.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/toolbars> Section: Components › Menus and actions Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-12-16 (Updated guidance for Liquid Glass.)
 
 A toolbar provides convenient access to frequently used commands, controls, navigation, and search.
 
----
+______________________________________________________________________
 
 A toolbar consists of one or more sets of controls arranged horizontally along the top or bottom edge of the view, grouped into logical sections.
 
@@ -73,7 +70,7 @@ You can position toolbar items in three locations: the leading edge, center area
 
 To position items in the groupings you want, pin them to the leading edge, center, or trailing edge, and insert space between buttons or other items where appropriate.
 
-**Group toolbar items logically by function and frequency of use.**  For example, Keynote includes several sections that are based on functionality, including one for presentation-level commands, one for playback commands, and one for object insertion.
+**Group toolbar items logically by function and frequency of use.** For example, Keynote includes several sections that are based on functionality, including one for presentation-level commands, one for playback commands, and one for object insertion.
 
 **Group navigation controls and critical actions like Done, Close, or Save in dedicated, familiar, and visually distinct sections.** This reflects their importance and helps people discover and understand these actions.
 
@@ -103,12 +100,12 @@ In a macOS app, the toolbar resides in the frame at the top of a window, either 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| December 16, 2025 | Updated guidance for Liquid Glass. |
-| June 9, 2025 | Added guidance for grouping bar items, updated guidance for using symbols, and incorporated navigation bar guidance. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| June 5, 2023 | Updated guidance for using toolbars in watchOS. |
+| Date              | Changes                                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| December 16, 2025 | Updated guidance for Liquid Glass.                                                                                   |
+| June 9, 2025      | Added guidance for grouping bar items, updated guidance for using symbols, and incorporated navigation bar guidance. |
+| June 21, 2023     | Updated to include guidance for visionOS.                                                                            |
+| June 5, 2023      | Updated guidance for using toolbars in watchOS.                                                                      |
 
 ## Related guidelines
 

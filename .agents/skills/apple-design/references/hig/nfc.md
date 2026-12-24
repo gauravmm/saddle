@@ -1,12 +1,10 @@
 # NFC
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/nfc>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/nfc> Section: Technologies Platforms covered: iOS, iPadOS
 
 Near-field communication (NFC) allows devices within a few centimeters of each other to exchange information wirelessly.
 
----
+______________________________________________________________________
 
 iOS apps running on supported devices can use NFC scanning to read data from electronic tags attached to real-world objects. For example, a person can scan a toy to connect it with a video game, a shopper can scan an in-store sign to access coupons, or a retail employee can scan products to track inventory.
 
@@ -18,16 +16,16 @@ An app can support single- or multiple-object scanning when the app is active, a
 
 **Use approachable terminology.** Near-field communication may be unfamiliar to some people. To make it approachable, avoid referring to technical, developer-oriented terms like *NFC*, *Core NFC*, *Near-field communication*, and *tag*. Instead, use friendly, conversational terms that most people will understand.
 
-| Use | Don’t use |
-| --- | --- |
-| Scan the [*object name*]. | Scan the NFC tag. |
-| Hold your iPhone near the [*object name*] to learn more about it. | To use NFC scanning, tap your phone to the [*object*]. |
+| Use                                                                 | Don’t use                                                |
+| ------------------------------------------------------------------- | -------------------------------------------------------- |
+| Scan the \[*object name*\].                                         | Scan the NFC tag.                                        |
+| Hold your iPhone near the \[*object name*\] to learn more about it. | To use NFC scanning, tap your phone to the \[*object*\]. |
 
 **Provide succinct instructional text for the scanning sheet.** Provide a complete sentence, in sentence case, with ending punctuation. Identify the object to scan, and revise the text appropriately for subsequent scans. Keep the text short to avoid truncation.
 
-| First scan | Subsequent scans |
-| --- | --- |
-| Hold your iPhone near the [*object name*] to learn more about it. | Now hold your iPhone near another [*object name*]. |
+| First scan                                                          | Subsequent scans                                     |
+| ------------------------------------------------------------------- | ---------------------------------------------------- |
+| Hold your iPhone near the \[*object name*\] to learn more about it. | Now hold your iPhone near another \[*object name*\]. |
 
 ## Background tag reading
 

@@ -1,13 +1,10 @@
 # Lists and tables
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/lists-and-tables>
-> Section: Components › Layout and organization
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/lists-and-tables> Section: Components › Layout and organization Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
 
 Lists and tables present data in one or more columns of rows.
 
----
+______________________________________________________________________
 
 A table or list can represent data that’s organized in groups or hierarchies, and it can support user interactions like selecting, adding, deleting, and reordering. Apps and games in all platforms can use tables to present content and options; many apps use lists to express an overall information hierarchy and help people navigate it. For example, iOS Settings uses a hierarchy of lists to help people choose options, and several apps — such as Mail in iPadOS and macOS — use a table within a [split view](split-views.md).
 
@@ -55,10 +52,10 @@ Sometimes, people need to work with complex data in a multicolumn table or a spr
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| June 5, 2023 | Updated guidance to reflect changes in watchOS 10. |
+| Date          | Changes                                            |
+| ------------- | -------------------------------------------------- |
+| June 21, 2023 | Updated to include guidance for visionOS.          |
+| June 5, 2023  | Updated guidance to reflect changes in watchOS 10. |
 
 ## Related guidelines
 

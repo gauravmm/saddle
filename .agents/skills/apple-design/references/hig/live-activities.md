@@ -1,26 +1,23 @@
 # Live Activities
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/live-activities>
-> Section: Components › System experiences
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to watchOS omitted)
-> Last change on Apple's site: 2026-10-13 (Added guidance for limited width layouts, and updated supported platforms and specifications.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/live-activities> Section: Components › System experiences Platforms covered: iOS, iPadOS, macOS (guidance specific to watchOS omitted) Last change on Apple's site: 2026-10-13 (Added guidance for limited width layouts, and updated supported platforms and specifications.)
 
 A Live Activity lets people track the progress of an activity, event, or task at a glance.
 
----
+______________________________________________________________________
 
-Live Activities let people keep track of tasks and events in glanceable locations across devices.  They go beyond push notifications, delivering frequent content and status updates over a few hours and letting people interact with the displayed information.
+Live Activities let people keep track of tasks and events in glanceable locations across devices. They go beyond push notifications, delivering frequent content and status updates over a few hours and letting people interact with the displayed information.
 
 For example, a Live Activity might show the remaining time until a food delivery order arrives, live in-game information for a soccer match, or real-time fitness metrics and interactive controls to pause or cancel a workout.
 
 A Live Activity from your app starts on iPad or iPhone and automatically appears in system locations across a person’s devices:
 
-| Platform or system experience | Location |
-| --- | --- |
-| iPad and iPhone | Lock Screen, Home Screen, in the Dynamic Island and StandBy on iPhone |
-| Mac | The menu bar |
-| Apple Watch | Smart Stack |
-| CarPlay | CarPlay Dashboard |
+| Platform or system experience | Location                                                              |
+| ----------------------------- | --------------------------------------------------------------------- |
+| iPad and iPhone               | Lock Screen, Home Screen, in the Dynamic Island and StandBy on iPhone |
+| Mac                           | The menu bar                                                          |
+| Apple Watch                   | Smart Stack                                                           |
+| CarPlay                       | CarPlay Dashboard                                                     |
 
 ## Anatomy
 
@@ -125,7 +122,7 @@ For developer guidance, see [Animating data updates in widgets and Live Activiti
 
 ### Offering interactivity
 
-**Make sure tapping the Live Activity opens your app at the right location.** Take people directly to related details and actions  — don’t make them navigate to find relevant information. For developer guidance on SwiftUI views that support deep linking to specific screens, see [Linking to specific app scenes from your widget or Live Activity](https://developer.apple.com/documentation/widgetkit/linking-to-specific-app-scenes-from-your-widget-or-live-activity).
+**Make sure tapping the Live Activity opens your app at the right location.** Take people directly to related details and actions — don’t make them navigate to find relevant information. For developer guidance on SwiftUI views that support deep linking to specific screens, see [Linking to specific app scenes from your widget or Live Activity](https://developer.apple.com/documentation/widgetkit/linking-to-specific-app-scenes-from-your-widget-or-live-activity).
 
 **Focus on simple, direct actions.** Buttons or toggles take up space that might otherwise display useful information. Only include interactive elements for essential functionality that’s directly related to your Live Activity and that people activate once or temporarily pause and resume, like music playback, workouts, or apps that access the microphone to record live audio. If you offer interactivity, prefer limiting it to a single element to help people avoid accidentally tapping the wrong control.
 
@@ -179,9 +176,9 @@ Your Live Activity needs to support all locations, devices, and their correspond
 
 **Make sure your design, assets, and colors look great and offer enough contrast in Dark Mode and on an Always-On display.** By default, a Live Activity on the Lock Screen uses a light background color in the light appearance and a dark background color in the dark appearance. If you use a custom background color, choose a color that works well in both modes or a different color for each appearance. Verify your choices on a device with an Always-On display with reduced luminance because the system adapts colors as needed in this appearance. For guidance, see [Dark Mode](dark-mode.md) and Always On; for developer guidance, see [About asset catalogs](https://help.apple.com/xcode/mac/current/#/dev10510b1f7).
 
-**Verify the generated color of the dismiss button.** The system automatically generates a matching dismiss button based on the background and foreground colors of your Live Activity.  Verify that the generated color matches your design and adjust it if needed using [activitySystemActionForegroundColor(_:)](https://developer.apple.com/documentation/swiftui/view/activitysystemactionforegroundcolor(_:)).
+**Verify the generated color of the dismiss button.** The system automatically generates a matching dismiss button based on the background and foreground colors of your Live Activity. Verify that the generated color matches your design and adjust it if needed using [activitySystemActionForegroundColor(\_:)](<https://developer.apple.com/documentation/swiftui/view/activitysystemactionforegroundcolor(_:)>).
 
-**Use standard margins to align your design with notifications.** The standard layout margin for Live Activities on the Lock Screen is 14 points. While tighter margins may be appropriate for elements like graphics or buttons, avoid crowding the edges and creating a cluttered appearance. For developer guidance, see [padding(_:_:)](https://developer.apple.com/documentation/swiftui/view/padding(_:_:)).
+**Use standard margins to align your design with notifications.** The standard layout margin for Live Activities on the Lock Screen is 14 points. While tighter margins may be appropriate for elements like graphics or buttons, avoid crowding the edges and creating a cluttered appearance. For developer guidance, see [`padding(_:_:)`](<https://developer.apple.com/documentation/swiftui/view/padding(_:_:)>).
 
 ### StandBy presentation
 
@@ -220,35 +217,35 @@ When you design your Live Activities, use the following values for guidance. All
 The system may scale your Live Activity to best fit a vehicle’s screen size and resolution. Use the listed values to verify your design:
 
 | Live Activity size (pt) |
-| --- |
-| 240x78 |
-| 240x100 |
-| 170x78 |
+| ----------------------- |
+| 240x78                  |
+| 240x100                 |
+| 170x78                  |
 
-Test your designs with the CarPlay simulator and the following configurations for Smart Display Zoom  — available in in Settings > Display in CarPlay:
+Test your designs with the CarPlay simulator and the following configurations for Smart Display Zoom — available in in Settings > Display in CarPlay:
 
 | Configuration | Resolution (pt) |
-| --- | --- |
-| Widescreen | 1920x720 |
-| Portrait | 900x1200 |
-| Standard | 800x480 |
+| ------------- | --------------- |
+| Widescreen    | 1920x720        |
+| Portrait      | 900x1200        |
+| Standard      | 800x480         |
 
 ### iOS dimensions
 
 | Screen dimensions (portrait) | Compact (leading and trailing) | Minimal (width given as a range) | Expanded (height given as a range) | Lock Screen (height given as a range) | Limited width |
-| --- | --- | --- | --- | --- | --- |
-| 430x932 | 62.33x36.67 | 36.67–45x36.67 | 408x84–160 | 408x84–160 | 28x28 |
-| 393x852 | 52.33x36.67 | 36.67–45x36.67 | 371x84–160 | 371x84–160 | 28x28 |
+| ---------------------------- | ------------------------------ | -------------------------------- | ---------------------------------- | ------------------------------------- | ------------- |
+| 430x932                      | 62.33x36.67                    | 36.67–45x36.67                   | 408x84–160                         | 408x84–160                            | 28x28         |
+| 393x852                      | 52.33x36.67                    | 36.67–45x36.67                   | 371x84–160                         | 371x84–160                            | 28x28         |
 
 ### iPadOS dimensions
 
 | Screen dimensions (portrait) | Lock Screen (height given as a range) |
-| --- | --- |
-| 1366x1024 | 500x84–160 |
-| 1194x834 | 425x84–160 |
-| 1012x834 | 425x84–160 |
-| 1080x810 | 425x84–160 |
-| 1024x768 | 425x84–160 |
+| ---------------------------- | ------------------------------------- |
+| 1366x1024                    | 500x84–160                            |
+| 1194x834                     | 425x84–160                            |
+| 1012x834                     | 425x84–160                            |
+| 1080x810                     | 425x84–160                            |
+| 1024x768                     | 425x84–160                            |
 
 ### macOS dimensions
 
@@ -256,12 +253,12 @@ Use the provided iOS dimensions.
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| October 13, 2026 | Added guidance for limited width layouts, and updated supported platforms and specifications. |
-| December 16, 2025 | Updated guidance for all platforms, and added guidance for macOS and CarPlay. |
-| June 10, 2024 | Added guidance for Live Activities in watchOS. |
-| October 24, 2023 | Expanded and updated guidance and added new artwork. |
-| June 5, 2023 | Updated guidance to include features of iOS 17 and iPadOS 17. |
-| November 3, 2022 | Updated artwork and specifications. |
-| September 23, 2022 | New page. |
+| Date               | Changes                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| October 13, 2026   | Added guidance for limited width layouts, and updated supported platforms and specifications. |
+| December 16, 2025  | Updated guidance for all platforms, and added guidance for macOS and CarPlay.                 |
+| June 10, 2024      | Added guidance for Live Activities in watchOS.                                                |
+| October 24, 2023   | Expanded and updated guidance and added new artwork.                                          |
+| June 5, 2023       | Updated guidance to include features of iOS 17 and iPadOS 17.                                 |
+| November 3, 2022   | Updated artwork and specifications.                                                           |
+| September 23, 2022 | New page.                                                                                     |

@@ -1,12 +1,10 @@
 # Combo boxes
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/combo-boxes>
-> Section: Components › Selection and input
-> Platforms covered: macOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/combo-boxes> Section: Components › Selection and input Platforms covered: macOS
 
 A combo box combines a text field with a pull-down button in a single control.
 
----
+______________________________________________________________________
 
 People can enter a custom value into the field or click the button to choose from a list of predefined values. When people enter a custom value, it’s not added to the list of choices.
 

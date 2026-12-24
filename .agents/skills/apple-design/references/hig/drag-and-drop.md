@@ -1,13 +1,10 @@
 # Drag and drop
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/drag-and-drop>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
-> Last change on Apple's site: 2023-10-24 (Added artwork.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/drag-and-drop> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted) Last change on Apple's site: 2023-10-24 (Added artwork.)
 
 Using drag and drop, people can move or duplicate selected photos, text, and other content by dragging the selection from one location to another.
 
----
+______________________________________________________________________
 
 To perform drag and drop, people select content in one location, called the *source*, and drop it in another, called the *destination*. These locations can be in the same container — like a text view — or in different containers, like text views on opposite sides of a split view, or even in different apps.
 
@@ -90,7 +87,7 @@ Drag and drop is a dynamic process that can result in multiple outcomes. To help
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| October 24, 2023 | Added artwork. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date             | Changes                                   |
+| ---------------- | ----------------------------------------- |
+| October 24, 2023 | Added artwork.                            |
+| June 21, 2023    | Updated to include guidance for visionOS. |

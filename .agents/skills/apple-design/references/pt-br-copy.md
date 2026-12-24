@@ -4,12 +4,12 @@ Use this file when the interface, a review, or a suggested label is in Portugues
 
 ## What is Apple's and what is ours
 
-| Topic | Source |
-| --- | --- |
-| Clear, short, action-first labels; no "Click here"; say what the action does | `writing › Best practices` (Apple text, in English) |
-| Title-style capitalization for button labels, and starting them with a verb | `buttons › Content` (Apple text, in English) |
-| Sentence case for Portuguese labels | **This skill's decision.** The guidelines available here are in English and say nothing about Portuguese. |
-| Portuguese label strings in the table below | **Skill suggestions.** Confirm each one against the iOS interface in Portuguese on a device before you ship. |
+| Topic                                                                        | Source                                                                                                       |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Clear, short, action-first labels; no "Click here"; say what the action does | `writing › Best practices` (Apple text, in English)                                                          |
+| Title-style capitalization for button labels, and starting them with a verb  | `buttons › Content` (Apple text, in English)                                                                 |
+| Sentence case for Portuguese labels                                          | **This skill's decision.** The guidelines available here are in English and say nothing about Portuguese.    |
+| Portuguese label strings in the table below                                  | **Skill suggestions.** Confirm each one against the iOS interface in Portuguese on a device before you ship. |
 
 ## Capitalization
 
@@ -19,23 +19,23 @@ Use this file when the interface, a review, or a suggested label is in Portugues
 
 ## Button and system labels
 
-| English | Portuguese | Status |
-| --- | --- | --- |
-| Cancel | Cancelar | Skill suggestion |
-| Done | Concluído | Skill suggestion. Closes a sheet after saving. |
-| Back | Voltar | Skill suggestion. Goes to the previous step; does not close the sheet. |
-| Close | Fechar | Skill suggestion. Closes without saving. |
-| Continue / Next | Continuar | Pick one and keep it. |
-| Get Started | Começar | Skill suggestion. Starts a flow. |
-| Add | Adicionar | Skill suggestion. Creates an item. |
-| Edit | Editar | Skill suggestion. Enters edit mode. |
-| Delete | Excluir or Apagar | Pick one and keep it across the product. |
-| Share | Compartilhar | Skill suggestion. Use with the share icon. |
-| Search | Pesquisar | Skill suggestion. |
-| Save | Salvar | Skill suggestion. |
-| Settings | Ajustes or Configurações | Pick one and keep it. |
-| Try Again | Tentar novamente | Skill suggestion. For recoverable errors. |
-| OK | OK | Only for purely informational alerts with no other action. |
+| English         | Portuguese               | Status                                                                 |
+| --------------- | ------------------------ | ---------------------------------------------------------------------- |
+| Cancel          | Cancelar                 | Skill suggestion                                                       |
+| Done            | Concluído                | Skill suggestion. Closes a sheet after saving.                         |
+| Back            | Voltar                   | Skill suggestion. Goes to the previous step; does not close the sheet. |
+| Close           | Fechar                   | Skill suggestion. Closes without saving.                               |
+| Continue / Next | Continuar                | Pick one and keep it.                                                  |
+| Get Started     | Começar                  | Skill suggestion. Starts a flow.                                       |
+| Add             | Adicionar                | Skill suggestion. Creates an item.                                     |
+| Edit            | Editar                   | Skill suggestion. Enters edit mode.                                    |
+| Delete          | Excluir or Apagar        | Pick one and keep it across the product.                               |
+| Share           | Compartilhar             | Skill suggestion. Use with the share icon.                             |
+| Search          | Pesquisar                | Skill suggestion.                                                      |
+| Save            | Salvar                   | Skill suggestion.                                                      |
+| Settings        | Ajustes or Configurações | Pick one and keep it.                                                  |
+| Try Again       | Tentar novamente         | Skill suggestion. For recoverable errors.                              |
+| OK              | OK                       | Only for purely informational alerts with no other action.             |
 
 ## Rules
 
@@ -49,13 +49,13 @@ Use this file when the interface, a review, or a suggested label is in Portugues
 
 ## Examples
 
-| Instead of | Write | Why |
-| --- | --- | --- |
-| Clique aqui | Ver detalhes da fatura | Names the destination |
-| Seus favoritos | Favoritos | Shorter, same meaning |
-| Bora lá! | Continuar | Clear action, no joke |
-| Você digitou errado | Confira o e-mail e tente de novo | Says what to do, does not blame |
-| Erro 500 | Não foi possível carregar. Tentar novamente | Plain words and a next step |
+| Instead of          | Write                                       | Why                             |
+| ------------------- | ------------------------------------------- | ------------------------------- |
+| Clique aqui         | Ver detalhes da fatura                      | Names the destination           |
+| Seus favoritos      | Favoritos                                   | Shorter, same meaning           |
+| Bora lá!            | Continuar                                   | Clear action, no joke           |
+| Você digitou errado | Confira o e-mail e tente de novo            | Says what to do, does not blame |
+| Erro 500            | Não foi possível carregar. Tentar novamente | Plain words and a next step     |
 
 ## Checks before delivery
 

@@ -1,13 +1,10 @@
 # Materials
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/materials>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-09-09 (Updated guidance for Liquid Glass.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/materials> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-09-09 (Updated guidance for Liquid Glass.)
 
 A material is a visual effect that creates a sense of depth, layering, and hierarchy between foreground and background elements.
 
----
+______________________________________________________________________
 
 Materials help visually separate foreground elements, such as text and controls, from background elements, such as content and solid colors. By allowing color to pass through from background to foreground, a material establishes visual hierarchy to help people more easily retain a sense of place.
 
@@ -82,14 +79,14 @@ macOS provides several standard materials with designated purposes, and vibrant 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| September 9, 2025 | Updated guidance for Liquid Glass. |
-| June 9, 2025 | Added guidance for Liquid Glass. |
-| August 6, 2024 | Added platform-specific art. |
-| December 5, 2023 | Updated descriptions of the various material types, and clarified terms related to vibrancy and material thickness. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| June 5, 2023 | Added guidance on using materials to provide context and orientation in watchOS apps. |
+| Date              | Changes                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
+| September 9, 2025 | Updated guidance for Liquid Glass.                                                                                  |
+| June 9, 2025      | Added guidance for Liquid Glass.                                                                                    |
+| August 6, 2024    | Added platform-specific art.                                                                                        |
+| December 5, 2023  | Updated descriptions of the various material types, and clarified terms related to vibrancy and material thickness. |
+| June 21, 2023     | Updated to include guidance for visionOS.                                                                           |
+| June 5, 2023      | Added guidance on using materials to provide context and orientation in watchOS apps.                               |
 
 ## Related guidelines
 

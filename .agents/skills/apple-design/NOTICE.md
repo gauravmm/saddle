@@ -15,21 +15,21 @@ This skill merges two works:
 
 ## What this fork adds
 
-| Path | Added or changed |
-| --- | --- |
-| `references/tokens.md` | Added: one table of values with source class and check date |
-| `references/web-build.md` | Added: build track for new HTML/CSS screens |
-| `references/pt-br-copy.md` | Added: copy in Brazilian Portuguese, with status for each suggested label |
-| `assets/apple-style.css` | Added: tokens and components for web output, light and dark |
-| `assets/exemplo.html` | Added: self-contained responsive example |
-| `scripts/contrast.mjs` | Added: WCAG contrast checks and token table check, no dependencies |
-| `scripts/contrast.test.mjs` | Added: tests for the contrast script |
-| `scripts/check-refs.mjs` | Added: checks that referenced paths exist and citations point to real headings |
-| `evals/` | Added: 16 prompts in Portuguese with expected and forbidden behaviors. The upstream `.gitignore` excluded this folder; the exclusion is removed. |
-| `SKILL.md` | Changed: description sentence, modes table, build mode, language and copy, two working rules, and a fallback for `references/hig/` |
-| `AGENTS.md` | Changed: file map rows and checks |
-| `references/cross-platform.md` | Changed: section on tokens per framework |
-| `README.md` | Changed: a paragraph on these additions after the introduction |
+| Path                           | Added or changed                                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `references/tokens.md`         | Added: one table of values with source class and check date                                                                                      |
+| `references/web-build.md`      | Added: build track for new HTML/CSS screens                                                                                                      |
+| `references/pt-br-copy.md`     | Added: copy in Brazilian Portuguese, with status for each suggested label                                                                        |
+| `assets/apple-style.css`       | Added: tokens and components for web output, light and dark                                                                                      |
+| `assets/exemplo.html`          | Added: self-contained responsive example                                                                                                         |
+| `scripts/contrast.mjs`         | Added: WCAG contrast checks and token table check, no dependencies                                                                               |
+| `scripts/contrast.test.mjs`    | Added: tests for the contrast script                                                                                                             |
+| `scripts/check-refs.mjs`       | Added: checks that referenced paths exist and citations point to real headings                                                                   |
+| `evals/`                       | Added: 16 prompts in Portuguese with expected and forbidden behaviors. The upstream `.gitignore` excluded this folder; the exclusion is removed. |
+| `SKILL.md`                     | Changed: description sentence, modes table, build mode, language and copy, two working rules, and a fallback for `references/hig/`               |
+| `AGENTS.md`                    | Changed: file map rows and checks                                                                                                                |
+| `references/cross-platform.md` | Changed: section on tokens per framework                                                                                                         |
+| `README.md`                    | Changed: a paragraph on these additions after the introduction                                                                                   |
 
 ## Apple's text
 

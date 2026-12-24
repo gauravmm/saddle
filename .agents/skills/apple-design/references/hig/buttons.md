@@ -1,13 +1,10 @@
 # Buttons
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/buttons>
-> Section: Components › Menus and actions
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-12-16 (Updated guidance for Liquid Glass.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/buttons> Section: Components › Menus and actions Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-12-16 (Updated guidance for Liquid Glass.)
 
 A button initiates an instantaneous action.
 
----
+______________________________________________________________________
 
 Versatile and highly customizable, buttons give people simple, familiar ways to do tasks in your app. In general, a button combines three attributes to clearly communicate its function:
 
@@ -108,11 +105,11 @@ Help buttons are circular, consistently sized buttons that contain a question ma
 
 **Position help buttons where people expect to find them.** Use the following locations for guidance.
 
-| View style | Help button location |
-| --- | --- |
+| View style                                         | Help button location                                                             |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Dialog with dismissal buttons (like OK and Cancel) | Lower corner, opposite to the dismissal buttons and vertically aligned with them |
-| Dialog without dismissal buttons | Lower-left or lower-right corner |
-| Settings window or pane | Lower-left or lower-right corner |
+| Dialog without dismissal buttons                   | Lower-left or lower-right corner                                                 |
+| Settings window or pane                            | Lower-left or lower-right corner                                                 |
 
 **Use a help button within a view, not in the window frame.** For example, avoid placing a help button in a toolbar or status bar.
 
@@ -130,14 +127,14 @@ An *image button* appears in a view and displays an image, symbol, or icon. You 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| December 16, 2025 | Updated guidance for Liquid Glass. |
-| June 9, 2025 | Updated guidance for button styles and content. |
-| February 2, 2024 | Noted that visionOS buttons don’t support custom hover effects. |
-| December 5, 2023 | Clarified some terminology and guidance for buttons in visionOS. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| June 5, 2023 | Updated guidance for using buttons in watchOS. |
+| Date              | Changes                                                          |
+| ----------------- | ---------------------------------------------------------------- |
+| December 16, 2025 | Updated guidance for Liquid Glass.                               |
+| June 9, 2025      | Updated guidance for button styles and content.                  |
+| February 2, 2024  | Noted that visionOS buttons don’t support custom hover effects.  |
+| December 5, 2023  | Clarified some terminology and guidance for buttons in visionOS. |
+| June 21, 2023     | Updated to include guidance for visionOS.                        |
+| June 5, 2023      | Updated guidance for using buttons in watchOS.                   |
 
 ## Related guidelines
 

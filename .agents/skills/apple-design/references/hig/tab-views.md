@@ -1,13 +1,10 @@
 # Tab views
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/tab-views>
-> Section: Components › Layout and organization
-> Platforms covered: macOS (guidance specific to watchOS omitted)
-> Last change on Apple's site: 2023-06-05 (Added guidance for using tab views in watchOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/tab-views> Section: Components › Layout and organization Platforms covered: macOS (guidance specific to watchOS omitted) Last change on Apple's site: 2023-06-05 (Added guidance for using tab views in watchOS.)
 
 A tab view presents multiple mutually exclusive panes of content in the same area, which people can switch between using a tabbed control.
 
----
+______________________________________________________________________
 
 ## Best practices
 
@@ -41,8 +38,8 @@ For similar functionality, consider using a [segmented control](segmented-contro
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes                                        |
+| ------------ | ---------------------------------------------- |
 | June 5, 2023 | Added guidance for using tab views in watchOS. |
 
 ## Related guidelines

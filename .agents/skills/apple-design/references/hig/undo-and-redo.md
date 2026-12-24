@@ -1,12 +1,10 @@
 # Undo and redo
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/undo-and-redo>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/undo-and-redo> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
 
 Undo and redo gives people easy ways to reverse many types of actions, which can also help people explore and experiment safely as they learn a new interface or task.
 
----
+______________________________________________________________________
 
 People expect undo and redo to let them reverse their recent actions, so they’re likely to try undoing — often multiple times — until something changes. In a situation like this, people might not remember which of their previous actions an undo is targeting, which can lead to unintended changes and frustration. To help people remain in control, it’s essential to help people predict the outcome of undoing and redoing and to highlight the results.
 

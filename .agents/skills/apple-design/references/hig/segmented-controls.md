@@ -1,13 +1,10 @@
 # Segmented controls
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/segmented-controls>
-> Section: Components › Selection and input
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted)
-> Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/segmented-controls> Section: Components › Selection and input Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted) Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
 
 A segmented control is a linear set of two or more segments, each of which functions as a button.
 
----
+______________________________________________________________________
 
 Within a segmented control, all segments are usually equal in width. Like [buttons](buttons.md), segments can contain text or images. Segments can also have text labels beneath them (or beneath the control as a whole).
 
@@ -53,8 +50,8 @@ In addition to representing the state of a single or multiple-choice selection, 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date          | Changes                                   |
+| ------------- | ----------------------------------------- |
 | June 21, 2023 | Updated to include guidance for visionOS. |
 
 ## Related guidelines

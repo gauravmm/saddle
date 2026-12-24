@@ -1,13 +1,10 @@
 # App Clips
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/app-clips>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS
-> Last change on Apple's site: 2025-06-09 (Updated guidance to include demo App Clips.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/app-clips> Section: Technologies Platforms covered: iOS, iPadOS Last change on Apple's site: 2025-06-09 (Updated guidance to include demo App Clips.)
 
 An App Clip is a lightweight version of your app or game that provides an on-the-go or demo experience that’s instantly available.
 
----
+______________________________________________________________________
 
 App Clips deliver an experience from your app or game without requiring people to download the full app from the App Store. App Clips focus on a fast solution to a task or contain a demo that showcases the full app or game, and they remain on the device for a limited amount of time while preserving people’s privacy.
 
@@ -80,7 +77,7 @@ In addition, you can display an overlay in your App Clip that allows people to d
 
 **Don’t compromise the user experience by asking people to install the full app.** If your App Clip offers an on-the-go experience, consider whether the App Clip card and the system-provided app banner provide enough incentive for people to download the full app. If your App Clip offers a demo experience, let people fully experience the demo before asking them to install the full app.
 
-**Pick the right time to recommend your app.**  When someone completes a task or reaches a natural pause, display an [SKOverlay](https://developer.apple.com/documentation/storekit/skoverlay) that allows people to initiate a download of your full app or game from the context of the App Clip.
+**Pick the right time to recommend your app.** When someone completes a task or reaches a natural pause, display an [SKOverlay](https://developer.apple.com/documentation/storekit/skoverlay) that allows people to initiate a download of your full app or game from the context of the App Clip.
 
 **Recommend your app in a nonintrusive, polite way.** Don’t ask people to install the full app repeatedly or interrupt them during a task. Push notifications aren’t a good way to ask people to install the app either. Clearly communicate your app’s additional features.
 
@@ -172,10 +169,10 @@ No matter which of the two variants you use, it’s important you carefully cons
 
 **Don’t create App Clip Codes that are too small.** App Clip Codes must adhere to the following specifications.
 
-| Type | Minimum size |
-| --- | --- |
-| Printed communications | Minimum diameter of 3/4 inch (1.9 cm). |
-| Digital communications | Minimum size of 256×256 px. Use a PNG or SVG file. |
+| Type                         | Minimum size                                                                                                                                                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Printed communications       | Minimum diameter of 3/4 inch (1.9 cm).                                                                                                                                                                                            |
+| Digital communications       | Minimum size of 256×256 px. Use a PNG or SVG file.                                                                                                                                                                                |
 | NFC-integrated App Clip Code | The embedded NFC tag needs to be at least 35 mm in diameter or of equivalent size. For example, if your embedded NFC tag is 35 mm in diameter, your printed App Clip Code needs to be at least 1.37 inches (3.48 cm) in diameter. |
 
 When determining the dimensions of your App Clip Codes, consider a distance to code size ratio of no more than 20:1. If possible, use a ratio of 10:1 to ensure reliable scanning. For example, an App Clip that people scan from 40 inches (101 cm) away needs to be at least 4 inches (10.16 cm) in diameter.
@@ -190,13 +187,13 @@ Add clear messaging that informs people how they can use the App Clip Code to la
 
 For a scan-only App Clip Code, you can use the following call to action:
 
-- Scan to [*describe what people can do with your App Clip*].
+- Scan to \[*describe what people can do with your App Clip*\].
 - Scan using the camera on your iPhone or iPad to [describe what people can do with your App Clip].
 
 For an NFC-integrated App Clip Code, you can use the following call to action:
 
-- Scan to [*describe what people can do with your App Clip*].
-- Hold your iPhone near the [*object name*] to launch an App Clip that [*describe what a person can do with your App Clip*].
+- Scan to \[*describe what people can do with your App Clip*\].
+- Hold your iPhone near the \[*object name*\] to launch an App Clip that \[*describe what a person can do with your App Clip*\].
 
 For more information, see [NFC](nfc.md).
 
@@ -264,10 +261,10 @@ For more information about using Apple trademarks, see [Guidelines for Using App
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes                                     |
+| ------------ | ------------------------------------------- |
 | June 9, 2025 | Updated guidance to include demo App Clips. |
-| May 2, 2023 | Consolidated guidance into one page. |
+| May 2, 2023  | Consolidated guidance into one page.        |
 
 ## Related guidelines
 

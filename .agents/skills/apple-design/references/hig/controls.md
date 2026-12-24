@@ -1,13 +1,10 @@
 # Controls
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/controls>
-> Section: Components › System experiences
-> Platforms covered: iOS, iPadOS, macOS
-> Last change on Apple's site: 2024-06-10 (New page.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/controls> Section: Components › System experiences Platforms covered: iOS, iPadOS, macOS Last change on Apple's site: 2024-06-10 (New page.)
 
 A control provides quick access to a feature of your app from Control Center, the Lock Screen, or the Action button.
 
----
+______________________________________________________________________
 
 A control is a button or toggle that provides quick access to your app’s features from other areas of the system. Control buttons perform an action, link to a specific area of your app, or launch a [camera experience on a locked device](#camera-experiences-on-a-locked-device). Control toggles switch between two states, such as on and off.
 
@@ -35,9 +32,9 @@ Controls display their information differently depending on where they appear:
 
 **Select a tint color that works with your app’s brand.** The system applies this tint color to a control toggle’s symbol in its on state. When a person performs the action of a control from the Action button, the system also uses this tint color to display the value and symbol in the Dynamic Island. For guidance, see [Branding](branding.md).
 
-**Help people provide additional information the system needs to perform an action.** A person may need to configure a control to perform a desired action — for example, select a specific light in a house to turn on and off. If a control requires configuration, prompt people to complete this step when they first add it. People can reconfigure the control at any time. For developer guidance, see [promptsForUserConfiguration()](https://developer.apple.com/documentation/swiftui/controlwidgetconfiguration/promptsforuserconfiguration()).
+**Help people provide additional information the system needs to perform an action.** A person may need to configure a control to perform a desired action — for example, select a specific light in a house to turn on and off. If a control requires configuration, prompt people to complete this step when they first add it. People can reconfigure the control at any time. For developer guidance, see [promptsForUserConfiguration()](<https://developer.apple.com/documentation/swiftui/controlwidgetconfiguration/promptsforuserconfiguration()>).
 
-**Provide hint text for the Action button.** When a person presses the Action button, the system displays hint text to help them understand what happens when they press and hold. When someone presses and holds the Action button, the system performs the action configured to it. Use verbs to construct the hint text. For developer guidance, see [controlWidgetActionHint(_:)](https://developer.apple.com/documentation/swiftui/view/controlwidgetactionhint(_:)-5yoyh).
+**Provide hint text for the Action button.** When a person presses the Action button, the system displays hint text to help them understand what happens when they press and hold. When someone presses and holds the Action button, the system performs the action configured to it. Use verbs to construct the hint text. For developer guidance, see [controlWidgetActionHint(\_:)](<https://developer.apple.com/documentation/swiftui/view/controlwidgetactionhint(_:)-5yoyh>).
 
 **If your control title or value can vary, include a placeholder.** Placeholder information tells people what your control does when the title and value are situational. The system displays this information when someone brings up the controls gallery in Control Center or the Lock Screen and chooses your control, or before they assign it to the Action button.
 
@@ -59,8 +56,8 @@ If your app supports camera capture, starting with iOS 18 you can create a contr
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date          | Changes   |
+| ------------- | --------- |
 | June 10, 2024 | New page. |
 
 ## Related guidelines

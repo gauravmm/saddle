@@ -1,13 +1,10 @@
 # Going full screen
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/going-full-screen>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS
-> Last change on Apple's site: 2025-06-09 (Updated guidance for hiding toolbars and navigation controls, and deferring Home Screen indicator gestures in full-screen iOS and iPadOS apps and games.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/going-full-screen> Section: Patterns Platforms covered: iOS, iPadOS, macOS Last change on Apple's site: 2025-06-09 (Updated guidance for hiding toolbars and navigation controls, and deferring Home Screen indicator gestures in full-screen iOS and iPadOS apps and games.)
 
 iPhone, iPad, and Mac offer full-screen modes that let people expand a window to fill the screen, hiding system controls and providing a distraction-free environment.
 
----
+______________________________________________________________________
 
 Apple TV and Apple Watch don’t offer full-screen modes because apps and games already fill the screen by default. Apple Vision Pro doesn’t offer a full-screen mode because people can expand a window to fill more of their view or use the Digital Crown to hide passthrough and transition to a more immersive experience (for guidance, see Immersive experiences).
 
@@ -37,7 +34,7 @@ Apple TV and Apple Watch don’t offer full-screen modes because apps and games 
 
 ### Desktop (macOS)
 
-**Use the system-provided full-screen experience.** Using the system’s full-screen support ensures that your full-screen window works well in all contexts. For example, some Mac models include a camera housing that occupies an area at the top-center of the screen. Using the system’s full-screen support automatically accommodates this area. For developer guidance, see [toggleFullScreen(_:)](https://developer.apple.com/documentation/appkit/nswindow/togglefullscreen(_:)).
+**Use the system-provided full-screen experience.** Using the system’s full-screen support ensures that your full-screen window works well in all contexts. For example, some Mac models include a camera housing that occupies an area at the top-center of the screen. Using the system’s full-screen support automatically accommodates this area. For developer guidance, see [toggleFullScreen(\_:)](<https://developer.apple.com/documentation/appkit/nswindow/togglefullscreen(_:)>).
 
 **In a game, don’t change the display mode when players go full screen.** People expect to be in control of their display mode, and changing it automatically doesn’t improve performance.
 
@@ -47,10 +44,10 @@ For additional developer guidance, see [Managing your game window for Metal in m
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 9, 2025 | Updated guidance for hiding toolbars and navigation controls, and deferring Home Screen indicator gestures in full-screen iOS and iPadOS apps and games. |
-| June 10, 2024 | Enhanced guidance for playing a game in full-screen mode. |
+| Date          | Changes                                                                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| June 9, 2025  | Updated guidance for hiding toolbars and navigation controls, and deferring Home Screen indicator gestures in full-screen iOS and iPadOS apps and games. |
+| June 10, 2024 | Enhanced guidance for playing a game in full-screen mode.                                                                                                |
 
 ## Related guidelines
 

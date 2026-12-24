@@ -1,12 +1,10 @@
 # Web views
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/web-views>
-> Section: Components › Content
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/web-views> Section: Components › Content Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
 
 A web view loads and displays rich web content, such as embedded HTML and websites, directly within your app.
 
----
+______________________________________________________________________
 
 For example, Mail uses a web view to show HTML content in messages.
 

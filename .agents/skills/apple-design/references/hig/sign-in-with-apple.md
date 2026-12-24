@@ -1,12 +1,10 @@
 # Sign in with Apple
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
 
 Sign in with Apple provides a fast, private way to sign into apps and websites, giving people a consistent experience they can trust and the convenience of not having to remember multiple accounts and passwords.
 
----
+______________________________________________________________________
 
 Supporting Sign in with Apple lets people use the Apple Account they already have to sign in or sign up, and skip filling out forms, verifying email addresses, and choosing passwords. In cases where you choose to ask for a name and email address, people have the option to share a unique, random email address that automatically relays messages to their personal email address. For developer guidance, see [Authentication Services](https://developer.apple.com/documentation/authenticationservices).
 
@@ -99,8 +97,8 @@ Unlike the black Sign in with Apple button for other platforms, the watchOS butt
 
 **Maintain the minimum button size and margin around the button in iOS, macOS, and the web.** Be mindful that the button title may vary in length depending on the locale. Use the following values for guidance.
 
-| Minimum width | Minimum height | Minimum margin |
-| --- | --- | --- |
+| Minimum width                | Minimum height            | Minimum margin              |
+| ---------------------------- | ------------------------- | --------------------------- |
 | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
 
 ### Creating a custom Sign in with Apple button
@@ -150,8 +148,8 @@ To coordinate with your app design, you can change:
 
 **Maintain the minimum button size and margin around the button.** Be mindful that the button title may vary in length depending on the locale. Use the following values for guidance.
 
-| Minimum width | Minimum height | Minimum margin |
-| --- | --- | --- |
+| Minimum width                   | Minimum height               | Minimum margin              |
+| ------------------------------- | ---------------------------- | --------------------------- |
 | 140 pt (140 px @1x, 280 px @2x) | 30 pt (30 px @1x, 60 px @2x) | 1/10 of the button’s height |
 
 #### Custom logo-only buttons
@@ -170,6 +168,6 @@ To coordinate with your app design, you can change:
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date               | Changes                                                                                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | September 14, 2022 | Refined guidance on supporting existing accounts, helping people set up a new account, and indicating the current sign-in status. Consolidated guidance into one page. |

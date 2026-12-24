@@ -1,13 +1,10 @@
 # Offering help
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/offering-help>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-12-05 (Included visionOS in guidance for creating tooltips.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/offering-help> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-12-05 (Included visionOS in guidance for creating tooltips.)
 
 Although the most effective experiences are approachable and intuitive, you can provide contextual help when necessary.
 
----
+______________________________________________________________________
 
 ## Best practices
 
@@ -43,7 +40,7 @@ If the feature is represented by an image that the tip connects to directly, avo
 
 ### Desktop (macOS, visionOS)
 
-A *tooltip* (called a *help tag* in user documentation) displays a small, transient view that briefly describes how to use a component in the interface. In apps that run on a Mac — including iPhone and iPad apps — tooltips can appear when a person holds the pointer over an element; in visionOS apps, a tooltip can appear when a person looks at an element or holds the pointer over it. For developer guidance, see [help(_:)](https://developer.apple.com/documentation/swiftui/view/help(_:)-6oiyb).
+A *tooltip* (called a *help tag* in user documentation) displays a small, transient view that briefly describes how to use a component in the interface. In apps that run on a Mac — including iPhone and iPad apps — tooltips can appear when a person holds the pointer over an element; in visionOS apps, a tooltip can appear when a person looks at an element or holds the pointer over it. For developer guidance, see [help(\_:)](<https://developer.apple.com/documentation/swiftui/view/help(_:)-6oiyb>).
 
 **Describe only the control that people indicate interest in.** When people want to know how to use a specific control, they don’t want to learn how to use nearby controls or how to perform a larger task.
 
@@ -59,10 +56,10 @@ A *tooltip* (called a *help tag* in user documentation) displays a small, transi
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| December 5, 2023 | Included visionOS in guidance for creating tooltips. |
-| September 12, 2023 | Added guidance for creating tips. |
+| Date               | Changes                                              |
+| ------------------ | ---------------------------------------------------- |
+| December 5, 2023   | Included visionOS in guidance for creating tooltips. |
+| September 12, 2023 | Added guidance for creating tips.                    |
 
 ## Related guidelines
 

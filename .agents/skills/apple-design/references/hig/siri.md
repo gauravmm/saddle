@@ -1,13 +1,10 @@
 # Siri
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/siri>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-06-08 (Revised for Siri AI.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/siri> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-06-08 (Revised for Siri AI.)
 
 People use Siri to help them with the things they need to find, know, or do every day.
 
----
+______________________________________________________________________
 
 Siri is a personal assistant that helps people get information and perform quick actions throughout the system and the apps they use. People interact with Siri in a variety of ways, like using their voice, swiping down from the Dynamic Island, or in the Siri app.
 
@@ -82,36 +79,36 @@ When you provide additional custom properties as part of your schema responses, 
 **In a localized context, translate only the word *Hey* in the phrase “Hey Siri.”** As an Apple trademark, *Siri* is never translated. Here is a list of acceptable translations for the phrase “Hey Siri”:
 
 | Locale code | “Hey Siri” translation | Locale code | “Hey Siri” translation |
-| --- | --- | --- | --- |
-| ar_AE | يا Siri | fr_CA | Dis Siri |
-| ar_SA | يا Siri | fr_CH | Dis Siri |
-| da_DK | Hej Siri | fr_FR | Dis Siri |
-| de_AT | Hey Siri | it_CH | Ehi Siri |
-| de_CH | Hey Siri | it_IT | Ehi Siri |
-| de_DE | Hey Siri | ja_JP | Hey Siri |
-| en_AU | Hey Siri | ko_KR | Siri야 |
-| en_CA | Hey Siri | ms_MY | Hai Siri |
-| en_GB | Hey Siri | nb_NO | Hei Siri |
-| en_IE | Hey Siri | nl_BE | Hé, Siri |
-| en_IN | Hey Siri | nl_NL | Hé Siri |
-| en_NZ | Hey Siri | no_NO | Hei Siri |
-| en_SG | Hey Siri | pt_BR | E aí Siri |
-| en_US | Hey Siri | ru_RU | привет Siri |
-| en_ZA | Hey Siri | sv_SE | Hej Siri |
-| es_CL | Oye Siri | th_TH | หวัดดี Siri |
-| es_ES | Oye Siri | tr_TR | Hey Siri |
-| es_MX | Oye Siri | zh_CN | 嘿Siri |
-| es_US | Oye Siri | zh_HK | 喂 Siri |
-| fi_FI | Hei Siri | zh_TW | 嘿 Siri |
-| fr_BE | Dis Siri |  |  |
+| ----------- | ---------------------- | ----------- | ---------------------- |
+| ar_AE       | يا Siri                | fr_CA       | Dis Siri               |
+| ar_SA       | يا Siri                | fr_CH       | Dis Siri               |
+| da_DK       | Hej Siri               | fr_FR       | Dis Siri               |
+| de_AT       | Hey Siri               | it_CH       | Ehi Siri               |
+| de_CH       | Hey Siri               | it_IT       | Ehi Siri               |
+| de_DE       | Hey Siri               | ja_JP       | Hey Siri               |
+| en_AU       | Hey Siri               | ko_KR       | Siri야                 |
+| en_CA       | Hey Siri               | ms_MY       | Hai Siri               |
+| en_GB       | Hey Siri               | nb_NO       | Hei Siri               |
+| en_IE       | Hey Siri               | nl_BE       | Hé, Siri               |
+| en_IN       | Hey Siri               | nl_NL       | Hé Siri                |
+| en_NZ       | Hey Siri               | no_NO       | Hei Siri               |
+| en_SG       | Hey Siri               | pt_BR       | E aí Siri              |
+| en_US       | Hey Siri               | ru_RU       | привет Siri            |
+| en_ZA       | Hey Siri               | sv_SE       | Hej Siri               |
+| es_CL       | Oye Siri               | th_TH       | หวัดดี Siri              |
+| es_ES       | Oye Siri               | tr_TR       | Hey Siri               |
+| es_MX       | Oye Siri               | zh_CN       | 嘿Siri                 |
+| es_US       | Oye Siri               | zh_HK       | 喂 Siri                |
+| fi_FI       | Hei Siri               | zh_TW       | 嘿 Siri                |
+| fr_BE       | Dis Siri               |             |                        |
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Revised for Siri AI. |
+| Date         | Changes                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| June 8, 2026 | Revised for Siri AI.                                                                              |
 | June 5, 2023 | Removed Add to Siri guidance. Added references to the new [App Shortcuts](app-shortcuts.md) page. |
-| May 2, 2023 | Consolidated guidance into one page. |
+| May 2, 2023  | Consolidated guidance into one page.                                                              |
 
 ## Related guidelines
 

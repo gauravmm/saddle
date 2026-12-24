@@ -1,12 +1,10 @@
 # Augmented reality
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/augmented-reality>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/augmented-reality> Section: Technologies Platforms covered: iOS, iPadOS (guidance specific to visionOS omitted)
 
 Augmented reality (or AR) lets you deliver immersive, engaging experiences that seamlessly blend virtual objects with the real world.
 
----
+______________________________________________________________________
 
 Using the device’s camera to present the physical world onscreen live, your app can superimpose three-dimensional virtual objects, creating the illusion that these objects actually exist. Depending on the platform and the experiences your app offers, people can reorient the device to explore the objects from different angles, interact with objects using gestures and movement, and even join other people in multiuser AR experiences. For developer guidance, see [ARKit](https://developer.apple.com/documentation/arkit).
 
@@ -100,12 +98,12 @@ You can enhance an AR experience by using known images and objects in the real-w
 
 **If you must display instructional text, use approachable terminology.** AR is an advanced concept that may be intimidating to some people. To help make it approachable, avoid using technical terms like ARKit, world detection, and tracking. Instead, use friendly, conversational terms that most people will understand.
 
-| Do | Don’t |
-| --- | --- |
+| Do                                                                            | Don’t                                    |
+| ----------------------------------------------------------------------------- | ---------------------------------------- |
 | Unable to find a surface. Try moving to the side or repositioning your phone. | Unable to find a plane. Adjust tracking. |
-| Tap a location to place the *[name of object to be placed]*. | Tap a plane to anchor an object. |
-| Try turning on more lights and moving around. | Insufficient features. |
-| Try moving your phone more slowly. | Excessive motion detected. |
+| Tap a location to place the *[name of object to be placed]*.                  | Tap a plane to anchor an object.         |
+| Try turning on more lights and moving around.                                 | Insufficient features.                   |
+| Try moving your phone more slowly.                                            | Excessive motion detected.               |
 
 **In a three-dimensional context, prefer 3D hints.** For example, placing a 3D rotation indicator around an object is more intuitive than displaying text-based instructions in a 2D overlay. Avoid displaying textual overlay hints in a 3D context unless people aren’t responding to contextual hints.
 
@@ -133,10 +131,10 @@ ARKit can’t track device position and orientation during an interruption, such
 
 **Suggest possible fixes if problems occur.** Analysis of the real-world environment and surface detection can fail or take too long for a variety of reasons — insufficient light, an overly reflective surface, a surface without enough detail, or too much camera motion. If your app is notified of these problems, use straightforward, friendly language to offer suggestions for resolving them.
 
-| Problem | Possible suggestion |
-| --- | --- |
-| Insufficient features detected. | Try turning on more lights and moving around. |
-| Excessive motion detected. | Try moving your phone slower. |
+| Problem                           | Possible suggestion                                                                                                  |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Insufficient features detected.   | Try turning on more lights and moving around.                                                                        |
+| Excessive motion detected.        | Try moving your phone slower.                                                                                        |
 | Surface detection takes too long. | Try moving around, turning on more lights, and making sure your phone is pointed at a sufficiently textured surface. |
 
 ## Icons and badges

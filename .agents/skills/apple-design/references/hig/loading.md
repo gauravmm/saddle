@@ -1,13 +1,10 @@
 # Loading
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/loading>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-06-09 (Revised guidance for storing downloads to reflect downloading large assets in the background.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/loading> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-06-09 (Revised guidance for storing downloads to reflect downloading large assets in the background.)
 
 The best content-loading experience finishes before people become aware of it.
 
----
+______________________________________________________________________
 
 If your app or game loads assets, levels, or other content, design the behavior so it doesn’t disrupt or negatively impact the user experience.
 
@@ -33,9 +30,9 @@ If your app or game loads assets, levels, or other content, design the behavior 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 9, 2025 | Revised guidance for storing downloads to reflect downloading large assets in the background. |
+| Date          | Changes                                                                                       |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| June 9, 2025  | Revised guidance for storing downloads to reflect downloading large assets in the background. |
 | June 10, 2024 | Added guidelines for showing progress and storing downloads, and enhanced guidance for games. |
 
 ## Related guidelines

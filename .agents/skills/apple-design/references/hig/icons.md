@@ -1,13 +1,10 @@
 # Icons
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/icons>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-06-09 (Added a table of SF Symbols that represent common actions.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/icons> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-06-09 (Added a table of SF Symbols that represent common actions.)
 
 An effective icon is a graphic asset that expresses a single concept in ways people instantly understand.
 
----
+______________________________________________________________________
 
 Apps and games use a variety of simple icons to help people understand the items, actions, and modes they can choose. Unlike [app icons](app-icons.md), which can use rich visual details like shading, texturing, and highlighting to evoke the app’s personality, an *interface icon* typically uses streamlined shapes and touches of color to communicate a straightforward idea.
 
@@ -45,101 +42,101 @@ For icons to represent common actions in [menus](menus.md), [toolbars](toolbars.
 
 ### Editing
 
-| Action | Icon | Symbol name |
-| --- | --- | --- |
-| Cut | *An icon showing a pair of scissors.* | `scissors` |
-| Copy | *An icon showing two copies of a document.* | `document.on.document` |
-| Paste | *An icon showing a document in front of a clipboard.* | `document.on.clipboard` |
-| Done | *An icon showing a checkmark.* | `checkmark ` |
-| Save | *An icon showing a checkmark.* | `checkmark ` |
-| Cancel | *An icon showing an X.* | `xmark` |
-| Close | *An icon showing an X.* | `xmark` |
-| Delete | *An icon showing a trash can.* | `trash` |
-| Undo | *An icon showing an arrow curving toward the top left.* | `arrow.uturn.backward` |
-| Redo | *An icon showing an arrow curving toward the top right.* | `arrow.uturn.forward` |
-| Compose | *An icon showing a pencil positioned over a square.* | `square.and.pencil` |
+| Action    | Icon                                                                  | Symbol name             |
+| --------- | --------------------------------------------------------------------- | ----------------------- |
+| Cut       | *An icon showing a pair of scissors.*                                 | `scissors`              |
+| Copy      | *An icon showing two copies of a document.*                           | `document.on.document`  |
+| Paste     | *An icon showing a document in front of a clipboard.*                 | `document.on.clipboard` |
+| Done      | *An icon showing a checkmark.*                                        | `checkmark`             |
+| Save      | *An icon showing a checkmark.*                                        | `checkmark`             |
+| Cancel    | *An icon showing an X.*                                               | `xmark`                 |
+| Close     | *An icon showing an X.*                                               | `xmark`                 |
+| Delete    | *An icon showing a trash can.*                                        | `trash`                 |
+| Undo      | *An icon showing an arrow curving toward the top left.*               | `arrow.uturn.backward`  |
+| Redo      | *An icon showing an arrow curving toward the top right.*              | `arrow.uturn.forward`   |
+| Compose   | *An icon showing a pencil positioned over a square.*                  | `square.and.pencil`     |
 | Duplicate | *An icon showing a square with a plus sign on top of another square.* | `plus.square.on.square` |
-| Rename | *An icon showing a pencil.* | `pencil` |
-| Move to | *An icon showing a folder.* | `folder` |
-| Folder | *An icon showing a folder.* | `folder` |
-| Attach | *An icon showing a paperclip.* | `paperclip` |
-| Add | *An icon showing a plus sign.* | `plus` |
-| More | *An icon showing an ellipsis.* | `ellipsis` |
+| Rename    | *An icon showing a pencil.*                                           | `pencil`                |
+| Move to   | *An icon showing a folder.*                                           | `folder`                |
+| Folder    | *An icon showing a folder.*                                           | `folder`                |
+| Attach    | *An icon showing a paperclip.*                                        | `paperclip`             |
+| Add       | *An icon showing a plus sign.*                                        | `plus`                  |
+| More      | *An icon showing an ellipsis.*                                        | `ellipsis`              |
 
 ### Selection
 
-| Action | Icon | Symbol name |
-| --- | --- | --- |
-| Select | *An icon showing a checkmark in a circle.* | `checkmark.circle` |
-| Deselect | *An icon showing an X.* | `xmark` |
-| Close | *An icon showing an X.* | `xmark` |
-| Delete | *An icon showing a trash can.* | `trash` |
+| Action   | Icon                                       | Symbol name        |
+| -------- | ------------------------------------------ | ------------------ |
+| Select   | *An icon showing a checkmark in a circle.* | `checkmark.circle` |
+| Deselect | *An icon showing an X.*                    | `xmark`            |
+| Close    | *An icon showing an X.*                    | `xmark`            |
+| Delete   | *An icon showing a trash can.*             | `trash`            |
 
 ### Text formatting
 
-| Action | Icon | Symbol name |
-| --- | --- | --- |
-| Superscript | *An icon showing the capital letter A with the number 1 in the upper right corner.* | `textformat.superscript` |
-| Subscript | *An icon showing the capital letter A with the number 1 in the lower right corner.* | `textformat.subscript` |
-| Bold | *An icon showing the capital letter B in bold.* | `bold` |
-| Italic | *An icon showing the capital letter I in italics.* | `italic` |
-| Underline | *An icon showing the capital letter U with an underline.* | `underline` |
-| ​​Align Left | *An icon showing a stack of four horizontal lines of varying widths that align at the left edge.* | `text.alignleft` |
-| Center | *An icon showing a stack of four horizontal lines of varying widths that align in the center.* | `text.aligncenter` |
-| Justified | *An icon showing a stack of four horizontal lines of identical widths.* | `text.justify` |
-| Align Right | *An icon showing a stack of four horizontal lines of varying widths that align at the right edge.* | `text.alignright` |
+| Action      | Icon                                                                                               | Symbol name              |
+| ----------- | -------------------------------------------------------------------------------------------------- | ------------------------ |
+| Superscript | *An icon showing the capital letter A with the number 1 in the upper right corner.*                | `textformat.superscript` |
+| Subscript   | *An icon showing the capital letter A with the number 1 in the lower right corner.*                | `textformat.subscript`   |
+| Bold        | *An icon showing the capital letter B in bold.*                                                    | `bold`                   |
+| Italic      | *An icon showing the capital letter I in italics.*                                                 | `italic`                 |
+| Underline   | *An icon showing the capital letter U with an underline.*                                          | `underline`              |
+| Align Left  | *An icon showing a stack of four horizontal lines of varying widths that align at the left edge.*  | `text.alignleft`         |
+| Center      | *An icon showing a stack of four horizontal lines of varying widths that align in the center.*     | `text.aligncenter`       |
+| Justified   | *An icon showing a stack of four horizontal lines of identical widths.*                            | `text.justify`           |
+| Align Right | *An icon showing a stack of four horizontal lines of varying widths that align at the right edge.* | `text.alignright`        |
 
 ### Search
 
-| Action | Icon | Symbol name |
-| --- | --- | --- |
-| Search | *An icon showing a magnifying glass.* | `magnifyingglass` |
-| Find | *An icon showing a magnifying glass above a document.* | `text.page.badge.magnifyingglass` |
-| Find and Replace | *An icon showing a magnifying glass above a document.* | `text.page.badge.magnifyingglass` |
-| Find Next | *An icon showing a magnifying glass above a document.* | `text.page.badge.magnifyingglass` |
-| Find Previous | *An icon showing a magnifying glass above a document.* | `text.page.badge.magnifyingglass` |
-| Use Selection for Find | *An icon showing a magnifying glass above a document.* | `text.page.badge.magnifyingglass` |
-| Filter | *An icon showing a stack of three horizontal lines decreasing in width from top to bottom.* | `line.3.horizontal.decrease` |
+| Action                 | Icon                                                                                        | Symbol name                       |
+| ---------------------- | ------------------------------------------------------------------------------------------- | --------------------------------- |
+| Search                 | *An icon showing a magnifying glass.*                                                       | `magnifyingglass`                 |
+| Find                   | *An icon showing a magnifying glass above a document.*                                      | `text.page.badge.magnifyingglass` |
+| Find and Replace       | *An icon showing a magnifying glass above a document.*                                      | `text.page.badge.magnifyingglass` |
+| Find Next              | *An icon showing a magnifying glass above a document.*                                      | `text.page.badge.magnifyingglass` |
+| Find Previous          | *An icon showing a magnifying glass above a document.*                                      | `text.page.badge.magnifyingglass` |
+| Use Selection for Find | *An icon showing a magnifying glass above a document.*                                      | `text.page.badge.magnifyingglass` |
+| Filter                 | *An icon showing a stack of three horizontal lines decreasing in width from top to bottom.* | `line.3.horizontal.decrease`      |
 
 ### Sharing and exporting
 
-| Action | Icon | Symbol name |
-| --- | --- | --- |
-| Share | *An icon showing an arrow pointing up from the middle of square.* | `square.and.arrow.up` |
+| Action | Icon                                                              | Symbol name           |
+| ------ | ----------------------------------------------------------------- | --------------------- |
+| Share  | *An icon showing an arrow pointing up from the middle of square.* | `square.and.arrow.up` |
 | Export | *An icon showing an arrow pointing up from the middle of square.* | `square.and.arrow.up` |
-| Print | *An icon showing a printer.* | `printer` |
+| Print  | *An icon showing a printer.*                                      | `printer`             |
 
 ### Users and accounts
 
-| Action | Icon | Symbol name |
-| --- | --- | --- |
+| Action  | Icon                                                                                                 | Symbol name          |
+| ------- | ---------------------------------------------------------------------------------------------------- | -------------------- |
 | Account | *An icon showing an abstract representation of a person’s head and shoulders in a circular outline.* | `person.crop.circle` |
-| User | *An icon showing an abstract representation of a person’s head and shoulders in a circular outline.* | `person.crop.circle` |
+| User    | *An icon showing an abstract representation of a person’s head and shoulders in a circular outline.* | `person.crop.circle` |
 | Profile | *An icon showing an abstract representation of a person’s head and shoulders in a circular outline.* | `person.crop.circle` |
 
 ### Ratings
 
-| Action | Icon | Symbol name |
-| --- | --- | --- |
+| Action  | Icon                                                   | Symbol name       |
+| ------- | ------------------------------------------------------ | ----------------- |
 | Dislike | *An icon showing a hand giving a thumbs down gesture.* | `hand.thumbsdown` |
-| Like | *An icon showing a hand giving a thumbs up gesture.* | `hand.thumbsup` |
+| Like    | *An icon showing a hand giving a thumbs up gesture.*   | `hand.thumbsup`   |
 
 ### Layer ordering
 
-| Action | Icon | Symbol name |
-| --- | --- | --- |
-| Bring to Front | *An icon showing a stack of three squares overlapping each other, with the top square using a solid fill style while the other squares are outlines.* | `square.3.layers.3d.top.filled` |
-| Send to Back | *An icon showing a stack of three squares overlapping each other, with the bottom square using a solid fill style while the other squares are outlines.* | `square.3.layers.3d.bottom.filled` |
-| Bring Forward | *An icon showing a stack of two squares overlapping each other, with the top square using a solid fill style while the other square is an outline.* | `square.2.layers.3d.top.filled` |
-| Send Backward | *An icon showing a stack of two squares overlapping each other, with the bottom square using a solid fill style while the other square is an outline.* | `square.2.layers.3d.bottom.filled` |
+| Action         | Icon                                                                                                                                                     | Symbol name                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Bring to Front | *An icon showing a stack of three squares overlapping each other, with the top square using a solid fill style while the other squares are outlines.*    | `square.3.layers.3d.top.filled`    |
+| Send to Back   | *An icon showing a stack of three squares overlapping each other, with the bottom square using a solid fill style while the other squares are outlines.* | `square.3.layers.3d.bottom.filled` |
+| Bring Forward  | *An icon showing a stack of two squares overlapping each other, with the top square using a solid fill style while the other square is an outline.*      | `square.2.layers.3d.top.filled`    |
+| Send Backward  | *An icon showing a stack of two squares overlapping each other, with the bottom square using a solid fill style while the other square is an outline.*   | `square.2.layers.3d.bottom.filled` |
 
 ### Other
 
-| Action | Icon | Symbol name |
-| --- | --- | --- |
-| Alarm | *An icon showing an alarm clock.* | `alarm` |
-| Archive | *An icon showing a file box.* | `archivebox` |
-| Calendar | *An icon showing a calendar.* | `calendar` |
+| Action   | Icon                              | Symbol name  |
+| -------- | --------------------------------- | ------------ |
+| Alarm    | *An icon showing an alarm clock.* | `alarm`      |
+| Archive  | *An icon showing a file box.*     | `archivebox` |
+| Calendar | *An icon showing a calendar.*     | `calendar`   |
 
 ## Platform considerations
 
@@ -184,10 +181,10 @@ To create a custom document icon, you can supply any combination of background f
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 9, 2025 | Added a table of SF Symbols that represent common actions. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date          | Changes                                                    |
+| ------------- | ---------------------------------------------------------- |
+| June 9, 2025  | Added a table of SF Symbols that represent common actions. |
+| June 21, 2023 | Updated to include guidance for visionOS.                  |
 
 ## Related guidelines
 

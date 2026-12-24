@@ -1,12 +1,10 @@
 # Collections
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/collections>
-> Section: Components › Layout and organization
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/collections> Section: Components › Layout and organization Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted)
 
 A collection manages an ordered set of content and presents it in a customizable and highly visual layout.
 
----
+______________________________________________________________________
 
 Generally speaking, collections are ideal for showing image-based content.
 

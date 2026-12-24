@@ -1,13 +1,10 @@
 # Collaboration and sharing
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/collaboration-and-sharing>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-12-05 (Added artwork illustrating button placement and various types of collaboration permissions.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/collaboration-and-sharing> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS, watchOS omitted) Last change on Apple's site: 2023-12-05 (Added artwork illustrating button placement and various types of collaboration permissions.)
 
 Great collaboration and sharing experiences are simple and responsive, letting people engage with the content while communicating effectively with others.
 
----
+______________________________________________________________________
 
 System interfaces and the Messages app can help you provide consistent and convenient ways for people to collaborate and share. For example, people can share content or begin a collaboration by dropping a document into a Messages conversation or selecting a destination in the familiar share sheet.
 
@@ -41,11 +38,11 @@ With SharePlay, people can also take part in your app’s activities together in
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| December 5, 2023 | Added artwork illustrating button placement and various types of collaboration permissions. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| September 14, 2022 | New page. |
+| Date               | Changes                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| December 5, 2023   | Added artwork illustrating button placement and various types of collaboration permissions. |
+| June 21, 2023      | Updated to include guidance for visionOS.                                                   |
+| September 14, 2022 | New page.                                                                                   |
 
 ## Related guidelines
 

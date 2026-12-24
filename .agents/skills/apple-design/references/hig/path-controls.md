@@ -1,12 +1,10 @@
 # Path controls
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/path-controls>
-> Section: Components › Navigation and search
-> Platforms covered: macOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/path-controls> Section: Components › Navigation and search Platforms covered: macOS
 
 A path control shows the file system path of a selected file or folder.
 
----
+______________________________________________________________________
 
 For example, choosing View > Show Path Bar in the Finder displays a path bar at the bottom of the window. It shows the path of the selected item, or the path of the window’s folder if nothing is selected.
 

@@ -1,13 +1,10 @@
 # Split views
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/split-views>
-> Section: Components › Layout and organization
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-06-09 (Added iOS and iPadOS platform considerations.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/split-views> Section: Components › Layout and organization Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-06-09 (Added iOS and iPadOS platform considerations.)
 
 A split view manages the presentation of multiple adjacent panes of content, each of which can contain a variety of components, including tables, collections, images, and custom views.
 
----
+______________________________________________________________________
 
 Typically, you use a split view to show multiple levels of your app’s hierarchy at once and support navigation between them. In this scenario, selecting an item in the view’s primary pane displays the item’s contents in the secondary pane. Similarly, a split view can display a tertiary pane if items in the secondary pane contain additional content.
 
@@ -47,11 +44,11 @@ In macOS, you can arrange the panes of a split view vertically, horizontally, or
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 9, 2025 | Added iOS and iPadOS platform considerations. |
-| December 5, 2023 | Added guidance for split views in visionOS. |
-| June 5, 2023 | Added guidance for split views in watchOS. |
+| Date             | Changes                                       |
+| ---------------- | --------------------------------------------- |
+| June 9, 2025     | Added iOS and iPadOS platform considerations. |
+| December 5, 2023 | Added guidance for split views in visionOS.   |
+| June 5, 2023     | Added guidance for split views in watchOS.    |
 
 ## Related guidelines
 

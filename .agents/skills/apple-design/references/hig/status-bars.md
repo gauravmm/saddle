@@ -1,12 +1,10 @@
 # Status bars
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/status-bars>
-> Section: Components › System experiences
-> Platforms covered: iOS, iPadOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/status-bars> Section: Components › System experiences Platforms covered: iOS, iPadOS
 
 A status bar appears along the upper edge of the screen and displays information about the device’s current state, like the time, cellular carrier, and battery level.
 
----
+______________________________________________________________________
 
 ## Best practices
 

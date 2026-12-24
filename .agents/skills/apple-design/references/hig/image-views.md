@@ -1,13 +1,10 @@
 # Image views
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/image-views>
-> Section: Components › Content
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/image-views> Section: Components › Content Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
 
 An image view displays a single image — or in some cases, an animated sequence of images — on a transparent or opaque background.
 
----
+______________________________________________________________________
 
 Within an image view, you can stretch, scale, size to fit, or pin the image to a specific location. Image views are typically not interactive.
 
@@ -37,8 +34,8 @@ An image view can contain rich image data in various formats, like PNG, JPEG, an
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date          | Changes                                   |
+| ------------- | ----------------------------------------- |
 | June 21, 2023 | Updated to include guidance for visionOS. |
 
 ## Related guidelines

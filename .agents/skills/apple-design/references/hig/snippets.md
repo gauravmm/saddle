@@ -1,13 +1,10 @@
 # Snippets
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/snippets>
-> Section: Components › System experiences
-> Platforms covered: iOS, iPadOS, macOS
-> Last change on Apple's site: 2026-06-08 (New page.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/snippets> Section: Components › System experiences Platforms covered: iOS, iPadOS, macOS Last change on Apple's site: 2026-06-08 (New page.)
 
 When someone performs a task with Siri or an App Shortcut, a snippet shows the result or asks for confirmation.
 
----
+______________________________________________________________________
 
 Snippets are compact views that appear in response to an action that someone takes using [Siri](siri.md), Spotlight, or the Shortcuts app.
 
@@ -41,8 +38,8 @@ A snippet consists of the following elements:
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date         | Changes   |
+| ------------ | --------- |
 | June 8, 2026 | New page. |
 
 ## Related guidelines

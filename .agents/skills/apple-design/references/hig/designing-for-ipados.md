@@ -1,12 +1,10 @@
 # Designing for iPadOS
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/designing-for-ipados>
-> Section: Getting started
-> Platforms covered: iPadOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/designing-for-ipados> Section: Getting started Platforms covered: iPadOS
 
 People value the power, mobility, and flexibility of iPad as they enjoy media, play games, perform detailed productivity tasks, and bring their creations to life.
 
----
+______________________________________________________________________
 
 As you begin designing your app or game for iPad, start by understanding the following fundamental device characteristics and patterns that distinguish the iPadOS experience. Using these characteristics and patterns to inform your design decisions can help you provide an app or game that iPad users appreciate.
 

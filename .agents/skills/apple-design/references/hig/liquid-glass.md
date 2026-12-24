@@ -1,11 +1,10 @@
 # Liquid Glass
 
-> Curated guide, maintained by hand. Distilled from Apple's Materials page (Apple's last change 2025-09-09), the Liquid Glass section of Color (2025-12-16), the control-layer and brand-color guidance in Layout and Branding (both 2026-09-09), and the component pages that adopt the material.
-> Platforms covered: iOS, iPadOS, macOS, with a translation section for Flutter, Tauri, Electron, and React Native
+> Curated guide, maintained by hand. Distilled from Apple's Materials page (Apple's last change 2025-09-09), the Liquid Glass section of Color (2025-12-16), the control-layer and brand-color guidance in Layout and Branding (both 2026-09-09), and the component pages that adopt the material. Platforms covered: iOS, iPadOS, macOS, with a translation section for Flutter, Tauri, Electron, and React Native
 
 Liquid Glass is the dynamic, translucent material Apple introduced in 2025 for the layer of controls and navigation that floats above an app's content. Use this guide whenever a design uses glass, blur, or frosted surfaces, whether it ships on Apple platforms or imitates the look elsewhere.
 
----
+______________________________________________________________________
 
 ## The two layers
 
@@ -30,10 +29,10 @@ Each bold sentence condenses one of Apple's guidelines. Follow the link for Appl
 
 ### Which variant
 
-| Variant | What it does | Use it for |
-| --- | --- | --- |
+| Variant | What it does                                                                                                                       | Use it for                                                                                                          |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Regular | Blurs and adjusts the luminosity of background content. Scroll edge effects further blur and fade content where it meets the glass | Most components. Anything with a lot of text: alerts, sidebars, popovers. Any background that could hurt legibility |
-| Clear | Highly translucent, keeps the underlying content prominent | Controls that float over photos, video, and other visually rich media |
+| Clear   | Highly translucent, keeps the underlying content prominent                                                                         | Controls that float over photos, video, and other visually rich media                                               |
 
 - **Only use clear Liquid Glass for components that appear over visually rich backgrounds.** (Materials)
 - **Decide whether clear glass needs a dimming layer.** Bright underlying content: consider a dark dimming layer at 35% opacity. Dark content, or standard media playback controls that bring their own dimming: no extra layer.
@@ -76,10 +75,10 @@ Apple ships the material inside its system frameworks. Other stacks can only app
 
 Draw two layers:
 
-| Layer | What it holds | How to draw it |
-| --- | --- | --- |
+| Layer              | What it holds                    | How to draw it                                                                               |
+| ------------------ | -------------------------------- | -------------------------------------------------------------------------------------------- |
 | Functional, on top | Tab bar, toolbar, sidebar, sheet | Glass: backdrop blur, mild saturation boost, translucent fill, hairline highlight, edge fade |
-| Content, beneath | Text, images, lists, media | Opaque surfaces or standard materials, vibrant text colors, no glass |
+| Content, beneath   | Text, images, lists, media       | Opaque surfaces or standard materials, vibrant text colors, no glass                         |
 
 Properties to replicate:
 

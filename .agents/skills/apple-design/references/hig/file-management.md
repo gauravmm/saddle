@@ -1,13 +1,10 @@
 # File management
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/file-management>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2024-06-10 (Added guidelines for using the document launcher in iOS and iPadOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/file-management> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2024-06-10 (Added guidelines for using the document launcher in iOS and iPadOS.)
 
 Some apps can support documents and files that people expect to manage throughout the system.
 
----
+______________________________________________________________________
 
 Document-based apps — such as Pages, Keynote, Photos, and Preview — help people create, edit, and save documents and files, often providing customized ways for people to browse for content they want to open in the app.
 
@@ -97,10 +94,10 @@ For example, you can use a Finder Sync extension to:
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date          | Changes                                                             |
+| ------------- | ------------------------------------------------------------------- |
 | June 10, 2024 | Added guidelines for using the document launcher in iOS and iPadOS. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| June 21, 2023 | Updated to include guidance for visionOS.                           |
 
 ## Related guidelines
 

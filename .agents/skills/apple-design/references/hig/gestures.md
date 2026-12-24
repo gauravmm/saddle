@@ -1,13 +1,10 @@
 # Gestures
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/gestures>
-> Section: Inputs
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-10-28 (Added guidance for gestures and touch input in macOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/gestures> Section: Inputs Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-10-28 (Added guidance for gestures and touch input in macOS.)
 
 A gesture is a physical motion that a person uses to directly affect an object in an app or game on their device.
 
----
+______________________________________________________________________
 
 Depending on the device they’re using, people can make gestures on a touchscreen, in the air, or on a range of input devices such as a trackpad, mouse, remote, or game controller that includes a touch surface.
 
@@ -44,12 +41,12 @@ Every platform supports basic gestures like tap, swipe, and drag. Although the p
 
 In addition to the [standard gestures](#standard-gestures) supported in all platforms, iOS and iPadOS support a few other gestures that people expect.
 
-| Gesture | Common action |
-| --- | --- |
-| Three-finger swipe | Initiate undo (left swipe); initiate redo (right swipe). |
-| Three-finger pinch | Copy selected text (pinch in); paste copied text (pinch out). |
-| Four-finger swipe (iPadOS only) | Switch between apps. |
-| Shake | Initiate undo; initiate redo. |
+| Gesture                         | Common action                                                 |
+| ------------------------------- | ------------------------------------------------------------- |
+| Three-finger swipe              | Initiate undo (left swipe); initiate redo (right swipe).      |
+| Three-finger pinch              | Copy selected text (pinch in); paste copied text (pinch out). |
+| Four-finger swipe (iPadOS only) | Switch between apps.                                          |
+| Shake                           | Initiate undo; initiate redo.                                 |
 
 **Consider allowing simultaneous recognition of multiple gestures if it enhances the experience.** Although simultaneous gestures are unlikely to be useful in nongame apps, a game might include multiple onscreen controls — such as a joystick and firing buttons — that people can operate at the same time. For guidance on integrating touchscreen input with Apple Pencil input in your iPadOS app, see [Apple Pencil and Scribble](apple-pencil-and-scribble.md).
 
@@ -75,15 +72,15 @@ People primarily interact with macOS using a [keyboard](keyboards.md) and a [poi
 
 The system provides APIs that support the familiar gestures people use with their devices, whether they use a touchscreen, an indirect gesture in visionOS, or an input device like a trackpad, mouse, remote, or game controller. For developer guidance, see [Gestures](https://developer.apple.com/documentation/swiftui/gestures).
 
-| Gesture | Supported in | Common action |
-| --- | --- | --- |
-| Tap | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Activate a control; select an item. |
-| Swipe | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Reveal actions and controls; dismiss views; scroll. |
-| Drag | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Move a UI element. |
-| Touch (or pinch) and hold | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Reveal additional controls or functionality. |
-| Double tap | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Zoom in; zoom out if already zoomed in; open an item on a Mac with a touch display; perform a primary action on Apple Watch Series 9 and later and Apple Watch Ultra 2 and later. |
-| Zoom | iOS, iPadOS, macOS, tvOS, visionOS | Zoom a view; magnify content. |
-| Rotate | iOS, iPadOS, macOS, tvOS, visionOS | Rotate a selected item. |
+| Gesture                   | Supported in                                | Common action                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tap                       | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Activate a control; select an item.                                                                                                                                               |
+| Swipe                     | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Reveal actions and controls; dismiss views; scroll.                                                                                                                               |
+| Drag                      | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Move a UI element.                                                                                                                                                                |
+| Touch (or pinch) and hold | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Reveal additional controls or functionality.                                                                                                                                      |
+| Double tap                | iOS, iPadOS, macOS, tvOS, visionOS, watchOS | Zoom in; zoom out if already zoomed in; open an item on a Mac with a touch display; perform a primary action on Apple Watch Series 9 and later and Apple Watch Ultra 2 and later. |
+| Zoom                      | iOS, iPadOS, macOS, tvOS, visionOS          | Zoom a view; magnify content.                                                                                                                                                     |
+| Rotate                    | iOS, iPadOS, macOS, tvOS, visionOS          | Rotate a selected item.                                                                                                                                                           |
 
 For guidance on supporting additional gestures and button presses on specific input devices, see [Pointing devices](pointing-devices.md), Remotes, and [Game controls](game-controls.md).
 
@@ -91,24 +88,24 @@ For guidance on supporting additional gestures and button presses on specific in
 
 The following common actions are supported by standard gestures on both a trackpad and a Mac with a touch display.
 
-| Action | Trackpad | Touch display |
-| --- | --- | --- |
-| Select | Primary click | Tap |
-| Open | Double click | Double tap |
-| Scroll | Slide two fingers up or down | Slide one finger up or down |
-| Zoom | Pinch | Pinch |
-| Rotate | Move two fingers around each other | Move two fingers around each other |
-| Open a context menu | Secondary click | Touch and hold |
-| Drag | Click and drag | Touch and hold, then drag |
+| Action              | Trackpad                           | Touch display                      |
+| ------------------- | ---------------------------------- | ---------------------------------- |
+| Select              | Primary click                      | Tap                                |
+| Open                | Double click                       | Double tap                         |
+| Scroll              | Slide two fingers up or down       | Slide one finger up or down        |
+| Zoom                | Pinch                              | Pinch                              |
+| Rotate              | Move two fingers around each other | Move two fingers around each other |
+| Open a context menu | Secondary click                    | Touch and hold                     |
+| Drag                | Click and drag                     | Touch and hold, then drag          |
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| October 28, 2026 | Added guidance for gestures and touch input in macOS. |
-| September 9, 2024 | Added guidance for working with system overlays in visionOS and made organizational updates. |
-| September 15, 2023 | Updated specifications to include double tap in watchOS. |
-| June 21, 2023 | Changed page title from Touchscreen gestures and updated to include guidance for visionOS. |
+| Date               | Changes                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| October 28, 2026   | Added guidance for gestures and touch input in macOS.                                        |
+| September 9, 2024  | Added guidance for working with system overlays in visionOS and made organizational updates. |
+| September 15, 2023 | Updated specifications to include double tap in watchOS.                                     |
+| June 21, 2023      | Changed page title from Touchscreen gestures and updated to include guidance for visionOS.   |
 
 ## Related guidelines
 

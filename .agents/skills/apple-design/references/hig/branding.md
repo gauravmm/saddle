@@ -1,13 +1,10 @@
 # Branding
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/branding>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-09-09 (Refined guidance for using brand color.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/branding> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-09-09 (Refined guidance for using brand color.)
 
 Apps and games express their unique brand identity in ways that make them instantly recognizable while feeling at home on the platform and giving people a consistent experience.
 
----
+______________________________________________________________________
 
 In addition to expressing your brand in your [app icon](app-icons.md) and throughout your experience, you have several opportunities to highlight it within the App Store. For guidance, see [App Store Marketing Guidelines](https://developer.apple.com/app-store/marketing/guidelines/).
 
@@ -37,8 +34,8 @@ In addition to expressing your brand in your [app icon](app-icons.md) and throug
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date              | Changes                                 |
+| ----------------- | --------------------------------------- |
 | September 9, 2026 | Refined guidance for using brand color. |
 
 ## Related guidelines

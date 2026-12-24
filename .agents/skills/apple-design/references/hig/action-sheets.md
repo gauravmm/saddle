@@ -1,12 +1,10 @@
 # Action sheets
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/action-sheets>
-> Section: Components › Presentation
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, watchOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/action-sheets> Section: Components › Presentation Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, watchOS omitted)
 
 An action sheet is a modal view that presents choices related to an action people initiate.
 
----
+______________________________________________________________________
 
 > **Developer note:** When you use SwiftUI, you can offer action sheet functionality in all platforms by specifying a [presentation modifier](https://developer.apple.com/documentation/swiftui/view-presentation) for a confirmation dialog. If you use UIKit, you use the [UIAlertController.Style.actionSheet](https://developer.apple.com/documentation/uikit/uialertcontroller/style/actionsheet) to display an action sheet in iOS, iPadOS, and tvOS.
 

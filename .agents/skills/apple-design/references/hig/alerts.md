@@ -1,13 +1,10 @@
 # Alerts
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/alerts>
-> Section: Components › Presentation
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2024-02-02 (Enhanced guidance for using default and Cancel buttons.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/alerts> Section: Components › Presentation Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2024-02-02 (Enhanced guidance for using default and Cancel buttons.)
 
 An alert gives people critical information they need right away.
 
----
+______________________________________________________________________
 
 For example, an alert can tell people about a problem, warn them when their action might destroy data, and give them an opportunity to confirm a purchase or another important action they initiated.
 
@@ -59,11 +56,11 @@ In all platforms, alerts display a title, optional informative text, and up to t
 
 **Provide alternative ways to cancel an alert when it makes sense.** In addition to choosing a Cancel button, people appreciate using keyboard shortcuts or other quick ways to cancel an onscreen alert. For example:
 
-| Action | Platform |
-| --- | --- |
-| Exit to the Home Screen | iOS, iPadOS |
+| Action                                                              | Platform                     |
+| ------------------------------------------------------------------- | ---------------------------- |
+| Exit to the Home Screen                                             | iOS, iPadOS                  |
 | Pressing Escape (Esc) or Command-Period (.) on an attached keyboard | iOS, iPadOS, macOS, visionOS |
-| Pressing Menu on the remote | tvOS |
+| Pressing Menu on the remote                                         | tvOS                         |
 
 ## Platform considerations
 
@@ -85,11 +82,11 @@ macOS automatically displays your app icon in an alert, but you can supply an al
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| February 2, 2024 | Enhanced guidance for using default and Cancel buttons. |
-| September 12, 2023 | Added anatomy artwork for visionOS. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date               | Changes                                                 |
+| ------------------ | ------------------------------------------------------- |
+| February 2, 2024   | Enhanced guidance for using default and Cancel buttons. |
+| September 12, 2023 | Added anatomy artwork for visionOS.                     |
+| June 21, 2023      | Updated to include guidance for visionOS.               |
 
 ## Related guidelines
 

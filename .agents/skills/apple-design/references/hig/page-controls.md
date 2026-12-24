@@ -1,13 +1,10 @@
 # Page controls
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/page-controls>
-> Section: Components › Presentation
-> Platforms covered: iOS, iPadOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/page-controls> Section: Components › Presentation Platforms covered: iOS, iPadOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-06-21 (Updated to include guidance for visionOS.)
 
 A page control displays a row of indicator images, each of which represents a page in a flat list.
 
----
+______________________________________________________________________
 
 The scrolling row of indicators helps people navigate the list to find the page they want. Page controls can handle an arbitrary number of pages, making them particularly useful in situations where people can create custom lists.
 
@@ -25,7 +22,7 @@ Page controls appear as a series of small indicator dots by default, representin
 
 By default, a page control uses the system-provided dot image for all indicators, but it can also display a unique image to help people identify a specific page. For example, Weather uses the `location.fill` symbol to distinguish the current location’s page.
 
-If it enhances your app or game, you can provide a custom image to use as the default image for all indicators and you can also supply a different image for a specific page. For developer guidance, see [preferredIndicatorImage](https://developer.apple.com/documentation/uikit/uipagecontrol/preferredindicatorimage) and [setIndicatorImage(_:forPage:)](https://developer.apple.com/documentation/uikit/uipagecontrol/setindicatorimage(_:forpage:)).
+If it enhances your app or game, you can provide a custom image to use as the default image for all indicators and you can also supply a different image for a specific page. For developer guidance, see [preferredIndicatorImage](https://developer.apple.com/documentation/uikit/uipagecontrol/preferredindicatorimage) and [setIndicatorImage(\_:forPage:)](<https://developer.apple.com/documentation/uikit/uipagecontrol/setindicatorimage(_:forpage:)>).
 
 **Make sure custom indicator images are simple and clear.** Avoid complex shapes, and don’t include negative space, text, or inner lines, because these details can make an icon muddy and indecipherable at very small sizes. Consider using simple [SF Symbols](sf-symbols.md) as indicators or design your own icons. For guidance, see [Icons](icons.md).
 
@@ -61,10 +58,10 @@ For developer guidance, see [backgroundStyle](https://developer.apple.com/docume
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| June 5, 2023 | Updated guidance for using page controls in watchOS. |
+| Date          | Changes                                              |
+| ------------- | ---------------------------------------------------- |
+| June 21, 2023 | Updated to include guidance for visionOS.            |
+| June 5, 2023  | Updated guidance for using page controls in watchOS. |
 
 ## Related guidelines
 

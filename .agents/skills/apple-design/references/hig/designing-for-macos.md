@@ -1,13 +1,10 @@
 # Designing for macOS
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/designing-for-macos>
-> Section: Getting started
-> Platforms covered: macOS
-> Last change on Apple's site: 2026-10-28 (Added guidance for touch input.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/designing-for-macos> Section: Getting started Platforms covered: macOS Last change on Apple's site: 2026-10-28 (Added guidance for touch input.)
 
 People rely on the power, spaciousness, and flexibility of a Mac as they perform in-depth productivity tasks, view media or content, and play games, often using several apps at once.
 
----
+______________________________________________________________________
 
 As you begin designing your app or game for macOS, start by understanding the fundamental device characteristics and patterns that distinguish the macOS experience. Using these characteristics and patterns to inform your design decisions can help you provide an app or game that Mac users appreciate.
 
@@ -40,6 +37,6 @@ Great Mac experiences integrate the platform and device capabilities that people
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date             | Changes                         |
+| ---------------- | ------------------------------- |
 | October 28, 2026 | Added guidance for touch input. |

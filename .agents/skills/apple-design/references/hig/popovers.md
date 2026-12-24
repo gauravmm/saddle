@@ -1,12 +1,10 @@
 # Popovers
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/popovers>
-> Section: Components › Presentation
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/popovers> Section: Components › Presentation Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
 
 A popover is a transient view that appears above other content when people click or tap a control or interactive area.
 
----
+______________________________________________________________________
 
 ## Best practices
 

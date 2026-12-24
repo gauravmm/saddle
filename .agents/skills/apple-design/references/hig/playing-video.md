@@ -1,13 +1,10 @@
 # Playing video
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/playing-video>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-09-12 (Corrected the recommended width for a thumbnail in visionOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/playing-video> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-09-12 (Corrected the recommended width for a thumbnail in visionOS.)
 
 People expect to enjoy rich video experiences on their devices, regardless of the app or game they’re using.
 
----
+______________________________________________________________________
 
 The system provides video players designed for you to use to embed playback experiences within your app or game in iOS, iPadOS, macOS, tvOS, and visionOS. You can also offer your content through the TV app in these platforms, which gives people a convenient and consistent viewing experience.
 
@@ -74,10 +71,10 @@ After exiting playback, people remain in your app rather than returning to the T
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date               | Changes                                                      |
+| ------------------ | ------------------------------------------------------------ |
 | September 12, 2023 | Corrected the recommended width for a thumbnail in visionOS. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| June 21, 2023      | Updated to include guidance for visionOS.                    |
 
 ## Related guidelines
 

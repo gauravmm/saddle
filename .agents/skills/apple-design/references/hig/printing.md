@@ -1,12 +1,10 @@
 # Printing
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/printing>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/printing> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
 
 An iOS, iPadOS, macOS, or visionOS app can integrate system-provided print functionality when it makes sense, presenting custom printer- and document-specific options if necessary.
 
----
+______________________________________________________________________
 
 ## Best practices
 

@@ -1,13 +1,10 @@
 # App icons
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/app-icons>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-10-28 (Added guidance for app icon format options.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/app-icons> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-10-28 (Added guidance for app icon format options.)
 
 A unique, memorable icon expresses your app’s or game’s purpose and personality and helps people recognize it at a glance.
 
----
+______________________________________________________________________
 
 Your app icon is a crucial aspect of your app’s or game’s branding and user experience. It appears on the Home Screen and in key locations throughout the system, including search results, notifications, system settings, and share sheets. A well-designed app icon conveys your app’s or game’s identity clearly and consistently across all Apple platforms.
 
@@ -91,9 +88,9 @@ In iOS, iPadOS, and macOS, people can choose whether their Home Screen app icons
 
 The layout, size, style, and appearances of app icons vary by platform.
 
-| Platform | Layout shape | Icon shape after system masking | Layout size | Style | Appearances |
-| --- | --- | --- | --- | --- | --- |
-| iOS, iPadOS, macOS | Square | Rounded rectangle (square) | 1024x1024 px | Layered | Default, dark, clear light, clear dark, tinted light, tinted dark |
+| Platform           | Layout shape | Icon shape after system masking | Layout size  | Style   | Appearances                                                       |
+| ------------------ | ------------ | ------------------------------- | ------------ | ------- | ----------------------------------------------------------------- |
+| iOS, iPadOS, macOS | Square       | Rounded rectangle (square)      | 1024x1024 px | Layered | Default, dark, clear light, clear dark, tinted light, tinted dark |
 
 The system automatically scales your icon to produce smaller variants that appear in certain locations, such as Settings and notifications.
 
@@ -105,15 +102,15 @@ App icons support the following color spaces:
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| October 28, 2026 | Added guidance for app icon format options. |
-| June 8, 2026 | Refined guidance for Liquid Glass. |
-| June 9, 2025 | Updated guidance to reflect layered icons, consistency across platforms, and best practices for Liquid Glass. |
-| June 10, 2024 | Added guidance for creating dark and tinted app icon variants for iOS and iPadOS. |
-| January 31, 2024 | Clarified platform availability for alternate app icons. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
-| September 14, 2022 | Added specifications for Apple Watch Ultra. |
+| Date               | Changes                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| October 28, 2026   | Added guidance for app icon format options.                                                                   |
+| June 8, 2026       | Refined guidance for Liquid Glass.                                                                            |
+| June 9, 2025       | Updated guidance to reflect layered icons, consistency across platforms, and best practices for Liquid Glass. |
+| June 10, 2024      | Added guidance for creating dark and tinted app icon variants for iOS and iPadOS.                             |
+| January 31, 2024   | Clarified platform availability for alternate app icons.                                                      |
+| June 21, 2023      | Updated to include guidance for visionOS.                                                                     |
+| September 14, 2022 | Added specifications for Apple Watch Ultra.                                                                   |
 
 ## Related guidelines
 

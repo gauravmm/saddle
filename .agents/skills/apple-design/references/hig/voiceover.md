@@ -1,13 +1,10 @@
 # VoiceOver
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/voiceover>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-03-07 (New page.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/voiceover> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-03-07 (New page.)
 
 VoiceOver is a screen reader that lets people experience your app’s interface without needing to see the screen.
 
----
+______________________________________________________________________
 
 By supporting VoiceOver, you help people who are blind or have low vision access information in your app and navigate its interface and content when they can’t see the display.
 
@@ -23,7 +20,7 @@ You inform VoiceOver about your app’s content by providing alternative text th
 
 **Make charts and other infographics fully accessible.** Provide a concise description of each infographic that explains what it conveys. If people can interact with the infographic to get more or different information, make these interactions available to people using VoiceOver, too. The accessibility APIs offer ways to represent custom interactive elements so that assistive technologies can help people use them. For guidance, see [Charts](charts.md).
 
-**Exclude purely decorative images from VoiceOver.** It’s unnecessary to describe images that are decorative and don’t convey useful or actionable information. Excluding these images shows respect for people’s time and reduces cognitive load when they use VoiceOver. For developer guidance, see [accessibilityHidden(_:)](https://developer.apple.com/documentation/swiftui/view/accessibilityhidden(_:)), [accessibilityElement](https://developer.apple.com/documentation/appkit/nsaccessibility-c.protocol/accessibilityelement), and [isAccessibilityElement](https://developer.apple.com/documentation/uikit/uiaccessibilityelement/isaccessibilityelement).
+**Exclude purely decorative images from VoiceOver.** It’s unnecessary to describe images that are decorative and don’t convey useful or actionable information. Excluding these images shows respect for people’s time and reduces cognitive load when they use VoiceOver. For developer guidance, see [accessibilityHidden(\_:)](<https://developer.apple.com/documentation/swiftui/view/accessibilityhidden(_:)>), [accessibilityElement](https://developer.apple.com/documentation/appkit/nsaccessibility-c.protocol/accessibilityelement), and [isAccessibilityElement](https://developer.apple.com/documentation/uikit/uiaccessibilityelement/isaccessibilityelement).
 
 ## Navigation
 
@@ -45,8 +42,8 @@ For developer guidance, see [shouldGroupAccessibilityChildren](https://developer
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date          | Changes   |
+| ------------- | --------- |
 | March 7, 2025 | New page. |
 
 ## Related guidelines

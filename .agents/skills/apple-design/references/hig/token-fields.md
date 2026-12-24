@@ -1,12 +1,10 @@
 # Token fields
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/token-fields>
-> Section: Components › Navigation and search
-> Platforms covered: macOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/token-fields> Section: Components › Navigation and search Platforms covered: macOS
 
 A token field is a type of text field that can convert text into *tokens* that are easy to select and manipulate.
 
----
+______________________________________________________________________
 
 For example, Mail uses token fields for the address fields in the compose window. As people enter recipients, Mail converts the text that represents each recipient’s name into a token. People can select these recipient tokens and drag to reorder them or move them into a different field.
 

@@ -1,13 +1,10 @@
 # Searching
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/searching>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-06-08 (Updated terminology and refined best practices.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/searching> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-06-08 (Updated terminology and refined best practices.)
 
 People use various search techniques to find content on their device, within an app, and within a document or file.
 
----
+______________________________________________________________________
 
 To search for content within an app, people generally expect to use a [search field](search-fields.md). When it makes sense, you can personalize the search experience by using what you know about how people interact with your app. For example, you might display recent searches, search suggestions, completions, or corrections based on terms people searched earlier in your app.
 
@@ -23,7 +20,7 @@ In iOS, iPadOS, and macOS, Spotlight helps people find content across all apps i
 
 **Clearly display the current scope of a search.** Use a descriptive placeholder text, a [scope bar](search-fields.md#scope-bars-and-tokens), or a title to help reinforce what someone is currently searching. For example, in the Mail app there is always a clear reference to the mailbox someone is searching.
 
-**Provide suggestions to make searching easier.** When you display a personʼs recent searches before they start typing or offer predictive search suggestions while they’re typing, you can help people search faster and type less. For developer guidance, see [searchSuggestions(_:)](https://developer.apple.com/documentation/swiftui/view/searchsuggestions(_:)).
+**Provide suggestions to make searching easier.** When you display a personʼs recent searches before they start typing or offer predictive search suggestions while they’re typing, you can help people search faster and type less. For developer guidance, see [searchSuggestions(\_:)](<https://developer.apple.com/documentation/swiftui/view/searchsuggestions(_:)>).
 
 **Take privacy into consideration before displaying search history.** People might not appreciate having their search history appear where others might see it. If you do show search history, provide a way for people to clear it if they want.
 
@@ -45,9 +42,9 @@ In iOS, iPadOS, and macOS, Spotlight helps people find content across all apps i
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Updated terminology and refined best practices. |
+| Date         | Changes                                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| June 8, 2026 | Updated terminology and refined best practices.                                                                  |
 | June 9, 2025 | Updated best practices with general guidance from Search fields, and reorganized guidance for systemwide search. |
 
 ## Related guidelines

@@ -1,12 +1,10 @@
 # Managing notifications
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/managing-notifications>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/managing-notifications> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
 
 Notifications can give people timely and important information, whether the device is locked or in use.
 
----
+______________________________________________________________________
 
 You need to get permission before sending any notification. The system lets people change this decision in settings, where they can also silence all notifications (except for government alerts in some locales).
 
@@ -35,11 +33,11 @@ The system defines four interruption levels for noncommunication notifications:
 Notification alerts in each system-defined interruption level can behave in the following ways:
 
 | Interruption level | Overrides scheduled delivery | Breaks through Focus | Overrides Ring/Silent switch on iPhone and iPad |
-| --- | --- | --- | --- |
-| Passive | No | No | No |
-| Active | No | No | No |
-| Time Sensitive | Yes | Yes | No |
-| Critical | Yes | Yes | Yes |
+| ------------------ | ---------------------------- | -------------------- | ----------------------------------------------- |
+| Passive            | No                           | No                   | No                                              |
+| Active             | No                           | No                   | No                                              |
+| Time Sensitive     | Yes                          | Yes                  | No                                              |
+| Critical           | Yes                          | Yes                  | Yes                                             |
 
 > **Note:** Because a Critical notification can override the Ring/Silent switch and break through scheduled delivery and Focus, you must get an entitlement to send one.
 

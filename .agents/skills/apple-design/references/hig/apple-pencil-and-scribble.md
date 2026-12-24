@@ -1,13 +1,10 @@
 # Apple Pencil and Scribble
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/apple-pencil-and-scribble>
-> Section: Inputs
-> Platforms covered: iPadOS
-> Last change on Apple's site: 2024-05-07 (Added guidance for handling squeeze and barrel roll on Apple Pencil Pro.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/apple-pencil-and-scribble> Section: Inputs Platforms covered: iPadOS Last change on Apple's site: 2024-05-07 (Added guidance for handling squeeze and barrel roll on Apple Pencil Pro.)
 
 Apple Pencil helps make drawing, handwriting, and marking effortless and natural, in addition to performing well as a pointer and UI interaction tool.
 
----
+______________________________________________________________________
 
 Apple Pencil is a versatile, intuitive tool for iPad apps that offers pixel‑level precision when jotting notes, sketching, painting, marking up documents, and more. Scribble lets people use Apple Pencil to enter text in any text field through fast, private, on-device handwriting recognition.
 
@@ -95,11 +92,11 @@ Using [PencilKit](https://developer.apple.com/documentation/pencilkit), you can 
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| May 7, 2024 | Added guidance for handling squeeze and barrel roll on Apple Pencil Pro. |
-| September 12, 2023 | Updated artwork. |
-| November 3, 2022 | Added guidelines for using hover to enhance your app. |
+| Date               | Changes                                                                  |
+| ------------------ | ------------------------------------------------------------------------ |
+| May 7, 2024        | Added guidance for handling squeeze and barrel roll on Apple Pencil Pro. |
+| September 12, 2023 | Updated artwork.                                                         |
+| November 3, 2022   | Added guidelines for using hover to enhance your app.                    |
 
 ## Related guidelines
 

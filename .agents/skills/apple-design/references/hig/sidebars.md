@@ -1,19 +1,16 @@
 # Sidebars
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/sidebars>
-> Section: Components › Navigation and search
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted)
-> Last change on Apple's site: 2026-06-08 (Updated guidance for sidebar icon colors, and clarified guidance for the adaptable sidebar style.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/sidebars> Section: Components › Navigation and search Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted) Last change on Apple's site: 2026-06-08 (Updated guidance for sidebar icon colors, and clarified guidance for the adaptable sidebar style.)
 
 A sidebar appears on the leading side of a view and lets people navigate between areas of your app or top-level collections of content, like folders and playlists.
 
----
+______________________________________________________________________
 
 A sidebar requires a large amount of vertical and horizontal space. When space is limited or you want to devote more of the screen to other information or functionality, a more compact control such as a tab bar may provide a better navigation experience. For many apps, you don’t need to choose between a tab bar or sidebar for navigation; instead, you can adopt a style of tab bar that provides both. For guidance, see [Tab bars](tab-bars.md) and [Layout](layout.md).
 
 ## Best practices
 
-**Extend visually rich content beneath the sidebar.** In iOS, iPadOS, and macOS, as with other controls such as toolbars and tab bars, sidebars can float above content in the [Liquid Glass](materials.md#liquid-glass) layer. To reinforce the separation, you can extend content beneath the sidebar either by letting it horizontally scroll or by applying a *background extension effect*. A background extension effect mirrors adjacent content to give the impression of stretching it under the sidebar. For developer guidance, see [backgroundExtensionEffect()](https://developer.apple.com/documentation/swiftui/view/backgroundextensioneffect()).
+**Extend visually rich content beneath the sidebar.** In iOS, iPadOS, and macOS, as with other controls such as toolbars and tab bars, sidebars can float above content in the [Liquid Glass](materials.md#liquid-glass) layer. To reinforce the separation, you can extend content beneath the sidebar either by letting it horizontally scroll or by applying a *background extension effect*. A background extension effect mirrors adjacent content to give the impression of stretching it under the sidebar. For developer guidance, see [backgroundExtensionEffect()](<https://developer.apple.com/documentation/swiftui/view/backgroundextensioneffect()>).
 
 **When possible, let people customize the contents of a sidebar.** A sidebar lets people navigate to important areas in your app, so it works well when people can decide which areas are most important and in what order they appear.
 
@@ -51,13 +48,13 @@ A sidebar’s row height, text, and glyph size depend on its overall size, which
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Updated guidance for sidebar icon colors, and clarified guidance for the adaptable sidebar style. |
-| June 9, 2025 | Added guidance for extending content beneath the sidebar. |
-| August 6, 2024 | Updated guidance to include the SwiftUI adaptable sidebar style. |
-| December 5, 2023 | Added artwork for iPadOS. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date             | Changes                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------- |
+| June 8, 2026     | Updated guidance for sidebar icon colors, and clarified guidance for the adaptable sidebar style. |
+| June 9, 2025     | Added guidance for extending content beneath the sidebar.                                         |
+| August 6, 2024   | Updated guidance to include the SwiftUI adaptable sidebar style.                                  |
+| December 5, 2023 | Added artwork for iPadOS.                                                                         |
+| June 21, 2023    | Updated to include guidance for visionOS.                                                         |
 
 ## Related guidelines
 

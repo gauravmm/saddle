@@ -1,12 +1,10 @@
 # Gauges
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/gauges>
-> Section: Components › Status
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS, watchOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/gauges> Section: Components › Status Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS, watchOS omitted)
 
 A gauge displays a specific numerical value within a range of values.
 
----
+______________________________________________________________________
 
 In addition to indicating the current value in a range, a gauge can provide more context about the range itself. For example, a temperature gauge can use text to identify the highest and lowest temperatures in the range and display a spectrum of colors that visually reinforce the changing values.
 
@@ -48,8 +46,8 @@ Although rarely used, the relevance style can communicate relevancy using a shad
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date               | Changes   |
+| ------------------ | --------- |
 | September 23, 2022 | New page. |
 
 ## Related guidelines

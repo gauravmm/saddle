@@ -1,13 +1,10 @@
 # Scroll views
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/scroll-views>
-> Section: Components › Presentation
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-06-08 (Updated guidance for scroll edge effects.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/scroll-views> Section: Components › Presentation Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-06-08 (Updated guidance for scroll edge effects.)
 
 A scroll view lets people view content that’s larger than the view’s boundaries by moving the content vertically or horizontally.
 
----
+______________________________________________________________________
 
 The scroll view itself has no appearance, but it can display a translucent *scroll indicator* that typically appears after people begin scrolling the view’s content. Although the appearance and behavior of scroll indicators can vary per platform, all indicators provide visual feedback about the scrolling action. For example, in iOS, iPadOS, macOS, visionOS, and watchOS, the indicator shows whether the currently visible content is near the beginning, middle, or end of the view.
 
@@ -58,14 +55,14 @@ In macOS, a *scroll indicator* is commonly called a *scroll bar*.
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Updated guidance for scroll edge effects. |
-| March 24, 2026 | Added guidance for Look to Scroll in visionOS. |
-| July 28, 2025 | Added guidance for scroll edge effects. |
-| February 2, 2024 | Added artwork showing the behavior of the visionOS scroll indicator. |
+| Date             | Changes                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------- |
+| June 8, 2026     | Updated guidance for scroll edge effects.                                                         |
+| March 24, 2026   | Added guidance for Look to Scroll in visionOS.                                                    |
+| July 28, 2025    | Added guidance for scroll edge effects.                                                           |
+| February 2, 2024 | Added artwork showing the behavior of the visionOS scroll indicator.                              |
 | December 5, 2023 | Described the visionOS scroll indicator and added guidance for integrating it with window layout. |
-| June 5, 2023 | Updated guidance for using scroll views in watchOS. |
+| June 5, 2023     | Updated guidance for using scroll views in watchOS.                                               |
 
 ## Related guidelines
 

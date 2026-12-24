@@ -1,13 +1,10 @@
 # Multitasking
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/multitasking>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted)
-> Last change on Apple's site: 2025-06-09 (Reorganized guidance in platform considerations, and added guidance for multitasking with multiple windows in iPadOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/multitasking> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted) Last change on Apple's site: 2025-06-09 (Reorganized guidance in platform considerations, and added guidance for multitasking with multiple windows in iPadOS.)
 
 Multitasking lets people switch quickly from one app to another, performing tasks in each.
 
----
+______________________________________________________________________
 
 People expect to use multitasking on their devices, and they may think something is wrong if your app doesn’t allow it. With rare exceptions — such as some games, and Apple Vision Pro apps running in a Full Space — every app needs to work well with multitasking.
 
@@ -58,11 +55,11 @@ On Mac, multitasking is the default experience because people typically run more
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 9, 2025 | Reorganized guidance in platform considerations, and added guidance for multitasking with multiple windows in iPadOS. |
-| December 5, 2023 | Added artwork for primary and auxiliary windows in iPadOS. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date             | Changes                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| June 9, 2025     | Reorganized guidance in platform considerations, and added guidance for multitasking with multiple windows in iPadOS. |
+| December 5, 2023 | Added artwork for primary and auxiliary windows in iPadOS.                                                            |
+| June 21, 2023    | Updated to include guidance for visionOS.                                                                             |
 
 ## Related guidelines
 

@@ -1,13 +1,10 @@
 # Writing
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/writing>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-12-16 (Clarified guidance on language patterns, and added guidance for possessive pronouns.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/writing> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-12-16 (Clarified guidance on language patterns, and added guidance for possessive pronouns.)
 
 The words you choose within your app are an essential part of its user experience.
 
----
+______________________________________________________________________
 
 Whether you’re building an onboarding experience, writing an alert, or describing an image for accessibility, designing through the lens of language will help people get the most from your app or game.
 
@@ -51,7 +48,7 @@ Where and how people use a device, its screen size, and its location all affect 
 
 If you need to direct someone to a setting, provide a direct link or button, rather than trying to describe its location. For guidance, see [Settings](settings.md).
 
-**Show hints in text fields.** If your app allows people to enter their own text, like account or contact information, label all fields clearly, and use hint or placeholder text so people know how to format the information. You can give an example in hint text, like “name@example.com,” or describe the information, such as “Your name.” Show errors right next to the field, and instruct people how to enter the information correctly, rather than scolding them for not following the rules. “Use only letters for your name” is better than “Don’t use numbers or symbols.” Avoid robotic error messages with no helpful information, like “Invalid name.” For guidance, see [Text fields](text-fields.md).
+**Show hints in text fields.** If your app allows people to enter their own text, like account or contact information, label all fields clearly, and use hint or placeholder text so people know how to format the information. You can give an example in hint text, like “`name@example.com`,” or describe the information, such as “Your name.” Show errors right next to the field, and instruct people how to enter the information correctly, rather than scolding them for not following the rules. “Use only letters for your name” is better than “Don’t use numbers or symbols.” Avoid robotic error messages with no helpful information, like “Invalid name.” For guidance, see [Text fields](text-fields.md).
 
 ## Platform considerations
 
@@ -59,10 +56,10 @@ If you need to direct someone to a setting, provide a direct link or button, rat
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date              | Changes                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------ |
 | December 16, 2025 | Clarified guidance on language patterns, and added guidance for possessive pronouns. |
-| February 27, 2023 | New page. |
+| February 27, 2023 | New page.                                                                            |
 
 ## Related guidelines
 

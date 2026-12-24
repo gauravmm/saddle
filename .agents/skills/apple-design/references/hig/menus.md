@@ -1,13 +1,10 @@
 # Menus
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/menus>
-> Section: Components › Menus and actions
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-06-08 (Updated guidance for menu item icons.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/menus> Section: Components › Menus and actions Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2026-06-08 (Updated guidance for menu item icons.)
 
 A menu reveals its options when people interact with it, making it a space-efficient way to present commands in your app or game.
 
----
+______________________________________________________________________
 
 Menus are ubiquitous in apps and games, so most people already know how to use them. Whether you use system-provided components or custom ones, people expect menus to behave in familiar ways. For example, people understand that opening a menu reveals one or more *menu items*, each of which represents a command, option, or state that affects the current selection or context. The guidance for labeling and organizing menu items applies to all types of menus in all experiences.
 
@@ -23,7 +20,7 @@ A menu item’s label describes what it does and may include a symbol if it help
 
 **To be consistent with platform experiences, use title-style capitalization.** Although a game might have a different writing style, generally prefer using title-style capitalization, which capitalizes every word except articles, coordinating conjunctions, and short prepositions, and capitalizes the last word in the label, regardless of the part of speech. For complete guidance on this style of capitalization in English, see [title-style capitalization](https://support.apple.com/guide/applestyleguide/c-apsgb744e4a3/web#apdca93e113f1d64).
 
-**Remove articles like *a*, *an*, and *the* from menu-item labels to save space.** In English, articles always lengthen labels, but rarely enhance understanding. For example, changing a menu-item label from  View Settings to View the Settings doesn’t provide additional clarification.
+**Remove articles like *a*, *an*, and *the* from menu-item labels to save space.** In English, articles always lengthen labels, but rarely enhance understanding. For example, changing a menu-item label from View Settings to View the Settings doesn’t provide additional clarification.
 
 **Show people when a menu item is unavailable.** An unavailable menu item often appears dimmed and doesn’t respond to interactions. If all of a menu’s items are unavailable, the menu itself needs to remain available so people can open it and learn about the commands it contains.
 
@@ -101,13 +98,13 @@ For developer guidance, see [preferredElementSize](https://developer.apple.com/d
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Updated guidance for menu item icons. |
-| December 16, 2025 | Added guidance for presenting menus with breakthrough effects in visionOS. |
-| July 28, 2025 | Added guidance for representing menu items with icons. |
-| June 10, 2024 | Added guidance for in-game menus and included game-specific examples. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date               | Changes                                                                         |
+| ------------------ | ------------------------------------------------------------------------------- |
+| June 8, 2026       | Updated guidance for menu item icons.                                           |
+| December 16, 2025  | Added guidance for presenting menus with breakthrough effects in visionOS.      |
+| July 28, 2025      | Added guidance for representing menu items with icons.                          |
+| June 10, 2024      | Added guidance for in-game menus and included game-specific examples.           |
+| June 21, 2023      | Updated to include guidance for visionOS.                                       |
 | September 14, 2022 | Added guidelines for using the small, medium, and large menu layouts in iPadOS. |
 
 ## Related guidelines

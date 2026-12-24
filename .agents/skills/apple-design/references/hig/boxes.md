@@ -1,12 +1,10 @@
 # Boxes
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/boxes>
-> Section: Components › Layout and organization
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/boxes> Section: Components › Layout and organization Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
 
 A box creates a visually distinct group of logically related information and components.
 
----
+______________________________________________________________________
 
 By default, a box uses a visible border or background color to separate its contents from the rest of the interface. A box can also include a title.
 

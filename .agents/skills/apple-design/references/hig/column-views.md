@@ -1,12 +1,10 @@
 # Column views
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/column-views>
-> Section: Components › Layout and organization
-> Platforms covered: macOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/column-views> Section: Components › Layout and organization Platforms covered: macOS
 
 A column view — also called a *browser* — lets people view and navigate a data hierarchy using a series of vertical columns.
 
----
+______________________________________________________________________
 
 Each column represents one level of the hierarchy and contains horizontal rows of data items. Within a column, any parent item that contains nested child items is marked with a triangle icon. When people select a parent, the next column displays its children. People can continue navigating in this way until they reach an item with no children, and can also navigate back up the hierarchy to explore other branches of data.
 

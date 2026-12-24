@@ -1,13 +1,10 @@
 # Ratings and reviews
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews>
-> Section: Patterns
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-09-12 (Added artwork.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/ratings-and-reviews> Section: Patterns Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-09-12 (Added artwork.)
 
 People often view the ratings and reviews for an app or game before they download it.
 
----
+______________________________________________________________________
 
 Delivering a great overall experience is the best way to encourage positive ratings and reviews, but it’s also crucial to choose the right time to ask people for feedback. Although every app is different, some possible ways to do this involve looking at how many times or how frequently people launch your app, the number of features someone explores, or the number of tasks they complete.
 
@@ -31,6 +28,6 @@ People can always rate your app within the App Store.
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date               | Changes        |
+| ------------------ | -------------- |
 | September 12, 2023 | Added artwork. |

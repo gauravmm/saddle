@@ -1,13 +1,10 @@
 # Privacy
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/privacy>
-> Section: Foundations
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-06-21 (Consolidated guidance into new page and updated for visionOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/privacy> Section: Foundations Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-06-21 (Consolidated guidance into new page and updated for visionOS.)
 
 Privacy is paramount: it’s critical to be transparent about the privacy-related data and resources you require and essential to protect the data people allow you to access.
 
----
+______________________________________________________________________
 
 People use their devices in very personal ways and they expect apps to help them preserve their privacy.
 
@@ -42,11 +39,11 @@ The system provides a standard alert that lets people view each request you make
 
 **Write copy that clearly describes how your app uses the ability, data, or resource you’re requesting.** The standard alert displays your copy (called a *purpose string* or *usage description string*) after your app name and before the buttons people use to grant or deny their permission. Aim for a brief, complete sentence that’s straightforward, specific, and easy to understand. Use sentence case, avoid passive voice, and include a period at the end. For developer guidance, see [Requesting access to protected resources](https://developer.apple.com/documentation/uikit/requesting-access-to-protected-resources) and [App Tracking Transparency](https://developer.apple.com/documentation/apptrackingtransparency).
 
-|  | Example purpose string | Notes |
-| --- | --- | --- |
-| ✓ | The app records during the night to detect snoring sounds. | An active sentence that clearly describes how and why the app collects the data. |
-| ✗ | Microphone access is needed for a better experience. | A passive sentence that provides a vague, undefined justification. |
-| ✗ | Turn on microphone access. | An imperative sentence that doesn’t provide any justification. |
+|     | Example purpose string                                     | Notes                                                                            |
+| --- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ✓   | The app records during the night to detect snoring sounds. | An active sentence that clearly describes how and why the app collects the data. |
+| ✗   | Microphone access is needed for a better experience.       | A passive sentence that provides a vague, undefined justification.               |
+| ✗   | Turn on microphone access.                                 | An imperative sentence that doesn’t provide any justification.                   |
 
 Here are several examples of the standard system alert:
 
@@ -121,8 +118,8 @@ Here are some high-level guidelines.
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date          | Changes                                                       |
+| ------------- | ------------------------------------------------------------- |
 | June 21, 2023 | Consolidated guidance into new page and updated for visionOS. |
 
 ## Related guidelines

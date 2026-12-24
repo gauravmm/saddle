@@ -1,12 +1,10 @@
 # Outline views
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/outline-views>
-> Section: Components › Layout and organization
-> Platforms covered: macOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/outline-views> Section: Components › Layout and organization Platforms covered: macOS
 
 An outline view presents hierarchical data in a scrolling list of cells that are organized into columns and rows.
 
----
+______________________________________________________________________
 
 An outline view includes at least one column that contains primary hierarchical data, such as a set of parent containers and their children. You can add columns, as needed, to display attributes that supplement the primary data; for example, sizes and modification dates. Parent containers have disclosure triangles that expand to reveal their children.
 

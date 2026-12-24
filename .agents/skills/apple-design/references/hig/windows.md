@@ -1,13 +1,10 @@
 # Windows
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/windows>
-> Section: Components › Presentation
-> Platforms covered: iPadOS, macOS (guidance specific to visionOS omitted)
-> Last change on Apple's site: 2025-06-09 (Added best practices, and updated with guidance for resizable windows in iPadOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/windows> Section: Components › Presentation Platforms covered: iPadOS, macOS (guidance specific to visionOS omitted) Last change on Apple's site: 2025-06-09 (Added best practices, and updated with guidance for resizable windows in iPadOS.)
 
 A window presents UI views and components in your app or game.
 
----
+______________________________________________________________________
 
 In iPadOS, macOS, and visionOS, windows help define the visual boundaries of app content and separate it from other areas of the system, and enable multitasking workflows both within and between apps. Windows include system-provided interface elements such as frames and window controls that let people open, close, resize, and relocate them.
 
@@ -45,7 +42,7 @@ Windows present in one of two ways depending on a person’s choice in Multitask
 
 **Make sure window controls don’t overlap toolbar items.** When windowed, app windows include window controls at the leading edge of the toolbar. If your app has toolbar buttons at the leading edge, they might be hidden by window controls when they appear. To prevent this, instead of placing buttons directly on the leading edge, move them inward when the window controls appear.
 
-**Consider letting people use a gesture to open content in a new window.** For example, people can use the pinch gesture to expand a Notes item into a new window. For developer guidance, see [collectionView(_:sceneActivationConfigurationForItemAt:point:)](https://developer.apple.com/documentation/uikit/uicollectionviewdelegate/collectionview(_:sceneactivationconfigurationforitemat:point:)) (to transition from a collection view item), or [UIWindowScene.ActivationInteraction](https://developer.apple.com/documentation/uikit/uiwindowscene/activationinteraction) (to transition from an item in any other view).
+**Consider letting people use a gesture to open content in a new window.** For example, people can use the pinch gesture to expand a Notes item into a new window. For developer guidance, see [collectionView(\_:sceneActivationConfigurationForItemAt:point:)](<https://developer.apple.com/documentation/uikit/uicollectionviewdelegate/collectionview(_:sceneactivationconfigurationforitemat:point:)>) (to transition from a collection view item), or [UIWindowScene.ActivationInteraction](https://developer.apple.com/documentation/uikit/uiwindowscene/activationinteraction) (to transition from an item in any other view).
 
 > **Tip:** If you only need to let people view one file, you can present it without creating your own window, but you must support multiple windows in your app. For developer guidance, see [QLPreviewSceneActivationConfiguration](https://developer.apple.com/documentation/quicklook/qlpreviewsceneactivationconfiguration).
 
@@ -59,7 +56,7 @@ To learn about setting up a window to display your game in macOS, see [Managing 
 
 A macOS window consists of a frame and a body area. People can move a window by dragging the frame and can often resize the window by dragging its edges.
 
-The *frame* of a window appears above the body area and can include window controls and a  [toolbar](toolbars.md). In rare cases, a window can also display a bottom bar, which is a part of the frame that appears below body content.
+The *frame* of a window appears above the body area and can include window controls and a [toolbar](toolbars.md). In rare cases, a window can also display a bottom bar, which is a part of the frame that appears below body content.
 
 #### macOS window states
 
@@ -79,11 +76,11 @@ The system gives main, key, and inactive windows different appearances to help p
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 9, 2025 | Added best practices, and updated with guidance for resizable windows in iPadOS. |
+| Date          | Changes                                                                                       |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| June 9, 2025  | Added best practices, and updated with guidance for resizable windows in iPadOS.              |
 | June 10, 2024 | Updated to include guidance for using volumes in visionOS 2 and added game-specific examples. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| June 21, 2023 | Updated to include guidance for visionOS.                                                     |
 
 ## Related guidelines
 

@@ -1,12 +1,10 @@
 # Activity views
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/activity-views>
-> Section: Components › Menus and actions
-> Platforms covered: iOS, iPadOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/activity-views> Section: Components › Menus and actions Platforms covered: iOS, iPadOS (guidance specific to visionOS omitted)
 
 An activity view — often called a *share sheet* — presents a range of tasks that people can perform in the current context.
 
----
+______________________________________________________________________
 
 Activity views present sharing activities like messaging and actions like Copy and Print, in addition to quick access to frequently used apps. People typically reveal a share sheet by choosing an Action button while viewing a page or document, or after they’ve selected an item. An activity view can appear as a sheet or a popover, depending on the device and orientation.
 

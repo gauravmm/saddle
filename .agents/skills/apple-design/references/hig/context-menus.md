@@ -1,13 +1,10 @@
 # Context menus
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/context-menus>
-> Section: Components › Menus and actions
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted)
-> Last change on Apple's site: 2023-12-05 (Added guidance on hiding unavailable menu items.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/context-menus> Section: Components › Menus and actions Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted) Last change on Apple's site: 2023-12-05 (Added guidance on hiding unavailable menu items.)
 
 A context menu provides access to functionality that’s directly related to an item, without cluttering the interface.
 
----
+______________________________________________________________________
 
 Although a context menu provides convenient access to frequently used items, it’s hidden by default, so people might not know it’s there. To reveal a context menu, people generally choose a view or select some content and then perform an action, using the input modes their current configuration supports. For example:
 
@@ -65,10 +62,10 @@ On a Mac, a context menu is sometimes called a *contextual* menu.
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| December 5, 2023 | Added guidance on hiding unavailable menu items. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date               | Changes                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| December 5, 2023   | Added guidance on hiding unavailable menu items.                                                                                   |
+| June 21, 2023      | Updated to include guidance for visionOS.                                                                                          |
 | September 14, 2022 | Refined guidance on including a submenu and added a guideline on using a context menu to support object creation in an iPadOS app. |
 
 ## Related guidelines

@@ -1,13 +1,10 @@
 # Tab bars
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/tab-bars>
-> Section: Components › Navigation and search
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted)
-> Last change on Apple's site: 2026-06-08 (Updated terminology and art.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/tab-bars> Section: Components › Navigation and search Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS omitted) Last change on Apple's site: 2026-06-08 (Updated terminology and art.)
 
 A tab bar lets people navigate between top-level sections of your app.
 
----
+______________________________________________________________________
 
 Tab bars help people understand the different types of information or functionality that an app provides. They also let people quickly switch between sections of the view while preserving the current navigation state within each section.
 
@@ -59,14 +56,14 @@ The system displays a tab bar near the top of the screen. You can choose to have
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Updated terminology and art. |
-| December 16, 2025 | Updated guidance for Liquid Glass. |
-| July 28, 2025 | Added guidance for Liquid Glass. |
-| September 9, 2024 | Added art representing the tab bar in iPadOS 18. |
-| August 6, 2024 | Updated with guidance for the tab bar in iPadOS 18. |
-| June 21, 2023 | Updated to include guidance for visionOS. |
+| Date              | Changes                                             |
+| ----------------- | --------------------------------------------------- |
+| June 8, 2026      | Updated terminology and art.                        |
+| December 16, 2025 | Updated guidance for Liquid Glass.                  |
+| July 28, 2025     | Added guidance for Liquid Glass.                    |
+| September 9, 2024 | Added art representing the tab bar in iPadOS 18.    |
+| August 6, 2024    | Updated with guidance for the tab bar in iPadOS 18. |
+| June 21, 2023     | Updated to include guidance for visionOS.           |
 
 ## Related guidelines
 

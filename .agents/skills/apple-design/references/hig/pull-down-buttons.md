@@ -1,12 +1,10 @@
 # Pull-down buttons
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/pull-down-buttons>
-> Section: Components › Menus and actions
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/pull-down-buttons> Section: Components › Menus and actions Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS omitted)
 
 A pull-down button displays a menu of items or actions that directly relate to the button’s purpose.
 
----
+______________________________________________________________________
 
 After people choose an item in a pull-down button’s menu, the menu closes, and the app performs the chosen action.
 
@@ -42,8 +40,8 @@ If you need to provide a list of mutually exclusive choices that aren’t comman
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date               | Changes                                             |
+| ------------------ | --------------------------------------------------- |
 | September 14, 2022 | Refined guidance on designing a useful menu length. |
 
 ## Related guidelines

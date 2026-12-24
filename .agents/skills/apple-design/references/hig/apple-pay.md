@@ -1,13 +1,10 @@
 # Apple Pay
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/apple-pay>
-> Section: Technologies
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS, watchOS omitted)
-> Last change on Apple's site: 2026-06-08 (Refined guidance to reflect the latest Apple Pay appearance and capabilities.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/apple-pay> Section: Technologies Platforms covered: iOS, iPadOS, macOS (guidance specific to visionOS, watchOS omitted) Last change on Apple's site: 2026-06-08 (Refined guidance to reflect the latest Apple Pay appearance and capabilities.)
 
 Apple Pay is a secure, easy way to make payments for physical goods and services, donations, and subscriptions in apps and in any browser.
 
----
+______________________________________________________________________
 
 Use Apple Pay to sell physical goods like groceries, clothing, and appliances; for services such as club memberships, hotel reservations, and event tickets; and for donations. Apps and websites that accept Apple Pay display it as an available payment option and include an Apple Pay button in the purchasing flow that people use to bring up a payment sheet.
 
@@ -81,7 +78,7 @@ For developer guidance, see [Apple Pay](https://developer.apple.com/documentatio
 
 **Keep line items short.** Make line items specific and easily understandable at a glance. Whenever possible, fit line items on a single line.
 
-**Provide a business name after the word *Pay* on the same line as the total.** Use the same business name people will see when they look for the charge on their bank or credit card statement. This provides reassurance that payment is going to the right place. For example, Pay [*Business_Name*].
+**Provide a business name after the word *Pay* on the same line as the total.** Use the same business name people will see when they look for the charge on their bank or credit card statement. This provides reassurance that payment is going to the right place. For example, Pay \[*Business_Name*\].
 
 **If you’re not the end merchant, identify both businesses in the payment sheet.** When your app, App Clip, or website acts as an intermediary, such as a marketplace where people buy from third-party sellers, people may not realize two businesses are involved. Clearly describe the relationship in the Pay line using something like *Pay [End_Merchant_Business_Name (via Your_Business_Name)]*.
 
@@ -97,8 +94,8 @@ Many websites provide an icon that appears with bookmarks, in URL fields, and on
 
 If your website supports Apple Pay, provide an icon in the following sizes:
 
-| @2x | @3x |
-| --- | --- |
+| @2x                       | @3x                       |
+| ------------------------- | ------------------------- |
 | 60x60 pt (120x120 px @2x) | 60x60 pt (180x180 px @3x) |
 
 ## Handling problems
@@ -113,7 +110,7 @@ Your app or website can respond to user input when the payment sheet appears, wh
 
 When data is invalid, system-provided error messages highlight relevant fields on the payment sheet. People can choose a field to view additional details and resolve the problem. Provide customized error messages for the detail view that appears when people choose a problematic field.
 
-For developer guidance, see [PKPaymentAuthorizationViewControllerDelegate](https://developer.apple.com/documentation/passkit/pkpaymentauthorizationviewcontrollerdelegate) (iOS, watchOS) and  [Apple Pay on the Web](https://developer.apple.com/documentation/applepayontheweb) (web).
+For developer guidance, see [PKPaymentAuthorizationViewControllerDelegate](https://developer.apple.com/documentation/passkit/pkpaymentauthorizationviewcontrollerdelegate) (iOS, watchOS) and [Apple Pay on the Web](https://developer.apple.com/documentation/applepayontheweb) (web).
 
 > **Note:** For privacy reasons, your app or website has limited access to data until people attempt to authorize a transaction. Before authorization, only the card type and a redacted shipping address are accessible. It’s critical to display errors when authorization fails, but to the extent possible, you also need to attempt to validate available information and report problems before authorization.
 
@@ -177,24 +174,24 @@ Choose a button type that best fits the terminology and flow of your purchase or
 
 Use the buttons below to initiate payment. In some contexts, the system automatically displays an image of the default card on payment buttons, letting people know Apple Pay is set up and ready to use.
 
-| Payment button type | Example usage |
-| --- | --- |
-| *Buy with Apple Pay button* | An area in an app or website where people can make a purchase, such as a product detail page or shopping cart page. |
-| *Pay with Apple Pay button* | An app or website that lets people pay bills or invoices, such as those for a utility — like cable or electricity — or a service like plumbing or car repair. |
-| *Check Out with Apple Pay button* | An app or website offering a shopping cart or purchase experience that includes other payment buttons that start with the text *Check Out*. |
-| *Continue with Apple Pay button* | An app or website offering a shopping cart or purchase experience that includes other payment buttons that start with the text *Continue*. |
-| *Book with Apple Pay button* | An app or website that helps people book flights, trips, or other experiences. |
-| *Donate with Apple Pay button* | An app or website for an [approved nonprofit](https://developer.apple.com/support/apple-pay-nonprofits/) that lets people make donations. |
-| *Subscribe with Apple Pay button* | An app or website that lets people purchase a subscription, such as a gym membership or a meal-kit delivery service. |
-| *Reload with Apple Pay button* | An app or website that uses the term *Reload* to help people add money to a card, account, or payment system associated with a service, such as transit or a prepaid phone plan. |
-| *Add Money with Apple Pay button* | An app or website that uses the term *Add Money* to help people add money to a card, account, or payment system associated with a service, such as transit or a prepaid phone plan. |
-| *Top Up with Apple Pay button* | An app or website that uses the term *Top Up* to help people add money to a card, account, or payment system associated with a service, such as transit or a prepaid phone plan. |
-| *Order with Apple Pay button* | An app or website that lets people place orders for items like meals or flowers. |
-| *Rent with Apple Pay button* | An app or website that lets people rent items like cars or scooters. |
-| *Support with Apple Pay button* | An app or website that uses the term *Support* to help people give money to projects, causes, organizations, and other entities. |
-| *Contribute with Apple Pay button* | An app or website that uses the term *Contribute* to help people give money to projects, causes, organizations, and other entities. |
-| *Tip with Apple Pay button* | An app or website that lets people tip for goods or services. |
-| *Apple Pay button* | An app or website that has stylistic reasons to use a button that can have a smaller minimum width or that doesn’t specify a call to action. If you choose a payment button type that isn’t supported on the version of the operating system your app or website is running in, the system may replace it with this button. |
+| Payment button type                | Example usage                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| *Buy with Apple Pay button*        | An area in an app or website where people can make a purchase, such as a product detail page or shopping cart page.                                                                                                                                                                                                         |
+| *Pay with Apple Pay button*        | An app or website that lets people pay bills or invoices, such as those for a utility — like cable or electricity — or a service like plumbing or car repair.                                                                                                                                                               |
+| *Check Out with Apple Pay button*  | An app or website offering a shopping cart or purchase experience that includes other payment buttons that start with the text *Check Out*.                                                                                                                                                                                 |
+| *Continue with Apple Pay button*   | An app or website offering a shopping cart or purchase experience that includes other payment buttons that start with the text *Continue*.                                                                                                                                                                                  |
+| *Book with Apple Pay button*       | An app or website that helps people book flights, trips, or other experiences.                                                                                                                                                                                                                                              |
+| *Donate with Apple Pay button*     | An app or website for an [approved nonprofit](https://developer.apple.com/support/apple-pay-nonprofits/) that lets people make donations.                                                                                                                                                                                   |
+| *Subscribe with Apple Pay button*  | An app or website that lets people purchase a subscription, such as a gym membership or a meal-kit delivery service.                                                                                                                                                                                                        |
+| *Reload with Apple Pay button*     | An app or website that uses the term *Reload* to help people add money to a card, account, or payment system associated with a service, such as transit or a prepaid phone plan.                                                                                                                                            |
+| *Add Money with Apple Pay button*  | An app or website that uses the term *Add Money* to help people add money to a card, account, or payment system associated with a service, such as transit or a prepaid phone plan.                                                                                                                                         |
+| *Top Up with Apple Pay button*     | An app or website that uses the term *Top Up* to help people add money to a card, account, or payment system associated with a service, such as transit or a prepaid phone plan.                                                                                                                                            |
+| *Order with Apple Pay button*      | An app or website that lets people place orders for items like meals or flowers.                                                                                                                                                                                                                                            |
+| *Rent with Apple Pay button*       | An app or website that lets people rent items like cars or scooters.                                                                                                                                                                                                                                                        |
+| *Support with Apple Pay button*    | An app or website that uses the term *Support* to help people give money to projects, causes, organizations, and other entities.                                                                                                                                                                                            |
+| *Contribute with Apple Pay button* | An app or website that uses the term *Contribute* to help people give money to projects, causes, organizations, and other entities.                                                                                                                                                                                         |
+| *Tip with Apple Pay button*        | An app or website that lets people tip for goods or services.                                                                                                                                                                                                                                                               |
+| *Apple Pay button*                 | An app or website that has stylistic reasons to use a button that can have a smaller minimum width or that doesn’t specify a call to action. If you choose a payment button type that isn’t supported on the version of the operating system your app or website is running in, the system may replace it with this button. |
 
 #### Set Up Apple Pay button
 
@@ -232,14 +229,14 @@ In a stacked layout, place the Apple Pay button above an Add to Cart button.
 
 Use the following values for guidance.
 
-| Button | Minimum width | Minimum height | Minimum margins |
-| --- | --- | --- | --- |
-| Apple Pay | 100pt (100px @1x, 200px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
-| Book with Apple Pay | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
-| Buy with Apple Pay | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
+| Button                   | Minimum width                | Minimum height            | Minimum margins             |
+| ------------------------ | ---------------------------- | ------------------------- | --------------------------- |
+| Apple Pay                | 100pt (100px @1x, 200px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
+| Book with Apple Pay      | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
+| Buy with Apple Pay       | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
 | Check Out with Apple Pay | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
-| Donate with Apple Pay | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
-| Set Up Apple Pay | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
+| Donate with Apple Pay    | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
+| Set Up Apple Pay         | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
 | Subscribe with Apple Pay | 140pt (140px @1x, 280px @2x) | 30pt (30px @1x, 60px @2x) | 1/10 of the button’s height |
 
 ### Apple Pay mark
@@ -260,13 +257,13 @@ You can use plain text to promote Apple Pay and indicate that Apple Pay is a pay
 
 **Never use the Apple logo to represent the name *Apple* in text.** In the United States, use the registered trademark symbol (®) the first time Apple Pay appears in body text. Don’t include a registered trademark symbol when Apple Pay appears as a selection option during checkout.
 
-|  | Example text |
-| --- | --- |
-| ✓ | Purchase with Apple Pay |
-| ✓ | Purchase with Apple Pay® |
-| ✗ | Purchase with ApplePay |
-| ✗ | Purchase with  Pay |
-| ✗ | Purchase with APPLE PAY (when not conforming to an interface style that uses only capital letters) |
+|     | Example text                                                                                       |
+| --- | -------------------------------------------------------------------------------------------------- |
+| ✓   | Purchase with Apple Pay                                                                            |
+| ✓   | Purchase with Apple Pay®                                                                           |
+| ✗   | Purchase with ApplePay                                                                             |
+| ✗   | Purchase with  Pay                                                                                |
+| ✗   | Purchase with APPLE PAY (when not conforming to an interface style that uses only capital letters) |
 
 **Coordinate the font face and size with your app or website.** Don’t mimic Apple typography. Instead, use text attributes that are consistent with the rest of your app or website.
 
@@ -282,10 +279,10 @@ You can use plain text to promote Apple Pay and indicate that Apple Pay is a pay
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 8, 2026 | Refined guidance to reflect the latest Apple Pay appearance and capabilities. |
-| December 16, 2025 | Clarified supported platforms, including web browsers and Apple Vision Pro. |
-| June 10, 2024 | Updated links to developer guidance for offering Apple Pay on the web. |
-| September 12, 2023 | Updated artwork. |
-| May 2, 2023 | Consolidated guidance into one page. |
+| Date               | Changes                                                                       |
+| ------------------ | ----------------------------------------------------------------------------- |
+| June 8, 2026       | Refined guidance to reflect the latest Apple Pay appearance and capabilities. |
+| December 16, 2025  | Clarified supported platforms, including web browsers and Apple Vision Pro.   |
+| June 10, 2024      | Updated links to developer guidance for offering Apple Pay on the web.        |
+| September 12, 2023 | Updated artwork.                                                              |
+| May 2, 2023        | Consolidated guidance into one page.                                          |

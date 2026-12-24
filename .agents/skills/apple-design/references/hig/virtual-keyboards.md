@@ -1,25 +1,22 @@
 # Virtual keyboards
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/virtual-keyboards>
-> Section: Components › Selection and input
-> Platforms covered: iOS, iPadOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2025-06-09 (Added guidance for displaying custom controls above the keyboard, and updated to reflect virtual keyboard availability in watchOS.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/virtual-keyboards> Section: Components › Selection and input Platforms covered: iOS, iPadOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2025-06-09 (Added guidance for displaying custom controls above the keyboard, and updated to reflect virtual keyboard availability in watchOS.)
 
 On devices without physical keyboards, the system offers various types of virtual keyboards people can use to enter data.
 
----
+______________________________________________________________________
 
-A virtual keyboard can provide a specific set of keys that are optimized for the current task; for example, a keyboard that supports entering email addresses can include the “@” character and a period or even “.com”.  A virtual keyboard doesn’t support keyboard shortcuts.
+A virtual keyboard can provide a specific set of keys that are optimized for the current task; for example, a keyboard that supports entering email addresses can include the “@” character and a period or even “.com”. A virtual keyboard doesn’t support keyboard shortcuts.
 
-When it makes sense in your app, you can replace the system-provided keyboard with a custom view that supports app-specific data entry.  In iOS, iPadOS, and tvOS, you can also create an app extension that offers a custom keyboard people can install and use in place of the standard keyboard.
+When it makes sense in your app, you can replace the system-provided keyboard with a custom view that supports app-specific data entry. In iOS, iPadOS, and tvOS, you can also create an app extension that offers a custom keyboard people can install and use in place of the standard keyboard.
 
 ## Best practices
 
-**Choose a keyboard that matches the type of content people are editing.** For example, you can help people enter numeric data by providing the numbers and punctuation keyboard. When you specify a semantic meaning for a text input area, the system can automatically provide a keyboard that matches the type of input you expect, potentially using this information to refine the keyboard corrections it offers. For developer guidance, see [keyboardType(_:)](https://developer.apple.com/documentation/swiftui/view/keyboardtype(_:)) (SwiftUI), [textContentType(_:)](https://developer.apple.com/documentation/swiftui/view/textcontenttype(_:))(SwiftUI), [UIKeyboardType](https://developer.apple.com/documentation/uikit/uikeyboardtype) (UIKit), and [UITextContentType](https://developer.apple.com/documentation/uikit/uitextcontenttype) (UIKit).
+**Choose a keyboard that matches the type of content people are editing.** For example, you can help people enter numeric data by providing the numbers and punctuation keyboard. When you specify a semantic meaning for a text input area, the system can automatically provide a keyboard that matches the type of input you expect, potentially using this information to refine the keyboard corrections it offers. For developer guidance, see [keyboardType(\_:)](<https://developer.apple.com/documentation/swiftui/view/keyboardtype(_:)>) (SwiftUI), [textContentType(\_:)](<https://developer.apple.com/documentation/swiftui/view/textcontenttype(_:)>)(SwiftUI), [UIKeyboardType](https://developer.apple.com/documentation/uikit/uikeyboardtype) (UIKit), and [UITextContentType](https://developer.apple.com/documentation/uikit/uitextcontenttype) (UIKit).
 
 *Illustrated: ASCII capable, ASCII capable number pad, Decimal pad, Default, Email address, Name phone pad, Number pad, Numbers and punctuation, Phone pad, Twitter, URL, Web search.*
 
-**Consider customizing the Return key type if it helps clarify the text-entry experience.** The Return key type is based on the keyboard type you choose, but you can change this if it makes sense in your app. For example, if your app initiates a search, you can use a search Return key type rather than the standard one so the experience is consistent with other places people initiate search. For developer guidance, see [submitLabel(_:)](https://developer.apple.com/documentation/swiftui/view/submitlabel(_:)) (SwiftUI) and [UIReturnKeyType](https://developer.apple.com/documentation/uikit/uireturnkeytype) (UIKit).
+**Consider customizing the Return key type if it helps clarify the text-entry experience.** The Return key type is based on the keyboard type you choose, but you can change this if it makes sense in your app. For example, if your app initiates a search, you can use a search Return key type rather than the standard one so the experience is consistent with other places people initiate search. For developer guidance, see [submitLabel(\_:)](<https://developer.apple.com/documentation/swiftui/view/submitlabel(_:)>) (SwiftUI) and [UIReturnKeyType](https://developer.apple.com/documentation/uikit/uireturnkeytype) (UIKit).
 
 ## Custom input views
 
@@ -27,7 +24,7 @@ In some cases, you can create an *input view* if you want to provide custom func
 
 **Make sure your custom input view makes sense in the context of your app.** In addition to making data entry simple and intuitive, you want people to understand the benefits of using your custom input view. Otherwise, they may wonder why they can’t regain the system keyboard while in your app.
 
-**Play the standard keyboard sound while people type.** The keyboard sound provides familiar feedback when people tap a key on the system keyboard, so they’re likely to expect the same sound when they tap keys in your custom input view. People can turn keyboard sounds off for all keyboard interactions in Settings > Sounds. For developer guidance, see [playInputClick()](https://developer.apple.com/documentation/uikit/uidevice/playinputclick()) (UIKit).
+**Play the standard keyboard sound while people type.** The keyboard sound provides familiar feedback when people tap a key on the system keyboard, so they’re likely to expect the same sound when they tap keys in your custom input view. People can turn keyboard sounds off for all keyboard interactions in Settings > Sounds. For developer guidance, see [playInputClick()](<https://developer.apple.com/documentation/uikit/uidevice/playinputclick()>) (UIKit).
 
 ## Custom keyboards
 
@@ -55,12 +52,12 @@ Custom keyboards make sense when you want to expose unique keyboard functionalit
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
-| June 9, 2025 | Added guidance for displaying custom controls above the keyboard, and updated to reflect virtual keyboard availability in watchOS. |
-| February 2, 2024 | Clarified the virtual keyboard’s support for direct and indirect gestures in visionOS. |
-| December 5, 2023 | Added artwork for visionOS. |
-| June 21, 2023 | Changed page title from Onscreen keyboards and updated to include guidance for visionOS. |
+| Date             | Changes                                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| June 9, 2025     | Added guidance for displaying custom controls above the keyboard, and updated to reflect virtual keyboard availability in watchOS. |
+| February 2, 2024 | Clarified the virtual keyboard’s support for direct and indirect gestures in visionOS.                                             |
+| December 5, 2023 | Added artwork for visionOS.                                                                                                        |
+| June 21, 2023    | Changed page title from Onscreen keyboards and updated to include guidance for visionOS.                                           |
 
 ## Related guidelines
 

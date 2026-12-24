@@ -1,12 +1,10 @@
 # Image wells
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/image-wells>
-> Section: Components › Selection and input
-> Platforms covered: macOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/image-wells> Section: Components › Selection and input Platforms covered: macOS
 
 An image well is an editable version of an image view.
 
----
+______________________________________________________________________
 
 After selecting an image well, people can copy and paste its image or delete it. People can also drag a new image into an image well without selecting it first.
 

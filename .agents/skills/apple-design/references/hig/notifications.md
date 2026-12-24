@@ -1,13 +1,10 @@
 # Notifications
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/notifications>
-> Section: Components › System experiences
-> Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted)
-> Last change on Apple's site: 2023-10-24 (Updated watchOS platform considerations with guidance for presenting notification responses to double tap.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/notifications> Section: Components › System experiences Platforms covered: iOS, iPadOS, macOS (guidance specific to tvOS, visionOS, watchOS omitted) Last change on Apple's site: 2023-10-24 (Updated watchOS platform considerations with guidance for presenting notification responses to double tap.)
 
 A notification gives people timely, high-value information they can understand at a glance.
 
----
+______________________________________________________________________
 
 Before you can send any notifications to people, you have to get their consent (for developer guidance, see [Asking permission to use notifications](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications)). After agreeing, people generally use settings to specify the styles of notification they want to receive, and to specify delivery times for notifications that have different levels of urgency. To learn more about the ways people can customize the notification experience, see [Managing notifications](managing-notifications.md).
 
@@ -79,8 +76,8 @@ A badge is a small, filled oval containing a number that can appear on an app ic
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date             | Changes                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
 | October 24, 2023 | Updated watchOS platform considerations with guidance for presenting notification responses to double tap. |
 
 ## Related guidelines

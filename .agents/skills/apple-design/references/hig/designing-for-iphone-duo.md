@@ -1,13 +1,10 @@
 # Designing for iPhone Duo
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo>
-> Section: Getting started
-> Platforms covered: iOS (iPhone Duo)
-> Last change on Apple's site: 2026-09-09 (New page. Introduces the fundamental concepts of designing for iPhone Duo, including device poses, dynamic layouts across dual displays, and toolbars and tab bars on the vertical axis.)
+> Source: <https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo> Section: Getting started Platforms covered: iOS (iPhone Duo) Last change on Apple's site: 2026-09-09 (New page. Introduces the fundamental concepts of designing for iPhone Duo, including device poses, dynamic layouts across dual displays, and toolbars and tab bars on the vertical axis.)
 
 An app designed for iPhone Duo adapts seamlessly to both displays, providing a continuous experience as the device opens and closes.
 
----
+______________________________________________________________________
 
 iPhone Duo has two displays, each with its own front-facing camera. A hinge in the center lets people open and close the device, and supports a variety of ways to hold and position it. This range of display sizes and poses makes an adaptable [layout](layout.md) more important than ever. If your app uses standard system components and you’ve designed it to support resizing, it automatically adapts to the device’s poses with little adjustment required. For developer guidance, see [Preparing your app for iPhone Duo](https://developer.apple.com/documentation/technologyoverviews/preparing-your-app-for-iphone-duo).
 
@@ -140,8 +137,8 @@ In task-oriented experiences, minimize the tab bar to preserve the toolbar actio
 
 ## Change log
 
-| Date | Changes |
-| --- | --- |
+| Date              | Changes                                                                                                                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | September 9, 2026 | New page. Introduces the fundamental concepts of designing for iPhone Duo, including device poses, dynamic layouts across dual displays, and toolbars and tab bars on the vertical axis. |
 
 ## Related guidelines

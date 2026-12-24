@@ -1,12 +1,10 @@
 # Panels
 
-> Source: <https://developer.apple.com/design/human-interface-guidelines/panels>
-> Section: Components › Presentation
-> Platforms covered: macOS
+> Source: <https://developer.apple.com/design/human-interface-guidelines/panels> Section: Components › Presentation Platforms covered: macOS
 
 In a macOS app, a panel typically floats above other open windows providing supplementary controls, options, or information related to the active window or current selection.
 
----
+______________________________________________________________________
 
 In general, a panel has a less prominent appearance than an app’s [main window](windows.md#macos-window-states). When the situation calls for it, a panel can also use a dark, translucent style to support a heads-up display (or *HUD*) experience.
 
@@ -28,7 +26,7 @@ When your app runs in other platforms, consider using a modal view to present su
 
 **In general, avoid making a panel’s minimize button available.** People don’t usually need to minimize a panel, because it displays only when needed and disappears when the app is inactive.
 
-**Refer to panels by title in your interface and in help documentation.** In menus, use the panel’s title without including the term *panel*: for example, “Show Fonts,” “Show Colors,” and “Show Inspector.” In help documentation, it can be confusing to introduce “panel” as a different type of window, so it’s generally best to refer to a panel by its title or — when it adds clarity — by appending *window* to the title. For example, the title “Inspector” often supplies enough context to stand on its own, whereas it can be clearer to use “Fonts window”  and “Colors window” instead of just “Fonts” and “Colors.”
+**Refer to panels by title in your interface and in help documentation.** In menus, use the panel’s title without including the term *panel*: for example, “Show Fonts,” “Show Colors,” and “Show Inspector.” In help documentation, it can be confusing to introduce “panel” as a different type of window, so it’s generally best to refer to a panel by its title or — when it adds clarity — by appending *window* to the title. For example, the title “Inspector” often supplies enough context to stand on its own, whereas it can be clearer to use “Fonts window” and “Colors window” instead of just “Fonts” and “Colors.”
 
 ## HUD-style panels
 
