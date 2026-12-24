@@ -235,3 +235,78 @@
 .simulation .sim-tray small {
   color: inherit;
 }
+@font-face {
+  font-family: Inter-Regular;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Regular.ttf');
+}
+@font-face {
+  font-family: Inter-Medium;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Medium.ttf');
+}
+@font-face {
+  font-family: Saddle;
+  font-weight: 400;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Regular.ttf');
+}
+@font-face {
+  font-family: Saddle;
+  font-weight: 500 700;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-SemiBold.ttf');
+}
+.simulation[data-simulation='android'] {
+  font-family: Saddle, system-ui;
+}
+.simulation :is([dir], input) {
+  font-family: inherit !important;
+}
+.simulation .sim-nav {
+  min-height: 48px;
+}
+.simulation .sim-nav > span {
+  flex-shrink: 0;
+}
+.simulation .sim-row.sim-space {
+  margin: 8px 0 0;
+  min-height: 48px;
+  align-items: end;
+}
+.simulation .sim-space > :last-child:not(.grow) {
+  min-width: 34px;
+}
+.simulation .sim-space .fold {
+  float: right;
+  margin-right: 6px;
+}
+.simulation .task {
+  padding: 10px 14px;
+  line-height: 1.45;
+  min-height: 42px;
+}
+.simulation .task small {
+  font-family: monospace;
+  font-size: 12px;
+}
+.simulation .offline .task strong {
+  color: var(--muted);
+}
+.simulation .machine {
+  margin: 8px -14px 0;
+}
+.simulation .machine b {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.simulation .sim-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+}
+.simulation .sim-search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.simulation .sim-nav [role='button'] {
+  white-space: nowrap;
+}

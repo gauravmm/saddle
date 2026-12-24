@@ -6,18 +6,62 @@ import './journey.css';
 const labels = { android: 'Android', ios: 'iOS' };
 
 function Capture({ platform, frame }) {
+  const [show, inspect] = useState(false);
+  const [size, resize] = useState();
+  // Android stitches multiple scroll positions into full-height pages.
+  // Bounds remain viewport-relative, so never place them on stitched pages.
+  const canInspect = platform === 'ios' || !frame.fullHeight;
   const src = './captures/' + platform + '/' + frame.image;
   return (
     <figure>
       <figcaption>{labels[platform]} · Native screenshot</figcaption>
-      <a href={src} target="_blank" rel="noreferrer">
-        <img data-digest={frame.sha256} alt={frame.description} src={src} />
+      {canInspect && (
+        <label className="bounds-toggle">
+          <input
+            type="checkbox"
+            checked={show}
+            onChange={e => inspect(e.target.checked)}
+          />{' '}
+          Show native control bounds
+        </label>
+      )}
+      <a className="capture" href={src} target="_blank" rel="noreferrer">
+        <img
+          onLoad={({ currentTarget: img }) =>
+            resize({ w: img.naturalWidth, h: img.naturalHeight })
+          }
+          data-digest={frame.sha256}
+          alt={frame.description}
+          src={src}
+        />
+        {canInspect && show && size && (
+          <svg
+            viewBox={`0 0 ${size.w} ${size.h}`}
+            aria-label="Native hit regions"
+          >
+            {frame.controls.map(({ label, id, bounds }, i) => {
+              if (!bounds || !(label || id)) return null;
+              const [l, t, r, b] = bounds.map(
+                n => n * (platform === 'ios' ? 3 : 1),
+              );
+              if (r <= l || b <= t || (r - l >= size.w && b - t >= size.h))
+                return null;
+              return (
+                <rect key={i} x={l} y={t} width={r - l} height={b - t}>
+                  <title>
+                    {label || id} · {bounds[2] - bounds[0]} ×{' '}
+                    {bounds[3] - bounds[1]}
+                  </title>
+                </rect>
+              );
+            })}
+          </svg>
+        )}
       </a>
       <details>
         <summary>Visible controls ({frame.controls.length})</summary>
         <p>
-          First visible viewport ·{' '}
-          {platform === 'android' ? 'pixels' : 'points'}
+          Viewport coordinates · {platform === 'android' ? 'pixels' : 'points'}
         </p>
         {frame.controls.map(({ label, id, bounds }, i) => (
           <div key={i}>
@@ -94,6 +138,7 @@ export function Journey({ frames, coverage }) {
         </button>
       </nav>
       <p>{flow.steps[step].description}</p>
+      <p className="guide">Guided replay · {hint(flow.steps[step + 1])}</p>
       <div className="frames">
         {visible.map(platform => (
           <figure key={platform}>
@@ -104,7 +149,6 @@ export function Journey({ frames, coverage }) {
               step={step}
               onStep={change}
             />
-            <small>{hint(flow.steps[step + 1])}</small>
           </figure>
         ))}
         {mode.endsWith('-capture') && (

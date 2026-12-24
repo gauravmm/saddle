@@ -106,7 +106,7 @@ try {
         assert(native.equals(published), 'Changed screenshot ' + name);
         assert.equal(createHash('sha256').update(native).digest('hex'), digest);
         const measurement = strict
-          ? await compareSurface(surface, image, platform, name)
+          ? await compareSurface(surface, image, platform, name, cdp)
           : {};
         results.push({ platform, name, ...measurement });
       }

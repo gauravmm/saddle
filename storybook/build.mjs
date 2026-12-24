@@ -1,4 +1,9 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const componentsOnly = process.argv.includes('--components');
@@ -19,6 +24,10 @@ execFileSync('storybook', ['build', '--output-dir', output], {
     COMPONENTS_ONLY: String(componentsOnly),
   },
 });
+copyFileSync(
+  '../apps/saddle/assets/gui-fonts/OFL.txt',
+  output + '/Inter-OFL.txt',
+);
 // Keep the metadata queried by Storybook without exporting source snippets or build paths.
 for (const service of ['story-docs', 'docgen']) {
   const dir = output + '/services/core/' + service;

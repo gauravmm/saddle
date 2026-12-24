@@ -1,6 +1,6 @@
 // Compare browser pixels (never the reference <img>) at the native raster size.
 // Only exclude status bars on the two pinned devices. Keep the tray journey intact.
-export async function compareSurface(surface, image, platform, filename) {
+export async function compareSurface(surface, image, platform, filename, cdp) {
   const [width, height] = await image.evaluate(img => [
     img.naturalWidth,
     img.naturalHeight,
@@ -25,9 +25,20 @@ export async function compareSurface(surface, image, platform, filename) {
     },
     [width / density, (height - top) / density],
   );
-  const screenshot = await surface.screenshot({
-    animations: 'disabled',
-    caret: 'hide',
+  const clip = await surface.evaluate(async node => {
+    await document.fonts.ready;
+    const rect = node.getBoundingClientRect();
+    return { x: rect.x + scrollX, y: rect.y + scrollY };
+  });
+  const { data: png } = await cdp.send('Page.captureScreenshot', {
+    format: 'png',
+    captureBeyondViewport: true,
+    clip: {
+      ...clip,
+      width: width / density,
+      height: (height - top) / density,
+      scale: 1,
+    },
   });
   await surface.evaluate(
     (node, style) =>
@@ -68,6 +79,6 @@ export async function compareSurface(surface, image, platform, filename) {
         exact: sizeMatches && different === 0,
       };
     },
-    { png: screenshot.toString('base64'), top },
+    { png, top },
   );
 }

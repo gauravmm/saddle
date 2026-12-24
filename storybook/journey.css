@@ -80,3 +80,33 @@
   cursor: pointer;
   font-weight: 600;
 }
+.journey .guide {
+  color: #25457c;
+  font-size: 14px;
+  font-weight: 600;
+}
+.journey .capture,
+.journey .capture img {
+  display: block;
+  position: relative;
+}
+.journey .capture svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.journey .capture rect {
+  stroke: #1976d2;
+  stroke-width: 3;
+  fill: #1976d212;
+}
+.journey .capture rect:hover {
+  stroke: #af4700;
+  fill: #faab2840;
+}
+.journey .bounds-toggle {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 6px;
+}

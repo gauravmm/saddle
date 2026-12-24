@@ -9,6 +9,9 @@ import {
   demoFolders,
   agents as installed,
 } from '@/src/stories/journeySeed';
+import Monitor from 'lucide-react-native/icons/monitor';
+import MonitorOff from 'lucide-react-native/icons/monitor-off';
+import Search from 'lucide-react-native/icons/search';
 import './simulation.css';
 
 // Guided replay. Recompute from the recorded actions so scrubbing, comparing
@@ -148,6 +151,7 @@ function Feed({ single, added }) {
         <Action name="Settings">⚙</Action>
       </div>
       <div className="sim-search">
+        <Search size={18} color="#686c70" />
         <Field name="Search spaces, hosts and paths" value={query} />
       </div>
       {(single || query ? ['Cherusci'] : ['Cherusci', 'Orchard']).map(host => {
@@ -155,8 +159,11 @@ function Feed({ single, added }) {
         return (
           <section key={host} className={offline ? 'offline' : ''}>
             <div className="sim-row machine">
-              <b>▣　{host}</b>
-              <small>{offline ? 'Last seen 1h 07m ago' : '14ms　﹏﹏'}</small>
+              <b>
+                {offline ? <MonitorOff size={17} /> : <Monitor size={17} />}
+                {host}
+              </b>
+              <small>{offline ? 'Last seen 1h 07m ago' : '14ms　⌁⌁⌁'}</small>
               {!offline && <Action name="New session on Cherusci">＋</Action>}
             </div>
             {spaces
@@ -179,7 +186,10 @@ function Feed({ single, added }) {
                         name={[key, count, badge].filter(Boolean).join(', ')}
                         kind="grow"
                       >
-                        {space}　{entries.length}　{closed ? badge + ' ›' : '⌄'}
+                        {space}　{entries.length}
+                        <span className="fold">
+                          {closed ? badge + ' ›' : '⌄'}
+                        </span>
                       </Action>
                       {!offline && (
                         <Action name={'Add pane to ' + key}>＋</Action>
