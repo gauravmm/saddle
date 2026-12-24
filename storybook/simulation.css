@@ -1,0 +1,237 @@
+.simulation {
+  --ink: #202123;
+  --paper: #faf9f5;
+  --panel: #f4f2ec;
+  --line: #e0ded7;
+  --chip: #edebe5;
+  --muted: #63676c;
+  background: var(--paper);
+  color: var(--ink);
+  font: 15px/1.35 system-ui;
+  width: 100%;
+  aspect-ratio: 9 / 20;
+  padding: 14px;
+  position: relative;
+  overflow: auto;
+  container-type: inline-size;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+.simulation[data-simulation='ios'] {
+  --ink: #131315;
+  --panel: white;
+  --paper: #f2f2f7;
+  --line: #dddde1;
+  --muted: #696970;
+  --chip: #e5e5ea;
+  font:
+    16px/1.4 -apple-system,
+    system-ui;
+  aspect-ratio: 402 / 874;
+}
+.simulation small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.simulation .sim-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: space-between;
+}
+.simulation .grow {
+  flex: 1;
+  min-width: 0;
+}
+.simulation .sim-nav {
+  white-space: nowrap;
+  font-size: 13px;
+  overflow: auto;
+}
+.simulation .sim-search {
+  margin: 10px 0;
+  border-radius: 24px;
+  padding: 0 12px;
+  background: var(--chip);
+}
+.simulation .machine {
+  margin: 8px -14px;
+  padding: 0 15px;
+  background: #eae8e2;
+  min-height: 32px;
+}
+.simulation .machine b {
+  margin-right: auto;
+}
+.simulation .offline .machine {
+  background: #ece1cd;
+}
+.simulation .sim-space {
+  margin: 14px 0 3px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.simulation .sim-space > :last-child:not(.grow) {
+  color: #2160bc;
+}
+.simulation .sim-group,
+.simulation .sim-card {
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: var(--panel);
+}
+.simulation .sim-card {
+  padding: 14px;
+  margin: 12px 0;
+}
+.simulation .task {
+  padding: 10px;
+  font-weight: 550;
+  font-size: 14px;
+}
+.simulation .task + .task {
+  border-top: 1px solid var(--line);
+}
+.simulation .task strong {
+  font-size: 12px;
+}
+.simulation .Blocked {
+  background: #fbecea;
+}
+.simulation .Blocked strong,
+.simulation .danger {
+  color: #ad241e;
+}
+.simulation .Working strong {
+  color: #126d33;
+}
+.simulation .offline .task {
+  background: var(--chip);
+  color: var(--muted);
+}
+.simulation button {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: none;
+  padding: 0;
+  border: 0;
+  min-height: 36px;
+  touch-action: pan-y;
+}
+.simulation [role='button'][aria-disabled='true'] {
+  opacity: 1;
+}
+.simulation
+  :is(button, [role='button']):not([aria-disabled='true']):is(
+    :hover,
+    :focus-visible
+  ) {
+  cursor: pointer;
+  outline: 2px solid #407de2;
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.simulation :is(.primary, .secondary, .close) {
+  padding: 4px 14px;
+  text-align: center;
+  border-radius: 24px;
+  background: var(--chip);
+}
+.simulation .primary {
+  background: #2c3033;
+  color: white;
+}
+.simulation[data-simulation='ios'] .primary {
+  background: #007aff;
+}
+.simulation .close {
+  background: #b3251b;
+  color: white;
+}
+.simulation .sim-overlay {
+  position: absolute;
+  inset: 0;
+  background: #0007;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+.simulation [role='dialog'] {
+  padding: 18px;
+  background: var(--paper);
+  border-radius: 24px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.simulation .sheet {
+  align-items: end;
+  padding: 0;
+}
+.simulation .sheet [role='dialog'] {
+  border-radius: 24px 24px 0 0;
+}
+.simulation .folders {
+  min-height: 42cqw;
+  padding: 14px;
+}
+.simulation .sim-terminal,
+.simulation .sim-tray {
+  position: absolute;
+  inset: 0;
+  background: #1b1b28;
+  color: #c0caee;
+  display: flex;
+  flex-direction: column;
+}
+.simulation .sim-terminal pre {
+  font: 12px/1.3 monospace;
+  margin: 0;
+  white-space: pre-wrap;
+}
+.simulation .sim-terminal .sim-row {
+  padding: 6px;
+  background: #292a37;
+}
+.simulation .sim-compose {
+  padding: 10px;
+  background: #26293a;
+}
+.simulation .sim-keyboard {
+  background: #e5ebfb;
+  color: #282a30;
+  font: 5cqw/2.5 monospace;
+  letter-spacing: 0.5cqw;
+  text-align: center;
+  padding: 20px;
+}
+.simulation .address {
+  position: absolute;
+  bottom: 18px;
+  left: 16px;
+  right: 16px;
+}
+.simulation .sim-view {
+  background: #111;
+  color: white;
+  padding: 14px;
+  border-radius: 14px;
+  min-height: 48cqw;
+}
+.simulation .sim-tray {
+  background: linear-gradient(black 20%, #d9dbe5 20%);
+  padding: 18px;
+}
+.simulation .sim-tray > div {
+  margin-top: 10cqw;
+  background: #555e73;
+  color: white;
+  border-radius: 22px;
+  padding: 18px;
+}
+.simulation .sim-tray small {
+  color: inherit;
+}
