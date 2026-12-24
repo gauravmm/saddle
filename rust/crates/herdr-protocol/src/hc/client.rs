@@ -82,6 +82,13 @@ pub trait Transport: Sync {
     fn stream_close(&self, channel: u32) -> Result<(), CallError<Self::Failure>>;
 }
 
+/// Identities from the negotiated core and its connected machine registry.
+#[derive(Clone, Debug, Default)]
+pub struct CoreRoutes {
+    pub direct: String,
+    pub machines: BTreeMap<String, String>,
+}
+
 pub struct Client {
     pub(crate) state: Mutex<State>,
 }
@@ -120,6 +127,13 @@ impl Client {
         self.state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+    pub fn routes(&self) -> CoreRoutes {
+        let state = self.state();
+        CoreRoutes {
+            direct: state.hello.core.id.clone(),
+            machines: state.machines.clone(),
+        }
     }
     pub fn projection(&self, view: &View) -> Result<Projection, Error> {
         let state = self.state();

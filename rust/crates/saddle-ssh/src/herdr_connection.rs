@@ -113,6 +113,11 @@ impl HerdrConnection {
         }
     }
 
+    pub(crate) fn routes(&self) -> Option<herdr_protocol::hc::client::CoreRoutes> {
+        let core = self.core.read().clone()?;
+        core.routes()
+    }
+
     pub(crate) async fn core(
         self: &Arc<Self>,
     ) -> Result<Arc<crate::hc_transport::Core>, HerdrControlError> {

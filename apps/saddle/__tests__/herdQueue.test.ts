@@ -70,5 +70,9 @@ test('every pane is reachable, even when programs share a terminal or tab metada
     ['another-view', 'Project', '4/4', true],
     ['missing', 'vim', undefined, undefined],
   ]);
+  // A fresh snapshot can still contain both indirect shell and ranked agent rows.
+  const indirect = { ...host, hiddenPaneIds: ['pane', 'other'] };
+  expect(paneRows(indirect, [shell, agent], [ranked])).toEqual([]);
+  expect(paneRows(host, [shell, agent], [ranked])).toHaveLength(2);
   expect(host.agents).toEqual([agent]);
 });

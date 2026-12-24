@@ -67,6 +67,10 @@ pub(crate) fn id(kind: &str, parts: &[&str]) -> String {
 pub(crate) fn machine(key: &DocumentKey) -> &str {
     key.machine.as_deref().unwrap_or("")
 }
+/// Match the complete length-prefixed machine part, including empty remote spaces.
+pub fn workspace_on(workspace: &str, machine: &str) -> bool {
+    workspace.starts_with(&id("w", &[machine]))
+}
 pub(crate) fn space_id(location: &SpaceLocation) -> String {
     id("w", &[machine(&location.key), &location.space])
 }

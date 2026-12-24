@@ -6382,6 +6382,7 @@ export type HerdHostView = {
   agentControls: Array<AgentControlView>;
   coreBackend: boolean;
   pinnedTerminals: Array<string>;
+  hiddenPaneIds: Array<string>;
 };
 
 /**
@@ -6421,6 +6422,7 @@ const FfiConverterTypeHerdHostView = (() => {
           FfiConverterSequenceTypeAgentControlView.readFromCursor(c),
         coreBackend: FfiConverterBool.readFromCursor(c),
         pinnedTerminals: FfiConverterSequenceString.readFromCursor(c),
+        hiddenPaneIds: FfiConverterSequenceString.readFromCursor(c),
       };
     }
     writeIntoCursor(value: TypeName, c: UniffiCursor): void {
@@ -6443,6 +6445,7 @@ const FfiConverterTypeHerdHostView = (() => {
       );
       FfiConverterBool.writeIntoCursor(value.coreBackend, c);
       FfiConverterSequenceString.writeIntoCursor(value.pinnedTerminals, c);
+      FfiConverterSequenceString.writeIntoCursor(value.hiddenPaneIds, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -6462,7 +6465,8 @@ const FfiConverterTypeHerdHostView = (() => {
           value.agentControls,
         ) +
         FfiConverterBool.allocationSize(value.coreBackend) +
-        FfiConverterSequenceString.allocationSize(value.pinnedTerminals)
+        FfiConverterSequenceString.allocationSize(value.pinnedTerminals) +
+        FfiConverterSequenceString.allocationSize(value.hiddenPaneIds)
       );
     }
   }

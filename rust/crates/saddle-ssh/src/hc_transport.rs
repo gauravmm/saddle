@@ -298,6 +298,12 @@ impl Core {
     fn model(&self) -> Result<&hc::client::Client, Failure> {
         self.model.get().ok_or_else(|| hc::Error::Closed.into())
     }
+    pub(crate) fn routes(&self) -> Option<hc::client::CoreRoutes> {
+        if !self.is_alive() {
+            return None;
+        }
+        Some(self.model.get()?.routes())
+    }
     pub(crate) fn socket_path(&self) -> Option<String> {
         self.socket_path.lock().clone()
     }

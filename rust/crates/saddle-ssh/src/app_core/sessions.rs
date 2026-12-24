@@ -50,6 +50,7 @@ pub(super) struct AppSession {
     pub(super) host_id: String,
     pub(super) runtime: Option<Arc<HostRuntime>>,
     cached_host_state: Option<HostStateSnapshot>,
+    pub(super) last_routes: Option<herdr_protocol::hc::client::CoreRoutes>,
     placeholder_status: AppConnectionStatus,
     placeholder_error: Option<String>,
     placeholder_reconnect_attempt: u32,
@@ -231,6 +232,9 @@ impl AppCoreState {
             .iter_mut()
             .find(|session| session.id == session_id)
         {
+            if session.host_id != host_id {
+                session.last_routes = None;
+            }
             session.host_id = host_id;
             session.placeholder_status = AppConnectionStatus::Connecting;
             session.placeholder_error = None;
@@ -241,6 +245,7 @@ impl AppCoreState {
                 host_id,
                 runtime: None,
                 cached_host_state: None,
+                last_routes: None,
                 placeholder_status: AppConnectionStatus::Connecting,
                 placeholder_error: None,
                 placeholder_reconnect_attempt: 0,
@@ -376,6 +381,7 @@ impl AppCore {
             };
             if !runtime.herdr_enabled() {
                 session.cached_host_state = None;
+                session.last_routes = None;
                 session.selection = SessionSelection::default();
                 session.terminal_rail.retain_ssh_shells();
             }
@@ -473,6 +479,7 @@ impl AppCore {
         {
             if !runtime.herdr_enabled() {
                 session.cached_host_state = None;
+                session.last_routes = None;
                 session.selection = SessionSelection::default();
                 session.terminal_rail.retain_ssh_shells();
             }
@@ -936,6 +943,7 @@ mod tests {
             host_id: host_id.to_owned(),
             runtime: None,
             cached_host_state: None,
+            last_routes: None,
             placeholder_status: AppConnectionStatus::Connecting,
             placeholder_error: None,
             placeholder_reconnect_attempt: 0,

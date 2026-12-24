@@ -5,6 +5,7 @@ import type { AgentInfo, AgentStatus, PaneInfo, TabInfo, WorkspaceInfo } from '.
 
 export interface HerdHostQueue {
   profileId?: string;
+  hiddenPaneIds?: readonly string[];
   connected: boolean;
   pending?: 'connecting' | 'reconnecting';
   lastActivityMs?: number;
@@ -82,6 +83,7 @@ export function paneRows(
   panes: readonly PaneInfo[],
   agents: readonly HerdQueueAgent[],
 ): HerdQueueAgent[] {
+  const hidden = new Set(host.hiddenPaneIds);
   const byPane = new Map(agents.map(row => [row.agent.pane_id, row]));
   const byTerminal = new Map(agents.map(row => [row.agent.terminal_id, row]));
   const tabs = new Map(host.tabs.map(tab => [tab.tab_id, tab]));
@@ -89,6 +91,7 @@ export function paneRows(
   const positions = new Map<string, number>();
   const ordered = new Map<string, HerdQueueAgent>();
   for (const pane of panes) {
+    if (hidden.has(pane.pane_id)) continue;
     const tab = tabs.get(pane.tab_id);
     const position = (positions.get(pane.tab_id) ?? 0) + 1;
     positions.set(pane.tab_id, position);
@@ -112,6 +115,6 @@ export function paneRows(
   }
   // The core agent projection is ranked by attention. Use snapshot pane
   // order instead, retaining any rows ahead of the latest pane snapshot.
-  for (const [id, row] of byPane) if (!ordered.has(id)) ordered.set(id, row);
+  for (const [id, row] of byPane) if (!hidden.has(id) && !ordered.has(id)) ordered.set(id, row);
   return [...ordered.values()];
 }

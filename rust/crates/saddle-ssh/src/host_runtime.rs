@@ -808,6 +808,10 @@ impl HostRuntime {
         )
     }
 
+    pub(crate) fn core_routes(&self) -> Option<herdr_protocol::hc::client::CoreRoutes> {
+        self.inner.herdr.routes()
+    }
+
     pub(crate) fn core_backend(&self) -> bool {
         self.inner.config.herdr_enabled
     }
