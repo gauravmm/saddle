@@ -1,5 +1,7 @@
 import { transformWithOxc } from 'vite';
 import { resolve } from 'node:path';
+import tailwind from 'tailwindcss';
+import theme from '../../apps/saddle/tailwind.config.js';
 
 const componentsOnly = process.env.COMPONENTS_ONLY === 'true';
 
@@ -15,13 +17,49 @@ export default {
   typescript: { reactDocgen: false },
   viteFinal(config) {
     config.resolve ??= {};
+    // The measurement frame uses the production utilities, without the
+    // Tailwind browser reset or styles leaking into journey simulations.
+    config.css = {
+      ...config.css,
+      postcss: {
+        plugins: [
+          tailwind({
+            ...theme,
+            corePlugins: { preflight: false },
+            important: '#component-lab',
+            safelist: ['dark'],
+            content: [resolve('../apps/saddle/src/components/ui/*.tsx')],
+          }),
+          {
+            postcssPlugin: 'scope-saddle-palette',
+            Rule(rule) {
+              if (rule.selector === ':root') rule.selector = '#component-lab';
+              if (rule.selector === '.dark:root')
+                rule.selector = '#component-lab.dark';
+            },
+          },
+        ],
+      },
+    };
     config.plugins = [
       ...(config.plugins ?? []),
       {
-        name: 'saddle-slot-jsx',
+        name: 'saddle-web-primitives',
+        // react-native-svg's web mixin still imports an Android touch sound.
+        load(id) {
+          if (
+            id.endsWith(
+              '/react-native-svg/lib/module/fabric/NativeSvgSoundModule.js',
+            )
+          )
+            return 'export default { playTouchSound() {} }';
+        },
         enforce: 'pre',
         transform(code, id) {
-          if (id.endsWith('/@rn-primitives/slot/dist/index.mjs'))
+          if (
+            id.endsWith('/@rn-primitives/slot/dist/index.mjs') ||
+            id.endsWith('/@rn-primitives/switch/dist/switch.web.mjs')
+          )
             return transformWithOxc(code, id + '.jsx');
         },
       },
@@ -30,7 +68,13 @@ export default {
     config.resolve.alias = {
       ...config.resolve.alias,
       '@': resolve('../apps/saddle'),
-      'react-native': resolve('node_modules/react-native-web/dist/index.js'),
+      'react-native': resolve('NativeWeb.jsx'),
+      'react-native-svg': resolve(
+        '../node_modules/react-native-svg/lib/module/elements.web.js',
+      ),
+      '@rn-primitives/switch': resolve(
+        '../node_modules/@rn-primitives/switch/dist/switch.web.mjs',
+      ),
       nativewind: resolve(
         '../node_modules/react-native-css-interop/dist/runtime/web/api.js',
       ),
