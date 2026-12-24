@@ -109,14 +109,16 @@
 .simulation .machine {
   margin: 8px -14px;
   padding: 0 15px;
-  background: #eae8e2;
-  min-height: 32px;
+  --strip: #eae8e2;
+  background: linear-gradient(var(--strip), var(--strip)) center / 100% 28px
+    no-repeat;
+  min-height: 48px;
 }
 .simulation .machine b {
   margin-right: auto;
 }
 .simulation .offline .machine {
-  background: #ece1cd;
+  --strip: #ece1cd;
 }
 .simulation .sim-space {
   margin: 14px 0 3px;
@@ -300,6 +302,9 @@
   min-height: 48px;
   align-items: end;
 }
+.simulation .machine + div > .sim-space {
+  margin-top: 0;
+}
 .simulation .sim-space > :last-child:not(.grow) {
   min-width: 34px;
 }
@@ -320,7 +325,21 @@
   color: var(--muted);
 }
 .simulation .machine {
-  margin: 8px -14px 0;
+  margin: 0 -14px;
+}
+.simulation[data-simulation='ios'] .machine {
+  background-size: 100% 40px;
+}
+.simulation .sim-empty {
+  padding: 8px 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.simulation .sim-connect [dir] {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-weight: 600;
 }
 .simulation .machine b {
   display: flex;

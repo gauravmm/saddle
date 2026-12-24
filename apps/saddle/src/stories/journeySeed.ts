@@ -16,6 +16,12 @@ export const initialHosts = [
   'Workshop',
 ];
 
+// The empty journey has two connected machines. Only one has a workspace.
+export const emptyWorkspaces: Record<string, readonly string[]> = {
+  cherusci: ['scratch'],
+  orchard: [],
+};
+
 type DemoTask = readonly [
   workspace: string,
   label: string,

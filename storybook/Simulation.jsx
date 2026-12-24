@@ -6,6 +6,7 @@ import { Button } from '@/src/components/ui/button';
 import { Text } from '@/src/components/ui/text';
 import {
   tasksByHost,
+  emptyWorkspaces,
   initialHosts,
   demoFolders,
   agents as installed,
@@ -15,7 +16,9 @@ import ArrowDownToLine from 'lucide-react-native/icons/arrow-down-to-line';
 import Globe from 'lucide-react-native/icons/globe';
 import SettingsIcon from 'lucide-react-native/icons/settings';
 import Monitor from 'lucide-react-native/icons/monitor';
-import MonitorOff from 'lucide-react-native/icons/monitor-off';
+import WifiOff from 'lucide-react-native/icons/wifi-off';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Server from 'lucide-react-native/icons/server';
 import Search from 'lucide-react-native/icons/search';
 import './simulation.css';
 
@@ -141,7 +144,7 @@ function Jump({ label, top, blocked }) {
   );
 }
 
-function Feed({ single, added }) {
+function Feed({ single, added, empty }) {
   const { history, current } = useContext(Replay);
   const query = history.find(s => s.field)?.text;
   const folded = new Set();
@@ -154,6 +157,11 @@ function Feed({ single, added }) {
     }
   }
   const hosts = single || query ? ['Cherusci'] : ['Cherusci', 'Orchard'];
+  const disconnected = query
+    ? []
+    : [...(added ? ['Studio'] : []), ...initialHosts.slice(hosts.length)];
+  const offlineCount =
+    disconnected.length + (empty || !hosts.includes('Orchard') ? 0 : 1);
   const nav = useRef();
   useLayoutEffect(() => {
     if (current.tap === 'Close browser')
@@ -162,12 +170,12 @@ function Feed({ single, added }) {
   return (
     <>
       <div className="sim-row sim-nav" ref={nav}>
-        <Jump label={'All · ' + (query ? 1 : single ? 3 : 6)} top />
-        <Jump label="Needs you · 1" blocked />
+        <Jump label={'All · ' + (empty ? 0 : query ? 1 : single ? 3 : 6)} top />
+        {!empty && <Jump label="Needs you · 1" blocked />}
         {hosts.map(host => (
           <Jump key={host} label={host} />
         ))}
-        {!query && <Jump label={'Offline · ' + (added ? 4 : 3)} />}
+        {offlineCount > 0 && <Jump label={'Offline · ' + offlineCount} />}
         <Action name="Open browser" kind="browser">
           <Globe size={18} color="currentColor" />
         </Action>
@@ -180,117 +188,126 @@ function Feed({ single, added }) {
         <Field name="Search spaces, hosts and paths" value={query} />
       </div>
       {hosts.map(host => {
-        const offline = host === 'Orchard';
+        const offline = !empty && host === 'Orchard';
+        const Machine = offline
+          ? WifiOff
+          : host === 'Orchard'
+            ? Server
+            : Monitor;
+        const groups = empty
+          ? emptyWorkspaces[host.toLowerCase()].map(space => [host, space, []])
+          : spaces.filter(
+              ([h, space]) => h === host && (!query || space === 'whip-xr'),
+            );
         return (
           <section key={host} className={offline ? 'offline' : ''}>
             <div className="sim-row machine">
               <b>
-                {offline ? <MonitorOff size={17} /> : <Monitor size={17} />}
+                <Machine size={17} />
                 {host}
               </b>
-              <small>{offline ? 'Last seen 1h 07m ago' : '14ms　⌁⌁⌁'}</small>
-              {!offline && <Action name="New session on Cherusci">＋</Action>}
+              <small>
+                {offline
+                  ? 'Last seen 1h 07m ago'
+                  : host === 'Orchard'
+                    ? '32ms　⌁⌁⌁'
+                    : '14ms　⌁⌁⌁'}
+              </small>
+              {!offline && <Action name={'New session on ' + host}>＋</Action>}
             </div>
-            {spaces
-              .filter(
-                ([h, space]) => h === host && (!query || space === 'whip-xr'),
-              )
-              .map(([, space, tasks]) => {
-                const entries = query ? tasks.slice(0, 1) : tasks;
-                const key = space + ' on ' + host;
-                const status = entries[0][1];
-                const count = entries.length === 1 ? '1 window' : '2 windows';
-                const badge = ['Blocked', 'Done'].includes(status)
-                  ? '1 ' + status.toLowerCase()
-                  : '';
-                const closed = folded.has(key);
-                return (
-                  <div key={key}>
-                    <div className="sim-row sim-space">
-                      <Action
-                        name={[key, count, badge].filter(Boolean).join(', ')}
-                        kind="grow"
-                      >
-                        {space}　{entries.length}
-                        <span className="fold">
-                          {closed ? badge + ' ›' : '⌄'}
-                        </span>
-                      </Action>
-                      {!offline && (
-                        <Action name={'Add pane to ' + key}>＋</Action>
-                      )}
-                    </div>
-                    {!closed && (
-                      <div className="sim-group">
-                        {entries.map(([title, state, activity]) => {
-                          const name =
-                            'Open ' +
-                            title +
-                            ' terminal on ' +
-                            host +
-                            ', ' +
-                            (offline ? 'Offline, last known ' : '') +
-                            state +
-                            (activity ? ', ' + activity : '');
-                          const swipe = current.swipeLeft === name;
-                          return (
-                            <div
-                              key={title}
-                              className={'sim-row task ' + state}
-                            >
-                              <Action name={name} kind="grow">
-                                {title}
-                                <br />
-                                <small>
-                                  ◉　{space}
-                                  {activity && (
-                                    <>
-                                      <br />
-                                      {activity}
-                                    </>
-                                  )}
-                                </small>
-                              </Action>
-                              <strong>{state}</strong>
-                              {swipe && (
-                                <Action
-                                  kind="close"
-                                  name={'Close ' + title + ' tab'}
-                                >
-                                  Close
-                                </Action>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
+            {!groups.length && <div className="sim-empty">No spaces</div>}
+            {groups.map(([, space, tasks]) => {
+              const entries = query ? tasks.slice(0, 1) : tasks;
+              const key = space + ' on ' + host;
+              const status = entries[0]?.[1];
+              const count =
+                entries.length === 1 ? '1 window' : entries.length + ' windows';
+              const badge = ['Blocked', 'Done'].includes(status)
+                ? '1 ' + status.toLowerCase()
+                : '';
+              const closed = folded.has(key);
+              return (
+                <div key={key}>
+                  <div className="sim-row sim-space">
+                    <Action
+                      name={[key, count, badge].filter(Boolean).join(', ')}
+                      kind="grow"
+                    >
+                      {space}　{entries.length}
+                      <span className="fold">
+                        {closed ? badge + ' ›' : '⌄'}
+                      </span>
+                    </Action>
+                    {!offline && (
+                      <Action name={'Add pane to ' + key}>＋</Action>
                     )}
                   </div>
-                );
-              })}
+                  {!closed && !entries.length && (
+                    <div className="sim-empty">No panes</div>
+                  )}
+                  {!closed && entries.length > 0 && (
+                    <div className="sim-group">
+                      {entries.map(([title, state, activity]) => {
+                        const name =
+                          'Open ' +
+                          title +
+                          ' terminal on ' +
+                          host +
+                          ', ' +
+                          (offline ? 'Offline, last known ' : '') +
+                          state +
+                          (activity ? ', ' + activity : '');
+                        const swipe = current.swipeLeft === name;
+                        return (
+                          <div key={title} className={'sim-row task ' + state}>
+                            <Action name={name} kind="grow">
+                              {title}
+                              <br />
+                              <small>
+                                ◉　{space}
+                                {activity && (
+                                  <>
+                                    <br />
+                                    {activity}
+                                  </>
+                                )}
+                              </small>
+                            </Action>
+                            <strong>{state}</strong>
+                            {swipe && (
+                              <Action
+                                kind="close"
+                                name={'Close ' + title + ' tab'}
+                              >
+                                Close
+                              </Action>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </section>
         );
       })}
-      {!query && (
-        <>
-          <div className="sim-space">DISCONNECTED HOSTS</div>
-          <div className="sim-group">
-            {[
-              ...initialHosts.slice(single ? 1 : 2),
-              ...(added ? ['Studio'] : []),
-            ].map(h => (
-              <div key={h} className="sim-row task">
-                <div>
-                  {h}
-                  <br />
-                  <small>dev@{h.toLowerCase()}.example</small>
-                </div>
-                Connect
-              </div>
-            ))}
+      {disconnected.map(host => (
+        <section className="offline" key={host}>
+          <div className="sim-row machine">
+            <b>
+              <WifiOff size={16} />
+              {host}
+            </b>
+            {host === 'Build' && <small>Last seen 1h 23m ago</small>}
+            <Action name={'Connect to ' + host} kind="sim-connect">
+              Connect
+              <ChevronRight size={16} color="currentColor" />
+            </Action>
           </div>
-        </>
-      )}
+        </section>
+      ))}
     </>
   );
 }
@@ -583,6 +600,8 @@ function Glasses({ step }) {
 function Screen({ id, step, platform }) {
   const { current } = useContext(Replay);
   switch (id) {
+    case 'empty':
+      return <Feed empty />;
     case 'main':
     case 'search':
       if (current.tap?.startsWith('Open ')) return <Terminal />;
@@ -695,6 +714,20 @@ export async function playJourney(
         await expect(
           ui.queryByLabelText(action.expect) || ui.getByText(action.expect),
         ).toBeVisible();
+      if (args.frames[platform].id === 'empty') {
+        await expect(ui.getByText('No panes')).toBeVisible();
+        await expect(ui.getByText('No spaces')).toBeVisible();
+        await expect(
+          ui.getByLabelText('Add pane to scratch on Cherusci'),
+        ).toBeVisible();
+        await expect(ui.getByLabelText('New session on Orchard')).toBeVisible();
+        await expect(
+          ui.getByLabelText('Connect to Workshop'),
+        ).toHaveTextContent('Connect');
+        await expect(
+          ui.queryByText('DISCONNECTED HOSTS'),
+        ).not.toBeInTheDocument();
+      }
       if (args.frames[platform].id === 'main' && index < 4) {
         if (index === 0) {
           // A clipped final down arrow belongs to Offline, even when its

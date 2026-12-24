@@ -15,7 +15,7 @@ import type {
   ConnectionProfile,
   HostProfile,
 } from '../types';
-import { agents as detectedAgents, demoFolders, initialHosts, tasksByHost } from './journeySeed';
+import { agents as detectedAgents, demoFolders, emptyWorkspaces, initialHosts, tasksByHost } from './journeySeed';
 import SettingsJourney from './SettingsJourney';
 import { Terminal } from './TerminalJourney';
 
@@ -58,8 +58,8 @@ const draft: ConnectionProfile = {
   passphrase: '',
 };
 
-function queueFor(host: HostProfile): HerdHostQueue {
-  const hostTasks = tasksByHost[host.id] ?? [
+function queueFor(host: HostProfile, empty = false): HerdHostQueue {
+  const hostTasks = empty ? [] : tasksByHost[host.id] ?? [
     ['workspace', `Shell on ${host.name}`, 'idle', ''],
   ];
   const tabs = hostTasks.map(([workspace, label, status], index) => ({
@@ -71,7 +71,7 @@ function queueFor(host: HostProfile): HerdHostQueue {
     focused: index === 0,
     agent_status: status,
   }));
-  const spaces = [...new Set(tabs.map(tab => tab.workspace_id))];
+  const spaces = empty ? emptyWorkspaces[host.id] ?? [] : [...new Set(tabs.map(tab => tab.workspace_id))];
   return {
     id: host.id,
     label: host.name,
@@ -89,8 +89,8 @@ function queueFor(host: HostProfile): HerdHostQueue {
         focused: index === 0,
         pane_count: members.length,
         tab_count: members.length,
-        active_tab_id: members[0].tab_id,
-        agent_status: members[0].agent_status,
+        active_tab_id: members[0]?.tab_id ?? '',
+        agent_status: members[0]?.agent_status ?? 'idle',
       };
     }),
     agents: tabs.map((tab, index) => ({
@@ -128,7 +128,7 @@ const demoTelemetry = new Map(Object.entries({
 }]));
 
 // Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
-export function MainJourneys({ singleHost = false, initialSettings = false, onOpenBrowser = ignore }: { singleHost?: boolean; initialSettings?: boolean; onOpenBrowser?: () => void }) {
+export function MainJourneys({ empty = false, singleHost = false, initialSettings = false, onOpenBrowser = ignore }: { empty?: boolean; singleHost?: boolean; initialSettings?: boolean; onOpenBrowser?: () => void }) {
   const [hosts, setHosts] = useState(() => initialHosts.map(profile).map(host =>
     host.id === 'build' ? { ...host, lastConnectedAt: new Date(Date.now() - 83 * 60_000).toISOString() } : host,
   ));
@@ -170,9 +170,9 @@ export function MainJourneys({ singleHost = false, initialSettings = false, onOp
 
   const queues = hosts
     .filter(host => connectedIds.includes(host.id))
-    .map(host => host.id === 'orchard' && !singleHost
+    .map(host => host.id === 'orchard' && !singleHost && !empty
       ? { ...queueFor(host), connected: false, pending: 'reconnecting' as const, lastActivityMs: lastSeen }
-      : queueFor(host))
+      : queueFor(host, empty))
     .map(queue => ({
       ...queue,
       agents: queue.agents.filter(agent => !closed.includes(queue.id + '/' + agent.workspace_id)),
