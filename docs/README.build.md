@@ -86,7 +86,7 @@ By default the runner captures journeys and then runs the SSH tests. With `--pla
 
 ### Storybook
 
-Install the isolated dependencies and Chromium with the two npm commands above once per checkout. Use `npm run check:components` for the shared React Native controls without any mobile captures. These checks exercise interactive states and scaled text through React Native Web. Use the simulator journeys for native styling and behavior.
+Use Storybook to explore designs. Use the native Android and iOS journeys to approve the UI. Install the isolated dependencies and Chromium with the two npm commands above once per checkout. Use `npm run check:components` for the shared React Native controls without any mobile captures. These checks exercise interactive states and scaled text through React Native Web. Use the simulator journeys for native styling and behavior.
 
 To rebuild from existing captures, run the following commands. Choose `android`, `ios` or `both`. Append `--include-coverage` only after refreshing the Android E2E report with `npm run check:e2e-coverage`. The gallery includes aggregate counts even if the check identified missing flows.
 
@@ -96,7 +96,9 @@ npm run test:storybook
 python3 -m http.server 6006 --bind 127.0.0.1 --directory artifacts/storybook
 ```
 
-Open [the local gallery](http://127.0.0.1:6006/). Choose Android or iOS to interact with the guided replay. Add Screenshots to see that platform’s recording beside it, or select Android + iOS to compare the two simulations. Both surfaces scroll together. The step menu moves both to the same point. Open the image at full resolution or expand the visible controls to inspect their bounds. The Outline tool overlays measured regions on single-viewport captures. Android’s stitched pages span several viewports, so those list coordinates without an overlay.
+Open [the local gallery](http://127.0.0.1:6006/). Choose **Android**, **Android Unfolded** or **iOS** to replay a journey. Toggle **+ Screenshots** to see the matching native recording beside it. **Android + iOS** compares the two phone simulations and disables the screenshot toggle. Switching back restores your preference. Both surfaces scroll together. The step menu moves both to the same point. Open the image at full resolution or expand the visible controls to inspect their bounds. The Outline tool overlays measured regions on single-viewport captures. Android’s stitched pages span several viewports, so those list coordinates without an overlay.
+
+The Android runner records each journey twice with the same app build. The unfolded emulator matches the Find N5 inner display at 2248 × 2480 pixels and 520 dpi. Open **Journeys → Shell**, select **Android Unfolded** and step through **Hide Spaces** and **Show Spaces**. The recorder checks that the same terminal expands and returns to its original width with the draft intact. The separate live SSH test also resizes the running app and verifies the bytes sent to the original pane.
 
 Under Components, start with Basic for individual primitives, Intermediate for assembled controls and Composite for larger sections. Adjust the story arguments and inspect the rendered size, padding, radius, type and clipping. Compare the result with the native capture. Android previews load the app’s Inter weights. iOS previews use the local system UI font, which varies by browser host.
 
@@ -113,7 +115,7 @@ The [live SSH scenarios](../tools/testing/keyboard_e2e/scenarios.py) verify the 
 
 The standard browser test checks that every published PNG matches its native source byte for byte. To test the live render against the native reference, run `npm --prefix storybook test -- --exact`. This optional diagnostic records differing pixel counts in `artifacts/storybook-parity.json` and fails on any difference. It removes the pinned devices’ status bars except in the notification journey. Native text, keyboards, icons and layouts can differ from the browser, so use native-to-native baselines for visual approval. Publish only the static Storybook directory.
 
-For deterministic regeneration, archive the PNGs and matching `.ui.json` files in `artifacts/journeys/` and `artifacts/journeys-ios/` with the source revision. Restore both directories and run this from the repository root.
+For deterministic regeneration, archive the PNGs and matching `.ui.json` files in `artifacts/journeys/`, `artifacts/journeys-android-unfolded/` and `artifacts/journeys-ios/` with the source revision. Restore the directories before rebuilding Storybook. For the standalone two-phone report, run the following command from the repository root.
 
 ```bash
 python3 tools/testing/record-android-journeys.py --combined

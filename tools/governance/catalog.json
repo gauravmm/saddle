@@ -169,18 +169,19 @@
     {
       "id": "ui-divergence",
       "stage": "push",
-      "summary": "Limit platform-specific TypeScript to 2% including private helpers, excluding approved XR and QR code.",
-      "risk": "Android and iOS implementations drift apart behind conditional branches or private helpers.",
+      "summary": "Limit platform-specific TypeScript to 2% and keep folded and unfolded layouts on one feed and terminal implementation.",
+      "risk": "Platform forks and sidebar-specific branches or helpers change session, input or notification behavior.",
       "tools": ["node", "node_modules"],
       "steps": [
-        { "argv": ["node", "--test", "tools/governance/check-ui-divergence.test.cjs"] },
-        { "argv": ["node", "tools/governance/check-ui-divergence.cjs"] }
+        { "argv": ["node", "--test", "tools/governance/check-ui-divergence.test.cjs", "tools/governance/check-adaptive-ui.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-ui-divergence.cjs"] },
+        { "argv": ["node", "tools/governance/check-adaptive-ui.cjs"] }
       ]
     },
     {
       "id": "ui-journeys",
       "stage": "push",
-      "summary": "A push that changes the app's UI has journey frames recorded from that UI and reviewed (matching the baseline, or accepted); not applicable in CI.",
+      "summary": "A local push changing the UI needs current reviews of both regular and unfolded Android frames.",
       "risk": "Unnoticed visual changes: UI edits shared without anyone looking at the screens they alter.",
       "tools": ["node", "git"],
       "steps": [

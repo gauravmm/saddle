@@ -1,6 +1,6 @@
 {
   "Connect and trust a host": ["tap:Settings", "tap:Add host", "tap:Connect", "tap:Trust host", "tap:Back to Spaces", "see:herd-new-session", "see:terminal-surface"],
-  "Launch Pi in a remote folder": ["tap:herd-new-session", "tap:test projects", "tap:docs", "tap:launcher-agent", "tap:Pi", "tap:Start Pi here", "verified:process-directory", "verified:bytes:pi"],
+  "Launch Pi in a remote folder": ["tap:herd-new-session", "tap:launcher-new-session", "tap:launcher-agent", "tap:Pi", "tap:test projects", "tap:docs", "tap:Start Pi here", "verified:process-directory", "verified:bytes:pi"],
   "Rename a space": ["hold:space", "tap:save-space", "verified:space-renamed"],
   "Add a pane to a space": ["tap:add-pane", "tap:Shell", "tap:Start Shell here", "verified:bytes:added"],
   "Rename a tab": ["tap:Shells", "tap:Rename tab", "verified:tab-renamed"],
@@ -12,6 +12,7 @@
   "Delete beyond the local buffer": ["mode:keys", "type:keys", "delete:73", "type:keys", "verified:bytes:t1"],
   "Send a composed message": ["mode:compose", "type:compose", "tap:terminal-compose-send", "verified:bytes:t1"],
   "Continue typing across expansion and collapse": ["mode:compose", "type:compose", "tap:terminal-compose-expand", "type:compose", "tap:terminal-compose-expand", "type:compose", "tap:terminal-compose-send", "verified:bytes:t1"],
+  "Keep a draft across folded and unfolded layouts": ["type:compose", "verified:sidebar-split", "tap:Hide Spaces", "verified:sidebar-expanded-terminal", "tap:Show Spaces", "verified:sidebar-restored", "verified:folded-terminal", "verified:draft", "tap:terminal-compose-send", "verified:bytes:t1"],
   "Recover a draft after restart": ["mode:compose", "type:compose", "kill", "launch", "mode:compose", "verified:draft", "tap:terminal-compose-send", "verified:bytes:t1"],
   "Resume direct typing after restart": ["mode:keys", "kill", "launch", "mode:keys", "type:keys", "verified:bytes:t1"],
   "Switch the active shell": ["tap:Shells", "tap:Open t2 tab", "verified:tab:t2", "type:keys", "verified:bytes:t2"],

@@ -106,20 +106,23 @@ Recording uses `~/saddle-e2e/journeys` on the Mac, with its own AVD, console por
 After a UI change, record with `--compare`:
 
 ```bash
-tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/testing/record-android-journeys.py --compare
+tools/builds/build-android-journeys.sh
+SADDLE_E2E_HOST=HOST python3 tools/testing/record-android-journeys.py --compare
+SADDLE_E2E_HOST=HOST python3 tools/testing/record-android-journeys.py --android-unfolded --compare
 ```
 
-It compares every frame with the accepted baseline, prints the changed, new and deleted ones, and fails if there are any. Open `artifacts/journeys-diff/index.html` to see each change. Fix the ones you did not intend and record again. When the rest are intended, make the current frames the baseline:
+The two captures share an emulator slot, so run them in sequence. Inspect the regular and unfolded reports in `artifacts/journeys-diff/index.html` and `artifacts/journeys-android-unfolded-diff/index.html`. A new display has no baseline yet. Review its full report in `artifacts/journeys-android-unfolded/index.html`. Each comparison reports changed, new and deleted frames. Correct unexpected differences and record again. Accept only the displays you have reviewed.
 
 ```bash
 python3 tools/testing/record-android-journeys.py --accept
+python3 tools/testing/record-android-journeys.py --android-unfolded --accept
 ```
 
 - The comparison has no tolerance: two recordings of the same build give identical frames. For that, the recorder takes the emulator offline, turns animations off, and fixes the clock, date, status bar and system colours; it does not restore them. It also waits for each screen to stop moving. New content that keeps moving or shows the time needs the same care.
 - To compare again without recording, use `--report-only --compare`.
-- The baseline is in the repository's shared git directory (`saddle-journeys/baseline`), so all worktrees use the same one and nothing is committed. A branch without an accepted change therefore shows that change as a difference.
+- The regular and unfolded baselines live in the shared Git directory under `saddle-journeys/baseline` and `saddle-journeys/baseline-android-unfolded`, so all worktrees use the same one and nothing is committed. A branch without an accepted change therefore shows that change as a difference.
 - `--accept` refuses frames that were not recorded from the current UI source. A build notes the source it used, so build and record again after any edit.
-- A passing comparison or an accept marks the UI source as reviewed in `artifacts/journeys/reviewed.json`. The `ui-journeys` push check needs that mark when the pushed commits change the UI. `tools/governance/check-ui-journeys.cjs` lists the files that count.
+- A passing comparison or an accept writes `reviewed.json` in that display’s capture directory. The `ui-journeys` push check needs both marks when the pushed commits change the UI. `tools/governance/check-ui-journeys.cjs` lists the files that count.
 
 ## Drive it from another machine
 

@@ -8,7 +8,7 @@ const {tmpdir} = require('node:os');
 const {dirname, join} = require('node:path');
 const {test} = require('node:test');
 
-const {STAMP, check, hashCommit, hashWorkingTree, isUiInput} = require('./check-ui-journeys.cjs');
+const {STAMP, UNFOLDED_STAMP, check, hashCommit, hashWorkingTree, isUiInput} = require('./check-ui-journeys.cjs');
 
 // A git hook exports GIT_DIR, which would send the commits below to the real repository.
 for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name];
@@ -33,7 +33,9 @@ function commit(root, path, content) {
   git(root, 'commit', '-q', '-m', path);
 }
 
-const stamp = (root, inputs) => write(root, STAMP, JSON.stringify({inputs}));
+function stamp(root, inputs) {
+  for (const file of [STAMP, UNFOLDED_STAMP]) write(root, file, JSON.stringify({inputs}));
+}
 
 /** A repository with one screen on main, and a feature branch checked out. */
 function withRepository(body) {
@@ -84,6 +86,26 @@ test('a UI change fails without a stamp and passes with the stamp of that state'
     assert.equal(check(root, {}).ok, false, 'a stamp does not cover a later change');
     write(root, STAMP, 'damaged');
     assert.equal(check(root, {}).ok, false);
+  });
+});
+
+test('a regular review cannot stand in for an unfolded review or vice versa', () => {
+  withRepository(root => {
+    commit(root, SCREEN, 'two');
+    const initial = hashWorkingTree(root);
+    write(root, STAMP, JSON.stringify(initial));
+    assert.equal(check(root, {}).ok, false);
+    assert.match(check(root, {}).message, /journeys-android-unfolded/);
+    stamp(root, initial.inputs);
+    assert.equal(check(root, {}).ok, true);
+    commit(root, 'tools/testing/android_unfolded.py', 'new toggle step');
+    const updated = hashWorkingTree(root);
+    assert.notEqual(initial.inputs, updated.inputs);
+    assert.equal(initial.app, updated.app);
+    write(root, UNFOLDED_STAMP, JSON.stringify(updated));
+    assert.equal(check(root, {}).ok, false);
+    stamp(root, updated.inputs);
+    assert.equal(check(root, {}).ok, true);
   });
 });
 

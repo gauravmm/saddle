@@ -6,11 +6,9 @@
 //        node tools/governance/check-ui-journeys.cjs --hash    print the Android UI hashes
 //        node tools/governance/check-ui-journeys.cjs --hash-ios  print the iOS UI hashes
 //
-// tools/testing/record-android-journeys.py writes STAMP, holding the UI hash of the
-// recorded working tree, when the frames match the baseline or are accepted.
-// The check passes when the pushed commits change no UI input, or when STAMP
-// matches the UI inputs being pushed. CI has no emulator, baseline or stamp, so
-// there the check does not apply.
+// The recorder stamps each Android size with the working tree's UI hash
+// when its frames match the baseline or are accepted. For a UI change,
+// both stamps must match the pushed revision. CI has no mobile emulators.
 'use strict';
 
 const {spawnSync} = require('node:child_process');
@@ -22,9 +20,11 @@ const {globToRegExp} = require('./classify-change.cjs');
 
 const ROOT = resolve(__dirname, '..', '..');
 const STAMP = 'artifacts/journeys/reviewed.json';
+const UNFOLDED_STAMP = 'artifacts/journeys-android-unfolded/reviewed.json';
 
 // Recorded from the definitions alone, so a change here needs no new APK.
 const FLOWS = 'tools/testing/xr-journeys.json';
+const UNFOLDED_FLOWS = 'tools/testing/android_unfolded.py';
 const UI_INPUTS = [
   FLOWS,
   'apps/saddle/src/**',
@@ -38,6 +38,7 @@ const NOT_UI = ['**/__tests__/**', '**/*.test.*'];
 
 const included = [
   ...UI_INPUTS,
+  UNFOLDED_FLOWS,
   'apps/saddle/android/app/src/androidTest/**/JourneyRecorder.kt',
   'packages/{expo-saddle-terminal-input,saddle-native-spinner}/android/src/main/**',
 ].map(globToRegExp);
@@ -94,7 +95,7 @@ function hashWorkingTree(root, ios = false) {
   const paths = [...new Set(listed)].filter(path => path && isUiInput(path, ios) && existsSync(join(root, path)));
   const blobs = paths.length === 0 ? [] : gitOutput(root, ['hash-object', '--stdin-paths'], `${paths.join('\n')}\n`).trim().split('\n');
   const entries = paths.map((path, index) => [path, blobs[index]]);
-  return {inputs: digest(entries), app: digest(entries.filter(([path]) => path !== FLOWS && !path.startsWith('tools/testing/ios_')))};
+  return {inputs: digest(entries), app: digest(entries.filter(([path]) => path !== FLOWS && path !== UNFOLDED_FLOWS && !path.startsWith('tools/testing/ios_')))};
 }
 
 /**
@@ -112,9 +113,9 @@ function pushedRange(root, env) {
   return {base: null, head};
 }
 
-function readStamp(root) {
+function readStamp(root, file) {
   try {
-    return JSON.parse(readFileSync(join(root, STAMP), 'utf8')).inputs;
+    return JSON.parse(readFileSync(join(root, file), 'utf8')).inputs;
   } catch {
     return undefined; // Missing or damaged: record again.
   }
@@ -126,14 +127,17 @@ function check(root, env) {
   const {base, head} = pushedRange(root, env);
   const pushed = hashCommit(root, head);
   if (base && hashCommit(root, base) === pushed) return {ok: true, message: 'the pushed commits change no UI input'};
-  if (readStamp(root) === pushed) return {ok: true, message: 'the frames of these UI inputs were recorded and reviewed'};
+  const needed = [STAMP, UNFOLDED_STAMP].filter(file => readStamp(root, file) !== pushed);
+  if (!needed.length) return {ok: true, message: 'reviewed the regular and unfolded Android frames for these UI inputs'};
   return {
     ok: false,
-    message: `the pushed commits change the UI, and its journey frames have not been recorded and reviewed. Run:
+    message: `Missing or stale Android journey reviews for the pushed UI: ${needed.join(', ')}. Run:
 
-  tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/testing/record-android-journeys.py --compare
+  tools/builds/build-android-journeys.sh
+  SADDLE_E2E_HOST=HOST python3 tools/testing/record-android-journeys.py --compare
+  SADDLE_E2E_HOST=HOST python3 tools/testing/record-android-journeys.py --android-unfolded --compare
 
-Look at the changed frames in artifacts/journeys-diff/index.html, fix the unexpected ones, accept the intended ones with \`python3 tools/testing/record-android-journeys.py --accept\`, and list the accepted frames in the hand-off report. See docs/e2e-remote-host.md.`,
+Review each changed frame before accepting that display with --accept. See docs/e2e-remote-host.md.`,
   };
 }
 
@@ -151,7 +155,7 @@ function main(argv, root = ROOT, env = process.env) {
   return ok ? 0 : 1;
 }
 
-module.exports = {STAMP, check, hashCommit, hashWorkingTree, isUiInput};
+module.exports = {STAMP, UNFOLDED_STAMP, check, hashCommit, hashWorkingTree, isUiInput};
 
 if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));
