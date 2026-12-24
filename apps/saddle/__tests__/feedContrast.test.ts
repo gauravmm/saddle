@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { blendDiffColor } from '../src/lib/diffColors';
+import terminalPalettes from '../src/lib/terminalPalettes.json';
 
 const normalize = jest.requireActual<(color: string) => number | null>('@react-native/normalize-colors');
 
@@ -26,6 +27,19 @@ function nativeWind(platform: string, dark: boolean, role: string) {
   if (rgba === null) throw new Error(`Invalid ${role} color on ${platform}`);
   return '#' + rgba.toString(16).padStart(8, '0').slice(0, 6);
 }
+
+test('terminal display facts match the native canvas and light ANSI text stays legible', () => {
+  for (const palette of Object.values(terminalPalettes)) {
+    expect(palette.ansi.background).toBe(palette.canvas);
+    expect(palette.ansi.foreground).toBe(palette.text);
+  }
+  const { canvas, ansi } = terminalPalettes.light;
+  for (const [name, value] of Object.entries(ansi)) {
+    if (name === 'selectionBackground' || name === 'background') continue;
+    const contrast = (luminance(canvas) + 0.05) / (luminance(value) + 0.05);
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
+  }
+});
 
 describe.each(['android', 'ios'])('%s feed contrast', platform => {
   afterEach(() => jest.dontMock('react-native'));

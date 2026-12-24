@@ -298,6 +298,29 @@ const codePreviewHtml = (await readFile(resolve(root, 'packages/webview-assets/c
 await writeFile(resolve(assets, 'code-editor.js'), codeEditorBundle);
 await writeFile(resolve(assets, 'code-editor.html'), codePreviewHtml);
 
+const terminalPalettes = JSON.parse(
+  await readFile(resolve(root, 'apps/saddle/src/lib/terminalPalettes.json'), 'utf8'),
+) as typeof import('../../apps/saddle/src/lib/terminalPalettes.json');
+// Preserve RGB for xterm's OSC 11 and CSI ?996n replies even though the native
+// canvas (and optional wallpaper) is visible through the WebView.
+const terminalColorOptions = Object.fromEntries(Object.entries(terminalPalettes).map(([scheme, { ansi }]) =>
+  [scheme, {
+    theme: { ...ansi, background: ansi.background + '00' },
+    // Keep explicit 256-color and truecolor prompts legible on a light canvas.
+    minimumContrastRatio: scheme === 'light' ? 4.5 : 1,
+  }]));
+const terminalStyles = Object.entries(terminalPalettes).map(([scheme, palette]) => `
+    ${scheme === 'dark' ? ':root' : ":root[data-scheme='light']"} {
+      color-scheme: ${scheme};
+      --surface: ${palette.surface};
+      --divider: ${palette.divider};
+      --text: ${palette.text};
+      --accent: ${palette.accent};
+      --ink: ${palette.ink};
+      --panel: ${palette.panel};
+      --handle-active: ${palette.ansi.brightBlue};
+    }`).join('');
+
 const terminalSessionHtml = `<!doctype html>
 <html>
 <head>
@@ -342,6 +365,7 @@ const terminalSessionHtml = `<!doctype html>
       font-weight: 400;
       font-display: block;
     }
+    ${terminalStyles}
     html, body, #terminal-geometry, #terminal { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
     html { -webkit-text-size-adjust: none; text-size-adjust: none; }
     #terminal-background-layer { position: fixed; inset: 0; z-index: 2; display: none; mix-blend-mode: screen; pointer-events: none; }
@@ -349,19 +373,19 @@ const terminalSessionHtml = `<!doctype html>
     #terminal-background-glass { position: absolute; inset: 0; }
     #terminal-geometry { position: relative; z-index: 1; box-sizing: border-box; height: calc(100% - var(--terminal-geometry-bottom, 0px)); overflow: visible; transform: translateY(var(--terminal-visual-offset, 0px)); will-change: transform; }
     #terminal { position: relative; box-sizing: border-box; }
-    #terminal-visual-debug { position: fixed; z-index: 30; top: 104px; right: 8px; display: none; max-width: calc(100% - 16px); padding: 5px 7px; border: 1px solid #7aa2f7aa; border-radius: 7px; background: #16161ed9; color: #c0caf5; font: 700 9px/1.35 monospace; white-space: pre-wrap; pointer-events: none; }
+    #terminal-visual-debug { position: fixed; z-index: 30; top: 104px; right: 8px; display: none; max-width: calc(100% - 16px); padding: 5px 7px; border: 1px solid var(--accent); border-radius: 7px; background: var(--panel); color: var(--text); font: 700 9px/1.35 monospace; white-space: pre-wrap; pointer-events: none; }
     .xterm { height: 100%; }
     .xterm-viewport { overflow-y: hidden !important; scrollbar-width: none !important; background-color: transparent !important; }
     .xterm-viewport::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
     .xterm .scrollbar { display: none !important; }
-    #selection-toolbar { position: fixed; z-index: 20; display: none; flex-wrap: wrap; max-width: calc(100% - 12px); gap: 1px; padding: 3px; box-sizing: border-box; background: #24283b; border: 1px solid #414868; border-radius: 10px; box-shadow: 0 4px 16px #0008; }
-    #selection-toolbar button { appearance: none; border: 0; border-radius: 7px; background: transparent; color: #c0caf5; padding: 8px 10px; font: 700 10px '${fontManifest.text.cssFamily}', monospace; }
-    #selection-toolbar button:active { background: #7aa2f7; color: #16161e; }
+    #selection-toolbar { position: fixed; z-index: 20; display: none; flex-wrap: wrap; max-width: calc(100% - 12px); gap: 1px; padding: 3px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; box-shadow: 0 4px 16px #0008; }
+    #selection-toolbar button { appearance: none; border: 0; border-radius: 7px; background: transparent; color: var(--text); padding: 8px 10px; font: 700 10px '${fontManifest.text.cssFamily}', monospace; }
+    #selection-toolbar button:active { background: var(--accent); color: var(--ink); }
     #composer-selection { flex-basis: 100%; }
     #selection-handles { position: fixed; inset: 0; z-index: 19; pointer-events: none; }
-    .selection-handle { position: fixed; display: none; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid #16161e; border-radius: 50%; background: #7aa2f7; box-shadow: 0 2px 6px #0009; pointer-events: auto; touch-action: none; transform: translate(-50%, 3px); }
-    .selection-handle::before { content: ''; position: absolute; left: 50%; top: -6px; width: 4px; height: 7px; border-radius: 2px 2px 0 0; background: #7aa2f7; transform: translateX(-50%); }
-    .selection-handle.dragging { width: 26px; height: 26px; background: #9ab8ff; }
+    .selection-handle { position: fixed; display: none; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: var(--accent); box-shadow: 0 2px 6px #0009; pointer-events: auto; touch-action: none; transform: translate(-50%, 3px); }
+    .selection-handle::before { content: ''; position: absolute; left: 50%; top: -6px; width: 4px; height: 7px; border-radius: 2px 2px 0 0; background: var(--accent); transform: translateX(-50%); }
+    .selection-handle.dragging { width: 26px; height: 26px; background: var(--handle-active); }
   </style>
 </head>
 <body>
@@ -428,15 +452,9 @@ const terminalSessionHtml = `<!doctype html>
       letterSpacing: 0,
       scrollback: 5000,
       scrollbar: { showScrollbar: false },
-      theme: {
-        background: 'rgba(0,0,0,0)', foreground: '#c0caf5', cursor: '#c0caf5', selectionBackground: '#283457',
-        black: '#15161e', red: '#f7768e', green: '#9ece6a', yellow: '#e0af68',
-        blue: '#7aa2f7', magenta: '#bb9af7', cyan: '#7dcfff', white: '#a9b1d6',
-        brightBlack: '#414868', brightRed: '#ff899d', brightGreen: '#9fe044',
-        brightYellow: '#faba4a', brightBlue: '#8db0ff', brightMagenta: '#c7a9ff',
-        brightCyan: '#a4daff', brightWhite: '#c0caf5'
-      }
+      ...terminalColorOptions[terminalScheme],
     });
+    window.herdrApplyScheme = () => { terminal.options = terminalColorOptions[terminalScheme]; };
     terminal.loadAddon(new Unicode11Addon.Unicode11Addon());
     terminal.unicode.activeVersion = '11';
     const fit = new FitAddon.FitAddon();
@@ -2006,7 +2024,18 @@ const terminalHtml = `<!doctype html>
       return api;
     };
 
+    const terminalColorOptions = ${JSON.stringify(terminalColorOptions)};
+    let terminalScheme = 'dark';
     const terminals = new Map();
+    window.herdrSetScheme = scheme => {
+      if (scheme === terminalScheme || (scheme !== 'light' && scheme !== 'dark')) return;
+      terminalScheme = scheme;
+      document.documentElement.dataset.scheme = scheme;
+      // Sessions still waiting for fonts read the current scheme at construction.
+      for (const entry of terminals.values()) {
+        if (entry.ready) entry.api.herdrApplyScheme();
+      }
+    };
     let activeKey = null;
     const send = value => window.ReactNativeWebView.postMessage(JSON.stringify(value));
     ${postNativeTerminalMessage.toString()}

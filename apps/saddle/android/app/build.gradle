@@ -226,6 +226,7 @@ def syncTerminalAssets = tasks.register('syncTerminalAssets', Exec) {
     workingDir workspaceRoot
     commandLine 'node', 'tools/builds/sync-terminal-assets.ts'
     inputs.file("${workspaceRoot}/tools/builds/sync-terminal-assets.ts")
+    inputs.file("${projectRoot}/src/lib/terminalPalettes.json")
     inputs.files(fileTree("${workspaceRoot}/packages/webview-assets") {
         include 'android-ime-bridge.cjs', 'terminal-*.cjs', '*-preview-runtime.js', '*-preview.html', 'diagram-renderer.js', 'diagram-preview.css', 'code-editor*'
     })

@@ -8,6 +8,7 @@ import {
   Platform,
 } from 'react-native';
 
+import { terminalPalettes } from '../src/lib/terminalPalette';
 import { TerminalScreen } from '../src/components/TerminalScreen';
 import { SCROLL_IDLE_MS } from '../src/hooks/useScrollActivity';
 import {
@@ -41,6 +42,7 @@ jest.mock('react-native', () => ({
     },
   }),
   View: 'View',
+  useColorScheme: () => mockScheme,
   ScrollView: 'ScrollView',
   Pressable: 'Pressable',
   Modal: 'Modal',
@@ -155,8 +157,7 @@ jest.mock('../src/components/ui/input', () => ({ Input: 'Input' }));
 jest.mock('../src/components/ui/icon', () => ({ Icon: 'Icon' }));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('../src/theme', () => ({
-  colors: {},
-  useTheme: () => ({ colors: {} }),
+  useTheme: () => ({ colors: {}, scheme: mockScheme }),
   latestButtonStyle: () => ({}),
 }));
 jest.mock('../src/services/volumeKeys', () => ({
@@ -340,7 +341,10 @@ function expectTouchEnabled(node: ReactTestInstance) {
 }
 
 
+let mockScheme: 'light' | 'dark';
+
 beforeEach(() => {
+  mockScheme = 'light';
   Platform.OS = 'android';
   props.composerStore = new TerminalComposerStore();
   jest.useFakeTimers();
@@ -1039,6 +1043,21 @@ afterEach(() => {
 let mockXrSize: { width: number; height: number; tracking?: boolean; calibrated?: boolean } | null = null;
 jest.mock('../src/hooks/usePresentationSize', () => ({ usePresentationSize: () => mockXrSize }));
 
+test('the composer portal follows live appearance changes without replacing the draft input', () => {
+  props.composerStore.restore(target.key, { text: 'Unsent draft', composeExpanded: true });
+  mount({}, 'compose');
+  const composer = ui('MessageComposer');
+  const portal = () => ui('Portal').props.children.props;
+  expect(portal().className).toContain('terminal-light');
+  expect(composer.props.placeholderTextColor).toBe(terminalPalettes.light.muted);
+  mockScheme = 'dark';
+  act(() => renderer.update(<TerminalScreen {...props} />));
+  expect(ui('MessageComposer')).toBe(composer);
+  expect(portal().className).toContain('terminal-dark');
+  expect(composer.props.actions.actionColor).toBe(terminalPalettes.dark.text);
+  expect(composer.props.initialValue).toBe('Unsent draft');
+});
+
 test('motion mode crops the shell only and offers bottom calibration', () => {
   const original = Platform.OS;
   Platform.OS = 'android';
@@ -1090,6 +1109,7 @@ test('XR fits the actual display, refocuses after IME dismissal and restores pho
     mount();
     const host = () => ui('TerminalRendererHost');
     expect(host().props.xrActive).toBe(true);
+    expect(renderer.root.findByType('View' as never).props.className).toContain('terminal-dark');
     expect(host().props.visualViewport.insets).toEqual({ top: 0, bottom: 0 });
     expect(host().parent!.props.style[1]).toMatchObject(mockXrSize);
     expect(modeButton('keys').props.accessibilityState.selected).toBe(true);
@@ -1103,6 +1123,7 @@ test('XR fits the actual display, refocuses after IME dismissal and restores pho
     mockXrSize = null;
     act(() => renderer.update(<TerminalScreen {...props} visible />));
     expect(host().props.xrActive).toBe(false);
+    expect(renderer.root.findByType('View' as never).props.className).toContain('terminal-light');
     expect(modeButton('hidden').props.accessibilityState.selected).toBe(true);
   } finally {
     mockXrSize = null;

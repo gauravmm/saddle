@@ -14,6 +14,7 @@ import {
 } from '../src/components/TerminalRendererHost';
 import type { TerminalControlEvent, TerminalOutput } from '../src/lib/terminalBridge';
 import type { TerminalRenderTarget } from '../src/lib/terminalRenderer';
+import { terminalPalettes } from '../src/lib/terminalPalette';
 import { prepareTerminalPaste } from '../src/lib/terminalPaste';
 import { MIN_XTERM_CACHE_CAPACITY } from '../src/lib/terminalRendererLru';
 import type { TerminalPreferences } from '../src/services/devicePreferences';
@@ -27,6 +28,7 @@ jest.mock('react-native', () => {
   const mockListeners = new Set<(mockState: string) => void>();
   return {
     View: 'View',
+    useColorScheme: () => 'light',
     AppState: {
       currentState: 'active',
       listeners: mockListeners,
@@ -472,6 +474,33 @@ describe('TerminalRendererHost lifecycle', () => {
     expect(injected.join('\n')).not.toContain('window.herdrCreate');
   });
 
+  test('sets the initial scheme before creation and updates cached panes on XR transitions', async () => {
+    const client = createClient({});
+    const first = createTarget('term-1', client, latestScroll);
+    const second = { ...createTarget('term-2', client, latestScroll), prewarm: true };
+    const { setXr, webView, injected } = await mountReadyHost(first, [first, second]);
+    const initial = injected.findIndex(script => script.includes('herdrSetScheme("light")'));
+    expect(initial).toBeGreaterThanOrEqual(0);
+    expect(initial).toBeLessThan(injected.findIndex(script => script.includes('herdrCreate(')));
+    await sendRendererMessage(webView, { type: 'terminal-ready', key: second.key });
+    await fit(webView, second.key, 80, 24);
+    for (const scheme of ['dark', 'light'] as const) {
+      injected.length = 0;
+      client.terminal.updateInputRenderer.mockClear();
+      await setXr(scheme === 'dark');
+      expect(injected.join('\n')).toContain(`herdrSetScheme("${scheme}")`);
+      const { foreground, background, cursor } = terminalPalettes[scheme].ansi;
+      for (const id of ['term-1', 'term-2']) {
+        expect(client.terminal.updateInputRenderer).toHaveBeenCalledWith(
+          id, rendererIdentities.get(id), true, true, expect.anything(),
+          { fg: foreground, bg: background, cursor },
+        );
+      }
+    }
+    expect(client.openTerminal).toHaveBeenCalledTimes(2);
+    expect(client.terminal.detachInputRenderer).not.toHaveBeenCalled();
+  });
+
   test('background preparation obeys the renderer budget without eviction churn', async () => {
     const client = createClient({});
     const targets = Array.from({ length: 6 }, (_, index) => ({
@@ -688,7 +717,7 @@ describe('TerminalRendererHost lifecycle', () => {
     act(() => { notifyExit(); notifyExit(); });
     await expect(pendingContext).resolves.toBe('');
     expect(client.terminal.updateInputRenderer).toHaveBeenLastCalledWith(
-      'term-1', oldIdentity, false, true, expect.anything(),
+      'term-1', oldIdentity, false, true, expect.anything(), expect.anything(),
     );
     if (state === 'background') {
       expect(currentWebView()).toBe(webView);

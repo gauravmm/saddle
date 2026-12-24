@@ -272,10 +272,12 @@
 .simulation .sim-tray {
   position: absolute;
   inset: 0;
-  background: #1b1b28;
-  color: #c0caee;
   display: flex;
   flex-direction: column;
+}
+.simulation .sim-terminal {
+  background: var(--terminal-canvas);
+  color: var(--terminal-text);
 }
 .simulation .sim-terminal pre {
   font:
@@ -286,11 +288,11 @@
 }
 .simulation .sim-terminal .sim-row {
   padding: 6px;
-  background: #292a37;
+  background: var(--terminal-panel);
 }
 .simulation .sim-compose {
   padding: 10px;
-  background: #26293a;
+  background: var(--terminal-surface);
 }
 .simulation .sim-keyboard {
   background: #e5ebfb;
@@ -352,8 +354,8 @@
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  background: #1b1b28;
-  color: #c0caee;
+  background: var(--terminal-canvas);
+  color: var(--terminal-text);
 }
 .simulation .sim-session > header {
   display: flex;
@@ -361,7 +363,7 @@
   gap: 8px;
   padding: 0 12px 0 8px;
   font-size: 14px;
-  background: #292a37;
+  background: var(--terminal-panel);
 }
 .simulation .sim-session > header b {
   white-space: nowrap;
@@ -379,11 +381,11 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #f7768e;
+  background: var(--terminal-blocked);
 }
 .simulation .sim-session small {
   display: block;
-  color: #a5afd1;
+  color: var(--terminal-muted);
 }
 .simulation .sim-session button {
   display: grid;

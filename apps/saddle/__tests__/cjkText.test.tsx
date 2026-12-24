@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Slot } from '@rn-primitives/slot';
 import { Text as NativeText } from 'react-native';
+import { terminalPalettes } from '../src/lib/terminalPalette';
 import { AnsiOutput } from '../src/components/AnsiOutput';
 import { renderCjkText } from '../src/components/CjkText';
 import { RemoteTextPreview } from '../src/components/RemoteTextPreview';
@@ -25,8 +26,7 @@ jest.mock('react-native-saddle-ssh', () => ({ highlightCode: jest.fn(async (cont
 jest.mock('../src/hooks/useRemoteScrollProgress', () => ({ useRemoteScrollProgress: () => ({}) }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('../src/theme', () => ({
-  colors: { ink: '#000000', text: '#ffffff' },
-  useTheme: () => ({ isDark: true, colors: { text: '#ffffff', canvas: '#000000', textTertiary: '#aaaaaa', surface: '#000000', primary: '#0000ff' } }),
+  useTheme: () => ({ scheme: 'light', isDark: false, colors: { text: '#ffffff', canvas: '#000000', textTertiary: '#aaaaaa', surface: '#000000', primary: '#0000ff' } }),
 }));
 
 const content = 'const 中文\u{e0100} = "日本語😀한국어";\n\n';
@@ -72,5 +72,5 @@ test('ANSI output retains colors and emphasis around UKai spans', () => {
   expect(renderedText(tree.toJSON())).toBe('prompt 😀 中文 日本語한국어');
   expect(cjkText()).toBe('中文日本語');
   const marked = tree.root.findAllByType(NativeText).find(node => node.props.style?.fontFamily === chatCjkFontFamily && node.props.children === '中文')!;
-  expect(marked.parent?.props.style).toMatchObject({ color: '#f7768e', fontWeight: '700' });
+  expect(marked.parent?.props.style).toMatchObject({ color: terminalPalettes.light.ansi.red, fontWeight: '700' });
 });

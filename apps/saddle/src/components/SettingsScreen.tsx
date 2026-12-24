@@ -54,6 +54,8 @@ import {
   MIN_APP_FONT_SIZE_PERCENT,
 } from '@/src/lib/appFontSize';
 import { useTheme } from '@/src/theme';
+import { terminalThemeClass, useTerminalScheme } from '../lib/terminalPalette';
+import { TerminalBackground } from './TerminalBackground';
 import {
   MIN_XTERM_CACHE_CAPACITY,
 } from '@/src/lib/terminalRendererLru';
@@ -853,7 +855,7 @@ function ValueRow({ title, copy, value, onDecrease, onIncrease, divided = false,
 }
 
 function SliderRow({ title, copy, icon, value, minimumValue, maximumValue, step, formatValue, onChange, fontPreview = false, divided = false, disabled = false }: { title: string; copy?: string; icon?: LucideIcon; value: number; minimumValue: number; maximumValue: number; step: number; formatValue: (value: number) => string; onChange: (value: number) => void; fontPreview?: boolean; divided?: boolean; disabled?: boolean }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const formattedValue = formatValue(value);
   const fontPreviewSize = { fontSize: value, lineHeight: Math.ceil(value * 1.35) };
   return (
@@ -888,7 +890,7 @@ function SliderRow({ title, copy, icon, value, minimumValue, maximumValue, step,
         />
       </View>
       {fontPreview ? (
-        <View className="mt-1 overflow-hidden rounded-md bg-terminal-canvas px-3 py-2.5">
+        <View className={cn('mt-1 overflow-hidden rounded-md bg-terminal-canvas px-3 py-2.5', terminalThemeClass(scheme))}>
           <Text appFontScaling={false} numberOfLines={1} className="text-terminal-text" style={[styles.fontPreviewText, fontPreviewSize]}>$ herdr status</Text>
         </View>
       ) : null}
@@ -1204,18 +1206,20 @@ function TerminalHistoryManager({
 function BackgroundImageRow({ busy, uri, dimming, variant, onChoose, onRemove }: { busy: boolean; uri: string | null; dimming: number; variant: 'app' | 'terminal'; onChoose: () => Promise<void>; onRemove: () => Promise<void> }) {
   const { t } = useTranslation();
   const terminal = variant === 'terminal';
+  const scheme = useTerminalScheme();
   return (
     <View className={terminal ? 'border-t border-border p-3.5' : 'p-3.5'}>
       <View className="mb-3 flex-row items-center gap-5">
         <SettingIcon icon={ImageIcon} />
         <View className="min-w-0 flex-1"><DetailsTitle title={t('settings.backgroundImage')} copy={t('settings.backgroundImageCopy')} /></View>
       </View>
-      <View className={cn('relative h-28 overflow-hidden rounded-md', terminal ? 'bg-terminal-canvas' : 'bg-background')}>
-        {uri ? <Image source={{ uri }} resizeMode="cover" fadeDuration={180} className="absolute inset-0 size-full" /> : null}
-        {uri ? terminal
-          ? <View className="absolute inset-0" style={{ backgroundColor: `rgba(24, 24, 24, ${dimming / 100})` }} />
-          : <View className="absolute inset-0 bg-background" style={{ opacity: dimming / 100 }} />
-          : null}
+      <View className={cn('relative h-28 overflow-hidden rounded-md', terminal ? ['bg-terminal-canvas', terminalThemeClass(scheme)] : 'bg-background')}>
+        {terminal ? <TerminalBackground uri={uri} dimming={dimming} /> : uri ? (
+          <>
+            <Image source={{ uri }} resizeMode="cover" fadeDuration={180} className="absolute inset-0 size-full" />
+            <View className="absolute inset-0 bg-background" style={{ opacity: dimming / 100 }} />
+          </>
+        ) : null}
         {terminal ? (
           <View className="absolute inset-0 justify-end p-3">
             <Text style={styles.terminalPreviewText} className="text-xs text-terminal-text">user@host:~ $ herdr status</Text>

@@ -6,7 +6,7 @@ import { browserRegistry } from './registry';
 import { Button } from '../components/ui/button';
 import { hapticPress } from '../components/app-ui';
 import { cn } from '../lib/utils';
-import { terminalColors } from '../theme';
+import { terminalPalettes, useTerminalScheme } from '../lib/terminalPalette';
 
 export function OpenBrowserButton({
   runtimeId,
@@ -19,6 +19,7 @@ export function OpenBrowserButton({
 }) {
   useSyncExternalStore(browserRegistry.subscribe, browserRegistry.getSnapshot);
   const { t } = useTranslation();
+  const terminalColors = terminalPalettes[useTerminalScheme()];
   const entry = browserRegistry.forPane(runtimeId, paneId);
   const hadBrowser = useRef(false);
   if (!disabled) hadBrowser.current = !!entry;

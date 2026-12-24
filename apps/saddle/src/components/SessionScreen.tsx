@@ -81,7 +81,6 @@ import type { TerminalPreferences } from '../services/devicePreferences';
 import { addTerminalVolumeKeyListener } from '../services/volumeKeys';
 import {
   sessionTabGlassStyle,
-  terminalColors,
   statusColor,
   useTheme,
 } from '../theme';
@@ -98,7 +97,9 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Text } from './ui/text';
-import { TerminalBackground, TerminalScreen } from './TerminalScreen';
+import { terminalPalettes, terminalThemeClass, useTerminalScheme } from '../lib/terminalPalette';
+import { TerminalBackground } from './TerminalBackground';
+import { TerminalScreen } from './TerminalScreen';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { APP_FROSTED_GLASS_SURFACE_PROPS, appGlassBackgroundClassName, appGlassModalPresentation } from '../lib/appGlass';
 
@@ -227,6 +228,8 @@ function SessionContent({
   onExit,
 }: Props & { deferRefresh: boolean }) {
   const { colors } = useTheme();
+  const scheme = useTerminalScheme();
+  const terminalColors = terminalPalettes[scheme];
   const { t } = useTranslation();
   const appGlassEnabled = useAppGlassEnabled();
   const safeAreaInsets = useSafeAreaInsets();
@@ -953,10 +956,11 @@ function SessionContent({
       }
       className={cn(
         'flex-1 bg-terminal-canvas',
+        terminalThemeClass(scheme),
         !visible && 'absolute inset-0 opacity-0',
       )}
     >
-      <TerminalBackground preferences={terminalPreferences} />
+      <TerminalBackground uri={terminalPreferences.backgroundImageUri} dimming={terminalPreferences.backgroundDimming} />
       <Modal
         visible={visible && shellMenuOpen}
         transparent
@@ -1108,7 +1112,7 @@ function SessionContent({
           >
             <SidebarIcon size={20} color={terminalColors.text} />
             {sidebar.needsAttention && (
-              <View className="absolute right-2.5 top-2.5 size-2 rounded-full" style={{ backgroundColor: terminalColors.blocked }} />
+              <View className="absolute right-2.5 top-2.5 size-2 rounded-full" style={{ backgroundColor: terminalColors.error }} />
             )}
           </Button>
           <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-terminal-text">
@@ -1130,7 +1134,7 @@ function SessionContent({
             targets={terminalTargets}
             compact
             sessionControls={
-              <View className="ml-1 flex-row items-center rounded-full bg-terminal-surface">
+              <View className={cn('ml-1 flex-row items-center rounded-full bg-terminal-surface', terminalThemeClass(scheme))}>
                 <Button
                   accessibilityLabel={t('session.backToHerd')}
                   variant="ghost"

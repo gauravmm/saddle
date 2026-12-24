@@ -141,7 +141,9 @@ import {
 import { addTerminalVolumeKeyListener } from '../services/volumeKeys';
 import { terminalFontFamily } from '../lib/terminalFonts';
 import type { TerminalSessionStatus } from '../terminalSessions';
-import { colors, latestButtonStyle, useTheme } from '../theme';
+import { latestButtonStyle, useTheme } from '../theme';
+import { terminalPalettes, terminalThemeClass, useTerminalScheme } from '../lib/terminalPalette';
+import { TerminalBackground } from './TerminalBackground';
 import {
   TerminalRendererHost,
   type TerminalRendererHandle,
@@ -298,7 +300,6 @@ const ICONIC_TERMINAL_KEYS: Partial<
 };
 
 const WEBVIEW_STYLE = { flex: 1, backgroundColor: 'transparent' } as const;
-const BACKGROUND_SCREEN_STYLE = { mixBlendMode: 'screen' } as const;
 const TERMINAL_ICON_BOX_CLASS = 'size-5 items-center justify-center';
 const TERMINAL_ICON_SIZE = 18;
 const TERMINAL_CONTROL_LABEL_STYLE = {
@@ -313,38 +314,6 @@ interface TerminalScrollbarDragSnapshot {
   lastOffset: number;
   thumbHeight: number;
   trackHeight: number;
-}
-
-export function TerminalBackground({
-  preferences,
-}: {
-  preferences: TerminalPreferences;
-}) {
-  if (!preferences.backgroundImageUri) return null;
-
-  return (
-    <View
-      accessibilityElementsHidden
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, BACKGROUND_SCREEN_STYLE]}
-    >
-      <Image
-        resizeMode="cover"
-        source={{ uri: preferences.backgroundImageUri }}
-        style={StyleSheet.absoluteFill}
-      />
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            backgroundColor: `rgba(0,0,0,${
-              preferences.backgroundDimming / 100
-            })`,
-          },
-        ]}
-      />
-    </View>
-  );
 }
 
 function TerminalLatencyWarning({
@@ -366,7 +335,7 @@ function TerminalLatencyWarning({
       top={top}
       message={t('terminal.highLatency')}
       announcement={t('terminal.highLatencyA11y', { value })}
-      icon={<TriangleAlert color={colors.warning} size={15} strokeWidth={2.25} />}
+      icon={<Icon as={TriangleAlert} className="text-terminal-warning" size={15} strokeWidth={2.25} />}
     >
       <Text className="font-mono text-[11px] font-semibold text-terminal-warning">
         {value} ms
@@ -507,6 +476,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     );
     const presentation = usePresentationSize();
     const xr = terminalViewVisible && session ? presentation : null;
+    const scheme = useTerminalScheme(!!xr);
+    const colors = terminalPalettes[scheme];
     const [preview, setPreview] = useState({ width: 0, height: 0 });
     const keyboardPinned = !!xr && status === 'connected';
     // Without a terminal there is nothing to type into, whatever the saved mode.
@@ -1690,9 +1661,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       },
       placeholder: t('terminal.composePlaceholder'),
       placeholderTextColor: colors.muted,
+      keyboardAppearance: scheme,
     } satisfies ComponentProps<typeof ComposerInput>;
     const uploadRows = imagePastePending && activeTarget ? (
-      <ComposerUploadRows uploads={composer.imagePastes} glass={false}
+      <ComposerUploadRows uploads={composer.imagePastes} glass={false} scheme={scheme}
         onCancel={id => composerStore.cancelUpload(activeTarget.key, id)} />
     ) : null;
     const composerAccessories = (
@@ -1748,7 +1720,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           <Button
             testID="terminal-compose-send"
             accessibilityLabel={sendLabel}
-            className="h-10 flex-row gap-2 rounded-full bg-white px-4"
+            className="h-10 flex-row gap-2 rounded-full bg-terminal-accent px-4 active:bg-terminal-accent/90"
             disabled={imagePastePending}
             onPress={hapticSend(submitCompose)}
           >
@@ -1791,15 +1763,17 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         pointerEvents={visible && session ? 'auto' : 'none'}
         shouldRasterizeIOS={Platform.OS === 'ios'}
         className={cn(
-          'flex-1 bg-transparent',
+          'flex-1',
+          terminalThemeClass(scheme),
+          xr || !compact ? 'bg-terminal-canvas' : 'bg-transparent',
           !visible && session && 'absolute inset-0',
           !session && 'absolute inset-0 opacity-0',
         )}
       >
-        {!compact && <TerminalBackground preferences={preferences} />}
+        {!compact && !xr && <TerminalBackground uri={preferences.backgroundImageUri} dimming={preferences.backgroundDimming} />}
         {!compact && (
           <View className="h-[30px] flex-row items-center gap-2 border-b border-terminal-divider bg-terminal-panel px-3">
-            <View className="size-1.5 rounded-full bg-white" />
+            <View className="size-1.5 rounded-full bg-terminal-text" />
             <Text
               numberOfLines={1}
               className="flex-1 text-[9px] tracking-[1px] text-terminal-muted"
@@ -2055,6 +2029,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         {visible && (normalComposerVisible || bubbleHandingOver) && (
           <GlassPortal name={`terminal-composer-${terminalId}`}>
             <View
+              className={terminalThemeClass(scheme)}
               // Flattening this view would move the text field to another parent, and its focus to another field.
               collapsable={false}
               accessibilityElementsHidden={bubbleHandingOver}
@@ -2363,9 +2338,10 @@ function QueuedMessagesStrip({
               variant="ghost"
               onPress={() => onUnqueue(message.id)}
             >
-              <Undo2
+              <Icon
+                as={Undo2}
                 size={15}
-                color={message.sending ? colors.muted : colors.text}
+                className={message.sending ? 'text-terminal-muted' : 'text-terminal-text'}
               />
             </Button>
           </View>
@@ -2411,7 +2387,7 @@ function ComposeAttachmentsStrip({
             />
           ) : (
             <View className="size-full items-center justify-center">
-              <Paperclip size={23} color={colors.muted} />
+              <Icon as={Paperclip} size={23} className="text-terminal-muted" />
             </View>
           )}
           <Button

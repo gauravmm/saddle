@@ -1,5 +1,6 @@
 import { Platform, useColorScheme } from 'react-native';
 
+import terminalPalettes from './lib/terminalPalettes.json';
 import type { TerminalSessionStatus } from './terminalSessions';
 
 export const githubLightPalette = {
@@ -164,38 +165,13 @@ export const darkColors = Platform.OS === 'ios' ? {
 
 export type ThemeColors = { [Key in keyof typeof lightColors]: string };
 
+// Static dark previews in the XR walkthrough and Storybook.
 export const terminalColors = {
-  canvas: tokyoNightPalette.background,
-  panel: tokyoNightPalette.backgroundDark,
-  panelRaised: tokyoNightPalette.surface,
-  line: tokyoNightPalette.backgroundHighlight,
-  text: tokyoNightPalette.foreground,
-  muted: tokyoNightPalette.foregroundDark,
-  accent: tokyoNightPalette.blue,
-  warning: tokyoNightPalette.yellow,
-  working: darkColors.working,
-  blocked: darkColors.blocked,
-  done: darkColors.done,
-  idle: darkColors.idle,
-  unknown: darkColors.unknown,
+  ...terminalPalettes.dark,
+  line: terminalPalettes.dark.divider,
 };
 
-// Compatibility for terminal-only components. Management UI should use useTheme().
-export const colors = {
-  ink: tokyoNightPalette.backgroundDark,
-  panel: terminalColors.panel,
-  panelRaised: terminalColors.panelRaised,
-  line: terminalColors.line,
-  text: terminalColors.text,
-  muted: terminalColors.muted,
-  acid: terminalColors.accent,
-  warning: terminalColors.warning,
-  working: terminalColors.working,
-  blocked: terminalColors.blocked,
-  done: terminalColors.done,
-  idle: terminalColors.idle,
-  unknown: terminalColors.unknown,
-};
+export const colors = terminalColors;
 
 export function resolveTheme(scheme: 'light' | 'dark' | 'unspecified' | null | undefined): ThemeColors {
   return scheme === 'light' ? lightColors : darkColors;
@@ -207,14 +183,14 @@ export function useTheme() {
   return { colors: resolveTheme(scheme), isDark, scheme: isDark ? 'dark' as const : 'light' as const };
 }
 
-export function statusColor(status: string, palette: ThemeColors | typeof colors = colors): string {
+export function statusColor(status: string, palette: ThemeColors = darkColors): string {
   const key = status as 'working' | 'blocked' | 'done' | 'idle' | 'unknown';
   return palette[key] || palette.unknown;
 }
 
 export function terminalStatusColor(
   status: TerminalSessionStatus,
-  palette: ThemeColors | typeof colors = colors,
+  palette: ThemeColors = darkColors,
 ): string {
   if (status === 'connected') return palette.done;
   if (status === 'connecting') return palette.warning;
@@ -226,7 +202,7 @@ export function terminalStatusColor(
 export function sessionTabStatusColor(
   agentStatus: string,
   terminalStatus?: TerminalSessionStatus,
-  palette: ThemeColors | typeof colors = colors,
+  palette: ThemeColors = darkColors,
 ): string {
   if (!terminalStatus) return palette.idle;
   if (terminalStatus !== 'connected' || agentStatus === 'idle') {

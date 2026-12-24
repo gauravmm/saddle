@@ -2,6 +2,7 @@ import { createRef, type ComponentProps } from 'react';
 import { Linking, Modal, Platform, type View } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { suppressAgentAlertsForPane } from '../src/services/alerts';
+import { terminalPalettes } from '../src/lib/terminalPalette';
 import { SessionScreen } from '../src/components/SessionScreen';
 import { SessionExitGesture } from '../src/components/SessionExitGesture';
 import { EdgeBackGesture } from '../src/components/EdgeBackGesture';
@@ -14,6 +15,7 @@ import type { HerdrSnapshot, PaneInfo } from '../src/types';
 
 jest.mock('react-native', () => ({
   View: 'View',
+  useColorScheme: () => 'light',
   Modal: 'Modal',
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
@@ -101,7 +103,6 @@ jest.mock('../src/components/TerminalScreen', () => {
         }),
       );
     },
-    TerminalBackground: 'TerminalBackground',
   };
 });
 const mockGithubDiscovery: ReturnType<typeof import('../src/hooks/useGithubRepository').useGithubRepository> = {
@@ -135,7 +136,6 @@ jest.mock('../src/services/volumeKeys', () => ({
   },
 }));
 jest.mock('../src/theme', () => ({
-  terminalColors: jest.requireActual('../src/theme').terminalColors,
   useTheme: () => ({ colors: {} }),
   sessionTabGlassStyle: () => ({}),
   sessionTabStatusColor: () => '',
@@ -403,10 +403,10 @@ test('edge exit reuses rail navigation and retains the terminal across visibilit
   expect(gesture().props.onExit).toBe(host.props.onExit);
   const back = renderer.root.findByProps({ accessibilityLabel: 'session.backToHerd' });
   expect(back.parent!.props.className).toContain('bg-terminal-surface');
-  expect(back.findByType('ChevronLeft' as never).props.color).toBe('#E8EAED');
+  expect(back.findByType('ChevronLeft' as never).props.color).toBe(terminalPalettes.light.text);
   const shells = renderer.root.findByProps({ accessibilityLabel: 'session.shells' });
   expect(shells.parent).toBe(back.parent);
-  expect(shells.findByType('PanelsTopLeft' as never).props.color).toBe('#E8EAED');
+  expect(shells.findByType('PanelsTopLeft' as never).props.color).toBe(terminalPalettes.light.text);
   act(() => { back.props.onPress(); });
   expect(host.props.onExit).toHaveBeenCalledTimes(1);
 

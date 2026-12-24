@@ -90,7 +90,7 @@ ______________________________________________________________________
 | **GitHub repository discovery**          | Open the GitHub repository link for the active pane or SSH shell.                                                                                 | `SessionScreen.tsx`, `src/hooks/useGithubRepository.ts`, `src/services/remoteGithubQueries.ts`                         |
 | **Local Alerts & Background Service**    | Notify/vibrate on `blocked`/`done`; Android foreground service keeps SSH sessions alive in background.                                            | `HerdrBackgroundService.kt`, `src/services/{alerts.ts, backgroundMonitoring.ts}`                                       |
 | **Composer Attachments & Image Paste**   | Attach photos/files/clipboard images to prompts via atomic SFTP upload to `~/.whip/uploads`.                                                      | `AttachmentPasteSheet.tsx`, `ComposerUploadRows.tsx`, `ClipboardAttachmentModule.kt`                                   |
-| **Settings, Themes, i18n & Volume Keys** | 5 themes, fullscreen mode, custom backgrounds, font scaling, English-only UI strings (`en`), volume-key terminal actions, diagnostics logs.       | `SettingsScreen.tsx`, `src/theme.ts`, `src/i18n.ts`, `HerdrVolumeKeysModule.kt`, `AppLogsScreen.tsx`                   |
+| **Settings, Themes, i18n & Volume Keys** | System, light and dark themes for the app and terminal, fullscreen, custom backgrounds, font scaling, English UI, volume keys and diagnostics.    | `SettingsScreen.tsx`, `src/theme.ts`, `src/i18n.ts`, `HerdrVolumeKeysModule.kt`, `AppLogsScreen.tsx`                   |
 
 ______________________________________________________________________
 

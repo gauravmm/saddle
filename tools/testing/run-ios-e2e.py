@@ -43,6 +43,9 @@ class IPhone(Phone):
         # Only Android collects JS execution evidence.
         return []
 
+    def set_dark_mode(self, dark: bool) -> None:
+        self.driver.sim("ui", "appearance", "dark" if dark else "light")
+
     def nodes(self) -> list[Node]:
         if self.background:
             return []

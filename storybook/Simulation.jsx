@@ -28,6 +28,7 @@ import Server from 'lucide-react-native/icons/server';
 import Trash from 'lucide-react-native/icons/trash-2';
 import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
+import terminalPalettes from '@/src/lib/terminalPalettes.json';
 import { feedTargetHeight } from '@/src/lib/listStyles';
 import { measureFeed } from './feedLayout';
 import './simulation.css';
@@ -871,7 +872,16 @@ export function Simulation({ flow, platform, step, onStep, scale = 1 }) {
         data-simulation={platform}
         data-step={step}
         data-scale={scale}
-        style={{ '--feed-target': feedTargetHeight(platform) + 'px' }}
+        style={{
+          '--feed-target': feedTargetHeight(platform) + 'px',
+          // Journey devices record in light mode. XR has a separate black canvas.
+          '--terminal-canvas': terminalPalettes.light.canvas,
+          '--terminal-panel': terminalPalettes.light.panel,
+          '--terminal-surface': terminalPalettes.light.surface,
+          '--terminal-text': terminalPalettes.light.text,
+          '--terminal-muted': terminalPalettes.light.muted,
+          '--terminal-blocked': terminalPalettes.light.error,
+        }}
         className="simulation"
       >
         <Screen key={step} id={flow.id} step={step} platform={platform} />

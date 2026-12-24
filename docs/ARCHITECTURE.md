@@ -157,6 +157,8 @@ React Native owns presentation and platform integration:
 - **Terminal presentation:** mounted WebView/xterm lifecycles, ANSI rendering, gestures, selection, scrollback, renderer caches, composer drafts, font size, and other presentation preferences. Rust owns the logical rail and transport; React owns how each rail entry is rendered.
 - **Platform surfaces:** navigation destinations, sheets, forms, pickers/share, previews, notifications, and presentation preferences. React may use transient optimistic workspace/tab/pane focus while a UI operation settles; Rust `AppCore` remains the durable, reconciled application selection.
 
+The terminal uses the resolved app appearance and keeps the XR viewport dark. [Shared palettes](../apps/saddle/src/lib/terminalPalettes.json) supply both the native surface and xterm. The transparent WebView background retains the canvas RGB so OSC 11 reports the visible base color. A scheme change updates cached renderers in place. For Herdr Core, the current renderer supplies the background, foreground and cursor colors at attach and sends updated viewer facts when they change. No resize or keyboard input is needed.
+
 Transport objects do not live in React component state. Rust owns application state machines, SSH/API lifetimes, and connected-host domain truth; React consumes typed versioned projections and invokes semantic actions through thin facades. Client-side selection is distinct from Herdr server focus: changing the former does not mutate the latter unless React invokes an explicit focus operation.
 
 ## Mobile information architecture

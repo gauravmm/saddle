@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import time
@@ -123,6 +124,22 @@ class Backend:
         sequence, output = f"\\033[?2004{'h' if on else 'l'}", f"/proc/{self.sessions[terminal]}/fd/1"
         docker("exec", "--user", USERNAME, self.container, "sh", "-c", f"printf '{sequence}' > {output}")
         time.sleep(SETTLE)  # nothing on screen tells when the app has it
+
+    def expect_background(self, terminal: str, dark: bool) -> None:
+        """Ask through the live PTY until the viewer's new OSC 11 color reaches the program."""
+        output = f"/proc/{self.sessions[terminal]}/fd/1"
+        mark = self.mark()
+        reply = re.compile(rb"\x1b\]11;rgb:([0-9a-fA-F]{2,4})/([0-9a-fA-F]{2,4})/([0-9a-fA-F]{2,4})(?:\x07|\x1b\\)")
+
+        def updated() -> bool:
+            docker("exec", "--user", USERNAME, self.container, "sh", "-c", rf"printf '\033]11;?\007' > {output}")
+            time.sleep(0.25)
+            colors = reply.findall(self.received(terminal, mark))
+            return bool(colors) and all((int(c[:2], 16) < 128) == dark for c in colors[-1])
+
+        mode = "dark" if dark else "light"
+        wait_until(f"OSC 11 reports a {mode} background", updated, 10, lambda: repr(self.received(terminal, mark)))
+        self.trace.append(f"verified:background:{mode}")
 
     def mark(self) -> Mark:
         return Mark(len(self.events()))

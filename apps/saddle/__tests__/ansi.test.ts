@@ -1,3 +1,4 @@
+import terminalPalettes from '../src/lib/terminalPalettes.json';
 import { dominantAnsiBackground, parseAnsi, resolvedStyle } from '../src/lib/ansi';
 
 test('parses truecolor foreground and background styles', () => {
@@ -15,7 +16,7 @@ test('supports indexed colors, modifiers, reverse, and CRLF', () => {
   expect(segments[0].style.bold).toBe(true);
   expect(resolvedStyle(segments[0].style)).toMatchObject({
     foreground: '#00005f',
-    background: '#9fe044',
+    background: terminalPalettes.dark.ansi.brightGreen,
   });
 });
 

@@ -174,6 +174,19 @@ class Harness(Scenario):
         self.app.enter("hidden")
 
 
+class TerminalAppearance(Scenario):
+    def test_live_terminal_reports_system_colors(self) -> None:
+        mark = self.backend.mark()
+        try:
+            self.phone.set_dark_mode(True)
+            self.backend.expect_background("t1", dark=True)
+        finally:
+            # The disposable test device starts in light mode.
+            self.phone.set_dark_mode(False)
+        self.backend.expect_background("t1", dark=False)
+        self.assertEqual(self.backend.received("t2", mark), b"")
+
+
 class Unfolding(Scenario):
     """Follow one live shell from the cover screen to the inner display and back."""
 

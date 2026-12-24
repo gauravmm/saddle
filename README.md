@@ -26,6 +26,8 @@ Saddle reads activity and completion from Herdr. The agent’s output stays in i
 
 ## Work from the terminal
 
+The terminal follows your device’s light or dark mode by default. Choose **Settings → Appearance → Color theme** to set a fixed theme. Open terminals switch in place. Some remote programs choose their own colors or check the background only at startup. The XR terminal stays dark.
+
 - **Type directly** for commands, tab completion and interactive programs. Keystrokes go straight to the terminal. Hold Backspace on the key row to delete through a command recalled from shell history.
 - **Compose a draft** when you want to edit a longer command or prompt. The full-width editor keeps the draft local until you tap Send. Expand it for multiline messages.
 - **Inspect the result** with the SFTP file browser, Git diff viewer and in-app browser. Open a link from terminal output or preview a service running on the remote machine through SSH.

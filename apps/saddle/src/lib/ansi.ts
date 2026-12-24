@@ -1,3 +1,5 @@
+import terminalPalettes from './terminalPalettes.json';
+
 export interface AnsiStyle {
   foreground?: string;
   background?: string;
@@ -13,18 +15,20 @@ export interface AnsiSegment {
   style: AnsiStyle;
 }
 
-const BASIC_COLORS = [
-  '#15161e', '#f7768e', '#9ece6a', '#e0af68',
-  '#7aa2f7', '#bb9af7', '#7dcfff', '#a9b1d6',
-  '#414868', '#ff899d', '#9fe044', '#faba4a',
-  '#8db0ff', '#c7a9ff', '#a4daff', '#c0caf5',
-];
+function basicColors(ansi: typeof terminalPalettes.dark.ansi) {
+  return [
+    ansi.black, ansi.red, ansi.green, ansi.yellow, ansi.blue, ansi.magenta, ansi.cyan, ansi.white,
+    ansi.brightBlack, ansi.brightRed, ansi.brightGreen, ansi.brightYellow,
+    ansi.brightBlue, ansi.brightMagenta, ansi.brightCyan, ansi.brightWhite,
+  ];
+}
 
 // Terminal escape bytes are the subject of this parser.
 // eslint-disable-next-line no-control-regex -- ANSI parsing must match literal terminal control bytes.
 const CONTROL_SEQUENCE = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007]*(?:\u0007|\u001b\\)/g;
 
-export function parseAnsi(value: string): AnsiSegment[] {
+export function parseAnsi(value: string, scheme: keyof typeof terminalPalettes = 'dark'): AnsiSegment[] {
+  const colors = basicColors(terminalPalettes[scheme].ansi);
   const segments: AnsiSegment[] = [];
   let state: AnsiStyle = {};
   let offset = 0;
@@ -34,7 +38,7 @@ export function parseAnsi(value: string): AnsiSegment[] {
     appendSegment(segments, normalizeText(value.slice(offset, index)), state);
     const sequence = match[0];
     if (sequence.endsWith('m') && sequence.startsWith('\u001b[')) {
-      state = applySgr(state, sequence.slice(2, -1));
+      state = applySgr(state, sequence.slice(2, -1), colors);
     }
     offset = index + sequence.length;
   }
@@ -77,7 +81,7 @@ function appendSegment(segments: AnsiSegment[], text: string, style: AnsiStyle):
   }
 }
 
-function applySgr(current: AnsiStyle, body: string): AnsiStyle {
+function applySgr(current: AnsiStyle, body: string, colors: string[]): AnsiStyle {
   const params = body === '' ? [0] : body.split(';').map(value => Number(value.split(':')[0] || 0));
   let style = { ...current };
 
@@ -93,14 +97,14 @@ function applySgr(current: AnsiStyle, body: string): AnsiStyle {
     else if (code === 23) style.italic = false;
     else if (code === 24) style.underline = false;
     else if (code === 27) style.reverse = false;
-    else if (code >= 30 && code <= 37) style.foreground = BASIC_COLORS[code - 30];
+    else if (code >= 30 && code <= 37) style.foreground = colors[code - 30];
     else if (code === 39) style.foreground = undefined;
-    else if (code >= 40 && code <= 47) style.background = BASIC_COLORS[code - 40];
+    else if (code >= 40 && code <= 47) style.background = colors[code - 40];
     else if (code === 49) style.background = undefined;
-    else if (code >= 90 && code <= 97) style.foreground = BASIC_COLORS[8 + code - 90];
-    else if (code >= 100 && code <= 107) style.background = BASIC_COLORS[8 + code - 100];
+    else if (code >= 90 && code <= 97) style.foreground = colors[8 + code - 90];
+    else if (code >= 100 && code <= 107) style.background = colors[8 + code - 100];
     else if (code === 38 || code === 48) {
-      const color = readExtendedColor(params, index + 1);
+      const color = readExtendedColor(params, index + 1, colors);
       if (color) {
         if (code === 38) style.foreground = color.value;
         else style.background = color.value;
@@ -111,7 +115,7 @@ function applySgr(current: AnsiStyle, body: string): AnsiStyle {
   return style;
 }
 
-function readExtendedColor(params: number[], start: number): { value: string; lastIndex: number } | null {
+function readExtendedColor(params: number[], start: number, colors: string[]): { value: string; lastIndex: number } | null {
   if (params[start] === 2 && params.length > start + 3) {
     return {
       value: `#${params.slice(start + 1, start + 4).map(hexByte).join('')}`,
@@ -119,14 +123,14 @@ function readExtendedColor(params: number[], start: number): { value: string; la
     };
   }
   if (params[start] === 5 && params.length > start + 1) {
-    return { value: indexedColor(params[start + 1]), lastIndex: start + 1 };
+    return { value: indexedColor(params[start + 1], colors), lastIndex: start + 1 };
   }
   return null;
 }
 
-function indexedColor(value: number): string {
+function indexedColor(value: number, colors: string[]): string {
   const index = Math.max(0, Math.min(255, value));
-  if (index < 16) return BASIC_COLORS[index];
+  if (index < 16) return colors[index];
   if (index < 232) {
     const offset = index - 16;
     const red = Math.floor(offset / 36);

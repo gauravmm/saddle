@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { Script } from 'node:vm';
 import { JSDOM } from 'jsdom';
 
+import terminalPalettes from '../src/lib/terminalPalettes.json';
 import { TERMINAL_ASSET_KEY, terminalAssetRuntime } from '../test-support/terminalAssetRuntime';
 
 const ANDROID_ASSET = 'android/app/src/main/assets/herdr-terminal.html';
@@ -46,6 +47,59 @@ describe('generated terminal artifacts', () => {
     expect(scripts.length).toBeGreaterThan(0);
     for (const script of scripts) {
       expect(() => new Script(script)).not.toThrow();
+    }
+  });
+
+  test('transparent xterm reports canvas RGB and sends one subscribed notification per scheme change', async () => {
+    const dom = new JSDOM(android, { runScripts: 'outside-only', pretendToBeVisual: true });
+    const { window } = dom;
+    try {
+      // Load the packaged xterm and addons, stubbing only browser layout APIs.
+      Object.assign(window, {
+        structuredClone, TextDecoder, TextEncoder,
+        matchMedia: () => ({ addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }),
+        ResizeObserver: class { observe() {} disconnect() {} },
+        IntersectionObserver: class { observe() {} disconnect() {} },
+      });
+      Object.assign(window.HTMLCanvasElement.prototype, {
+        getContext: () => ({ measureText: () => ({ width: 8 }), createLinearGradient: () => ({}) }),
+      });
+      const key = TERMINAL_ASSET_KEY;
+      const query = (controls: string, scheme?: 'light' | 'dark') => new Promise<string>(done => {
+        let input = '';
+        window.ReactNativeWebView.postMessage = (raw: string) => {
+          const message = JSON.parse(raw) as { type: string; key: string; data: string };
+          if (message.type !== 'input' || message.key !== key) return;
+          input += message.data;
+          if (input.includes('\x1b]11;')) done(input);
+        };
+        if (scheme) {
+          window.herdrSetScheme(scheme);
+          window.herdrSetScheme(scheme);
+        }
+        window.herdrWrite(key, controls + '\x1b[?996n\x1b]10;?\x07\x1b]11;?\x07');
+      });
+      window.ReactNativeWebView = { postMessage: jest.fn() };
+      for (const script of window.document.scripts) {
+        const src = script.getAttribute('src');
+        window.eval(src ? artifact('android/app/src/main/assets/' + src) : script.textContent);
+      }
+      const rgb = (color: string) => color.slice(1).toLowerCase().match(/../g)!.map(pair => pair.repeat(2)).join('/');
+      const report = (scheme: 'light' | 'dark') => {
+        const { foreground, background } = terminalPalettes[scheme].ansi;
+        return '\x1b[?997;' + (scheme === 'light' ? '2' : '1') + 'n'
+          + '\x1b]10;rgb:' + rgb(foreground) + '\x1b\\\x1b]11;rgb:' + rgb(background) + '\x1b\\';
+      };
+      window.herdrSetScheme('light');
+      window.herdrCreate(key, 'identity');
+      expect(await query('\x1b[?2031h')).toBe(report('light'));
+      const surface = window.document.querySelector<HTMLElement>('.xterm')!;
+      expect(surface.style.backgroundColor).toMatch(/, 0\)$/);
+      expect(await query('\x1b[?2031l', 'dark')).toBe('\x1b[?997;1n' + report('dark'));
+      expect(await query('', 'light')).toBe(report('light'));
+      expect(window.document.querySelector('.xterm')).toBe(surface);
+    } finally {
+      window.close();
     }
   });
 });

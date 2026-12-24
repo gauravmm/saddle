@@ -33,6 +33,7 @@ import {
   type TerminalRenderTarget,
   type TerminalVisualViewport,
 } from '../lib/terminalRenderer';
+import { terminalPalettes, useTerminalScheme } from '../lib/terminalPalette';
 import { prepareTerminalPaste } from '../lib/terminalPaste';
 import { parseTerminalSelection } from '../lib/terminalSelection';
 import {
@@ -316,6 +317,8 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   onStatus,
   onError,
 }, forwardedRef) {
+  const scheme = useTerminalScheme(xrActive);
+  const { ansi } = terminalPalettes[scheme];
   const webView = useRef<WebViewHandle | null>(null);
   const [webViewGeneration, setWebViewGeneration] = useState(0);
   const currentWebViewGeneration = useRef(0);
@@ -723,8 +726,18 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     entry.target.client.terminal.updateInputRenderer(entry.target.session.terminalId, entry.identity,
       entry.rendererReady && entry.sizeReady,
       appState.current === 'active' || preferences.afkMode || entry.target.session.kind === 'ssh',
-      entry.dimensions ?? { columns: 80, rows: 24, cellWidthPx: 0, cellHeightPx: 0 });
-  }, [preferences.afkMode]);
+      entry.dimensions ?? { columns: 80, rows: 24, cellWidthPx: 0, cellHeightPx: 0 },
+      { bg: ansi.background, fg: ansi.foreground, cursor: ansi.cursor });
+  }, [ansi, preferences.afkMode]);
+
+  const syncScheme = useCallback(() => {
+    inject(`window.herdrSetScheme(${JSON.stringify(scheme)});`);
+  }, [inject, scheme]);
+
+  useEffect(() => {
+    if (hostReady.current) syncScheme();
+    for (const entry of entries.current.values()) updateInputFacts(entry);
+  }, [syncScheme, updateInputFacts]);
 
   const connectEntry = useCallback((entry: RendererEntry, showConnecting = true) => {
     if (entries.current.get(entry.target.key) !== entry) return;
@@ -1565,6 +1578,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       const reloaded = hostReady.current || webViewGeneration > 0;
       if (hostReady.current) resetPageInput();
       hostReady.current = true;
+      syncScheme();
       for (const entry of entries.current.values()) {
         if (reloaded) {
           const previousIdentity = entry.identity;

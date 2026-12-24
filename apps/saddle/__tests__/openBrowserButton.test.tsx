@@ -1,10 +1,12 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { terminalPalettes } from '../src/lib/terminalPalette';
 import { OpenBrowserButton } from '../src/browser/OpenBrowserButton';
 import { browserRegistry } from '../src/browser/registry';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   View: 'View',
+  useColorScheme: () => 'light',
   Platform: { OS: 'android' },
   NativeModules: {},
 }));
@@ -41,7 +43,7 @@ test('Open Browser appears only for its own pane and closes with its session', a
     browserRegistry.ensure(identity, transport);
   });
   expect(browserRegistry.forPane(identity.runtimeId, identity.paneId)?.identity).toEqual(identity);
-  expect(view.root.findByType('Globe2' as never).props.color).toBe('#A8C7FA');
+  expect(view.root.findByType('Globe2' as never).props.color).toBe(terminalPalettes.light.accent);
   const button = view.root.findByProps({ accessibilityLabel: 'Open browser' });
   await act(async () => {
     button.props.onPress();

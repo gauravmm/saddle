@@ -3,7 +3,8 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 import type { PendingAttachmentUpload } from '../lib/terminalComposerStore';
-import { colors as terminalColors, useTheme } from '../theme';
+import { useTheme } from '../theme';
+import { terminalPalettes } from '../lib/terminalPalette';
 import { Button } from './ui/button';
 import { Text } from './ui/text';
 
@@ -13,16 +14,18 @@ const STROKE = 3;
 const RADIUS = CENTER - STROKE / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-export function ComposerUploadRows({ uploads, onCancel, glass }: {
+export function ComposerUploadRows({ uploads, onCancel, glass, scheme }: {
   uploads: ReadonlyMap<number, PendingAttachmentUpload>;
   onCancel: (id: number) => void;
   glass: boolean;
+  scheme?: keyof typeof terminalPalettes;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme: appScheme } = useTheme();
+  const terminalColors = terminalPalettes[scheme ?? appScheme];
   const { t } = useTranslation();
   if (!uploads.size) return null;
-  const accent = glass ? colors.primary : terminalColors.acid;
-  const track = glass ? colors.divider : terminalColors.line;
+  const accent = glass ? colors.primary : terminalColors.accent;
+  const track = glass ? colors.divider : terminalColors.divider;
   const foreground = glass ? colors.text : terminalColors.text;
   return (
     <ScrollView className="max-h-40 flex-grow-0" keyboardShouldPersistTaps="always">

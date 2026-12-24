@@ -124,6 +124,10 @@ class Phone:
     def shell(self, command: str, timeout: int = 60) -> str:
         return self.device.run("shell", command, timeout=timeout)
 
+    def set_dark_mode(self, dark: bool) -> None:
+        self.device.verify_emulator()
+        self.shell("cmd uimode night " + ("yes" if dark else "no"))
+
     # --- screen -----------------------------------------------------------
 
     def nodes(self) -> list[Node]:

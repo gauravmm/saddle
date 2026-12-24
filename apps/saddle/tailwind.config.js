@@ -1,4 +1,21 @@
 const { hairlineWidth } = require('nativewind/theme');
+const terminalPalettes = require('./src/lib/terminalPalettes.json');
+
+const terminalRoles = Object.keys(terminalPalettes.dark).filter(role => role !== 'ansi');
+
+function terminalVariables(palette) {
+  return Object.fromEntries(terminalRoles.map(role => {
+    const rgb = palette[role].slice(1).match(/../g).map(byte => parseInt(byte, 16));
+    return [`--terminal-${role}`, rgb.join(' ')];
+  }));
+}
+
+function terminalTheme({ addBase, addUtilities }) {
+  // Unscoped log and media previews retain their dark surfaces.
+  const dark = terminalVariables(terminalPalettes.dark);
+  addBase({ ':root': dark });
+  addUtilities({ '.terminal-light': terminalVariables(terminalPalettes.light), '.terminal-dark': dark });
+}
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
@@ -51,21 +68,9 @@ module.exports = {
           agents: '#087F6F',
           developer: '#5F6873',
         },
-        terminal: {
-          canvas: '#1A1B26',
-          panel: '#16161E',
-          surface: '#24283B',
-          raised: '#414868',
-          divider: '#292E42',
-          text: '#C0CAF5',
-          muted: '#A9B1D6',
-          subtle: '#545C7E',
-          accent: '#7AA2F7',
-          ink: '#16161E',
-          success: '#9ECE6A',
-          warning: '#E0AF68',
-          error: '#F7768E',
-        },
+        terminal: Object.fromEntries(terminalRoles.map(role => [
+          role, `rgb(var(--terminal-${role}) / <alpha-value>)`,
+        ])),
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -82,6 +87,7 @@ module.exports = {
   },
   plugins: [
     require('tailwindcss-animate'),
+    terminalTheme,
     ...(process.env.NATIVEWIND_OS === 'ios' ? [iosTheme] : []),
   ],
 };
