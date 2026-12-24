@@ -557,7 +557,7 @@ describe('Herd feed and new sessions', () => {
     act(() => { renderer = create(render(host)); });
     const height = renderer.root.findByProps({ testID: 'herd-new-session' }).parent!.props.style.height;
     const offlineBar = () => button('hosts.edit').parent!;
-    expect(height).toBe(48);
+    expect(height).toBe(32);
     act(() => renderer.update(render({ ...host, connected: false, pending: 'reconnecting' })));
     expect(offlineBar().props.style.height).toBe(height);
     act(() => renderer.update(render({ ...host, connected: false })));
@@ -578,7 +578,7 @@ describe('Herd feed and new sessions', () => {
     expect(connect).toHaveLength(2);
     for (const action of connect) {
       expect(action.findByProps({ as: 'ChevronRight' })).toBeDefined();
-      expect(action.parent!.parent!.props.style.height).toBe(48);
+      expect(action.parent!.parent!.props.style.height).toBe(32);
       expect(action.parent!.parent!.findByProps({ as: 'WifiOff' })).toBeDefined();
     }
     expect(renderer.root.findAllByProps({ testID: 'herd-no-spaces' })).toHaveLength(0);
@@ -698,9 +698,12 @@ describe('Herd feed and new sessions', () => {
     act(() => { renderer = create(<HerdScreen {...screen} />); });
     const sticky = () => findHost(renderer.root, 'FlatList').props.stickyHeaderIndices;
     // Search occupies index zero. Each server has a directory and a pane.
+    const machineInsets = () => ['hosts.edit', 'Other'].map(label => button(label).parent!.parent!.props.style.paddingTop);
+    expect(machineInsets()).toEqual([8, 8]);
     expect(sticky()).toEqual([1, 4, 7]);
     act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.onPress(); });
     expect(sticky()).toEqual([1, 3, 6]);
+    expect(machineInsets()).toEqual([8, 8]);
     act(() => { button('herd.searchAgents').props.onChangeText('Second task'); });
     expect(feedAgents(renderer.root)).toEqual([second]);
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'Jump to All · 1' })).toHaveLength(0);

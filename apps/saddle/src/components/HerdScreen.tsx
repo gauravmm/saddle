@@ -86,7 +86,8 @@ import { HerdHostSetup } from './HerdHostSetup';
 
 const HERD_AGENT_LABEL_SEPARATOR = ' · ';
 const SEARCH_BAR_SLOT_HEIGHT = 60;
-const SERVER_HEADER_HEIGHT = 48;
+const SERVER_HEADER_HEIGHT = 32;
+const MACHINE_GAP = 8;
 
 type GroupPos = 'only' | 'first' | 'middle' | 'last';
 
@@ -490,13 +491,14 @@ const HerdScreenContent = memo(function HerdContent({
   );
 
   const scrollToFeedIndex = useCallback((index: number) => {
+    const belowFirstMachine = stickyHeaderIndices.length > 1 && index >= stickyHeaderIndices[1];
     flatListRef.current?.scrollToIndex({
       index,
       animated: true,
       // Keep the target visible below the sticky server header.
-      viewOffset: feedItems[index]?.kind === 'agent' ? SERVER_HEADER_HEIGHT : 0,
+      viewOffset: feedItems[index]?.kind === 'agent' ? SERVER_HEADER_HEIGHT + (belowFirstMachine ? MACHINE_GAP : 0) : 0,
     });
-  }, [feedItems]);
+  }, [feedItems, stickyHeaderIndices]);
 
   const [revealBlocked, setRevealBlocked] = useState(false);
   useEffect(() => {
@@ -552,7 +554,7 @@ const HerdScreenContent = memo(function HerdContent({
               disabled={!!normalizedSearch && !item.editable}
               onPress={normalizedSearch ? undefined : hapticPress(() => toggleGroup(item.key))}
               onLongPress={item.editable ? hapticPress(() => setSpaceAction({ kind: 'edit', hostId, spaceId, draft: item.title })) : undefined}
-              className="min-h-12 min-w-0 flex-1 justify-end px-1 pb-1"
+              className="min-h-8 min-w-0 flex-1 justify-end px-1 pb-1"
             >
               <View className="flex-row items-center gap-2">
                 <Text className={`shrink ${listStyles.group} text-muted-foreground`} numberOfLines={1} ellipsizeMode="head">{title}</Text>
@@ -569,7 +571,7 @@ const HerdScreenContent = memo(function HerdContent({
             </Pressable>
             {item.editable && (
               <Pressable accessibilityRole="button" accessibilityLabel={t('herd.addPaneTo', { space: title, host: item.host })}
-                className="min-h-12 w-12 items-center justify-end pb-1"
+                className="min-h-8 w-12 items-center justify-end pb-1"
                 onPress={hapticPress(() => setSpaceAction({ kind: 'launch', hostId, spaceId }))}>
                 <Icon as={Plus} size={18} color={colors.link} />
               </Pressable>
@@ -588,65 +590,63 @@ const HerdScreenContent = memo(function HerdContent({
         const edit = host && onEditHost ? hapticPress(() => onEditHost(host)) : undefined;
         const connect = !pending && host && onConnectSavedHost ? hapticPress(() => onConnectSavedHost(host)) : undefined;
         return (
-          <View className="-mx-4 flex-row bg-background" style={{ height: SERVER_HEADER_HEIGHT }}>
-            {/* Keep the compact strip inside the full-height touch targets.
-                The opaque parent masks scrolling rows beneath the warning tint. */}
-            <View
-              pointerEvents="none"
-              className="absolute inset-x-0 inset-y-2.5 ios:inset-y-1"
-              style={{ backgroundColor: queue?.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30') }}
-            />
-            <Pressable
-              className="min-w-0 flex-1 flex-row items-center justify-between px-5"
-              testID={queue?.connected ? 'herd-new-session' : undefined}
-              accessibilityRole="button"
-              accessibilityLabel={queue?.connected ? `New session on ${label}` : queue ? t('hosts.edit', { host: label }) : label}
-              accessibilityHint={(!queue || queue.connected) && edit ? t('hosts.editHint') : undefined}
-              disabled={!queue && !connect}
-              onPress={queue?.connected ? hapticPress(() => openLauncher(queue)) : queue ? edit : connect}
-              onLongPress={edit}
-            >
-              <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                {queue?.connected ? <MachineIcon value={host?.machineIcon} /> : <Icon as={WifiOff} size={16} color={colors.textSecondary} />}
-                <Text className={`shrink ${listStyles.heading}`} numberOfLines={1} accessibilityRole="header">
-                  {label}
-                </Text>
-              </View>
-              {queue?.connected ? (
-                <View className="flex-row items-center gap-2">
-                  {latency !== null && (
-                    <Text className="font-mono text-[11px] text-muted-foreground">
-                      {latency}ms
-                    </Text>
-                  )}
-                  <LatencySparkline samples={samples?.latencyHistory ?? []} fallbackLatencyMs={latency} />
-                  <View className="size-7 items-center justify-center">
-                    <Icon as={Plus} size={listStyles.addSize} color={colors[listStyles.actionColor]} />
-                  </View>
+          <View className="-mx-4 bg-background" style={{ paddingTop: index ? MACHINE_GAP : 0 }}>
+            <View className="flex-row" style={{
+              height: SERVER_HEADER_HEIGHT,
+              backgroundColor: queue?.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30'),
+            }}>
+              <Pressable
+                className="min-w-0 flex-1 flex-row items-center justify-between px-5"
+                testID={queue?.connected ? 'herd-new-session' : undefined}
+                accessibilityRole="button"
+                accessibilityLabel={queue?.connected ? `New session on ${label}` : queue ? t('hosts.edit', { host: label }) : label}
+                accessibilityHint={(!queue || queue.connected) && edit ? t('hosts.editHint') : undefined}
+                disabled={!queue && !connect}
+                onPress={queue?.connected ? hapticPress(() => openLauncher(queue)) : queue ? edit : connect}
+                onLongPress={edit}
+              >
+                <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                  {queue?.connected ? <MachineIcon value={host?.machineIcon} /> : <Icon as={WifiOff} size={16} color={colors.textSecondary} />}
+                  <Text className={`shrink ${listStyles.heading}`} numberOfLines={1} accessibilityRole="header">
+                    {label}
+                  </Text>
                 </View>
-              ) : null}
-            </Pressable>
-            {!queue?.connected && (
-              <View className="flex-row items-center gap-2 pr-5">
-                <LastSeen
-                  status={pending ?? (queue ? 'disconnected' : undefined)}
-                  timestamp={Math.max(queue?.lastActivityMs ?? 0, samples?.lastSuccessMs ?? 0, Date.parse(host?.lastConnectedAt ?? '') || 0)}
-                />
-                {pending && !queue && <ActivityIndicator size="small" color={colors.text} />}
-                {connect && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('hosts.connectTo', { host: label })}
-                    className="flex-row items-center self-stretch gap-1"
-                    onLongPress={edit}
-                    onPress={connect}
-                  >
-                    <Text className="text-sm font-semibold">{t('common.connect')}</Text>
-                    <Icon as={ChevronRight} size={16} color={colors.text} />
-                  </Pressable>
-                )}
-              </View>
-            )}
+                {queue?.connected ? (
+                  <View className="flex-row items-center gap-2">
+                    {latency !== null && (
+                      <Text className="font-mono text-[11px] text-muted-foreground">
+                        {latency}ms
+                      </Text>
+                    )}
+                    <LatencySparkline samples={samples?.latencyHistory ?? []} fallbackLatencyMs={latency} />
+                    <View className="size-7 items-center justify-center">
+                      <Icon as={Plus} size={listStyles.addSize} color={colors[listStyles.actionColor]} />
+                    </View>
+                  </View>
+                ) : null}
+              </Pressable>
+              {!queue?.connected && (
+                <View className="flex-row items-center gap-2 pr-5">
+                  <LastSeen
+                    status={pending ?? (queue ? 'disconnected' : undefined)}
+                    timestamp={Math.max(queue?.lastActivityMs ?? 0, samples?.lastSuccessMs ?? 0, Date.parse(host?.lastConnectedAt ?? '') || 0)}
+                  />
+                  {pending && !queue && <ActivityIndicator size="small" color={colors.text} />}
+                  {connect && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('hosts.connectTo', { host: label })}
+                      className="flex-row items-center self-stretch gap-1"
+                      onLongPress={edit}
+                      onPress={connect}
+                    >
+                      <Text className="text-sm font-semibold">{t('common.connect')}</Text>
+                      <Icon as={ChevronRight} size={16} color={colors.text} />
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </View>
           </View>
         );
       }
@@ -666,8 +666,6 @@ const HerdScreenContent = memo(function HerdContent({
             actionPending={agentActionKey !== null || closingTabKey !== null}
             onActions={setAgentMenuTarget}
           />
-          {/* Collapsed directories already have breathing room below the label. */}
-          {(feedItems[index + 1]?.kind === 'host-header' || feedItems[index + 1]?.kind === 'offline-host') && <View className={listStyles.machineGap} />}
         </AnimationVisibilityProvider>
       );
     },
@@ -718,7 +716,7 @@ const HerdScreenContent = memo(function HerdContent({
             <Pressable
               accessibilityLabel={t('terminal.openBrowser')}
               accessibilityRole="button"
-              className="size-12 items-center justify-center rounded-full"
+              className="h-8 w-12 items-center justify-center rounded-full"
               onPress={hapticPress(onOpenBrowser)}
             >
               <Icon as={Globe2} size={18} color={colors.textSecondary} />
@@ -729,7 +727,7 @@ const HerdScreenContent = memo(function HerdContent({
           <Pressable
             accessibilityLabel={t('settings.title')}
             accessibilityRole="button"
-            className="size-12 items-center justify-center rounded-full"
+            className="h-8 w-12 items-center justify-center rounded-full"
             onPress={hapticPress(onOpenSettings)}
           >
             <Icon as={SettingsIcon} size={18} color={colors.textSecondary} />
@@ -1330,7 +1328,7 @@ function JumpButton({ color, label, onPress }: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Jump to ${label}`}
-      className="min-h-12 min-w-12 items-center justify-center rounded-lg px-2 active:bg-secondary ios:rounded-full ios:bg-card ios:min-h-11 ios:px-3"
+      className="min-h-8 min-w-12 items-center justify-center rounded-lg px-2 active:bg-secondary ios:rounded-full ios:bg-card ios:px-3"
       onPress={hapticPress(onPress)}
     >
       <Text className={listStyles.action} style={{ color: color ?? colors[listStyles.actionColor] }}>

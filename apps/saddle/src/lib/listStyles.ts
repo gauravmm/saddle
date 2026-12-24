@@ -10,5 +10,4 @@ export const listStyles = {
   action: 'text-[12px] font-medium ios:text-[14px]',
   actionColor: Platform.OS === 'ios' ? 'link' : 'textSecondary',
   addSize: Platform.OS === 'ios' ? 21 : 15,
-  machineGap: 'ios:h-3',
 } as const;
