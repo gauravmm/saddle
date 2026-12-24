@@ -30,7 +30,7 @@ class StorybookCoverageTest(unittest.TestCase):
         manifest.write_text('{"suite":"saddle-android-e2e-v1"}')
         evidence = manifest.read_bytes()
         with mock.patch.multiple(builder, ARTIFACTS=root, GENERATED=generated, FLOWS=flow):
-            for data, flags, expected in [
+            cases: list[tuple[dict[str, object], list[str], str]] = [
                 (
                     {"required": 3, "missing": ["private"], "missingScreens": ["private"]},
                     ["--include-coverage"],
@@ -38,7 +38,8 @@ class StorybookCoverageTest(unittest.TestCase):
                 ),
                 ({"unmeasured": "private"}, ["--include-coverage"], "coverage unavailable"),
                 ({"required": 1, "missing": [], "missingScreens": []}, [], '"coverage": null'),
-            ]:
+            ]
+            for data, flags, expected in cases:
                 original = json.dumps(data).encode()
                 report.write_bytes(original)
                 with mock.patch.object(sys, "argv", ["test", "--platform", "android", *flags]):

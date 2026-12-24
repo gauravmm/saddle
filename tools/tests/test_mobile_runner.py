@@ -94,9 +94,12 @@ class MobileRunnerTest(unittest.TestCase):
                     self.assertEqual(command.call_count, 10)
 
     def test_coverage_gaps_fail_without_suppressing_storybook(self) -> None:
+        def run(*args: str) -> bool:
+            return "check:e2e-coverage" not in args
+
         with (
             mock.patch.object(sys, "argv", ["test", "--host", "mac", "--platform", "android"]),
-            mock.patch.object(runner, "run", side_effect=lambda *args: "check:e2e-coverage" not in args) as command,
+            mock.patch.object(runner, "run", side_effect=run) as command,
         ):
             self.assertEqual(runner.main(), 1)
             command.assert_called_with("npm", "run", "test:storybook")

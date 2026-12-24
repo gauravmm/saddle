@@ -45,7 +45,7 @@ def main() -> None:
     args = parser.parse_args()
     if GENERATED.exists():
         shutil.rmtree(GENERATED)
-    platforms = {}
+    platforms: dict[str, list[dict[str, Any]]] = {}
     if args.platform != "ios":
         platforms["android"] = validate_flows(json.loads(FLOWS.read_text(encoding="utf-8")))
     if args.platform != "android":
@@ -60,7 +60,7 @@ def main() -> None:
     summary = None
     if args.include_coverage and "android" in platforms:
         summary = "Android E2E coverage unavailable"
-        report = json.loads(coverage.read_bytes()) if coverage.is_file() else {}
+        report: dict[str, Any] = json.loads(coverage.read_bytes()) if coverage.is_file() else {}
         if report and "unmeasured" not in report:
             required = int(report["required"])
             summary = (
