@@ -22,6 +22,9 @@ import SettingsIcon from 'lucide-react-native/icons/settings';
 import Monitor from 'lucide-react-native/icons/monitor';
 import PanelLeft from 'lucide-react-native/icons/panel-left';
 import PanelLeftClose from 'lucide-react-native/icons/panel-left-close';
+import KeyboardOff from 'lucide-react-native/icons/keyboard-off';
+import Keyboard from 'lucide-react-native/icons/keyboard';
+import MessageCircle from 'lucide-react-native/icons/message-circle';
 import WifiOff from 'lucide-react-native/icons/wifi-off';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Server from 'lucide-react-native/icons/server';
@@ -673,58 +676,55 @@ function Session({ platform, standalone, single }) {
   };
   const label = expanded ? 'Hide Spaces' : 'Show Spaces';
   const Icon = expanded ? PanelLeftClose : PanelLeft;
+  const sidebarControl = (
+    <button
+      aria-label={label}
+      aria-expanded={expanded}
+      onMouseDown={event => event.preventDefault()}
+      onClick={() =>
+        !other && next?.tap === label ? advance() : expand(!expanded)
+      }
+    >
+      <Icon size={20} color="currentColor" />
+    </button>
+  );
   return (
     <div className="sim-workspace">
       <aside aria-label="Spaces" hidden={!expanded}>
         <Feed single={single} sidebar={sidebar} />
       </aside>
       <div className="sim-session">
-        <header>
-          <button
-            aria-label={label}
-            aria-expanded={expanded}
-            onMouseDown={event => event.preventDefault()}
-            onClick={() =>
-              !other && next?.tap === label ? advance() : expand(!expanded)
-            }
-          >
-            <Icon size={20} color="currentColor" />
-          </button>
-          <b className="grow">{active.title}</b>
-          <small>
-            {active.host} · {active.space}
-          </small>
-        </header>
         <div hidden={!!other} className="grow">
-          <Terminal standalone={standalone} />
+          <Terminal standalone={standalone} sidebarControl={sidebarControl} />
         </div>
         {other && (
-          <div className="sim-terminal grow">
-            <pre className="grow">
-              {other.host.toLowerCase()} ~/{other.space} ${' '}
-            </pre>
+          <Terminal sidebarControl={sidebarControl} pane={other}>
             <button onClick={() => select(null)}>Return to {home.title}</button>
-          </div>
+          </Terminal>
         )}
       </div>
     </div>
   );
 }
 
-function Terminal({ standalone }) {
-  const { history, current } = useContext(Replay);
+function Terminal({ standalone, sidebarControl, pane, children }) {
+  const { history, current, pins } = useContext(Replay);
   const mode = standalone && history.filter(s => s.tap).at(-1)?.tap;
   const keyboard = mode === 'Keys' || mode === 'Compose';
-  const command = history.find(s => s.type)?.type;
-  const draft = history.find(s => s.field)?.text;
+  const command = standalone && history.find(s => s.type)?.type;
+  const draft = standalone && history.find(s => s.field)?.text;
   return (
     <div className="sim-terminal">
       <pre className="grow">
         {standalone
           ? 'orchard ~/whip $ git status --short\n M src/components/TerminalScreen.tsx\n M src/lib/terminalInputMode.ts\norchard ~/whip $ npm run typecheck\n> tsc --noEmit\n✓ TypeScript check passed\norchard ~/whip $ '
-          : current.tap === 'Start Shell here'
-            ? 'cherusci ~/projects/docs $ '
-            : 'orchard ~/docs $ '}
+          : pane
+            ? pane.host.toLowerCase() + ' ~/' + pane.space + ' $ '
+            : pins.length
+              ? 'cherusci ~/docs $ '
+              : current.tap === 'Start Shell here'
+                ? 'cherusci ~/projects/docs $ '
+                : 'orchard ~/docs $ '}
         {command && command + '/home/dev/whip\norchard ~/whip $ '}
         {mode === 'Keys' && <Field name={terminalInput} />}
       </pre>
@@ -734,15 +734,26 @@ function Terminal({ standalone }) {
           <div>＋　　　　　　　　　{draft ? '↑' : '↵'}</div>
         </div>
       )}
-      <div className="sim-row">
-        <Action name="Hide keyboard">⌨︎╱</Action>
-        <Action name="Keys">⌨</Action>
-        <Action name="Compose">{draft ? '◯•' : '◯'}</Action>
-        {keyboard ? (
-          'CTRL　SHIFT　ESC　TAB'
-        ) : (
-          <Action name="Back to Spaces">←</Action>
-        )}
+      <div className="sim-row sim-key-strip">
+        {sidebarControl}
+        <div className="sim-modes">
+          <Action name="Hide keyboard" kind={!keyboard ? 'selected' : ''}>
+            <KeyboardOff size={18} color="currentColor" />
+          </Action>
+          <Action name="Keys" kind={mode === 'Keys' ? 'selected' : ''}>
+            <Keyboard size={18} color="currentColor" />
+          </Action>
+          <Action name="Compose" kind={mode === 'Compose' ? 'selected' : ''}>
+            <MessageCircle size={18} color="currentColor" />
+            {draft && mode !== 'Compose' && <span className="sim-draft" />}
+          </Action>
+        </div>
+        {children ||
+          (keyboard ? (
+            'CTRL　SHIFT　ESC　TAB'
+          ) : (
+            <Action name="Back to Spaces">←</Action>
+          ))}
       </div>
       {keyboard && (
         <div className="sim-keyboard">

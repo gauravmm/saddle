@@ -15,6 +15,7 @@ from unittest import mock
 from support import PNG, collapse_frames, FakeAdb, instrumentation, load_script
 
 import android_emulator
+from journey_layout import check_shell_layout
 
 journeys = load_script("record-android-journeys.py")
 
@@ -22,6 +23,38 @@ journeys = load_script("record-android-journeys.py")
 def flow(flow_id: str) -> dict[str, Any]:
     step = {"action": "Look", "description": "A screen."}
     return {"id": flow_id, "title": flow_id, "goal": "Goal", "steps": [step]}
+
+
+class ShellLayoutTest(unittest.TestCase):
+    def test_prompt_clearance_and_sidebar_control_placement(self) -> None:
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for frame in ("launcher-10", "terminal-01", "terminal-02", "terminal-04", "terminal-07", "terminal-08"):
+            controls = [
+                {"id": "terminal-surface", "bounds": [0, 26, 2248, 2480]},
+                {"id": "terminal-mode-hidden", "bounds": [175, 2217, 318, 2334]},
+                {
+                    "id": "",
+                    "label": "Show Spaces" if frame == "terminal-07" else "Hide Spaces",
+                    "bounds": [16, 2217, 159, 2334],
+                },
+            ]
+            (root / f"{frame}.ui.json").write_text(json.dumps({"visible": controls}))
+        check_shell_layout(root, unfolded=True)
+        for frame, index, bad_box in (
+            ("launcher-10", 0, [0, 0, 1080, 2400]),
+            ("terminal-01", 0, [910, 159, 2248, 2480]),
+            ("terminal-04", 2, [16, 0, 159, 117]),
+            ("terminal-07", 2, [320, 2217, 463, 2334]),
+        ):
+            with self.subTest(frame=frame):
+                path = root / f"{frame}.ui.json"
+                original = path.read_text()
+                changed = json.loads(original)
+                changed["visible"][index]["bounds"] = bad_box
+                path.write_text(json.dumps(changed))
+                with self.assertRaisesRegex(ValueError, frame):
+                    check_shell_layout(root, unfolded=frame != "launcher-10")
+                path.write_text(original)
 
 
 class RecordMainTest(unittest.TestCase):

@@ -322,9 +322,46 @@
   margin: 0;
   white-space: pre-wrap;
 }
-.simulation .sim-terminal .sim-row {
+.simulation[data-simulation^='android'] .sim-terminal pre {
+  padding-top: 8px;
+}
+.simulation .sim-key-strip {
+  justify-content: flex-start;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
   padding: 6px;
   background: var(--terminal-panel);
+}
+.simulation .sim-modes,
+.simulation .sim-key-strip > button[aria-expanded] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--chip);
+}
+.simulation .sim-modes [role='button'] {
+  width: 44px;
+  height: 36px;
+  color: inherit;
+}
+.simulation .sim-key-strip svg {
+  display: block;
+}
+.simulation .sim-modes .selected {
+  color: var(--paper);
+  background: var(--ink);
+}
+.simulation .sim-draft {
+  position: absolute;
+  right: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  background: var(--ink);
+  border-radius: 50%;
 }
 .simulation .sim-compose {
   padding: 10px;
@@ -393,19 +430,6 @@
   background: var(--terminal-canvas);
   color: var(--terminal-text);
 }
-.simulation .sim-session > header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px 0 8px;
-  font-size: 14px;
-  background: var(--terminal-panel);
-}
-.simulation .sim-session > header b {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .simulation .sim-session button[aria-expanded='false'] {
   position: relative;
 }
@@ -419,13 +443,10 @@
   border-radius: 50%;
   background: var(--terminal-blocked);
 }
-.simulation .sim-session small {
-  display: block;
-  color: var(--terminal-muted);
-}
-.simulation .sim-session button {
-  display: grid;
-  place-items: center;
+.simulation .sim-key-strip button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: var(--feed-target);
   min-width: var(--feed-target);
 }

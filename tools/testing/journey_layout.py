@@ -6,6 +6,34 @@ from pathlib import Path
 from xr_journey_report import read_confined
 
 
+def check_shell_layout(output: Path, *, unfolded: bool) -> None:
+    """Check the first prompt and control strip in both fixed Android emulator profiles."""
+    scale = (520 if unfolded else 420) / 160
+    frames = ["launcher-10", "terminal-01", "terminal-02", "terminal-04"]
+    if unfolded:
+        frames.extend(["terminal-07", "terminal-08"])
+    for frame in frames:
+        controls = json.loads(read_confined(output, frame + ".ui.json", ".json"))["visible"]
+        boxes = {n["id"] or n["label"]: n["bounds"] for n in controls}
+        # The prompt must clear the top edge without a full 48dp title bar.
+        surface = boxes.get("terminal-surface")
+        if not surface or not 0 < surface[1] < 48 * scale:
+            raise ValueError(f"{frame}: expected a safe top gap without a header, got {surface}")
+        if unfolded:
+            label = "Show Spaces" if frame == "terminal-07" else "Hide Spaces"
+            toggle = boxes.get(label)
+            modes = boxes.get("terminal-mode-hidden")
+            if (
+                not toggle
+                or not modes
+                or not (
+                    toggle[0] < toggle[2] <= modes[0] <= toggle[2] + 8 * scale
+                    and modes[1] <= (toggle[1] + toggle[3]) / 2 <= modes[3]
+                )
+            ):
+                raise ValueError(f"{frame}: {label} must precede the keyboard modes in the same row")
+
+
 def check_collapse(output: Path) -> None:
     """The first space title and preceding machine must stay fixed while rows disappear."""
     measurements: list[list[list[int]]] = []

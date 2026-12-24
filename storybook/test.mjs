@@ -181,10 +181,26 @@ try {
         const sidebar = surface.getByRole('complementary', { name: 'Spaces' });
         const terminal = surface.locator('.sim-session');
         assert(await sidebar.isVisible());
+        const checkStrip = async label => {
+          const strip = terminal.locator('.sim-key-strip');
+          const icon = name =>
+            strip.getByLabel(name).locator('svg').boundingBox();
+          const toggle = await icon(label);
+          const modes = await icon('Hide keyboard');
+          assert(toggle.x + toggle.width <= modes.x);
+          assert(
+            Math.abs(
+              toggle.y + toggle.height / 2 - modes.y - modes.height / 2,
+            ) < 1,
+          );
+          assert.equal(await terminal.locator('header').count(), 0);
+        };
+        await checkStrip('Hide Spaces');
         const width = await terminal.evaluate(node => node.clientWidth);
         await button('Hide Spaces').click();
         assert(await sidebar.isHidden());
         assert((await terminal.evaluate(node => node.clientWidth)) > width);
+        await checkStrip('Show Spaces');
         await button('Show Spaces').click();
         await steps.selectOption('3');
         const draft = surface.getByLabel('Message or command…');

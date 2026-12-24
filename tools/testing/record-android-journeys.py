@@ -27,7 +27,7 @@ import android_unfolded
 import ios_journeys
 import xr_journey_report
 from android_emulator import Device, EmulatorError, require_single_pass
-from journey_layout import check_collapse, check_machine_spacing
+from journey_layout import check_collapse, check_machine_spacing, check_shell_layout
 from keyboard_e2e.journeys import export
 from xr_journey_report import confined, output_root, read_confined, validate_flows, write_confined, write_report
 
@@ -214,6 +214,8 @@ def platform_id(ios: bool, unfolded: bool) -> str:
 def checked_baseline(output: Path, flows: list[dict[str, Any]], platform: str) -> Path:
     confined(output, REVIEWED, ".json").unlink(missing_ok=True)
     check_collapse(output)
+    if platform.startswith("android") and {"launcher", "terminal"} <= {flow["id"] for flow in flows}:
+        check_shell_layout(output, unfolded=platform == "android-unfolded")
     if any(flow["id"] == "empty" for flow in flows):
         check_machine_spacing(output, platform == "ios", unfolded=platform == "android-unfolded")
     baseline = baseline_dir()
