@@ -214,8 +214,11 @@ function Feed({ single, added, empty }) {
               const entries = query ? tasks.slice(0, 1) : tasks;
               const key = space + ' on ' + host;
               const status = entries[0]?.[1];
-              const count =
-                entries.length === 1 ? '1 window' : entries.length + ' windows';
+              const count = !entries.length
+                ? 'No panes'
+                : entries.length === 1
+                  ? '1 window'
+                  : entries.length + ' windows';
               const badge = ['Blocked', 'Done'].includes(status)
                 ? '1 ' + status.toLowerCase()
                 : '';
@@ -229,36 +232,37 @@ function Feed({ single, added, empty }) {
                     >
                       <span className="sim-title">
                         <span className="sim-space-name">{space}</span>
-                        <span className="sim-count">{entries.length}</span>
-                        <span className="fold">
-                          {badge && (
-                            <span
-                              style={{
-                                visibility: closed ? 'visible' : 'hidden',
-                              }}
-                            >
-                              {badge}
-                            </span>
-                          )}
-                          <ChevronRight
-                            size={14}
-                            color="currentColor"
-                            style={{
-                              transform: [
-                                { rotate: closed ? '0deg' : '90deg' },
-                              ],
-                            }}
-                          />
+                        <span className="sim-count">
+                          {entries.length || count}
                         </span>
+                        {entries.length > 0 && (
+                          <span className="fold">
+                            {badge && (
+                              <span
+                                style={{
+                                  visibility: closed ? 'visible' : 'hidden',
+                                }}
+                              >
+                                {badge}
+                              </span>
+                            )}
+                            <ChevronRight
+                              size={14}
+                              color="currentColor"
+                              style={{
+                                transform: [
+                                  { rotate: closed ? '0deg' : '90deg' },
+                                ],
+                              }}
+                            />
+                          </span>
+                        )}
                       </span>
                     </Action>
                     {!offline && (
                       <Action name={'Add pane to ' + key}>＋</Action>
                     )}
                   </div>
-                  {!closed && !entries.length && (
-                    <div className="sim-empty">No panes</div>
-                  )}
                   {!closed && entries.length > 0 && (
                     <div className="sim-group">
                       {entries.map(([title, state, activity]) => {
@@ -749,7 +753,12 @@ export async function playJourney(
           ui.queryByLabelText(action.expect) || ui.getByText(action.expect),
         ).toBeVisible();
       if (args.frames[platform].id === 'empty') {
-        await expect(ui.getByText('No panes')).toBeVisible();
+        const scratch = ui.getByLabelText('scratch on Cherusci, No panes');
+        await expect(within(scratch).getByText('No panes')).toBeVisible();
+        await expect(scratch.querySelector('.fold')).toBeNull();
+        await expect(surface.querySelectorAll('.sim-empty')).toHaveLength(1);
+        await document.fonts.ready;
+        measureFeed(surface);
         await expect(ui.getByText('No spaces')).toBeVisible();
         await expect(
           ui.getByLabelText('Add pane to scratch on Cherusci'),

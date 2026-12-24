@@ -60,6 +60,11 @@ function inspect(surface, width, scale) {
     );
     const title = space.querySelector('.sim-space-name');
     const count = space.querySelector('.sim-count');
+    for (const button of all(space, 'button'))
+      check(
+        getComputedStyle(button).paddingBottom === '8px',
+        'Space title and controls must retain the lower inset',
+      );
     check(
       Math.abs(
         box(title).left - box(spaces[0].querySelector('.sim-space-name')).left,

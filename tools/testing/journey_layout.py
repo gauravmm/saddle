@@ -43,7 +43,7 @@ def check_machine_spacing(output: Path, ios: bool) -> None:
         return top / scale, bottom / scale
 
     def check(name: str, actual: float, expected: float) -> None:
-        if abs(actual - expected) > 1 / scale:
+        if abs(actual - expected) > 1 / scale + 1e-9:
             raise ValueError(f"{name}: expected {expected}, measured {actual:.2f}")
 
     for label in ("New session on Cherusci", "whip-xr on Cherusci", "Jump to Needs you · 1", "Settings"):
@@ -51,10 +51,17 @@ def check_machine_spacing(output: Path, ios: bool) -> None:
         check(label, bottom - top, 44 if ios else 48)
     check("First space", box("main-01", "whip-xr on Cherusci")[0] - box("main-01", "New session on Cherusci")[1], 0)
 
+    empty = box("empty-01", "scratch on Cherusci")
+    add = box("empty-01", "Add pane to scratch on Cherusci")
+    check("empty-01 title", empty[1] - empty[0], 44 if ios else 48)
+    check("empty-01 plus top", add[0] - empty[0], 0)
+    check("empty-01 plus bottom", add[1] - empty[1], 0)
+
     # The Android pane's accessibility rectangle ends inside its 1 dp card border.
     for frame, previous, following, border in (
         ("main-01", "Open Update quick start guide terminal on Cherusci", "Edit Orchard", 0 if ios else 1),
         ("main-10", "docs on Cherusci", "Edit Orchard", 0),
+        ("empty-01", "scratch on Cherusci", "New session on Orchard", 0),
         ("empty-01", "Connect to Build", "Connect to Workshop", 0),
     ):
         gap = box(frame, following)[0] - box(frame, previous)[1] - border

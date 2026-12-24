@@ -379,9 +379,9 @@ describe('Herd feed and new sessions', () => {
   });
 
   test('a collapsed space exposes editing and confirmed closing without a long press', async () => {
-    const screen = props();
+    const screen = agentTray();
     act(() => { renderer = create(<HerdScreen {...screen} />); });
-    const header = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[1];
+    const header = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0];
     const invoke = (actionName: string) => {
       act(() => { header().props.onAccessibilityAction({ nativeEvent: { actionName } }); });
     };
@@ -391,13 +391,13 @@ describe('Herd feed and new sessions', () => {
       { name: 'close-space', label: 'herd.closeSpace' },
     ]);
     invoke('edit-space');
-    expect(button('herd.spaceName').props.value).toBe('space-b');
+    expect(button('herd.spaceName').props.value).toBe('space-a');
     act(() => { renderer.root.findByProps({ title: 'herd.editSpace' }).props.onClose(); });
     expect(header().props.accessibilityState.expanded).toBe(false);
     invoke('close-space');
     expect(screen.onCloseSpace).not.toHaveBeenCalled();
     await act(async () => renderer.root.findByProps({ title: 'herd.closeWorkspaceTitle' }).props.onSave());
-    expect(screen.onCloseSpace).toHaveBeenCalledWith('host-1', 'space-b');
+    expect(screen.onCloseSpace).toHaveBeenCalledWith('host-1', 'space-a');
   });
 
   test('collapse preserves header spacing and closing requires confirmation on the selected space', async () => {
@@ -494,7 +494,7 @@ describe('Herd feed and new sessions', () => {
     expect(remote.execute).toHaveBeenCalledTimes(2);
   });
 
-  test('empty machines and spaces retain their actions and collapse hides the pane hint', () => {
+  test('empty spaces report no panes inline and retain editing and add without collapse', () => {
     const screen = props({
       queues: [queue([workspace('scratch')]), { ...queue([]), id: 'other', label: 'Orchard' }],
     });
@@ -504,12 +504,15 @@ describe('Herd feed and new sessions', () => {
     expect(button('New session on Orchard')).toBeDefined();
     expect(button('herd.addPaneTo')).toBeDefined();
     const sticky = () => findHost(renderer.root, 'FlatList').props.stickyHeaderIndices;
-    expect(sticky()).toEqual([1, 4]);
-    act(() => { button('herd.spaceOnHost').props.onPress(); });
-    expect(renderer.root.findAllByProps({ testID: 'herd-no-panes' })).toHaveLength(0);
     expect(sticky()).toEqual([1, 3]);
-    act(() => { button('herd.spaceOnHost').props.onPress(); });
-    expect(renderer.root.findByProps({ testID: 'herd-no-panes' })).toBeDefined();
+    const title = button('herd.spaceOnHost');
+    expect(title.findByProps({ testID: 'herd-no-panes' }).props.children).toBe('herd.noPanes');
+    expect(title.props.onPress).toBeUndefined();
+    expect(title.props.accessibilityState.expanded).toBeUndefined();
+    expect(title.props.accessibilityValue.text).toBe('herd.noPanes');
+    act(() => { title.props.onLongPress(); });
+    expect(button('herd.spaceName').props.value).toBe('scratch');
+    act(() => { renderer.root.findByProps({ title: 'herd.editSpace' }).props.onClose(); });
     act(() => { button('herd.searchAgents').props.onChangeText('absent'); });
     expect(findHost(renderer.root, 'FlatList').props.data).toEqual([]);
   });
@@ -706,7 +709,8 @@ describe('Herd feed and new sessions', () => {
     const margins = () => titles().map(title => title.parent!.props.className.match(/mt-\d+/)?.[0]);
     expect(margins()).toEqual(['mt-0', 'mt-2', 'mt-0', 'mt-2']);
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })).toHaveLength(2);
-    act(() => { titles()[0].props.onPress(); });
+    expect(titles()[0].props.onPress).toBeUndefined();
+    act(() => { titles()[1].props.onPress(); });
     expect(margins()).toEqual(['mt-0', 'mt-2', 'mt-0', 'mt-2']);
     act(() => { button('herd.searchAgents').props.onChangeText('tab-1'); });
     expect(margins()).toEqual(['mt-0', 'mt-0']);

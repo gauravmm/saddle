@@ -96,7 +96,7 @@ type GroupPos = 'only' | 'first' | 'middle' | 'last';
 
 type FeedItem =
   | { kind: 'space'; key: string; offline: boolean; host: string; title: string; hostId: string; spaceId: string; editable: boolean; count: number; blocked: number; done: number; expanded: boolean }
-  | { kind: 'empty'; key: string; label: 'herd.noSpaces' | 'herd.noPanes' }
+  | { kind: 'empty'; key: string }
   | {
       kind: 'host-header';
       key: string;
@@ -453,7 +453,7 @@ const HerdScreenContent = memo(function HerdContent({
       });
       const groups = herdSpaces(queue, windows, !!normalizedSearch);
       if (!groups.length && queue.connected && queue.running) {
-        items.push({ kind: 'empty', key: `empty-host:${queue.id}`, label: 'herd.noSpaces' });
+        items.push({ kind: 'empty', key: `empty-host:${queue.id}` });
       }
       for (const group of groups) {
         const key = JSON.stringify([queue.id, group.id]);
@@ -465,9 +465,6 @@ const HerdScreenContent = memo(function HerdContent({
           blocked: group.blocked, done: group.done,
         });
         if (!expanded) continue;
-        if (!group.items.length) {
-          items.push({ kind: 'empty', key: `empty-space:${key}`, label: 'herd.noPanes' });
-        }
         group.items.forEach((item, idx) => {
           items.push({
             kind: 'agent',
@@ -537,16 +534,18 @@ const HerdScreenContent = memo(function HerdContent({
       if (item.kind === 'empty') {
         return (
           <Text
-            testID={item.label === 'herd.noSpaces' ? 'herd-no-spaces' : 'herd-no-panes'}
+            testID="herd-no-spaces"
             className="px-4 py-2 text-sm text-muted-foreground"
           >
-            {t(item.label)}
+            {t('herd.noSpaces')}
           </Text>
         );
       }
       if (item.kind === 'space') {
         const { hostId, spaceId } = item;
         const title = item.title || t('herd.untitledSpace');
+        const canCollapse = item.count > 0 && !normalizedSearch;
+        const disabled = !canCollapse && !item.editable;
         const counts = !item.expanded && (item.blocked > 0 || item.done > 0) && (
           <View className="flex-row flex-wrap items-center gap-2">
             {item.blocked > 0 && (
@@ -564,16 +563,16 @@ const HerdScreenContent = memo(function HerdContent({
           <View className={`flex-row items-stretch ${feedItems[index - 1]?.kind === 'host-header' ? 'mt-0' : 'mt-2'}`}>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ expanded: item.expanded, disabled: !!normalizedSearch && !item.editable }}
+              accessibilityState={{ expanded: canCollapse ? item.expanded : undefined, disabled }}
               accessibilityLabel={t('herd.spaceOnHost', { space: title, host: item.host })}
               accessibilityValue={{ text: [
-                t('herd.windowCount', { count: item.count }),
+                item.count ? t('herd.windowCount', { count: item.count }) : t('herd.noPanes'),
                 item.blocked ? t('herd.directoryBlocked', { count: item.blocked }) : '',
                 item.done ? t('herd.directoryDone', { count: item.done }) : '',
               ].filter(Boolean).join(', ') }}
               accessibilityHint={item.editable ? t('herd.renameSpaceHint') : undefined}
-              disabled={!!normalizedSearch && !item.editable}
-              onPress={normalizedSearch ? undefined : hapticPress(() => toggleGroup(item.key))}
+              disabled={disabled}
+              onPress={canCollapse ? hapticPress(() => toggleGroup(item.key)) : undefined}
               onLongPress={item.editable ? hapticPress(() => editSpace()) : undefined}
               accessibilityActions={item.editable ? [
                 { name: 'edit-space', label: t('herd.editSpace') },
@@ -585,19 +584,24 @@ const HerdScreenContent = memo(function HerdContent({
               } : undefined}
               className="min-w-0 flex-1 px-1"
             >
-              <View className="flex-row items-end gap-2 pb-1" style={{ minHeight: lineHeight }}>
+              <View className="flex-row items-end gap-2 pb-2" style={{ minHeight: lineHeight }}>
                 <Text className={`shrink ${listStyles.group} text-muted-foreground`} numberOfLines={1} ellipsizeMode="head">{title}</Text>
-                <Text className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.count}</Text>
+                <Text
+                  testID={item.count ? undefined : 'herd-no-panes'}
+                  className="shrink-0 font-mono text-[11px] text-muted-foreground"
+                >
+                  {item.count || t('herd.noPanes')}
+                </Text>
                 <View className="flex-1" />
                 {!stackHeader && counts}
-                {!normalizedSearch && <Icon as={ChevronRight} size={14} color={colors.textSecondary} style={{ transform: [{ rotate: item.expanded ? '90deg' : '0deg' }] }} />}
+                {canCollapse && <Icon as={ChevronRight} size={14} color={colors.textSecondary} style={{ transform: [{ rotate: item.expanded ? '90deg' : '0deg' }] }} />}
               </View>
               {stackHeader && counts}
             </Pressable>
             {item.editable && (
               <Pressable accessibilityRole="button" accessibilityLabel={t('herd.addPaneTo', { space: title, host: item.host })}
                 style={{ height: lineHeight }}
-                className="w-12 items-center justify-end pb-1"
+                className="w-12 items-center justify-end pb-2"
                 onPress={hapticPress(() => setSpaceAction({ kind: 'launch', hostId, spaceId }))}>
                 <Icon as={Plus} size={18} color={colors.link} />
               </Pressable>
