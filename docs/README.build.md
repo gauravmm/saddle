@@ -123,7 +123,7 @@ python3 tools/testing/record-android-journeys.py --combined
 
 This offline step writes `artifacts/journeys/index.html` from saved captures and journey definitions. Baseline approval remains manual.
 
-The iOS suite runs the shared SSH scenarios with XCUITest. The [parity test](../tools/tests/test_ios_e2e.py) lists the Android-only Back, IME dismissal, USB and ADB timing cases. Set `SADDLE_IOS_SHARDS` to split the suite across fresh iPhone simulators. The input tests select each mode directly. Two taps on Compose should keep Compose selected, even when the iOS suggestions bar moves the controls.
+The iOS suite runs the shared SSH scenarios with XCUITest. The [scenario list](../tools/testing/keyboard_e2e/scenarios.py) and [parity test](../tools/tests/test_ios_e2e.py) identify the Android-only cases for Back, keyboard dismissal, USB input, ADB timing, unfolding and machine outages. The outage test uses ADB reverse and inspects Android notification keys. Set `SADDLE_IOS_SHARDS` to split the suite across fresh iPhone simulators. The input tests select each mode directly. Two taps on Compose should keep Compose selected, even when the iOS suggestions bar moves the controls.
 
 To run just iOS after building the two test apps, use the following commands.
 

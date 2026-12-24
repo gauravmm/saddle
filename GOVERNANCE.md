@@ -106,7 +106,7 @@ The product owner approved these five files on 2026-12-24. Count them as viewed 
 
 Mobile maintainers own the [coverage check](tools/governance/check-e2e.cjs). Changes to these exact paths require product-owner approval and G-engine review. The [report](docs/README.build.md#finding-unused-ui-and-test-gaps) lists screens credited solely by approval under `approvedScreens`. Every other screen and view requires a JSX hit. All required flows still need recorded actions and results.
 
-Run `npm run gate -- --check dead-code` for release verification. On 2026-12-24 the check took 0.8 seconds with a completed 38-scenario Android run. All 22 required flows passed, including pinning a shell, opening it from the shortcut, verifying input delivery and unpinning it.
+Run `npm run gate -- --check dead-code` for release verification. On 2026-12-24 the check took 0.8 seconds with a completed 39-scenario Android run. All 24 required flows passed. The [machine outage scenario](docs/README.build.md#terminal-keyboard-end-to-end-tests) checks input delivery, notification counts and draft recovery as direct and forwarded connections fail and return.
 
 ### Folded and unfolded layouts
 
