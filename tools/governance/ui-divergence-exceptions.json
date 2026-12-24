@@ -1,0 +1,19 @@
+{
+  "components/SettingsScreen.tsx": {
+    "reason": "Android XR head tracking and calibration",
+    "declarations": ["XrSettings", "xrSettings", "motionDevice", "motionLabels"]
+  },
+  "hooks/usePresentationSize.ts": {
+    "reason": "Android XR external display size events",
+    "declarations": ["usePresentationSize"]
+  },
+  "lib/presentationViewport.ts": {
+    "reason": "Android XR native viewport identifiers",
+    "declarations": ["presentationId"]
+  },
+  "browser/BrowserQrScanner.tsx": {
+    "reason": "iOS camera-based QR capture in place of the Android Google scanner",
+    "declarations": ["CameraQrScanner", "QR_SETTINGS", "SCANNER_COLOR", "styles"],
+    "jsx": ["CameraQrScanner"]
+  }
+}

@@ -166,6 +166,17 @@
       ]
     },
     {
+      "id": "ui-divergence",
+      "stage": "push",
+      "summary": "Limit platform-specific TypeScript to 2% including private helpers, excluding approved XR and QR code.",
+      "risk": "Android and iOS implementations drift apart behind conditional branches or private helpers.",
+      "tools": ["node", "node_modules"],
+      "steps": [
+        { "argv": ["node", "--test", "tools/governance/check-ui-divergence.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-ui-divergence.cjs"] }
+      ]
+    },
+    {
       "id": "ui-journeys",
       "stage": "push",
       "summary": "A push that changes the app's UI has journey frames recorded from that UI and reviewed (matching the baseline, or accepted); not applicable in CI.",

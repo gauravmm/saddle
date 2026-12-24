@@ -39,3 +39,33 @@ test('whole platform files count and the threshold is checked before rounding', 
   assert.equal(exceedsCap(2001, 100000), true);
   assert.equal(exceedsCap(0, 0), true);
 });
+
+test('a platform-only helper retains its weight including nested calls', () => {
+  const helpers = 'function first() { second(); } const second = () => { a(); b(); c(); };';
+  assert.ok(score(helpers + "if (Platform.OS === 'ios') first();").exclusive >= 5);
+  assert.equal(score(helpers + "if (Platform.OS === 'ios') first(); else first();").exclusive, 2);
+});
+
+test('bracket access, selected booleans and reordered runtime guards keep their payload', () => {
+  assert.equal(score("if (Platform['OS'] === 'ios') render();").exclusive, 1);
+  assert.equal(
+    score('const apple = Platform.select({ios:true, android:false}); if (apple) render();').exclusive,
+    1,
+  );
+  const first = score("active && Platform.OS === 'ios' && <A/>");
+  assert.ok(first.exclusive > 0);
+  assert.deepEqual(first, score("Platform.OS === 'ios' && active && <A/>"));
+});
+
+test('accepted camera and XR implementations exclude neither siblings nor unrelated files', () => {
+  const root = require('node:path').resolve(__dirname, '../../apps/saddle/src');
+  for (const [file, name] of [
+    ['components/SettingsScreen.tsx', 'XrSettings'],
+    ['browser/BrowserQrScanner.tsx', 'CameraQrScanner'],
+    ['hooks/usePresentationSize.ts', 'usePresentationSize'],
+  ]) {
+    const code = `export function ${name}(){if(Platform.OS==='ios') a();} if(Platform.OS==='android') b();`;
+    assert.equal(score(code, root + '/' + file).exclusive, 1);
+    assert.equal(score(code).exclusive, 2);
+  }
+});

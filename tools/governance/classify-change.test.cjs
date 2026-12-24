@@ -206,3 +206,9 @@ test('paths named by the gate catalog are protected', () => {
   });
   assert.match(section(result, 'G-engine'), /`apps\/saddle\/src\/gated\.ts`/);
 });
+
+test('adding a platform divergence exception requires governance review', () => {
+  const result = run(({write}) => write('tools/governance/ui-divergence-exceptions.json', '{"screen.tsx":{"reason":"test","declarations":["Screen"]}}'), ['--enforce']);
+  assert.match(section(result.output, 'G-engine'), /ui-divergence-exceptions\.json/);
+  assert.equal(result.code, 2);
+});
