@@ -59,6 +59,20 @@ class ReportTest(unittest.TestCase):
         self.assertIn("iOS &lt;script&gt;", page)
         self.assertEqual(page.count('data-name="main-01.png"'), 2)
 
+    def test_design_variant_has_independent_navigation_and_requires_its_own_frames(self) -> None:
+        ios = self.tmp / "ios"
+        variant = self.tmp / "variant"
+        for folder in (ios, variant):
+            folder.mkdir()
+            (folder / "main-01.png").write_bytes(PNG)
+        write_combined(self.out, flows(), ios, flows(), ios_like=variant)
+        page = (self.out / "index.html").read_text()
+        self.assertIn('aria-controls="ios-like"', page)
+        self.assertIn('href="#ios-like-story-1"', page)
+        self.assertEqual(page.count('data-name="main-01.png"'), 3)
+        with self.assertRaises(ValueError):
+            write_combined(self.out, flows(), ios, flows(), ios_like=ios)
+
     def test_review_regeneration_preserves_ids_and_bytes_and_rejects_unreviewed_evidence(self) -> None:
         ios = self.tmp / "ios"
         ios.mkdir()

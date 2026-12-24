@@ -58,7 +58,7 @@ const buttonVariants = cva(
 const buttonTextVariants = cva('text-foreground text-sm font-medium', {
   variants: {
     variant: {
-      default: 'text-primary-foreground',
+      default: 'text-primary-foreground ios:text-[17px] ios:font-semibold',
       destructive: 'text-destructive-foreground',
       outline: cn('group-active:text-accent-foreground', Platform.select({ web: 'group-hover:text-accent-foreground' })),
       secondary: 'text-secondary-foreground',

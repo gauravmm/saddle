@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RuntimeAgentKind, RuntimeRemoteDirectoryListing } from 'react-native-saddle-ssh';
 
 import type { HerdHostQueue } from '../herdQueue';
+import { cn } from '../lib/utils';
 import { parentRemotePath, sortRemoteEntries } from '../lib/remoteFiles';
 import { agentKinds, agentNames, detectAgents, launcherCache, type LauncherChoice, type LauncherRemote } from '../services/sessionLauncher';
 import { AgentTypeIcon } from './AgentTypeIcon';
@@ -97,9 +98,9 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
   };
   return (
     <Modal animationType="fade" onRequestClose={back} transparent statusBarTranslucent visible>
-      <View className="flex-1 justify-end bg-black/50">
+      <View className="flex-1 justify-end bg-black/50 ios:bg-black/30">
         <Pressable accessibilityLabel={t('herd.closeTabLauncher')} className="flex-1" disabled={busy} onPress={onClose} />
-        <View className="w-full max-w-xl self-center rounded-t-3xl bg-background px-4 pt-3"
+        <View className="w-full max-w-xl self-center rounded-t-3xl ios:rounded-t-[34px] bg-background px-4 pt-3"
           style={{ paddingBottom: Math.max(16, bottom), height: '85%', maxHeight: 720 }}>
           <View className="mb-3 flex-row items-center">
             <View className="min-w-0 flex-1 px-2">
@@ -107,13 +108,13 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
               <Text className="text-sm text-muted-foreground" numberOfLines={1}>{host.label}</Text>
             </View>
             {busy && <ActivityIndicator />}
-            <Button variant="ghost" size="icon" className="size-12 rounded-full" accessibilityLabel={t('herd.closeTabLauncher')} disabled={busy} onPress={onClose}>
+            <Button variant="ghost" size="icon" className="size-12 rounded-full ios:bg-secondary" accessibilityLabel={t('herd.closeTabLauncher')} disabled={busy} onPress={onClose}>
               <Icon as={X} size={20} />
             </Button>
           </View>
           <Button accessibilityLabel={t('launcher.choose')} accessibilityState={{ expanded }}
             accessibilityValue={{ text: name(selected) }} testID="launcher-agent"
-            className="h-14 justify-start rounded-xl" variant="outline" disabled={busy} onPress={() => setExpanded(!expanded)}>
+            className="h-14 justify-start rounded-xl ios:bg-card ios:border-0" variant="outline" disabled={busy} onPress={() => setExpanded(!expanded)}>
             <Text className="mr-2 text-muted-foreground">{t('herd.agent')}</Text>
             <ChoiceIcon value={selected} />
             <Text className="flex-1 font-semibold">{name(selected)}</Text>
@@ -121,7 +122,7 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
             <Icon as={ChevronDown} size={18} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
           </Button>
           {failed && <Text className="px-3 py-2 text-sm text-muted-foreground">{t('launcher.checkFailed')}</Text>}
-          {expanded && <ScrollView className="mt-1 rounded-xl border border-border bg-card py-1">
+          {expanded && <ScrollView className="mt-1 rounded-xl border border-border ios:border-0 bg-card py-1">
             {(['shell', ...agentKinds] as const).map(value => (
               <Button key={value} accessibilityLabel={name(value)} accessibilityState={{ selected: selected === value }}
                 accessibilityHint={missing(value) ? t('launcher.checkAgain') : undefined}
@@ -168,10 +169,10 @@ function FolderBrowser({ remote, busy, action, onCreate }: {
   const directory = listing?.path ?? path;
   return (
     <>
-      <View className="mb-2 flex-row items-center rounded-xl bg-muted">
+      <View className="mb-2 flex-row items-center rounded-xl bg-muted ios:bg-card">
         <Button accessibilityLabel={t('launcher.up')} variant="ghost" size="icon" className="size-12"
           disabled={busy || !directory || directory === '/'} onPress={() => directory && setPath(parentRemotePath(directory))}>
-          <Icon as={ArrowUp} size={18} />
+          <Icon as={ArrowUp} size={18} className="ios:text-primary" />
         </Button>
         <Text numberOfLines={2} ellipsizeMode="middle" className="min-w-0 flex-1 pr-3 font-mono text-sm">{directory || '~'}</Text>
       </View>
@@ -181,13 +182,24 @@ function FolderBrowser({ remote, busy, action, onCreate }: {
           <Button variant="outline" onPress={() => setAttempt(value => value + 1)}><Text>{t('launcher.retry')}</Text></Button>
         </View>
       ) : !listing ? <ActivityIndicator className="flex-1" /> : (
-        <FlatList key={listing.path} data={listing.entries} className="flex-1" keyExtractor={entry => entry.path}
+        <FlatList key={listing.path} data={listing.entries} className="flex-1 ios:rounded-xl" keyExtractor={entry => entry.path}
           ListEmptyComponent={<Text className="py-6 text-center text-muted-foreground">{t('launcher.empty')}</Text>}
-          renderItem={({ item }) => (
-            <Button variant="ghost" className="h-12 justify-start px-3" disabled={busy} accessibilityLabel={item.name} onPress={() => setPath(item.path)}>
-              <Icon as={Folder} size={18} />
-              <Text numberOfLines={1} className="flex-1">{item.name}</Text>
-              <Icon as={ChevronRight} size={16} />
+          renderItem={({ item, index }) => (
+            <Button
+              variant="ghost"
+              className={cn(
+                'h-12 justify-start px-3 ios:bg-card ios:rounded-none',
+                index === listing.entries.length - 1
+                  ? 'ios:rounded-b-xl'
+                  : 'ios:border-b-hairline ios:border-border',
+              )}
+              disabled={busy}
+              accessibilityLabel={item.name}
+              onPress={() => setPath(item.path)}
+            >
+              <Icon as={Folder} size={18} className="ios:text-primary" />
+              <Text numberOfLines={1} className="flex-1 ios:text-[17px] ios:font-normal">{item.name}</Text>
+              <Icon as={ChevronRight} size={16} className="ios:text-muted-foreground" />
             </Button>
           )} />
       )}

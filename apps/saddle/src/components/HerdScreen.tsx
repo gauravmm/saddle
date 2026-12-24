@@ -21,6 +21,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   TextInput,
   View,
   type FlatListInstance,
@@ -66,6 +67,7 @@ import type { AgentInfo, HostProfile } from '@/src/types';
 import { herdDirectories, herdStatus } from '../lib/herdDirectories';
 import { SessionLauncher } from './SessionLauncher';
 import type { LauncherChoice, LauncherRemote } from '../services/sessionLauncher';
+import { listStyles } from '../lib/listStyles';
 import { MachineIcon } from './MachineIcon';
 import { hapticPress } from './app-ui';
 import { AgentActionsPopup } from './AgentActionsPopup';
@@ -529,7 +531,7 @@ const HerdScreenContent = memo(function HerdContent({
   const { viewableKeys, onViewableItemsChanged } = useViewableKeys();
 
   const renderFeedItem = useCallback(
-    ({ item }: ListRenderItemInfo<FeedItem>) => {
+    ({ item, index }: ListRenderItemInfo<FeedItem>) => {
       if (item.kind === 'section-header') {
         return (
           <View
@@ -559,9 +561,9 @@ const HerdScreenContent = memo(function HerdContent({
             accessibilityHint={item.path || undefined}
             disabled={!!normalizedSearch}
             onPress={hapticPress(() => toggleGroup(item.key))}
-            className="min-h-12 flex-row items-center gap-2 px-1"
+            className={`min-h-12 flex-row items-center gap-2 px-1 ${item.expanded ? 'pt-4' : ''}`}
           >
-            <Text className="shrink text-[12.5px] font-semibold text-muted-foreground" numberOfLines={1} ellipsizeMode="head">
+            <Text className={`shrink ${listStyles.group} text-muted-foreground`} numberOfLines={1} ellipsizeMode="head">
               {item.title || t('herd.unknownDirectory')}
             </Text>
             <Text className="font-mono text-[11px] text-muted-foreground">{item.count}</Text>
@@ -589,7 +591,7 @@ const HerdScreenContent = memo(function HerdContent({
                 The opaque parent masks scrolling rows beneath the warning tint. */}
             <View
               pointerEvents="none"
-              className="absolute inset-x-0 inset-y-2.5"
+              className="absolute inset-x-0 inset-y-2.5 ios:inset-y-1"
               style={{ backgroundColor: queue.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30') }}
             />
             <Pressable
@@ -603,7 +605,7 @@ const HerdScreenContent = memo(function HerdContent({
             >
               <View className="min-w-0 flex-1 flex-row items-center gap-2">
                 {queue.connected ? <MachineIcon value={host?.machineIcon} /> : <Icon as={WifiOff} size={16} color={colors.textSecondary} />}
-                <Text className="shrink text-[14px] font-semibold" numberOfLines={1} accessibilityRole="header">
+                <Text className={`shrink ${listStyles.heading}`} numberOfLines={1} accessibilityRole="header">
                   {queue.label}
                 </Text>
               </View>
@@ -616,7 +618,7 @@ const HerdScreenContent = memo(function HerdContent({
                   )}
                   <LatencySparkline samples={samples?.latencyHistory ?? []} fallbackLatencyMs={latency} />
                   <View className="size-7 items-center justify-center">
-                    <Icon as={Plus} size={15} color={colors.textSecondary} />
+                    <Icon as={Plus} size={listStyles.addSize} color={colors[listStyles.actionColor]} />
                   </View>
                 </View>
               ) : null}
@@ -707,11 +709,14 @@ const HerdScreenContent = memo(function HerdContent({
             actionPending={agentActionKey !== null || closingTabKey !== null}
             onActions={setAgentMenuTarget}
           />
+          {/* Collapsed directories already have breathing room below the label. */}
+          {feedItems[index + 1]?.kind === 'host-header' && <View className={listStyles.machineGap} />}
         </AnimationVisibilityProvider>
       );
     },
     [
       agentActionKey,
+      feedItems,
       requestClose,
       closingTabKey,
       normalizedSearch,
@@ -1121,6 +1126,9 @@ function groupedLozengeBorder(
   position: 'only' | 'first' | 'middle' | 'last',
   borderColor: string,
 ) {
+  if (Platform.OS === 'ios') {
+    return { borderColor, borderTopWidth: position === 'middle' || position === 'last' ? StyleSheet.hairlineWidth : 0 };
+  }
   return {
     borderColor,
     borderTopWidth: 1,
@@ -1329,11 +1337,11 @@ function JumpButton({ top, color, label, onPress }: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Jump to ${label}`}
-      className="min-h-12 min-w-12 flex-row items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary"
+      className="min-h-12 min-w-12 flex-row items-center justify-center gap-1 rounded-lg px-2 active:bg-secondary ios:rounded-full ios:bg-card ios:min-h-11 ios:px-3"
       onPress={hapticPress(onPress)}
     >
-      <Icon as={top ? ArrowUp : ArrowDownToLine} size={14} color={color ?? colors.textSecondary} />
-      <Text className="text-[12px] font-medium" style={{ color: color ?? colors.textSecondary }}>
+      <Icon as={top ? ArrowUp : ArrowDownToLine} size={14} color={color ?? colors[listStyles.actionColor]} />
+      <Text className={listStyles.action} style={{ color: color ?? colors[listStyles.actionColor] }}>
         {label}
       </Text>
     </Pressable>
@@ -1552,7 +1560,7 @@ const AgentRow = memo(
               <View className="min-w-0 flex-1">
                 <View className="flex-row items-center gap-1.5">
                   <Text
-                    className="min-w-0 flex-1 text-[14px] font-semibold leading-[19px]"
+                    className={`min-w-0 flex-1 ${listStyles.title}`}
                     style={readOnly ? { color: colors.textSecondary } : undefined}
                     numberOfLines={1}
                   >
@@ -1575,7 +1583,7 @@ const AgentRow = memo(
                     />
                   )}
                   <Text
-                    className="min-w-0 shrink font-mono text-[11.5px] leading-[15px] text-muted-foreground"
+                    className={`min-w-0 shrink font-mono ${listStyles.subtitle} text-muted-foreground`}
                     numberOfLines={1}
                   >
                     {gitLabel
@@ -1600,7 +1608,7 @@ const AgentRow = memo(
                   style={isBlocked ? { paddingTop: 6 } : undefined}
                 >
                   <Text
-                    className="text-[11px] font-semibold"
+                    className={listStyles.status}
                     style={{ color: tone }}
                   >
                     {stateLabel}

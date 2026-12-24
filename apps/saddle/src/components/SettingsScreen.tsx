@@ -332,6 +332,7 @@ export function SettingsSection(props: SettingsSectionProps) {
         title={t('settings.notifications')}
         description={props.alertsEnabled ? t(agentAlertLevelLabelKeys[props.agentAlertLevel]) : t('settings.off')}
         icon={BellRing}
+        iconTint="ios:bg-settings-notifications"
         expanded={notificationsExpanded}
         onToggle={toggleNotifications}>
         <SettingRow title={t('settings.agentNotifications')} copy={t('settings.agentNotificationsCopy')} value={props.alertsEnabled} onChange={props.onAlertsChange} />
@@ -395,6 +396,7 @@ export function SettingsSection(props: SettingsSectionProps) {
         title={t('settings.terminal')}
         description={`${props.terminalPreferences.fontSize}px · ${t('settings.lines', { count: props.terminalPreferences.scrollback })}`}
         icon={SquareTerminal}
+        iconTint="ios:bg-settings-terminal"
         expanded={terminalExpanded}
         onToggle={toggleTerminal}>
         <SettingRow
@@ -483,6 +485,7 @@ export function SettingsSection(props: SettingsSectionProps) {
         title={t('settings.security')}
         description={t('settings.securitySummary', { state: t(props.biometricForKeys ? 'settings.on' : 'settings.off') })}
         icon={ShieldCheck}
+        iconTint="ios:bg-settings-security"
         expanded={securityExpanded}
         onToggle={toggleSecurity}>
         <ActionRow
@@ -508,6 +511,7 @@ export function SettingsSection(props: SettingsSectionProps) {
         title={t('settings.appearance')}
         description={`${t(`settings.${props.appearance}`)} · ${props.appFontSizePercent}%`}
         icon={Palette}
+        iconTint="ios:bg-settings-appearance"
         expanded={appearanceExpanded}
         onToggle={toggleAppearance}>
         <AppearanceRow value={props.appearance} onChange={props.onAppearanceChange} />
@@ -567,6 +571,7 @@ export function SettingsSection(props: SettingsSectionProps) {
         title={t('settings.herd')}
         description={preferredAgent ? agentNames[preferredAgent] : t('launcher.shell')}
         icon={Bot}
+        iconTint="ios:bg-settings-agents"
         expanded={herdExpanded}
         onToggle={toggleHerd}>
         <View className="p-3.5">
@@ -593,6 +598,7 @@ export function SettingsSection(props: SettingsSectionProps) {
         title={t('settings.developer')}
         description={t(props.developerOptionsEnabled ? 'settings.on' : 'settings.off')}
         icon={Code2}
+        iconTint="ios:bg-settings-developer"
         expanded={developerExpanded}
         onToggle={toggleDeveloper}>
         <SettingRow

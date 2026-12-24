@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 import type { TerminalSessionStatus } from './terminalSessions';
 
@@ -22,7 +22,33 @@ export const githubLightPalette = {
   attention: '#9A6700',
 } as const;
 
-export const lightColors = {
+export const lightColors = Platform.OS === 'ios' ? {
+  canvas: '#F2F2F7',
+  sidebar: '#F2F2F7',
+  surface: '#FFFFFF',
+  surfaceContainer: '#E5E5EA',
+  surfaceRaised: '#E5E5EA',
+  divider: '#C6C6C8',
+  text: '#000000',
+  textSecondary: '#636366',
+  textTertiary: '#68686D',
+  primary: '#0062D1',
+  onPrimary: '#FFFFFF',
+  primaryContainer: '#D9EAFF',
+  onPrimaryContainer: '#004895',
+  disabled: '#8E8E93',
+  input: '#FFFFFF',
+  scrim: '#00000066',
+  link: '#0062D1',
+  working: '#096F35',
+  blocked: '#CD211B',
+  blockedContainer: '#FFEDEC',
+  done: '#0062D1',
+  idle: '#68686D',
+  unknown: '#915400',
+  warning: '#915400',
+  error: '#CD211B',
+} as const : {
   canvas: githubLightPalette.canvas,
   sidebar: githubLightPalette.canvasInset,
   surface: githubLightPalette.canvasInset,
@@ -82,7 +108,33 @@ export const tokyoNightPalette = {
   brightCyan: '#A4DAFF',
 } as const;
 
-export const darkColors = {
+export const darkColors = Platform.OS === 'ios' ? {
+  canvas: '#000000',
+  sidebar: '#000000',
+  surface: '#1C1C1E',
+  surfaceContainer: '#2C2C2E',
+  surfaceRaised: '#323235',
+  divider: '#404043',
+  text: '#FFFFFF',
+  textSecondary: '#B0B0B8',
+  textTertiary: '#A1A1AA',
+  primary: '#4DA3FF',
+  onPrimary: '#000000',
+  primaryContainer: '#103960',
+  onPrimaryContainer: '#BFE2FF',
+  disabled: '#62626A',
+  input: '#2C2C2E',
+  scrim: '#00000099',
+  link: '#4DA3FF',
+  working: '#43DC7D',
+  blocked: '#FF756B',
+  blockedContainer: '#3B191A',
+  done: '#4DA3FF',
+  idle: '#A1A1AA',
+  unknown: '#FFB340',
+  warning: '#FFB340',
+  error: '#FF756B',
+} as const : {
   canvas: tokyoNightPalette.background,
   sidebar: tokyoNightPalette.backgroundDark,
   surface: tokyoNightPalette.surface,

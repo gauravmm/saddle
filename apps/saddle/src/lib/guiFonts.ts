@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { terminalFontFamily } from './terminalFonts';
 
 // Native Markdown's CJK spans resolve this Expo alias on Android and iOS.
@@ -15,6 +16,8 @@ export const guiFontFamilies = {
 
 export function guiFontFamilyForClasses(className: string): string | undefined {
   if (/\bfont-mono\b/.test(className)) return guiFontFamilies.mono;
+  // NativeWind supplies the weight. Let UIKit choose its system face.
+  if (Platform.OS === 'ios') return 'System';
   if (/\bfont-black\b/.test(className)) return guiFontFamilies.black;
   if (/\bfont-extrabold\b/.test(className)) return guiFontFamilies.extraBold;
   if (/\bfont-bold\b/.test(className)) return guiFontFamilies.bold;
