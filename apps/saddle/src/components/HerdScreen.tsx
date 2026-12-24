@@ -530,7 +530,7 @@ const HerdScreenContent = memo(function HerdContent({
   const { viewableKeys, onViewableItemsChanged } = useViewableKeys();
 
   const renderFeedItem = useCallback(
-    ({ item }: ListRenderItemInfo<FeedItem>) => {
+    ({ item, index }: ListRenderItemInfo<FeedItem>) => {
       if (item.kind === 'section-header') {
         return (
           <View
@@ -708,11 +708,14 @@ const HerdScreenContent = memo(function HerdContent({
             actionPending={agentActionKey !== null || closingTabKey !== null}
             onActions={setAgentMenuTarget}
           />
+          {/* Collapsed directories already have breathing room below the label. */}
+          {Platform.OS === 'ios' && feedItems[index + 1]?.kind === 'host-header' && <View className="h-3" />}
         </AnimationVisibilityProvider>
       );
     },
     [
       agentActionKey,
+      feedItems,
       requestClose,
       closingTabKey,
       normalizedSearch,
