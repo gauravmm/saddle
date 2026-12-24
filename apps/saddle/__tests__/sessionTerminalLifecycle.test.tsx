@@ -277,3 +277,63 @@ test('Copy forwards the optional name to the native runtime and opens the create
     '{"agents":[]}',
   );
 });
+
+test('space actions target the Herdr identity and open exactly the new root pane', async () => {
+  const client = new HerdrClient();
+  const runtime = nativeRuntime();
+  const root = { pane_id: 'added', terminal_id: 'terminal-2', workspace_id: 'ws-2' };
+  const createTabWithLaunch = jest.fn().mockResolvedValue({ root_pane: root });
+  const renameWorkspace = jest.fn().mockResolvedValue(undefined);
+  Object.assign(runtime, { createTabWithLaunch, renameWorkspace });
+  await client.connect(profile);
+  const openPane = jest.fn();
+  const { options } = setup(client, openPane);
+  await act(async () => {
+    await lifecycle.renameSpace(profile.id, 'ws-2', '  Release  ');
+    await lifecycle.addPane(profile.id, 'ws-2', 'shell');
+  });
+  expect(renameWorkspace).toHaveBeenCalledWith('ws-2', 'Release');
+  expect(createTabWithLaunch).toHaveBeenCalledWith('ws-2', '', { type: 'shell' });
+  expect(runtime.requestHerdrApi).not.toHaveBeenCalled();
+  expect(openPane).toHaveBeenCalledTimes(1);
+  expect(openPane).toHaveBeenCalledWith(profile.id, root);
+  expect(options.select).toHaveBeenCalledWith(profile.id);
+});
+
+test('partial launch opens the surviving pane and surfaces the failure without retrying', async () => {
+  const client = new HerdrClient();
+  const runtime = nativeRuntime();
+  const root = { pane_id: 'added', terminal_id: 'terminal-2' };
+  const failure = Object.assign(new Error('agent failed'), {
+    code: 'TAB_LAUNCH_FAILED', created: { root_pane: root },
+  });
+  const createTabWithLaunch = jest.fn().mockRejectedValue(failure);
+  Object.assign(runtime, { createTabWithLaunch });
+  await client.connect(profile);
+  const openPane = jest.fn();
+  setup(client, openPane);
+  await act(async () => {
+    await expect(lifecycle.addPane(profile.id, 'ws-2', 'codex')).rejects.toBe(failure);
+  });
+  expect(createTabWithLaunch).toHaveBeenCalledWith('ws-2', '', { type: 'agent', kind: 'codex' });
+  expect(createTabWithLaunch).toHaveBeenCalledTimes(1);
+  expect(openPane).toHaveBeenCalledWith(profile.id, root);
+});
+
+test('a reconnect during a tab launch cannot select a stale pane', async () => {
+  const client = new HerdrClient();
+  const runtime = nativeRuntime();
+  const createTabWithLaunch = jest.fn(async () => {
+    runtime.status = () => ({ state: 'connected', generation: 2 });
+    return { root_pane: { pane_id: 'stale' } };
+  });
+  Object.assign(runtime, { createTabWithLaunch });
+  await client.connect(profile);
+  const openPane = jest.fn();
+  const { options } = setup(client, openPane);
+  await act(async () => {
+    await expect(lifecycle.addPane(profile.id, 'ws-2', 'shell')).rejects.toThrow('app.hostSessionUnavailable');
+  });
+  expect(openPane).not.toHaveBeenCalled();
+  expect(options.select).not.toHaveBeenCalled();
+});

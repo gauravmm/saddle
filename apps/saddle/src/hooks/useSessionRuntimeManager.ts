@@ -102,6 +102,8 @@ export interface SessionRuntimeController {
   openAgentTerminal: (sessionId: string, agent: AgentInfo) => void;
   openSshShell: (sessionId: string, title?: string) => void;
   closeTerminal: (sessionId: string, terminalId: string) => void;
+  addPane: (sessionId: string, workspaceId: string, choice: LauncherChoice) => Promise<void>;
+  renameSpace: (sessionId: string, workspaceId: string, label: string) => Promise<void>;
   createWorkspace: (sessionId: string, cwd: string, choice: LauncherChoice) => Promise<void>;
   closeTab: (sessionId: string, tabId: string) => Promise<void>;
   restartAgent: (sessionId: string, terminalId: string) => Promise<void>;
@@ -290,6 +292,8 @@ export function useSessionRuntimeManager({
       openSshShell: terminal.openSshShell,
       closeTerminal: terminal.closeTerminal,
       createWorkspace: terminal.createWorkspace,
+      addPane: terminal.addPane,
+      renameSpace: terminal.renameSpace,
       closeTab: terminal.closeTab,
       restartAgent: terminal.restartAgent,
       copyAgent: terminal.copyAgent,

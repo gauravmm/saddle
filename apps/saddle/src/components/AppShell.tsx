@@ -190,6 +190,8 @@ export function AppShell({
         onOpenBrowser={() => browserRegistry.openLocal()}
         onOpenSettings={() => navigation.selectTab('more')}
         onCreateWorkspace={sessions.createWorkspace}
+        onAddPane={sessions.addPane}
+        onRenameSpace={sessions.renameSpace}
         onCloseTab={sessions.closeTab}
         onRestartAgent={sessions.restartAgent}
         onCopyAgent={sessions.copyAgent}

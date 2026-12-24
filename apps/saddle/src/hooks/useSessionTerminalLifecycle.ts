@@ -78,21 +78,25 @@ export function useSessionTerminalLifecycle({
 
   const prepareAgentPreferences = useCallback(
     async (sessionId: string) => {
-      const runtime = requireRuntime(sessionId);
+      const runtime = requireRuntime(sessionId).client.native;
+      const generation = runtime.status().generation;
+      const checkCurrent = () => {
+        if (requireRuntime(sessionId).client.activeNative !== runtime || runtime.status().generation !== generation) {
+          throw new Error(t('app.hostSessionUnavailable'));
+        }
+      };
       const session = findLiveHostSession(getState(), sessionId);
       if (!session) throw new Error(t('app.hostSessionUnavailable'));
-      await preferencesStorage.current.load(
-        session.hostId,
-        runtime.client.native,
-      );
-      return { runtime: runtime.client.native, hostId: session.hostId };
+      await preferencesStorage.current.load(session.hostId, runtime);
+      return { runtime, hostId: session.hostId, checkCurrent };
     },
     [requireRuntime, getState, t],
   );
 
   const restartAgent = useCallback(
     async (sessionId: string, terminalId: string) => {
-      const { runtime, hostId } = await prepareAgentPreferences(sessionId);
+      const { runtime, hostId, checkCurrent } = await prepareAgentPreferences(sessionId);
+      checkCurrent();
       await runtime.restartAgent(terminalId);
       publishControls();
       await preferencesStorage.current.save(hostId, runtime);
@@ -100,27 +104,52 @@ export function useSessionTerminalLifecycle({
     [prepareAgentPreferences, publishControls],
   );
 
-  const copyAgent = useCallback(
-    async (sessionId: string, terminalId: string, label?: string) => {
-      const { runtime, hostId } = await prepareAgentPreferences(sessionId);
+  const launchTab = useCallback(
+    async (sessionId: string, launch: (runtime: HostRuntimeConnection) => Promise<RuntimeTabCreationResult>) => {
+      const { runtime, hostId, checkCurrent } = await prepareAgentPreferences(sessionId);
+      const open = (created: RuntimeTabCreationResult) => {
+        checkCurrent();
+        navigation.selectPane(null);
+        terminals.openPane(sessionId, created.root_pane);
+        select(sessionId);
+        publishControls();
+      };
+      checkCurrent();
       let created: RuntimeTabCreationResult;
       try {
-        created = await runtime.copyAgent(terminalId, label);
+        created = await launch(runtime);
       } catch (error) {
-        const partial = error as { created?: RuntimeTabCreationResult };
-        if (partial.created) {
-          terminals.openPane(sessionId, partial.created.root_pane);
-          select(sessionId);
-        }
+        // A failed agent start can still leave a usable shell. Never retry creation.
+        const partial = (error as { created?: RuntimeTabCreationResult } | null)?.created;
+        if (partial) open(partial);
         throw error;
       }
-      navigation.selectPane(null);
-      terminals.openPane(sessionId, created.root_pane);
-      select(sessionId);
-      publishControls();
+      open(created);
       await preferencesStorage.current.save(hostId, runtime);
     },
     [navigation, prepareAgentPreferences, publishControls, select, terminals],
+  );
+
+  const copyAgent = useCallback(
+    (sessionId: string, terminalId: string, label?: string) =>
+      launchTab(sessionId, runtime => runtime.copyAgent(terminalId, label)),
+    [launchTab],
+  );
+
+  const addPane = useCallback(
+    (sessionId: string, workspaceId: string, choice: LauncherChoice) =>
+      launchTab(sessionId, runtime => runtime.createTabWithLaunch(
+        workspaceId, '', choice === 'shell' ? { type: 'shell' } : { type: 'agent', kind: choice },
+      )),
+    [launchTab],
+  );
+
+  const renameSpace = useCallback(
+    async (sessionId: string, workspaceId: string, label: string) => {
+      await requireRuntime(sessionId).client.native.renameWorkspace(workspaceId, label.trim());
+      publishControls();
+    },
+    [publishControls, requireRuntime],
   );
 
   const activatePaneTerminal = useCallback(
@@ -250,6 +279,8 @@ export function useSessionTerminalLifecycle({
       openSshShell,
       closeTerminal,
       createWorkspace,
+      addPane,
+      renameSpace,
       closeTab,
       restartAgent,
       copyAgent,
@@ -260,6 +291,8 @@ export function useSessionTerminalLifecycle({
       closeTab,
       closeTerminal,
       createWorkspace,
+      addPane,
+      renameSpace,
       restartAgent,
       copyAgent,
       openAgentTerminal,
