@@ -1,3 +1,4 @@
+/* eslint-env browser */
 import { Icon } from '@/src/components/ui/icon';
 import Check from 'lucide-react-native/icons/check';
 import Terminal from 'lucide-react-native/icons/terminal';

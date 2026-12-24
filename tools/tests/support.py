@@ -77,12 +77,12 @@ class FakeAdb:
 
 
 def collapse_frames(output: Path, shift: int = 0) -> None:
-    for step in (1, 2):
+    for step in (1, 2, 3, 4):
         y = 50 if step == 1 else 50 + shift
         controls = [
             {"id": "", "label": "New session on Cherusci", "bounds": [0, 0, 300, 48]},
             {"id": "", "label": "whip-xr on Cherusci, 2 windows", "bounds": [0, y, 240, y + 48]},
         ]
-        if step == 1:
+        if step in (1, 3):
             controls.append({"id": "", "label": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked"})
         (output / f"main-0{step}.ui.json").write_text(json.dumps({"visible": controls}))

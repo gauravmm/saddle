@@ -600,7 +600,8 @@ class WorkspaceLauncher(Scenario):
         self.phone.trace.append("verified:tab-renamed")
         left, _, right, _ = row.bounds
         _, y = row.center
-        self.phone.swipe(right - 20, y, left + 20, y)
+        inset = (right - left) // 4
+        self.phone.swipe(right - inset, y, left + inset, y)
         self.phone.tap(self.phone.by_label("Close probe tab"))
         self.backend.expect_stopped("added")
         self.phone.trace.append("verified:tab-closed")

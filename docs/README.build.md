@@ -96,7 +96,13 @@ npm run test:storybook
 python3 -m http.server 6006 --bind 127.0.0.1 --directory artifacts/storybook
 ```
 
-Open [the local gallery](http://127.0.0.1:6006/). Shared journeys offer Android, iOS and side-by-side controls. Select a frame to inspect the full image or expand its visible controls. Publish the complete static directory.
+Open [the local gallery](http://127.0.0.1:6006/). Choose Android or iOS to interact with the guided replay. Add Screenshots to see that platform’s recording beside it, or select Android + iOS to compare the two simulations. Both surfaces scroll together. The step menu moves both to the same point. Open the image at full resolution or expand the visible controls to inspect their bounds. The Outline tool overlays measured regions on single-viewport captures. Android’s stitched pages span several viewports, so those list coordinates without an overlay.
+
+Use Components → Measurements to adjust labels, width, variants and target dimensions. The readout reports the rendered web size, padding, radius, font size and clipping. Confirm changes against native captures.
+
+The [journey specification](../tools/testing/xr-journeys.json) supplies actions and expected controls to Android instrumentation, iOS XCUITest and the [Storybook generator](../tools/testing/prepare-storybook.py). The native stories and browser share [hosts, tasks, folders and agents](../apps/saddle/src/stories/journeySeed.ts). The generator joins each step to its named PNG and accessibility controls. Storybook play functions replay these actions on a guided React simulation. The [live SSH scenarios](../tools/testing/keyboard_e2e/scenarios.py) share one discovery function across platforms and reuse the terminal journey’s command and mode labels. Their independent assertions check actual bytes and process lifecycles. The full SSH trace is separate from the browser replay.
+
+The standard browser test checks that every published PNG matches its native source byte for byte. To test the live render against the native reference, run `npm --prefix storybook test -- --exact`. This optional diagnostic records differing pixel counts in `artifacts/storybook-parity.json` and fails on any difference. It removes the pinned devices’ status bars except in the notification journey. Native text, keyboards, icons and layouts can differ from the browser, so use native-to-native baselines for visual approval. Publish only the static Storybook directory.
 
 For deterministic regeneration, archive the PNGs and matching `.ui.json` files in `artifacts/journeys/` and `artifacts/journeys-ios/` with the source revision. Restore both directories and run this from the repository root.
 

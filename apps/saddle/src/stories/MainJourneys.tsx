@@ -15,7 +15,7 @@ import type {
   ConnectionProfile,
   HostProfile,
 } from '../types';
-import { agents, demoFolders, initialHosts, tasksByHost } from './journeySeed';
+import { agents as detectedAgents, demoFolders, initialHosts, tasksByHost } from './journeySeed';
 import SettingsJourney from './SettingsJourney';
 import { Terminal } from './TerminalJourney';
 
@@ -42,7 +42,7 @@ function profile(name: string): HostProfile {
 }
 
 const demoRemote: LauncherRemote = {
-  execute: () => Promise.resolve([...agents.map(agent => 'saddle-agent:' + agent), 'saddle-probe-complete'].join('\n')),
+  execute: () => Promise.resolve([...detectedAgents.map(agent => 'saddle-agent:' + agent), 'saddle-probe-complete'].join('\n')),
   listDirectory: (path = '/home/dev') => Promise.resolve({
     path,
     entries: (demoFolders[path] ?? []).map(name => ({

@@ -13,6 +13,41 @@ const root = resolve(
     ? '../artifacts/storybook-components'
     : '../artifacts/storybook',
 );
+async function checkPair(page) {
+  for (const width of [610, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('.frames.paired').evaluate(pane => {
+      const surface = pane.querySelector('[data-simulation]');
+      const img = pane.querySelector(
+        'figure:nth-child(2) :is(.simulation,img[data-digest])',
+      );
+      const positions = () =>
+        [surface, img].map(node => node.getBoundingClientRect());
+      pane.scrollTop = 0;
+      const [a, b] = positions();
+      pane.scrollTop = 100;
+      const [c, d] = positions();
+      if (
+        a.right > b.left ||
+        Math.abs(a.top - b.top) > 1 ||
+        pane.scrollTop < 1 ||
+        Math.abs(a.top - c.top - (b.top - d.top)) > 0.1 ||
+        surface.scrollTop !== 0
+      )
+        throw Error(
+          JSON.stringify({
+            a,
+            b,
+            c,
+            d,
+            top: pane.scrollTop,
+            inner: surface.scrollTop,
+          }),
+        );
+      pane.scrollTop = 0;
+    });
+  }
+}
 const browser = await chromium.launch();
 try {
   const { entries } = JSON.parse(
@@ -51,6 +86,27 @@ try {
   });
   await page.goto(base + 'index.html');
   await page.locator('#storybook-preview-iframe').waitFor();
+  if (!componentsOnly) {
+    await page.goto(base + 'index.html?path=/story/journeys--flow-2');
+    const frame = page.frameLocator('#storybook-preview-iframe');
+    await frame
+      .locator('#storybook-root[data-checked=true]')
+      .waitFor({ timeout: 20000 });
+    await frame
+      .getByRole('button', { name: /Screenshots/ })
+      .first()
+      .click();
+    await frame.getByRole('combobox', { name: 'Step' }).selectOption('1');
+    const regions = frame.locator('svg[aria-label="Native hit regions"] rect');
+    assert.equal(await regions.count(), 0);
+    const outline = page.locator(
+      'button[title="Outline tool"],button[aria-label="Outline tool"]',
+    );
+    await outline.click();
+    await regions.first().waitFor({ timeout: 5000 });
+    await outline.click();
+    await regions.first().waitFor({ state: 'detached', timeout: 5000 });
+  }
   for (const story of stories) {
     console.log(story.title, story.name);
     assert(story.tags.includes('play-fn'), 'Missing play test');
@@ -90,24 +146,7 @@ try {
           return { src: img.src, digest: img.dataset.digest };
         });
         if (i === 0 && story.id === 'journeys--flow-1') {
-          await page.locator('.frames.paired').evaluate(pane => {
-            const surface = pane.querySelector('[data-simulation]');
-            const img = pane.querySelector('img[data-digest]');
-            const positions = () =>
-              [surface, img].map(node => node.getBoundingClientRect());
-            const [a, b] = positions();
-            pane.scrollTop = 100;
-            const [c, d] = positions();
-            if (
-              a.right > b.left ||
-              Math.abs(a.top - b.top) > 1 ||
-              pane.scrollTop < 1 ||
-              Math.abs(a.top - c.top - (b.top - d.top)) > 0.1 ||
-              surface.scrollTop !== 0
-            )
-              throw Error('Paired views must scroll together');
-            pane.scrollTop = 0;
-          });
+          await checkPair(page);
         }
         const name = new URL(src).pathname.split('/').pop();
         assert(src.endsWith('/captures/' + platform + '/' + name));
@@ -138,6 +177,7 @@ try {
     if (platforms.length === 2) {
       await button('Android + iOS').click();
       assert.equal(await page.locator('[data-simulation]').count(), 2);
+      if (story.id === 'journeys--flow-1') await checkPair(page);
     }
   }
   if (!componentsOnly) console.log(results.length, 'native images verified');

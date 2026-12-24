@@ -9,7 +9,8 @@ from xr_journey_report import read_confined
 def check_collapse(output: Path) -> None:
     """The first space title and preceding machine must stay fixed while rows disappear."""
     measurements: list[list[list[int]]] = []
-    for frame, expanded in (("main-01", True), ("main-02", False)):
+    for index, expanded in enumerate((True, False, True, False), 1):
+        frame = f"main-{index:02}"
         controls = json.loads(read_confined(output, frame + ".ui.json", ".json"))["visible"]
         labels = [str(c["label"]).split(",")[0] for c in controls]
         if ("Open Check keyboard & XR viewport terminal on Cherusci" in labels) != expanded:
@@ -25,6 +26,5 @@ def check_collapse(output: Path) -> None:
                 raise ValueError(f"{frame}: invisible {label}")
             positions.append(bounds)
         measurements.append(positions)
-    before, after = measurements
-    if before != after:
-        raise ValueError(f"Machine or space title shifted on collapse: {before} -> {after}")
+    if any(boxes != measurements[0] for boxes in measurements[1:]):
+        raise ValueError(f"Machine or space title shifted on collapse: {measurements}")

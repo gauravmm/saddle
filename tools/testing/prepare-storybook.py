@@ -61,7 +61,8 @@ def main() -> None:
             )
     lines = [
         'import { Journey, checkJourney } from "../Journey.jsx";',
-        'export default { title: "Journeys", component: Journey, play: checkJourney };',
+        'export default { title: "Journeys", component: Journey, play: checkJourney,'
+        ' render: (args, { globals }) => <Journey {...args} outline={[true, "true"].includes(globals.outline)} /> };',
     ]
     for index, frames in enumerate(stories.values(), 1):
         first = next(iter(frames.values()))

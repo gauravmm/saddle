@@ -5,8 +5,7 @@ import './journey.css';
 
 const labels = { android: 'Android', ios: 'iOS' };
 
-function Capture({ platform, frame }) {
-  const [show, inspect] = useState(false);
+function Capture({ platform, frame, show }) {
   const [size, resize] = useState();
   // Android stitches multiple scroll positions into full-height pages.
   // Bounds remain viewport-relative, so never place them on stitched pages.
@@ -14,19 +13,7 @@ function Capture({ platform, frame }) {
   const src = './captures/' + platform + '/' + frame.image;
   return (
     <figure>
-      <figcaption>
-        {labels[platform]} · Native screenshot
-        {canInspect && (
-          <label className="bounds-toggle">
-            <input
-              type="checkbox"
-              checked={show}
-              onChange={e => inspect(e.target.checked)}
-            />{' '}
-            Control bounds
-          </label>
-        )}
-      </figcaption>
+      <figcaption>{labels[platform]} · Native screenshot</figcaption>
       <a className="capture" href={src} target="_blank" rel="noreferrer">
         <img
           onLoad={({ currentTarget: img }) =>
@@ -90,7 +77,7 @@ function hint(next) {
   return next.action;
 }
 
-export function Journey({ frames, coverage }) {
+export function Journey({ frames, coverage, outline }) {
   const platforms = Object.keys(frames);
   const [mode, select] = useState(platforms[0]);
   const [step, change] = useState(0);
@@ -159,7 +146,11 @@ export function Journey({ frames, coverage }) {
           </figure>
         ))}
         {mode.endsWith('-capture') && (
-          <Capture platform={visible[0]} frame={flow.steps[step]} />
+          <Capture
+            show={outline}
+            platform={visible[0]}
+            frame={flow.steps[step]}
+          />
         )}
       </div>
     </main>

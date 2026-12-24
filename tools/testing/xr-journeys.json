@@ -7,6 +7,8 @@
     "steps": [
       {"action": "Review the feed", "fullHeight": true, "description": "Cherusci shows live latency. Orchard retains its windows and shows when it was last seen while reconnecting."},
       {"action": "Collapse whip-xr", "tap": "whip-xr on Cherusci, 2 windows, 1 blocked", "fullHeight": true, "description": "The blocked count remains visible after the windows are folded away."},
+      {"action": "Reveal whip-xr", "tap": "whip-xr on Cherusci, 2 windows, 1 blocked", "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "fullHeight": true, "description": "Tap the folded title to bring both panes and the approval request back into view."},
+      {"action": "Fold whip-xr again", "tap": "whip-xr on Cherusci, 2 windows, 1 blocked", "fullHeight": true, "description": "The two panes disappear while the title and blocked count stay in place."},
       {"action": "Press and hold whip-xr", "longPress": "whip-xr on Cherusci, 2 windows, 1 blocked", "expect": "Close space", "description": "Space actions are available even when the windows are folded away."},
       {"action": "Review the close confirmation", "tap": "Close space", "expect": "Close space?", "description": "The confirmation gives you a chance to keep the space and its windows."},
       {"action": "Keep the space", "tap": "Cancel", "expect": "whip-xr on Cherusci, 2 windows, 1 blocked", "description": "Cancelling returns to the feed with whip-xr still collapsed."},

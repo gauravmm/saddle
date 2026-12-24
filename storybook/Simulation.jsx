@@ -1,3 +1,4 @@
+/* eslint-env browser */
 import { createContext, useContext, useRef } from 'react';
 import { expect, within } from 'storybook/test';
 import { Input } from '@/src/components/ui/input';
@@ -670,6 +671,14 @@ export async function playJourney(
         await expect(
           ui.queryByLabelText(action.expect) || ui.getByText(action.expect),
         ).toBeVisible();
+      if (args.frames[platform].id === 'main' && index < 4) {
+        const title = ui.getByLabelText(steps[1].tap);
+        const panes = ui.queryAllByLabelText(
+          /^Open (Check keyboard|Compare XR)/,
+        );
+        await expect(title).toBeVisible();
+        await expect(panes).toHaveLength(index % 2 ? 0 : 2);
+      }
       if (action.type)
         await expect(surface).toHaveTextContent('/home/dev/whip');
       if (action.field)

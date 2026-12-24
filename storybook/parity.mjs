@@ -21,6 +21,8 @@ export async function compareSurface(surface, image, platform, filename, cdp) {
         width: w + 'px',
         height: h + 'px',
         borderRadius: '0',
+        minHeight: '0',
+        overflow: 'clip',
       });
     },
     [width / density, (height - top) / density],
