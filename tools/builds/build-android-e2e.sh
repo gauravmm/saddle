@@ -6,7 +6,7 @@ set -euo pipefail
 if [[ -x "$HOME/.local/bin/agent-run" && -z "${SADDLE_E2E_CAPPED:-}" ]]; then
   SADDLE_E2E_CAPPED=1 exec "$HOME/.local/bin/agent-run" "$(realpath "$0")" "$@"
 fi
-cd "$(dirname "$0")/../apps/saddle/android"
+cd "$(dirname "$0")/../../apps/saddle/android"
 abi="${SADDLE_ANDROID_ABI:-x86_64}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006"
@@ -47,7 +47,7 @@ if [[ ! -f "$key" ]]; then
 fi
 checker=../../../tools/governance/check-e2e.cjs
 source_hash=$(node "$checker" --inputs)
-../../../tools/build-e2e-screen.sh
+../../../tools/builds/build-e2e-screen.sh
 ./gradlew --no-daemon :app:assembleRelease -Psaddle.e2e=true -Psaddle.xrPreview=true \
   -Psaddle.previewSigning=true -Psaddle.skipR8=true -PreactNativeArchitectures="$abi" "$@"
 output="$(realpath ../../../artifacts)/saddle-e2e-$abi.apk"

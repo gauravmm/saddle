@@ -14,7 +14,7 @@ const outputDirectories = [
 let fixture: string;
 
 function generate(...args: string[]) {
-  return execFileSync(process.execPath, ['tools/sync-terminal-assets.ts', ...args], {
+  return execFileSync(process.execPath, ['tools/builds/sync-terminal-assets.ts', ...args], {
     cwd: fixture,
     stdio: 'pipe',
   });

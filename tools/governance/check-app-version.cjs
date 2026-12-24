@@ -4,15 +4,15 @@ const path = require('node:path');
 const { getConfig } = require('expo/config');
 const { IOSConfig } = require('expo/config-plugins');
 const plist = require('@expo/plist').default;
-const { version, assertVersion } = require('./app-version.cjs');
+const { version, assertVersion } = require('../builds/app-version.cjs');
 
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname, '../..');
 const appRoot = path.join(root, 'apps/saddle');
 const iosRoot = path.join(appRoot, 'ios');
 // The root package.json owns the version; the workspace copy must not drift.
-assertVersion(require('../apps/saddle/package.json').version, 'apps/saddle/package.json version');
+assertVersion(require('../../apps/saddle/package.json').version, 'apps/saddle/package.json version');
 const { exp } = getConfig(appRoot);
-const staticConfig = require('../apps/saddle/app.json').expo;
+const staticConfig = require('../../apps/saddle/app.json').expo;
 for (const config of [staticConfig, staticConfig.ios, staticConfig.android]) {
   assert(!Object.hasOwn(config || {}, 'version'), 'Keep marketing versions in package.json, not app.json');
 }
@@ -32,15 +32,15 @@ const resolveSourceRoot = value => path.resolve(iosRoot, IOSConfig.XcodeUtils.un
 for (const input of preparePhase.inputPaths) {
   assert(fs.existsSync(resolveSourceRoot(input)), `Xcode Info.plist phase input is missing: ${IOSConfig.XcodeUtils.unquote(input)}`);
 }
-for (const required of ['package.json', 'tools/app-version.cjs', 'tools/prepare-ios-info-plist.cjs']) {
+for (const required of ['package.json', 'tools/builds/app-version.cjs', 'tools/builds/prepare-ios-info-plist.cjs']) {
   assert(
     preparePhase.inputPaths.some(input => resolveSourceRoot(input) === path.join(root, required)),
     `Xcode Info.plist phase must declare ${required} as an input`,
   );
 }
 assert(
-  IOSConfig.XcodeUtils.unquote(preparePhase.shellScript).includes('$SRCROOT/../../../tools/prepare-ios-info-plist.cjs'),
-  'Xcode Info.plist phase must run tools/prepare-ios-info-plist.cjs',
+  IOSConfig.XcodeUtils.unquote(preparePhase.shellScript).includes('$SRCROOT/../../../tools/builds/prepare-ios-info-plist.cjs'),
+  'Xcode Info.plist phase must run tools/builds/prepare-ios-info-plist.cjs',
 );
 const configs = Object.values(project.pbxXCBuildConfigurationSection()).filter(value => value.buildSettings);
 for (const { name, buildSettings } of configs) {

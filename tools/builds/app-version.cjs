@@ -1,4 +1,4 @@
-const { version } = require('../package.json');
+const { version } = require('../../package.json');
 
 // Store marketing versions use the common iOS/Android subset of SemVer.
 if (typeof version !== 'string' || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
@@ -26,7 +26,7 @@ if (require.main === module) {
     } else if (option === '--actual' && value && actual !== undefined) {
       assertVersion(actual, value);
     } else if (option !== undefined) {
-      throw new Error('Usage: node tools/app-version.cjs [--tag TAG | --actual LABEL VERSION]');
+      throw new Error('Usage: node tools/builds/app-version.cjs [--tag TAG | --actual LABEL VERSION]');
     }
     console.log(version);
   } catch (error) {

@@ -90,7 +90,7 @@ limactl stop docker
 From the repository root on the build machine, rebuild the fixture app and re-record every flow:
 
 ```bash
-tools/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py
+tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py
 ```
 
 The recorder writes a local diagnostic report to `artifacts/journeys/index.html`. Build and check the [Storybook gallery](README.build.md#storybook) with the captured frames. Add `--flow terminal` (repeatable) to re-record only some flows and keep the other frames.
@@ -106,7 +106,7 @@ Recording uses `~/saddle-e2e/journeys` on the Mac, with its own AVD, console por
 After a UI change, record with `--compare`:
 
 ```bash
-tools/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py --compare
+tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py --compare
 ```
 
 It compares every frame with the accepted baseline, prints the changed, new and deleted ones, and fails if there are any. Open `artifacts/journeys-diff/index.html` to see each change. Fix the ones you did not intend and record again. When the rest are intended, make the current frames the baseline:

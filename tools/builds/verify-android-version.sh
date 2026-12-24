@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root_dir="$(cd "$(dirname "$0")/.." && pwd)"
-artifact="${1:?Usage: bash tools/verify-android-version.sh ARTIFACT.apk|ARTIFACT.aab}"
+root_dir="$(cd "$(dirname "$0")/../.." && pwd)"
+artifact="${1:?Usage: bash tools/builds/verify-android-version.sh ARTIFACT.apk|ARTIFACT.aab}"
 
 case "$artifact" in
   *.apk)
@@ -18,5 +18,5 @@ case "$artifact" in
     ;;
 esac
 
-node "$root_dir/tools/app-version.cjs" --actual "$artifact versionName" "$actual"
+node "$root_dir/tools/builds/app-version.cjs" --actual "$artifact versionName" "$actual"
 echo "Verified $artifact versionName: $actual"

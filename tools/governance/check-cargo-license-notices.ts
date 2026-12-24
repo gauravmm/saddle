@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { commandErrorDetails, type LicenseNotice } from './license-notice.ts';
+import { commandErrorDetails, type LicenseNotice } from '../licenses/license-notice.ts';
 
 interface CargoPackage {
   name: string;
@@ -28,7 +28,7 @@ interface ProductionReport {
 }
 
 const execFileAsync = promisify(execFile);
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const configPath = resolve(root, 'licenses/cargo/about.toml');
 const templatePath = resolve(root, 'licenses/cargo/about.hbs');
 const textTemplatePath = resolve(root, 'licenses/cargo/about.txt.hbs');

@@ -39,8 +39,8 @@ unset CARGO_TARGET_DIR CARGO_PROFILE_RELEASE_OPT_LEVEL CARGO_PROFILE_RELEASE_COD
 
 echo "Generating UniFFI JSI bindings..."
 # The same pinned generator, --no-format, Prettier pass and instrumentation as
-# tools/check-uniffi-bindings.cjs, so the output is byte-identical to the check.
-node "$repo_dir/tools/write-uniffi-bindings.cjs" "${libraries[1]}"
+# tools/governance/check-uniffi-bindings.cjs, so the output is byte-identical to the check.
+node "$repo_dir/tools/builds/write-uniffi-bindings.cjs" "${libraries[1]}"
 
 echo "Creating $out_xcframework..."
 rm -rf "$out_xcframework"

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the small helper APK that tells the keyboard end-to-end tests what is on screen.
-# Needs only the Android SDK and a JDK; tools/build-android-e2e.sh calls it.
+# Needs only the Android SDK and a JDK; tools/builds/build-android-e2e.sh calls it.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/keyboard_e2e/screen"
+cd "$(dirname "${BASH_SOURCE[0]}")/../testing/keyboard_e2e/screen"
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
 build_tools="$sdk/build-tools/37.0.0"
 platform="$sdk/platforms/android-37.0/android.jar"

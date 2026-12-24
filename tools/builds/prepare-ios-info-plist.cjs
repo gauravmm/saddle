@@ -7,7 +7,7 @@ const { version } = require('./app-version.cjs');
 // Explicit input/output dependencies rerun this when package.json changes.
 const [input, output] = process.argv.slice(2);
 if (!input || !output) {
-  console.error('Usage: node tools/prepare-ios-info-plist.cjs TEMPLATE.plist OUTPUT.plist');
+  console.error('Usage: node tools/builds/prepare-ios-info-plist.cjs TEMPLATE.plist OUTPUT.plist');
   process.exit(1);
 }
 const info = plist.parse(fs.readFileSync(input, 'utf8'));

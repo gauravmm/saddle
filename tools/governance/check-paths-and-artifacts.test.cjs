@@ -34,7 +34,7 @@ test('ordinary source, templates and the debug keystore pass (negative controls)
     'apps/saddle/android/app/debug.keystore',
     'apps/saddle/ios/.xcode.env',
     '.env.example',
-    'tools/build-ios.sh',
+    'tools/builds/build-ios.sh',
     'apps/saddle/android/app/build.gradle',
     'rust/crates/saddle-ssh/src/builder/mod.rs',
     'docs/apk-signing.md',

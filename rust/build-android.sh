@@ -49,5 +49,5 @@ install -d "$(dirname "$destination_library")"
 chmod 0644 "$destination_library"
 
 # The same pinned generator, --no-format, Prettier pass and instrumentation as
-# tools/check-uniffi-bindings.cjs, so the output is byte-identical to the check.
-node "$repo_dir/tools/write-uniffi-bindings.cjs" "$source_library"
+# tools/governance/check-uniffi-bindings.cjs, so the output is byte-identical to the check.
+node "$repo_dir/tools/builds/write-uniffi-bindings.cjs" "$source_library"

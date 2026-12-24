@@ -121,7 +121,7 @@ The recorder follows [the shared journey definitions](../tools/xr-journeys.json)
 
 ### App versions
 
-The root `package.json` `version` is the only marketing version source. Use `MAJOR.MINOR.PATCH` (without a `v` prefix or prerelease suffix). Expo reads it in `apps/saddle/app.config.js` through `tools/app-version.cjs`, and Android Gradle reads it for `versionName`. Do not add a version to `apps/saddle/app.json`.
+The root `package.json` `version` is the only marketing version source. Use `MAJOR.MINOR.PATCH` (without a `v` prefix or prerelease suffix). Expo reads it in `apps/saddle/app.config.js` through `tools/builds/app-version.cjs`, and Android Gradle reads it for `versionName`. Do not add a version to `apps/saddle/app.json`.
 
 For example, to bump `2.7.1` to `2.7.2`:
 
@@ -136,18 +136,18 @@ Commit `package.json` and `package-lock.json`. Android `versionCode` remains a s
 To inspect a local APK:
 
 ```bash
-bash tools/verify-android-version.sh apps/saddle/android/app/build/outputs/apk/release/app-release.apk
+bash tools/builds/verify-android-version.sh apps/saddle/android/app/build/outputs/apk/release/app-release.apk
 ```
 
 ### Generated terminal assets
 
-The contents of `apps/saddle/android/app/src/main/assets/` are generated and ignored by Git. Edit [`tools/sync-terminal-assets.ts`](../tools/sync-terminal-assets.ts), its imported helpers, or the canonical fonts and manifest in [`apps/saddle/assets/terminal-fonts/`](../apps/saddle/assets/terminal-fonts/) instead.
+The contents of `apps/saddle/android/app/src/main/assets/` are generated and ignored by Git. Edit [`tools/builds/sync-terminal-assets.ts`](../tools/builds/sync-terminal-assets.ts), its imported helpers, or the canonical fonts and manifest in [`apps/saddle/assets/terminal-fonts/`](../apps/saddle/assets/terminal-fonts/) instead.
 
 `npm ci` regenerates these files through `postinstall`. To regenerate manually, including before tests after deleting generated assets:
 
 ```sh
-node tools/sync-terminal-assets.ts
-node tools/sync-terminal-assets.ts --check
+node tools/builds/sync-terminal-assets.ts
+node tools/builds/sync-terminal-assets.ts --check
 ```
 
 The check verifies both rendered HTML and copied dependencies, fonts, and licenses without changing files.
@@ -177,7 +177,7 @@ For branch-level detail, `npm run coverage:ui` writes Jest coverage to `artifact
 These drive the real app with Android's on-screen keyboard against an SSH server in a container, and compare the bytes the shell receives. They need Linux with KVM, Docker, Python 3.12, and the tools listed under [Development](#development).
 
 ```bash
-tools/build-android-e2e.sh      # installs beside other builds as io.github.gauravmm.saddle.e2e
+tools/builds/build-android-e2e.sh      # installs beside other builds as io.github.gauravmm.saddle.e2e
 tools/e2e-emulator.sh start     # headless API 36 Google APIs emulators, from emulator-5580
 tools/run-keyboard-e2e.py       # add -k NAME to select scenarios
 tools/e2e-emulator.sh stop

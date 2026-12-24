@@ -8,13 +8,13 @@
 // packages/react-native-saddle-ssh/ubrn-cli.Cargo.lock in a copy of the package
 // under rust/target/ubrn-cli/. Generation is host release build of
 // saddle-ssh, `ubrn generate jsi bindings --library`, then
-// tools/instrument-terminal-bindings.ts. Formatting is pinned rather than
+// tools/builds/instrument-terminal-bindings.ts. Formatting is pinned rather than
 // environmental: --no-format, then the repo's Prettier over the TypeScript
 // only (the tracked C++ is not clang-formatted). rust/build-android.sh and
-// rust/build-ios.sh write the tracked files through tools/write-uniffi-bindings.cjs,
+// rust/build-ios.sh write the tracked files through tools/builds/write-uniffi-bindings.cjs,
 // which runs this same `generate`, so a build and this check cannot disagree.
 //
-// Usage: node tools/check-uniffi-bindings.cjs [--keep]
+// Usage: node tools/governance/check-uniffi-bindings.cjs [--keep]
 //   --keep  leave the temporary generation directory in place and print it.
 // Exit 0 when identical, 1 on any difference, 2 when a required tool is
 // missing or not at its pinned version.
@@ -25,7 +25,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname, '../..');
 const rustDirectory = path.join(root, 'rust');
 const moduleDirectory = path.join(root, 'packages/react-native-saddle-ssh');
 const generatorPackage = path.join(root, 'node_modules/uniffi-bindgen-react-native');
@@ -115,11 +115,11 @@ function instrument(scratch, cpp) {
   const mirror = path.join(scratch, 'mirror');
   const mirroredCpp = path.join(mirror, 'packages/react-native-saddle-ssh/cpp/generated/whip_ssh.cpp');
   fs.mkdirSync(path.dirname(mirroredCpp), { recursive: true });
-  fs.mkdirSync(path.join(mirror, 'tools'), { recursive: true });
+  fs.mkdirSync(path.join(mirror, 'tools/builds'), { recursive: true });
   // The script resolves its target relative to its own location.
-  fs.copyFileSync(path.join(root, 'tools/instrument-terminal-bindings.ts'), path.join(mirror, 'tools/instrument-terminal-bindings.ts'));
+  fs.copyFileSync(path.join(root, 'tools/builds/instrument-terminal-bindings.ts'), path.join(mirror, 'tools/builds/instrument-terminal-bindings.ts'));
   fs.copyFileSync(path.join(cpp, 'whip_ssh.cpp'), mirroredCpp);
-  run(process.execPath, [path.join(mirror, 'tools/instrument-terminal-bindings.ts')], { cwd: mirror });
+  run(process.execPath, [path.join(mirror, 'tools/builds/instrument-terminal-bindings.ts')], { cwd: mirror });
   fs.copyFileSync(mirroredCpp, path.join(cpp, 'whip_ssh.cpp'));
 }
 
@@ -184,12 +184,12 @@ function compare(output) {
 function main(argv) {
   const keep = argv.includes('--keep');
   const unknown = argv.filter(argument => argument !== '--keep');
-  if (unknown.length) { console.error(`Unknown argument(s): ${unknown.join(' ')}\nUsage: node tools/check-uniffi-bindings.cjs [--keep]`); return 2; }
+  if (unknown.length) { console.error(`Unknown argument(s): ${unknown.join(' ')}\nUsage: node tools/governance/check-uniffi-bindings.cjs [--keep]`); return 2; }
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'whip-uniffi-bindings-'));
   try {
     const problems = compare(generate(scratch));
     if (problems.length) {
-      console.error(`UniFFI bindings: ${problems.length} problem(s); regenerate with the pinned generator (node tools/write-uniffi-bindings.cjs, or rust/build-android.sh) and commit the result:`);
+      console.error(`UniFFI bindings: ${problems.length} problem(s); regenerate with the pinned generator (node tools/builds/write-uniffi-bindings.cjs, or rust/build-android.sh) and commit the result:`);
       for (const problem of problems) console.error(`  ${problem}`);
       return 1;
     }

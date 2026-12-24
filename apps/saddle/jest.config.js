@@ -1,6 +1,6 @@
 const path = require('node:path');
 const workspaceRoot = path.resolve(__dirname, '../..');
-const projectBuildDirectories = require('../../tools/project-build-directories.cjs');
+const projectBuildDirectories = require('../../tools/builds/project-build-directories.cjs');
 
 module.exports = {
   collectCoverageFrom: ['App.tsx', 'src/**/*.{ts,tsx}', '!src/**/*.d.ts', '!src/stories/**'],

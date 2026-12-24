@@ -22,7 +22,7 @@ abstract class WhipAppSourceGuard implements BuildService<WhipAppSourceGuard.Par
     def output = new ByteArrayOutputStream()
     execOperations.exec { spec ->
       spec.workingDir root
-      spec.commandLine 'node', new File(root, 'tools/native-app-source-snapshot.cjs').absolutePath
+      spec.commandLine 'node', new File(root, 'tools/builds/native-app-source-snapshot.cjs').absolutePath
       spec.standardOutput = output
     }
     new groovy.json.JsonSlurper().parseText(output.toString('UTF-8'))
@@ -118,9 +118,9 @@ def buildRustTasks = rustAbis.findAll { rustTaskNames.containsKey(it) }.collect 
     new File(repoRoot, "rust-toolchain.toml"),
     new File(repoRoot, "package-lock.json"),
     rustBuildScript,
-    new File(repoRoot, "tools/write-uniffi-bindings.cjs"),
-    new File(repoRoot, "tools/check-uniffi-bindings.cjs"),
-    new File(repoRoot, "tools/instrument-terminal-bindings.ts"),
+    new File(repoRoot, "tools/builds/write-uniffi-bindings.cjs"),
+    new File(repoRoot, "tools/governance/check-uniffi-bindings.cjs"),
+    new File(repoRoot, "tools/builds/instrument-terminal-bindings.ts"),
     new File(repoRoot, ".prettierrc.js"),
     new File(repoRoot, "packages/react-native-saddle-ssh/ubrn-cli.Cargo.lock"),
     new File(repoRoot, "patches/uniffi-bindgen-react-native+0.31.0-8.patch"),

@@ -5,7 +5,7 @@ const {createHash} = require('node:crypto');
 const {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} = require('node:fs');
 const {basename, join, resolve} = require('node:path');
 const {isDeepStrictEqual} = require('node:util');
-const {captureNativeAppSources} = require('../native-app-source-snapshot.cjs');
+const {captureNativeAppSources} = require('../builds/native-app-source-snapshot.cjs');
 
 const root = resolve(__dirname, '../..');
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -18,7 +18,7 @@ function appInputs(base) {
   sources['apps/saddle/App.tsx'] = digest(join(base, 'apps/saddle/App.tsx'));
   const inputs = Object.entries(sources).filter(([path]) =>
     !path.startsWith('apps/saddle/src/stories/') &&
-    (!path.startsWith('tools/') || /^tools\/(?:governance\/e2e-jsx\.cjs|build-android-e2e\.sh|sync-terminal-assets\.ts)$/.test(path)));
+    (!path.startsWith('tools/') || /^tools\/(?:governance\/e2e-jsx\.cjs|builds\/(?:build-android-e2e\.sh|sync-terminal-assets\.ts))$/.test(path)));
   return hash(JSON.stringify(inputs));
 }
 

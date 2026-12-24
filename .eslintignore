@@ -10,7 +10,7 @@ artifacts/
 .worktrees/
 .codex-*
 
-# Generated WebView assets (tools/sync-terminal-assets.ts)
+# Generated WebView assets (tools/builds/sync-terminal-assets.ts)
 apps/saddle/android/app/src/main/assets/
 
 # Generated UniFFI bindings and license registry

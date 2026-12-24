@@ -5,7 +5,7 @@ apply plugin: "com.facebook.react"
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 def workspaceRoot = new File(projectRoot).getParentFile().getParentFile().getAbsolutePath()
 // The repository root package.json is the only owner of the marketing version;
-// tools/check-app-version.cjs rejects a drifting apps/saddle/package.json.
+// tools/governance/check-app-version.cjs rejects a drifting apps/saddle/package.json.
 def appVersion = new groovy.json.JsonSlurper().parse(file("${workspaceRoot}/package.json")).version
 def nodeOutput = { List<String> arguments ->
     providers.exec {
@@ -224,8 +224,8 @@ tasks.matching { it.name.startsWith('createBundle') && it.name.endsWith('JsAndAs
 
 def syncTerminalAssets = tasks.register('syncTerminalAssets', Exec) {
     workingDir workspaceRoot
-    commandLine 'node', 'tools/sync-terminal-assets.ts'
-    inputs.file("${workspaceRoot}/tools/sync-terminal-assets.ts")
+    commandLine 'node', 'tools/builds/sync-terminal-assets.ts'
+    inputs.file("${workspaceRoot}/tools/builds/sync-terminal-assets.ts")
     inputs.files(fileTree("${workspaceRoot}/packages/webview-assets") {
         include 'android-ime-bridge.cjs', 'terminal-*.cjs', '*-preview-runtime.js', '*-preview.html', 'diagram-renderer.js', 'diagram-preview.css', 'code-editor*'
     })

@@ -3,19 +3,19 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
-import androidImeBridge from '../packages/webview-assets/android-ime-bridge.cjs';
-import terminalClipboardPaste from '../packages/webview-assets/terminal-clipboard-paste.cjs';
-import terminalSelection from '../packages/webview-assets/terminal-selection.cjs';
-import terminalSearch from '../packages/webview-assets/terminal-search.cjs';
-import terminalOfflineCache from '../packages/webview-assets/terminal-offline-cache.cjs';
-import terminalLinkExtraction from '../packages/webview-assets/terminal-link-extraction.cjs';
-import terminalTouchBehavior from '../packages/webview-assets/terminal-touch-behavior.cjs';
-import terminalBoundaryScrollModel from '../apps/saddle/src/lib/terminalBoundaryScroll.cjs';
-import terminalControlCharacter from '../apps/saddle/src/lib/terminalControlCharacter.cjs';
-import { TerminalFrameSequence } from '../apps/saddle/src/lib/terminalFrameSequence.ts';
-import { terminalInputBottomRow } from '../apps/saddle/src/lib/terminalInputRegion.ts';
-import terminalDelivery from '../packages/webview-assets/terminal-delivery.cjs';
-import nativeTerminalDelivery from '../packages/webview-assets/terminal-native-delivery.cjs';
+import androidImeBridge from '../../packages/webview-assets/android-ime-bridge.cjs';
+import terminalClipboardPaste from '../../packages/webview-assets/terminal-clipboard-paste.cjs';
+import terminalSelection from '../../packages/webview-assets/terminal-selection.cjs';
+import terminalSearch from '../../packages/webview-assets/terminal-search.cjs';
+import terminalOfflineCache from '../../packages/webview-assets/terminal-offline-cache.cjs';
+import terminalLinkExtraction from '../../packages/webview-assets/terminal-link-extraction.cjs';
+import terminalTouchBehavior from '../../packages/webview-assets/terminal-touch-behavior.cjs';
+import terminalBoundaryScrollModel from '../../apps/saddle/src/lib/terminalBoundaryScroll.cjs';
+import terminalControlCharacter from '../../apps/saddle/src/lib/terminalControlCharacter.cjs';
+import { TerminalFrameSequence } from '../../apps/saddle/src/lib/terminalFrameSequence.ts';
+import { terminalInputBottomRow } from '../../apps/saddle/src/lib/terminalInputRegion.ts';
+import terminalDelivery from '../../packages/webview-assets/terminal-delivery.cjs';
+import nativeTerminalDelivery from '../../packages/webview-assets/terminal-native-delivery.cjs';
 
 const { decodeTerminalBase64, createTerminalBatchWriter } = terminalDelivery;
 const { postNativeTerminalMessage, createNativeTerminalDelivery } = nativeTerminalDelivery;
@@ -55,7 +55,7 @@ const {
   trimTerminalUrl,
 } = terminalLinkExtraction;
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 // Validate every generated or copied asset without rewriting files.
 const ios = process.argv.includes('--ios');
 const checkOnly = process.argv.includes('--check');
@@ -74,7 +74,7 @@ const assets = resolve(root, ios ? 'packages/react-native-saddle-ssh/build/termi
 const terminalFonts = resolve(root, 'apps/saddle/assets/terminal-fonts');
 const fontManifest = JSON.parse(
   await readFile(resolve(terminalFonts, 'manifest.json'), 'utf8'),
-) as typeof import('../apps/saddle/assets/terminal-fonts/manifest.json');
+) as typeof import('../../apps/saddle/assets/terminal-fonts/manifest.json');
 const jetBrainsMonoRegular = resolve(
   terminalFonts,
   fontManifest.text.regularFile,

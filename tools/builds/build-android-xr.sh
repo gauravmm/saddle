@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Standalone ARM64 preview. Keep the stock Whip installation and its data separate.
 set -euo pipefail
-cd "$(dirname "$0")/../apps/saddle/android"
+cd "$(dirname "$0")/../../apps/saddle/android"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006"
 export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"

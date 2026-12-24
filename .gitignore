@@ -43,7 +43,7 @@ yarn-error.log
 /apps/saddle/ios/Pods/
 /apps/saddle/ios/build/
 
-# Generated WebView assets (built by tools/sync-terminal-assets.ts)
+# Generated WebView assets (built by tools/builds/sync-terminal-assets.ts)
 /apps/saddle/android/app/src/main/assets/
 /apps/saddle/android/app/google-services.json
 

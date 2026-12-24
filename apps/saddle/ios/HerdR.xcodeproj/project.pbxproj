@@ -229,8 +229,8 @@
 			inputPaths = (
 				"$(SRCROOT)/HerdR/Info.plist",
 				"$(SRCROOT)/../../../package.json",
-				"$(SRCROOT)/../../../tools/app-version.cjs",
-				"$(SRCROOT)/../../../tools/prepare-ios-info-plist.cjs",
+				"$(SRCROOT)/../../../tools/builds/app-version.cjs",
+				"$(SRCROOT)/../../../tools/builds/prepare-ios-info-plist.cjs",
 				"$(SRCROOT)/.xcode.env",
 			);
 			name = "Prepare app Info.plist";
@@ -239,7 +239,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "set -euo pipefail\nsource \"$SRCROOT/.xcode.env\"\nif [[ -f \"$SRCROOT/.xcode.env.local\" ]]; then source \"$SRCROOT/.xcode.env.local\"; fi\n\"$NODE_BINARY\" \"$SRCROOT/../../../tools/prepare-ios-info-plist.cjs\" \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+			shellScript = "set -euo pipefail\nsource \"$SRCROOT/.xcode.env\"\nif [[ -f \"$SRCROOT/.xcode.env.local\" ]]; then source \"$SRCROOT/.xcode.env.local\"; fi\n\"$NODE_BINARY\" \"$SRCROOT/../../../tools/builds/prepare-ios-info-plist.cjs\" \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
 		};
 		00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */ = {
 			isa = PBXShellScriptBuildPhase;

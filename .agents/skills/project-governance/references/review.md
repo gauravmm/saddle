@@ -39,7 +39,7 @@ Evaluate rules in strict precedence order: **`G-engine` > `G-deps` > `N` > `I`**
   - `packages/react-native-saddle-ssh/android/build.gradle`, `packages/react-native-saddle-ssh/android/CMakeLists.txt`
   - `packages/expo-saddle-terminal-input/android/build.gradle`, `packages/saddle-native-spinner/android/build.gradle`
   - `rust/clippy.toml`, `rust/crates/*/clippy.toml`, `rust-toolchain.toml`
-  - `rust/build-android.sh`, `rust/build-ios.sh`, `tools/build-android-xr.sh`, `tools/build-ios.sh`
+  - `rust/build-android.sh`, `rust/build-ios.sh`, `tools/builds/build-android-xr.sh`, `tools/builds/build-ios.sh`
 - Security, backup, network, merged-manifest & privacy manifests (including variant overlays, **configuration-qualified resource directories** such as `res/xml-v31/**`, and participating library resources):
   - `apps/saddle/android/app/src/**/AndroidManifest.xml`, `packages/*/android/src/**/AndroidManifest.xml`
   - `apps/saddle/android/app/src/**/res/xml*/**`, `packages/*/android/src/**/res/xml*/**` (covering `backup_rules.xml`, `data_extraction_rules.xml`, `network_security_config.xml`, `browser_download_paths.xml`, `locales_config.xml`, and any API-qualified overrides)
@@ -47,7 +47,7 @@ Evaluate rules in strict precedence order: **`G-engine` > `G-deps` > `N` > `I`**
 - Security-sensitive native/FFI/WebView patches:
   - `patches/react-native-webview+*.patch`, `patches/uniffi-bindgen-react-native+*.patch`, `patches/react-native-keychain+*.patch`, `patches/react-native-enriched-markdown+*.patch`
 - Verification scripts, mandatory runner entrypoints, release harnesses & inventories (derived automatically from the trusted gate catalog where possible to prevent drift):
-  - `tools/check-*`, `tools/sync-*`, `tools/app-version.cjs`, `tools/verify-android-version.sh`, `tools/native-app-source-snapshot.cjs`, `tools/instrument-terminal-bindings.ts`, `tools/governance-gate.*`, `tools/governance/**`
+  - `tools/builds/**`, `tools/licenses/**`, `tools/governance-gate.*`, `tools/governance/**`
   - `tools/tests/run.py`, `tools/test-android-xr-ui.py`, `tools/record-android-journeys.py`, `rust/crates/saddle-ssh/tests/live-ssh.sh`
 - Promoted governance test files (from the reviewed inventories) and shared test harnesses: `apps/saddle/__tests__/mockSaddleSsh.js`, `apps/saddle/test-support/**`, `apps/saddle/__mocks__/**`
 

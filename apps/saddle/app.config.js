@@ -1,5 +1,5 @@
 const { execFileSync } = require('node:child_process');
-const { version } = require('../../tools/app-version.cjs');
+const { version } = require('../../tools/builds/app-version.cjs');
 
 const COMMIT_PATTERN = /^[0-9a-f]{7,64}$/i;
 

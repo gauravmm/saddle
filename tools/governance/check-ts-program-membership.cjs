@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(__dirname, '../..');
 const PROJECTS = [
   'apps/saddle/tsconfig.json',
   'tools/tsconfig.json',

@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom';
 import { TERMINAL_ASSET_KEY, terminalAssetRuntime } from '../test-support/terminalAssetRuntime';
 
 const ANDROID_ASSET = 'android/app/src/main/assets/herdr-terminal.html';
-const GENERATOR = 'tools/sync-terminal-assets.ts';
+const GENERATOR = 'tools/builds/sync-terminal-assets.ts';
 const SCROLLBACK_BURST_LINES = 5000;
 
 function artifact(path: string): string {

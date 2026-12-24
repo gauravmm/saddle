@@ -1,4 +1,4 @@
-The terminal font stack is defined in `manifest.json` and bundled for Android by `tools/sync-terminal-assets.ts`.
+The terminal font stack is defined in `manifest.json` and bundled for Android by `tools/builds/sync-terminal-assets.ts`.
 
 `NotoSansSymbols2-Regular.woff2` is the full Noto Sans Symbols 2 v2.008 font, converted from the upstream OpenType font to WOFF2 with FontTools 4.67.0 and Brotli. Source: [Noto Sans Symbols 2 v2.008](https://github.com/notofonts/symbols/releases/tag/NotoSansSymbols2-v2.008). The license is in `NotoSansSymbols2-OFL.txt`.
 

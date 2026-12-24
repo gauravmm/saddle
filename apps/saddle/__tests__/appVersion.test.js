@@ -11,10 +11,10 @@ let fixture;
 // The fixture mirrors the monorepo: root package.json, tools/, apps/saddle/.
 beforeEach(() => {
   fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'whip-version-'));
-  fs.mkdirSync(path.join(fixture, 'tools'));
+  fs.mkdirSync(path.join(fixture, 'tools/builds'), { recursive: true });
   fs.mkdirSync(path.join(fixture, 'apps/saddle'), { recursive: true });
   for (const script of ['app-version.cjs', 'prepare-ios-info-plist.cjs']) {
-    fs.copyFileSync(path.join(root, 'tools', script), path.join(fixture, 'tools', script));
+    fs.copyFileSync(path.join(root, 'tools/builds', script), path.join(fixture, 'tools/builds', script));
   }
   fs.copyFileSync(path.join(root, 'apps/saddle/app.config.js'), path.join(fixture, 'apps/saddle/app.config.js'));
   fs.symlinkSync(path.join(root, 'node_modules'), path.join(fixture, 'node_modules'), 'dir');
@@ -23,7 +23,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(fixture, { recursive: true, force: true }));
 
 function run(script, ...args) {
-  return spawnSync(process.execPath, [path.join(fixture, 'tools', script), ...args], {
+  return spawnSync(process.execPath, [path.join(fixture, 'tools/builds', script), ...args], {
     encoding: 'utf8',
   });
 }

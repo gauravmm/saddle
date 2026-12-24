@@ -11,5 +11,5 @@
     "verbatimModuleSyntax": false,
     "skipLibCheck": true
   },
-  "include": ["*.ts"]
+  "include": ["**/*.ts"]
 }

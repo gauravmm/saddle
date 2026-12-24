@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LicenseNotice } from './license-notice.ts';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const assetDirectory = resolve(root, 'apps/saddle/assets/licenses/generated');
 const registryPath = resolve(root, 'apps/saddle/src/licenses/generated.ts');
 const write = process.argv.includes('--write');

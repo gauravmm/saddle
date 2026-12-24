@@ -1,7 +1,7 @@
 const {mkdtempSync, mkdirSync, writeFileSync, rmSync} = require('node:fs');
 const {tmpdir} = require('node:os');
 const {join, dirname} = require('node:path');
-const {captureNativeAppSources} = require('../../../tools/native-app-source-snapshot.cjs');
+const {captureNativeAppSources} = require('../../../tools/builds/native-app-source-snapshot.cjs');
 
 let root;
 const write = (path, contents) => {

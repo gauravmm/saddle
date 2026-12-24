@@ -1,7 +1,7 @@
 const { getDefaultConfig } = require('expo/metro-config');
 const { withNativeWind } = require('nativewind/metro');
 const path = require('node:path');
-const projectBuildDirectories = require('../../tools/project-build-directories.cjs');
+const projectBuildDirectories = require('../../tools/builds/project-build-directories.cjs');
 
 const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, '../..');

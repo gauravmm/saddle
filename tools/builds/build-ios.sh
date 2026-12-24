@@ -3,13 +3,13 @@
 # Usage:
 #   npm run build:ios -- --host fervir --e2e       # Build on the selected Mac
 #   SADDLE_IOS_HOST=fervir npm run build:ios -- --journeys
-#   bash tools/build-ios.sh                # Build Release for iOS Simulator (arm64)
-#   bash tools/build-ios.sh --device       # Build Release for physical iOS device (requires signing)
-#   bash tools/build-ios.sh --archive      # Produce .xcarchive for TestFlight / App Store
+#   bash tools/builds/build-ios.sh                # Build Release for iOS Simulator (arm64)
+#   bash tools/builds/build-ios.sh --device       # Build Release for physical iOS device (requires signing)
+#   bash tools/builds/build-ios.sh --archive      # Produce .xcarchive for TestFlight / App Store
 set -euo pipefail
 
 host="${SADDLE_IOS_HOST:-}"
-repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
+repo_dir="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo_dir"
 ios_dir="$repo_dir/apps/saddle/ios"
 mode="simulator"
@@ -39,7 +39,7 @@ if [[ -n "$host" ]]; then
   rsync -a --delete --exclude=node_modules --exclude=build --exclude=/apps/saddle/android/app/src/main/assets \
     --exclude=HerdR.xcworkspace --exclude=.xcode.env.local --exclude=/rust/target --exclude=/apps/saddle/ios/Pods --exclude=/apps/saddle/ios/Podfile.lock \
     "$snapshot"/* "$snapshot"/.prettierrc.js "$host:saddle-ios/"
-  ssh "$host" "cd saddle-ios && SADDLE_IOS_HOST='' SADDLE_IOS_WORKER=1 bash tools/build-ios.sh --$mode"
+  ssh "$host" "cd saddle-ios && SADDLE_IOS_HOST='' SADDLE_IOS_WORKER=1 bash tools/builds/build-ios.sh --$mode"
   if [[ "$mode" == journeys ]]; then
     [[ "$source_hash" == "$(ui_source)" ]] || { echo "UI sources changed during build" >&2; exit 1; }
     echo "$source_hash" | ssh "$host" 'cat > saddle-ios/artifacts/ios/journeys.app.inputs'
@@ -68,7 +68,7 @@ case "$mode" in
 esac
 
 echo "==> 2/4 Syncing WebView terminal assets"
-node "$repo_dir/tools/sync-terminal-assets.ts" --ios
+node "$repo_dir/tools/builds/sync-terminal-assets.ts" --ios
 
 echo "==> 3/4 Installing CocoaPods in apps/saddle/ios"
 (

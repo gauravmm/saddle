@@ -5,8 +5,8 @@
   "private": true,
   "main": "index.js",
   "scripts": {
-    "android": "node ../../tools/sync-terminal-assets.ts && expo run:android",
-    "start": "node ../../tools/sync-terminal-assets.ts && expo start --dev-client",
+    "android": "node ../../tools/builds/sync-terminal-assets.ts && expo run:android",
+    "start": "node ../../tools/builds/sync-terminal-assets.ts && expo start --dev-client",
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "doctor": "expo-doctor"

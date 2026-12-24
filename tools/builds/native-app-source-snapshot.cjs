@@ -34,6 +34,6 @@ function captureNativeAppSources(root) {
 module.exports = {captureNativeAppSources};
 
 if (require.main === module) {
-  const root = resolve(process.argv[2] || join(__dirname, '..'));
+  const root = resolve(process.argv[2] || join(__dirname, '../..'));
   process.stdout.write(JSON.stringify(captureNativeAppSources(root)));
 }

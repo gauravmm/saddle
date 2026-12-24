@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { commandErrorDetails, type LicenseNotice } from './license-notice.ts';
+import { commandErrorDetails, type LicenseNotice } from '../licenses/license-notice.ts';
 
 interface LicenseReportEntry {
   name: string;
@@ -26,7 +26,7 @@ interface BundledNoticeSource {
 }
 
 const execFileAsync = promisify(execFile);
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const reportPath = resolve(root, 'build/npm-direct-licenses.json');
 const noticesPath = resolve(root, 'build/npm-direct-license-notices.json');
 const unknownLicenseValues = new Set(['', 'n/a', 'none', 'unknown', 'unlicensed']);

@@ -101,3 +101,16 @@ test('only complete, current Android evidence counts, independent of Jest, Story
   put('tools/keyboard_e2e/scenarios.py', 'changed');
   assert.throws(() => loadRun(root), /stale E2E harness/);
 });
+
+test('changing the E2E builder or the bundled terminal invalidates Android evidence', t => {
+  const root = mkdtempSync(join(tmpdir(), 'saddle-e2e-build-'));
+  t.after(() => rmSync(root, {recursive: true, force: true}));
+  mkdirSync(join(root, 'apps/saddle'), {recursive: true});
+  writeFileSync(join(root, 'apps/saddle/App.tsx'), 'app');
+  mkdirSync(join(root, 'tools/builds'), {recursive: true});
+  for (const name of ['build-android-e2e.sh', 'sync-terminal-assets.ts']) {
+    const before = appInputs(root);
+    writeFileSync(join(root, 'tools/builds', name), 'changed');
+    assert.notEqual(appInputs(root), before, name);
+  }
+});

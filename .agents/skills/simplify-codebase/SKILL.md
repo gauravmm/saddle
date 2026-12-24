@@ -53,7 +53,7 @@ npm ls <candidate>
 cargo tree --manifest-path rust/Cargo.toml -i <candidate>
 ```
 
-Compare candidates on install/APK/IPA footprint, Expo SDK / React Native compatibility (`package.json` + `.github/dependabot.yml` version pins), sync/async fit (Tokio in Rust, Hermes/JSI in RN), AGPL-3.0 license compatibility (`tools/check-license-notices.ts`, `tools/check-cargo-license-notices.ts`), and whether its distinctive feature is actually used.
+Compare candidates on install/APK/IPA footprint, Expo SDK / React Native compatibility (`package.json` + `.github/dependabot.yml` version pins), sync/async fit (Tokio in Rust, Hermes/JSI in RN), AGPL-3.0 license compatibility (`tools/governance/check-license-notices.ts`, `tools/governance/check-cargo-license-notices.ts`), and whether its distinctive feature is actually used.
 
 ## 4. Find duplication by shape, not by name
 
@@ -173,9 +173,9 @@ rg -l 'readFileSync|execFileSync|spawnSync|no-restricted-imports|no-restricted-s
 
 Load-bearing invariants in Saddle include:
 
-- Native Rust library target naming (`libwhip_ssh.a` vs `libsaddle_ssh.a`), all four UniFFI generated binding files (`whip_ssh.ts`, `whip_ssh-ffi.ts`, `whip_ssh.cpp`, `whip_ssh.hpp`), C++ callback signatures (`tools/check-terminal-callback-cleanup.ts`, `uniffiBufferOwnership.test.ts`), and direct native terminal delivery (`terminal_delivery.rs`, `terminal-native.cpp`, `WhipTerminalWebViewBridge.mm`).
+- Native Rust library target naming (`libwhip_ssh.a` vs `libsaddle_ssh.a`), all four UniFFI generated binding files (`whip_ssh.ts`, `whip_ssh-ffi.ts`, `whip_ssh.cpp`, `whip_ssh.hpp`), C++ callback signatures (`tools/governance/check-terminal-callback-cleanup.ts`, `uniffiBufferOwnership.test.ts`), and direct native terminal delivery (`terminal_delivery.rs`, `terminal-native.cpp`, `WhipTerminalWebViewBridge.mm`).
 - Active native module/event names shared across Kotlin/Swift/TS (`WhipDevice`, `HerdrCredentialVault`, `whipPresentationSize`, `WhipTerminalWebViewBridge`).
-- `patches/react-native-enriched-markdown+*.patch` (and security-sensitive WebView/Keychain/UniFFI patches), `tools/sync-terminal-assets.ts` input/output lists, and `packages/webview-assets/code-editor-*.ts`.
+- `patches/react-native-enriched-markdown+*.patch` (and security-sensitive WebView/Keychain/UniFFI patches), `tools/builds/sync-terminal-assets.ts` input/output lists, and `packages/webview-assets/code-editor-*.ts`.
 - Security/backup/network XML & iOS manifests (`AndroidManifest.xml` including package manifests, `backup_rules.xml`, `data_extraction_rules.xml`, `network_security_config.xml`, `browser_download_paths.xml`, `locales_config.xml`, `Info.plist`, `Saddle.entitlements`, `PrivacyInfo.xcprivacy`).
 - Rust durable storage keys (`herdr.hosts.v2`, `herdr.known-hosts.v1`, `whip.credentials.transactions.v1`) and historical secret-field handling (`app_database.rs`), plus crate READMEs compiled via `include_str!` (`herdr-protocol`).
 

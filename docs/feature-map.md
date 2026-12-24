@@ -76,7 +76,7 @@ ______________________________________________________________________
 - **Key files & scripts:**
   - Native Android: `ExternalViewport.kt`, `ViewportPresentation.kt`, `XrealTracker.kt`, `XrealImu.kt`, `MainActivity.kt`, `SaddleDeviceModule.kt`
   - UI & Hooks: `TerminalScreen.tsx`, `TerminalRendererHost.tsx`, `SettingsScreen.tsx`, `src/browser/BrowserSurface.tsx`, `src/lib/presentationViewport.ts`, `src/hooks/usePresentationSize.ts`, `src/services/devicePreferences.ts`
-  - QA: `apps/saddle/index.journeys.js`, `apps/saddle/src/stories/JourneyApp.tsx`, `tools/{build-android-xr.sh, build-android-journeys.sh, record-android-journeys.py, xr-journeys.json, xr_journey_report.py, test-android-xr-ui.py}`
+  - QA: `apps/saddle/index.journeys.js`, `apps/saddle/src/stories/JourneyApp.tsx`, `tools/builds/{build-android-xr.sh, build-android-journeys.sh}`, `tools/testing/{record-android-journeys.py, xr-journeys.json, xr_journey_report.py, test-android-xr-ui.py}`
 
 ______________________________________________________________________
 
@@ -103,7 +103,7 @@ ______________________________________________________________________
   - Rust terminal transport & delivery (`terminal_delivery.rs`, `host_runtime/terminal*`, `herdr_terminal.rs`, `app_core/terminal_rail.rs`): **~7,734 LOC**
   - Native Rust→WebView bridges (`WhipTerminalWebViewBridge.kt`, `terminal-native.cpp`): **367 LOC**
   - Custom native keyboard/IME input (`packages/expo-saddle-terminal-input`): **2,050 LOC**
-  - WebView xterm.js asset generator & bundled HTML (`tools/sync-terminal-assets.ts` + 9 helper modules + generated HTML): **~5,908 LOC**
+  - WebView xterm.js asset generator & bundled HTML (`tools/builds/sync-terminal-assets.ts` + 9 helper modules + generated HTML): **~5,908 LOC**
 - **Why it is complex:** Bounded Rust→WebView direct byte delivery (JNI bypassing RN JS), self-contained generated xterm.js HTML with CJK/symbol font-range fixes, custom Android `InputConnection` workarounds, warm WebView LRU pool, and offline scrollback replay.
 - **Trade-off if dropped:** Saves ~20–23k LOC of high-maintenance plumbing, **but** you lose plain SSH shells, non-agent panes, TUI apps (`vim`, `htop`, interactive `sudo`, Herdr install shell), and terminal presentation on Android XR. Browser presentation uses the Android viewport independently of the terminal renderer.
 
