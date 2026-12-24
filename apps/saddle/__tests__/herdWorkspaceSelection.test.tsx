@@ -84,7 +84,7 @@ jest.mock('react-native', () => ({
   FlatList: (listProps: {
     data: unknown[];
     ListHeaderComponent?: unknown;
-    renderItem: (item: { item: unknown }) => unknown;
+    renderItem: (item: { item: unknown; index: number }) => unknown;
   }) => {
     const React = jest.requireActual('react');
     return React.createElement(
@@ -95,7 +95,7 @@ jest.mock('react-native', () => ({
         React.createElement(
           React.Fragment,
           { key: index },
-          listProps.renderItem({ item }),
+          listProps.renderItem({ item, index }),
         ),
       ),
     );
@@ -469,6 +469,31 @@ describe('Herd feed and new sessions', () => {
     expect(remote.execute).toHaveBeenCalledTimes(2);
   });
 
+  test('empty machines and spaces retain their actions and collapse hides the pane hint', () => {
+    const screen = props({
+      queues: [queue([workspace('scratch')]), { ...queue([]), id: 'other', label: 'Orchard' }],
+    });
+    act(() => { renderer = create(<HerdScreen {...screen} />); });
+    expect(renderer.root.findByProps({ testID: 'herd-no-panes' }).props.children).toBe('herd.noPanes');
+    expect(renderer.root.findByProps({ testID: 'herd-no-spaces' }).props.children).toBe('herd.noSpaces');
+    expect(button('New session on Orchard')).toBeDefined();
+    expect(button('herd.addPaneTo')).toBeDefined();
+    const sticky = () => findHost(renderer.root, 'FlatList').props.stickyHeaderIndices;
+    expect(sticky()).toEqual([1, 4]);
+    act(() => { button('herd.spaceOnHost').props.onPress(); });
+    expect(renderer.root.findAllByProps({ testID: 'herd-no-panes' })).toHaveLength(0);
+    expect(sticky()).toEqual([1, 3]);
+    act(() => { button('herd.spaceOnHost').props.onPress(); });
+    expect(renderer.root.findByProps({ testID: 'herd-no-panes' })).toBeDefined();
+    act(() => { button('herd.searchAgents').props.onChangeText('absent'); });
+    expect(findHost(renderer.root, 'FlatList').props.data).toEqual([]);
+  });
+
+  test('no empty machine hint until a snapshot is available', () => {
+    act(() => { renderer = create(<HerdScreen {...props()} queues={[{ ...queue([]), running: false }]} />); });
+    expect(renderer.root.findAllByProps({ testID: 'herd-no-spaces' })).toHaveLength(0);
+  });
+
   test('an offline feed cannot open a launcher', () => {
     act(() => { renderer = create(<HerdScreen {...props()} queues={[{ ...queue([]), connected: false }]} />); });
     expect(renderer.root.findAllByProps({ testID: 'herd-new-session' })).toHaveLength(0);
@@ -552,7 +577,13 @@ describe('Herd feed and new sessions', () => {
     expect(screenProps.onCheckHerdr).not.toHaveBeenCalled();
     const connect = renderer.root.findAllByProps({ accessibilityLabel: 'hosts.connectTo' });
     expect(connect).toHaveLength(2);
-    act(() => { renderer.root.findByProps({ accessibilityLabel: 'hosts.edit' }).props.onLongPress(); });
+    for (const action of connect) {
+      expect(action.findByProps({ as: 'ChevronRight' })).toBeDefined();
+      expect(action.parent!.parent!.props.style.height).toBe(48);
+      expect(action.parent!.parent!.findByProps({ as: 'WifiOff' })).toBeDefined();
+    }
+    expect(renderer.root.findAllByProps({ testID: 'herd-no-spaces' })).toHaveLength(0);
+    act(() => { button('hosts.edit').props.onLongPress(); });
     expect(onEditHost).toHaveBeenCalledWith(host);
     act(() => { connect[1].props.onLongPress(); });
     expect(onEditHost).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'other' }));
@@ -560,6 +591,8 @@ describe('Herd feed and new sessions', () => {
     expect(renderer.root.findByProps({ children: 'Last seen <1m ago' })).toBeDefined();
     act(() => { connect[0].props.onPress(); });
     expect(onConnectSavedHost).toHaveBeenCalledWith(host);
+    act(() => { button('Other').props.onPress(); });
+    expect(onConnectSavedHost).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'other' }));
   });
 
   test('host actions jump without claiming to filter the list', () => {
@@ -630,7 +663,26 @@ describe('Herd feed and new sessions', () => {
     expect(screen.onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  test('only server bars and the disconnected section stick after folding and filtering', () => {
+  test('only the first visible space is tucked against each machine, including offline and filtered rows', () => {
+    const tray = agentTray();
+    const second = { ...tray.agents[0], hostId: 'other', hostLabel: 'Orchard' };
+    const spaces = [workspace('empty'), workspace('space-a')];
+    const screen = props({
+      queues: [queue(spaces), { ...queue(spaces), id: second.hostId, label: second.hostLabel, connected: false }],
+      agents: [...tray.agents, second],
+    });
+    act(() => { renderer = create(<HerdScreen {...screen} />); });
+    const titles = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' });
+    const margins = () => titles().map(title => title.parent!.props.className.match(/mt-\d+/)?.[0]);
+    expect(margins()).toEqual(['mt-0', 'mt-2', 'mt-0', 'mt-2']);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })).toHaveLength(2);
+    act(() => { titles()[0].props.onPress(); });
+    expect(margins()).toEqual(['mt-0', 'mt-2', 'mt-0', 'mt-2']);
+    act(() => { button('herd.searchAgents').props.onChangeText('tab-1'); });
+    expect(margins()).toEqual(['mt-0', 'mt-0']);
+  });
+
+  test('all server bars stick after folding and filtering', () => {
     const tray = agentTray();
     const first = tray.agents[0];
     const second = { ...first, hostId: 'host-2', hostLabel: 'Orchard', tabLabel: 'Second task' };

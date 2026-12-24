@@ -94,7 +94,7 @@ type GroupPos = 'only' | 'first' | 'middle' | 'last';
 
 type FeedItem =
   | { kind: 'space'; key: string; offline: boolean; host: string; title: string; hostId: string; spaceId: string; editable: boolean; count: number; blocked: number; done: number; expanded: boolean }
-  | { kind: 'section-header'; key: string; title: string; count: number }
+  | { kind: 'empty'; key: string; label: 'herd.noSpaces' | 'herd.noPanes' }
   | {
       kind: 'host-header';
       key: string;
@@ -110,8 +110,6 @@ type FeedItem =
       kind: 'offline-host';
       key: string;
       host: HostProfile;
-      connecting: boolean;
-      position: GroupPos;
     };
 
 interface Props {
@@ -446,7 +444,11 @@ const HerdScreenContent = memo(function HerdContent({
         key: `host:${queue.id}`,
         queue,
       });
-      for (const group of herdSpaces(queue, windows, !!normalizedSearch)) {
+      const groups = herdSpaces(queue, windows, !!normalizedSearch);
+      if (!groups.length && queue.connected && queue.running) {
+        items.push({ kind: 'empty', key: `empty-host:${queue.id}`, label: 'herd.noSpaces' });
+      }
+      for (const group of groups) {
         const key = JSON.stringify([queue.id, group.id]);
         const expanded = !!normalizedSearch || !collapsedGroups.has(key);
         items.push({
@@ -455,7 +457,11 @@ const HerdScreenContent = memo(function HerdContent({
           editable: queue.connected && queue.running && queue.workspaces.some(space => space.workspace_id === group.id),
           blocked: group.blocked, done: group.done,
         });
-        if (expanded) group.items.forEach((item, idx) => {
+        if (!expanded) continue;
+        if (!group.items.length) {
+          items.push({ kind: 'empty', key: `empty-space:${key}`, label: 'herd.noPanes' });
+        }
+        group.items.forEach((item, idx) => {
           items.push({
             kind: 'agent',
             key: `agent:${herdPaneKey(item)}`,
@@ -466,39 +472,22 @@ const HerdScreenContent = memo(function HerdContent({
       }
     }
 
-    if (disconnectedHosts.length > 0) {
-      items.push({
-        kind: 'section-header',
-        key: 'sec:offline',
-        title: 'Disconnected hosts',
-        count: disconnectedHosts.length,
-      });
-      disconnectedHosts.forEach((host, idx) => {
-        items.push({
-          kind: 'offline-host',
-          key: `offline:${host.id}`,
-          host,
-          connecting: connectingHostIds?.has(host.id) ?? false,
-          position: posOf(idx, disconnectedHosts.length),
-        });
-      });
+    for (const host of disconnectedHosts) {
+      items.push({ kind: 'offline-host', key: `offline:${host.id}`, host });
     }
-
     return items;
   }, [
     collapsedGroups,
-    connectingHostIds,
     disconnectedHosts,
     normalizedSearch,
     queues,
     visibleRows,
   ]);
 
-  // FlatList counts the search/setup header as child zero. The saved-host
-  // section also sticks so it pushes the last server out of the way.
+  // FlatList counts the search/setup header as child zero.
   const stickyHeaderIndices = useMemo(
     () => feedItems.flatMap((item, index) =>
-      item.kind === 'host-header' || item.kind === 'section-header' ? [index + 1] : []),
+      item.kind === 'host-header' || item.kind === 'offline-host' ? [index + 1] : []),
     [feedItems],
   );
 
@@ -533,7 +522,7 @@ const HerdScreenContent = memo(function HerdContent({
   const windowCount = new Set(visibleRows.map(herdTabKey)).size;
   const offlineCount = disconnectedHosts.length + feedItems.filter(item =>
     item.kind === 'host-header' && !item.queue.connected).length;
-  const offlineIndex = feedItems.findIndex(item => item.kind === 'section-header' ||
+  const offlineIndex = feedItems.findIndex(item => item.kind === 'offline-host' ||
     (item.kind === 'host-header' && !item.queue.connected));
   const menuItem = agentMenuTarget
     ? agents.find(item => herdPaneKey(item) === herdPaneKey(agentMenuTarget))
@@ -543,26 +532,21 @@ const HerdScreenContent = memo(function HerdContent({
 
   const renderFeedItem = useCallback(
     ({ item, index }: ListRenderItemInfo<FeedItem>) => {
-      if (item.kind === 'section-header') {
+      if (item.kind === 'empty') {
         return (
-          <View
-            className="-mx-4 flex-row items-center justify-between bg-background px-5"
-            style={{ height: SERVER_HEADER_HEIGHT }}
+          <Text
+            testID={item.label === 'herd.noSpaces' ? 'herd-no-spaces' : 'herd-no-panes'}
+            className="px-4 py-2 text-sm text-muted-foreground"
           >
-            <Text className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {item.title}
-            </Text>
-            <Text className="font-mono text-[11px] text-muted-foreground">
-              {item.count}
-            </Text>
-          </View>
+            {t(item.label)}
+          </Text>
         );
       }
       if (item.kind === 'space') {
         const { hostId, spaceId } = item;
         const title = item.title || t('herd.untitledSpace');
         return (
-          <View className="mt-2 flex-row items-stretch">
+          <View className={`flex-row items-stretch ${feedItems[index - 1]?.kind === 'host-header' ? 'mt-0' : 'mt-2'}`}>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: item.expanded, disabled: !!normalizedSearch && !item.editable }}
@@ -601,13 +585,16 @@ const HerdScreenContent = memo(function HerdContent({
           </View>
         );
       }
-      if (item.kind === 'host-header') {
-        const { queue } = item;
-        const host = savedHosts.find(profile => profile.id === (queue.profileId ?? queue.id));
-        const samples = telemetry?.get(queue.id);
+      if (item.kind === 'host-header' || item.kind === 'offline-host') {
+        const queue = item.kind === 'host-header' ? item.queue : undefined;
+        const host = item.kind === 'offline-host' ? item.host
+          : savedHosts.find(profile => profile.id === (item.queue.profileId ?? item.queue.id));
+        const label = item.kind === 'host-header' ? item.queue.label : item.host.name;
+        const samples = queue && telemetry?.get(queue.id);
         const latency = samples?.latencyMs ?? null;
-        const pending = queue.pending ?? (host && connectingHostIds?.has(host.id) ? 'connecting' : undefined);
+        const pending = queue?.pending ?? (host && connectingHostIds?.has(host.id) ? 'connecting' : undefined);
         const edit = host && onEditHost ? hapticPress(() => onEditHost(host)) : undefined;
+        const connect = !pending && host && onConnectSavedHost ? hapticPress(() => onConnectSavedHost(host)) : undefined;
         return (
           <View className="-mx-4 flex-row bg-background" style={{ height: SERVER_HEADER_HEIGHT }}>
             {/* Keep the compact strip inside the full-height touch targets.
@@ -615,24 +602,25 @@ const HerdScreenContent = memo(function HerdContent({
             <View
               pointerEvents="none"
               className="absolute inset-x-0 inset-y-2.5 ios:inset-y-1"
-              style={{ backgroundColor: queue.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30') }}
+              style={{ backgroundColor: queue?.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30') }}
             />
             <Pressable
               className="min-w-0 flex-1 flex-row items-center justify-between px-5"
-              testID={queue.connected ? 'herd-new-session' : undefined}
+              testID={queue?.connected ? 'herd-new-session' : undefined}
               accessibilityRole="button"
-              accessibilityLabel={queue.connected ? `New session on ${queue.label}` : t('hosts.edit', { host: queue.label })}
-              accessibilityHint={queue.connected && edit ? t('hosts.editHint') : undefined}
-              onPress={queue.connected ? hapticPress(() => openLauncher(queue)) : edit}
+              accessibilityLabel={queue?.connected ? `New session on ${label}` : queue ? t('hosts.edit', { host: label }) : label}
+              accessibilityHint={(!queue || queue.connected) && edit ? t('hosts.editHint') : undefined}
+              disabled={!queue && !connect}
+              onPress={queue?.connected ? hapticPress(() => openLauncher(queue)) : queue ? edit : connect}
               onLongPress={edit}
             >
               <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                {queue.connected ? <MachineIcon value={host?.machineIcon} /> : <Icon as={WifiOff} size={16} color={colors.textSecondary} />}
+                {queue?.connected ? <MachineIcon value={host?.machineIcon} /> : <Icon as={WifiOff} size={16} color={colors.textSecondary} />}
                 <Text className={`shrink ${listStyles.heading}`} numberOfLines={1} accessibilityRole="header">
-                  {queue.label}
+                  {label}
                 </Text>
               </View>
-              {queue.connected ? (
+              {queue?.connected ? (
                 <View className="flex-row items-center gap-2">
                   {latency !== null && (
                     <Text className="font-mono text-[11px] text-muted-foreground">
@@ -646,74 +634,28 @@ const HerdScreenContent = memo(function HerdContent({
                 </View>
               ) : null}
             </Pressable>
-            {!queue.connected && (
+            {!queue?.connected && (
               <View className="flex-row items-center gap-2 pr-5">
                 <LastSeen
-                  status={pending ?? 'disconnected'}
-                  timestamp={Math.max(queue.lastActivityMs ?? 0, samples?.lastSuccessMs ?? 0, Date.parse(host?.lastConnectedAt ?? '') || 0)}
+                  status={pending ?? (queue ? 'disconnected' : undefined)}
+                  timestamp={Math.max(queue?.lastActivityMs ?? 0, samples?.lastSuccessMs ?? 0, Date.parse(host?.lastConnectedAt ?? '') || 0)}
                 />
-                {!pending && host && onConnectSavedHost && (
+                {pending && !queue && <ActivityIndicator size="small" color={colors.text} />}
+                {connect && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={t('hosts.connectTo', { host: queue.label })}
-                    className="self-stretch justify-center px-2"
-                    onPress={hapticPress(() => onConnectSavedHost(host))}
+                    accessibilityLabel={t('hosts.connectTo', { host: label })}
+                    className="flex-row items-center self-stretch gap-1"
+                    onLongPress={edit}
+                    onPress={connect}
                   >
                     <Text className="text-sm font-semibold">{t('common.connect')}</Text>
+                    <Icon as={ChevronRight} size={16} color={colors.text} />
                   </Pressable>
                 )}
               </View>
             )}
           </View>
-        );
-      }
-      if (item.kind === 'offline-host') {
-        const radiusStyle = groupedLozengeRadius(item.position);
-        const borderStyle = groupedLozengeBorder(item.position, colors.divider);
-        return (
-          <Pressable
-            accessibilityLabel={t('hosts.connectTo', { host: item.host.name })}
-            accessibilityHint={onEditHost ? t('hosts.editHint') : undefined}
-            disabled={item.connecting}
-            accessibilityRole="button"
-            className="relative flex-row items-center overflow-hidden px-3.5 py-2.5"
-            style={[
-              radiusStyle,
-              borderStyle,
-              {
-                backgroundColor: colors.surface,
-                opacity: 0.84,
-              },
-            ]}
-            onPress={hapticPress(() => onConnectSavedHost?.(item.host))}
-            onLongPress={
-              onEditHost ? hapticPress(() => onEditHost(item.host)) : undefined
-            }
-          >
-            <MachineIcon value={item.host.machineIcon} />
-            <View className="min-w-0 flex-1 pl-2 pr-2">
-              <Text className="text-[14px] font-medium" numberOfLines={1}>
-                {item.host.name}
-              </Text>
-              <Text
-                className="mt-0.5 font-mono text-[11.5px] text-muted-foreground"
-                numberOfLines={1}
-              >
-                {`${item.host.username}@${item.host.host}`}
-              </Text>
-              <LastSeen timestamp={Date.parse(item.host.lastConnectedAt ?? '')} />
-            </View>
-            <View
-              className="rounded-full px-3 py-1.5"
-              style={{ backgroundColor: colors.surfaceRaised }}
-            >
-              {item.connecting ? (
-                <ActivityIndicator size="small" color={colors.text} />
-              ) : (
-                <Text className="text-[12px] font-medium">{t('common.connect')}</Text>
-              )}
-            </View>
-          </Pressable>
         );
       }
       return (
@@ -733,7 +675,7 @@ const HerdScreenContent = memo(function HerdContent({
             onActions={setAgentMenuTarget}
           />
           {/* Collapsed directories already have breathing room below the label. */}
-          {feedItems[index + 1]?.kind === 'host-header' && <View className={listStyles.machineGap} />}
+          {(feedItems[index + 1]?.kind === 'host-header' || feedItems[index + 1]?.kind === 'offline-host') && <View className={listStyles.machineGap} />}
         </AnimationVisibilityProvider>
       );
     },

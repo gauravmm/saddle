@@ -862,6 +862,8 @@ export const en = {
   'herd.spaceName': 'Space name',
   'herd.windowCount_one': '{{count}} window',
   'herd.windowCount_other': '{{count}} windows',
+  'herd.noSpaces': 'No spaces',
+  'herd.noPanes': 'No panes',
   'herd.untitledSpace': 'Untitled space',
   'herd.directoryBlocked': '{{count}} blocked',
   'herd.directoryDone': '{{count}} done',
