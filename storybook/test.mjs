@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';
-import { compareSurface } from './parity.mjs';
+import { compareSurface, densityFor } from './parity.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 
@@ -15,7 +15,7 @@ const root = resolve(
 );
 async function checkPair(page) {
   for (const width of [610, 1280]) {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width === 610 ? 400 : 900 });
     await page.locator('.frames.paired').evaluate(pane => {
       const surface = pane.querySelector('[data-simulation]');
       const img = pane.querySelector(
@@ -102,8 +102,7 @@ try {
       .locator('#storybook-root[data-checked=true]')
       .waitFor({ timeout: 20000 });
     await frame
-      .getByRole('button', { name: /Screenshots/ })
-      .first()
+      .getByRole('button', { name: '+ Screenshots', exact: true })
       .click();
     await frame.getByRole('combobox', { name: 'Step' }).selectOption('1');
     const regions = frame.locator('svg[aria-label="Native hit regions"] rect');
@@ -155,27 +154,53 @@ try {
     }
     if (story.title !== 'Journeys') continue;
     const button = name => page.getByRole('button', { name, exact: true });
+    const screenshots = button('+ Screenshots');
+    assert.equal(await screenshots.getAttribute('aria-pressed'), 'false');
+    await screenshots.click();
     const platforms = [];
     for (const [platform, label] of [
       ['android', 'Android'],
+      ['android-unfolded', 'Android Unfolded'],
       ['ios', 'iOS'],
     ]) {
       if (!(await button(label).count())) continue;
       platforms.push(platform);
-      await button(label + ' + Screenshots').click();
+      await button(label).click();
+      assert.equal(await screenshots.getAttribute('aria-pressed'), 'true');
       const surface = page.locator('[data-simulation="' + platform + '"]');
       const steps = page.getByRole('combobox', { name: 'Step' });
       const count = await steps.locator('option').count();
       assert(count > 0);
+      await steps.selectOption('0');
       if (story.id === 'journeys--flow-1') {
         await page.locator('img[data-digest]').evaluate(img => img.decode());
         await checkPair(page);
+      }
+      if (platform === 'android-unfolded' && story.id === 'journeys--flow-5') {
+        assert.equal(count, 8);
+        const sidebar = surface.getByRole('complementary', { name: 'Spaces' });
+        const terminal = surface.locator('.sim-session');
+        assert(await sidebar.isVisible());
+        const width = await terminal.evaluate(node => node.clientWidth);
+        await button('Hide Spaces').click();
+        assert(await sidebar.isHidden());
+        assert((await terminal.evaluate(node => node.clientWidth)) > width);
+        await button('Show Spaces').click();
+        await steps.selectOption('3');
+        const draft = surface.getByLabel('Message or command…');
+        await draft.fill('unsent');
+        await sidebar
+          .getByRole('button', { name: /Open Update quick start/ })
+          .click();
+        assert(await draft.isHidden());
+        await button('Return to Shell').click();
+        assert.equal(await draft.inputValue(), 'unsent');
       }
       if (strict)
         await cdp.send('Emulation.setDeviceMetricsOverride', {
           width: 1280,
           height: 900,
-          deviceScaleFactor: platform === 'ios' ? 3 : 2.625,
+          deviceScaleFactor: densityFor(platform),
           mobile: false,
         });
       for (let i = 0; i < count; i++) {
@@ -195,7 +220,7 @@ try {
           resolve(
             root,
             '..',
-            platform === 'ios' ? 'journeys-ios' : 'journeys',
+            platform === 'android' ? 'journeys' : 'journeys-' + platform,
             name,
           ),
         );
@@ -210,15 +235,24 @@ try {
         results.push({ platform, name, ...measurement });
       }
       if (strict) await cdp.send('Emulation.clearDeviceMetricsOverride');
-      await button(label).click();
-      assert.equal(await page.locator('img[data-digest]').count(), 0);
     }
     assert(platforms.length);
-    if (platforms.length === 2) {
+    if (platforms.includes('android') && platforms.includes('ios')) {
       await button('Android + iOS').click();
+      assert(await screenshots.isDisabled());
+      assert.equal(await screenshots.getAttribute('aria-pressed'), 'false');
+      assert.equal(await page.locator('img[data-digest]').count(), 0);
       assert.equal(await page.locator('[data-simulation]').count(), 2);
+      assert.equal(
+        await page.locator('[data-simulation="android-unfolded"]').count(),
+        0,
+      );
       if (story.id === 'journeys--flow-1') await checkPair(page);
-    }
+    } else assert.equal(await button('Android + iOS').count(), 0);
+    if (platforms.includes('android')) await button('Android').click();
+    assert.equal(await screenshots.getAttribute('aria-pressed'), 'true');
+    await screenshots.click();
+    assert.equal(await page.locator('img[data-digest]').count(), 0);
   }
   if (!componentsOnly) console.log(results.length, 'native images verified');
   if (strict) {

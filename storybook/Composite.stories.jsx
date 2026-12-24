@@ -186,6 +186,19 @@ function Actions({ shell, editable, busy }) {
   const [pinned, pin] = useState(false);
   const [action, select] = useState('');
   const [space, label] = tasksByHost.cherusci[2];
+  if (action === 'confirm')
+    return (
+      <View className="w-full gap-3 rounded-t-[28px] bg-card px-5 py-4">
+        <Text accessibilityRole="header">{en['herd.closeWorkspaceTitle']}</Text>
+        <Text>{en['herd.closeSpaceCopy'].replace('{{space}}', space)}</Text>
+        <Button variant="outline" onPress={() => select('')}>
+          <Text>{en['common.cancel']}</Text>
+        </Button>
+        <Button variant="destructive" onPress={() => select('Space closed')}>
+          <Text>{en['herd.closeSpace']}</Text>
+        </Button>
+      </View>
+    );
   if (action)
     return (
       <Button onPress={() => select('')}>
@@ -208,6 +221,7 @@ function Actions({ shell, editable, busy }) {
         onPinChange={pin}
         onMarkUnread={() => select('Mark unread')}
         onEditSpace={editable ? () => select('Edit space') : undefined}
+        onCloseSpace={editable ? () => select('confirm') : undefined}
         onCopy={() => select('New Codex')}
         onRestart={() => select('Restart agent')}
         onClose={() => select('Closed')}
@@ -237,8 +251,17 @@ export const AgentActions = {
       await ctx.userEvent.click(toggle);
       await ctx.userEvent.click(ui.getByRole('heading'));
     }
-    if (ctx.args.editable)
+    if (ctx.args.editable) {
       await expect(ui.getByText('Edit space')).toBeVisible();
+      const close = ui.getByRole('button', { name: 'Close space' });
+      await expect(close).toBeVisible();
+      if (!ctx.args.busy) {
+        await ctx.userEvent.click(close);
+        await expect(ui.getByText('Close space?')).toBeVisible();
+        await ctx.userEvent.click(ui.getByText('Cancel'));
+        await expect(ui.getByText('Edit space')).toBeVisible();
+      }
+    } else await expect(ui.queryByText('Close space')).toBeNull();
     await check(ctx);
   },
 };

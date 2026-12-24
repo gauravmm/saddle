@@ -136,13 +136,16 @@ function inspect(surface, width, scale) {
 
 // Force layout synchronously, restoring the selected preview before paint.
 export function measureFeed(surface, label) {
-  const { width } = surface.style;
+  const { width, zoom } = surface.style;
   const priorScale = surface.dataset.scale;
   const nav = surface.querySelector('.sim-nav');
   const scroll = nav.scrollLeft;
   const measured = {};
   try {
-    for (const size of [320, 600])
+    surface.style.zoom = '1';
+    const sizes =
+      surface.dataset.simulation === 'android-unfolded' ? [692] : [320, 600];
+    for (const size of sizes)
       for (const scale of [1, 2]) {
         surface.style.width = size + 'px';
         surface.dataset.scale = String(scale);
@@ -160,6 +163,7 @@ export function measureFeed(surface, label) {
       }
   } finally {
     surface.style.width = width;
+    surface.style.zoom = zoom;
     surface.dataset.scale = priorScale;
     nav.scrollLeft = scroll;
   }

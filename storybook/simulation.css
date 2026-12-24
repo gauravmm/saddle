@@ -327,8 +327,83 @@
 .simulation .sim-tray small {
   color: inherit;
 }
-.simulation[data-simulation='android'] {
+.simulation[data-simulation^='android'] {
   font-family: Saddle, system-ui;
+}
+.simulation .sim-workspace {
+  display: flex;
+  position: absolute;
+  inset: 0;
+}
+.simulation .sim-workspace aside {
+  box-sizing: border-box;
+  width: 280px;
+  padding: 14px;
+  overflow: auto;
+  container-type: inline-size;
+}
+.simulation .sim-workspace .task[aria-current='true'] {
+  background: #d9e5ff;
+  box-shadow: inset 3px 0 #2160bc;
+  color: var(--ink);
+}
+.simulation .sim-session {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  background: #1b1b28;
+  color: #c0caee;
+}
+.simulation .sim-session > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 8px;
+  font-size: 14px;
+  background: #292a37;
+}
+.simulation .sim-session > header b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.simulation .sim-session button[aria-expanded='false'] {
+  position: relative;
+}
+.simulation .sim-session button[aria-expanded='false']::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f7768e;
+}
+.simulation .sim-session small {
+  display: block;
+  color: #a5afd1;
+}
+.simulation .sim-session button {
+  display: grid;
+  place-items: center;
+  min-height: var(--feed-target);
+  min-width: var(--feed-target);
+}
+.simulation .sim-session .sim-terminal {
+  position: static;
+  height: 100%;
+  container-type: inline-size;
+}
+.simulation .sim-session pre {
+  overflow: auto;
+  padding: 8px;
+  font-size: 13px;
+}
+.simulation .sim-session .sim-keyboard {
+  font-size: 18px;
+  letter-spacing: 2px;
 }
 .simulation :is([dir], input) {
   font-family: inherit !important;

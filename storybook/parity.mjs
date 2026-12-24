@@ -1,3 +1,6 @@
+export const densityFor = platform =>
+  ({ android: 2.625, 'android-unfolded': 3.25, ios: 3 })[platform];
+
 // Compare browser pixels (never the reference <img>) at the native raster size.
 // Only exclude status bars on the two pinned devices. Keep the tray journey intact.
 export async function compareSurface(surface, image, platform, filename, cdp) {
@@ -6,7 +9,7 @@ export async function compareSurface(surface, image, platform, filename, cdp) {
     img.naturalHeight,
   ]);
   const ios = platform === 'ios';
-  const density = ios ? 3 : 2.625;
+  const density = densityFor(platform);
   const top = filename.startsWith('notification-')
     ? 0
     : ios && width === 1206 && height === 2622
@@ -23,6 +26,7 @@ export async function compareSurface(surface, image, platform, filename, cdp) {
     (node, [w, h]) => {
       Object.assign(node.style, {
         width: w + 'px',
+        zoom: '1',
         height: h + 'px',
         borderRadius: '0',
         minHeight: '0',

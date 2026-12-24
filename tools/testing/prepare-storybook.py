@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 from typing import Any
 
+import android_unfolded
 from ios_journeys import FLOWS, ios_flows
 from keyboard_e2e.journeys import export
 from xr_journey_report import output_root, read_confined, validate_flows
@@ -14,10 +15,11 @@ from xr_journey_report import output_root, read_confined, validate_flows
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ROOT / "artifacts"
 GENERATED = ROOT / "storybook" / "generated"
+SOURCES = {"android": "journeys", "android-unfolded": android_unfolded.OUTPUT.name, "ios": "journeys-ios"}
 
 
 def capture(platform: str, flows: list[dict[str, Any]]) -> None:
-    source = output_root(ARTIFACTS / ("journeys" if platform == "android" else "journeys-ios"))
+    source = output_root(ARTIFACTS / SOURCES[platform])
     target = GENERATED / "public" / platform
     target.mkdir(parents=True)
     for flow in flows:
@@ -42,6 +44,8 @@ def main() -> None:
     platforms: dict[str, list[dict[str, Any]]] = {}
     if args.platform != "ios":
         platforms["android"] = validate_flows(json.loads(FLOWS.read_text(encoding="utf-8")))
+        if (ARTIFACTS / SOURCES["android-unfolded"]).exists():
+            platforms["android-unfolded"] = android_unfolded.unfolded_flows(platforms["android"])
     if args.platform != "android":
         platforms["ios"] = ios_flows()
     stories: dict[str, dict[str, Any]] = {}

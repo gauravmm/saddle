@@ -36,6 +36,14 @@
   background: #25457c;
   color: white;
 }
+.journey > header button:last-child {
+  margin-left: auto;
+  box-shadow: inset 0 0 0 1px #b5c5dc;
+}
+.journey > header button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
 .journey > h1 {
   font-size: 24px;
   line-height: 1.2;
@@ -129,4 +137,25 @@
 }
 .journey .paired > figure {
   container-type: inline-size;
+}
+/* Keep the unfolded viewport at the recorder's logical size as the canvas
+   narrows. Both halves of a pair scale to the same column width. */
+.journey[data-mode='android-unfolded']:has(.paired) {
+  max-width: 1400px;
+}
+.journey[data-mode='android-unfolded'] .frames:not(.paired) {
+  grid-template-columns: minmax(0, 692px);
+}
+.journey[data-mode='android-unfolded'] .frames > figure {
+  container-type: inline-size;
+}
+.journey[data-mode='android-unfolded'] .simulation {
+  width: 692px;
+  height: 763px;
+  min-height: 763px;
+  aspect-ratio: auto;
+  zoom: min(1, 100cqw / 692px);
+}
+.journey[data-mode='android-unfolded'] .paired .simulation {
+  height: auto;
 }

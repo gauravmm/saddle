@@ -3,7 +3,12 @@ import { expect } from 'storybook/test';
 import { Simulation, playJourney } from './Simulation.jsx';
 import './journey.css';
 
-const labels = { android: 'Android', ios: 'iOS' };
+const labels = {
+  android: 'Android',
+  'android-unfolded': 'Android Unfolded',
+  ios: 'iOS',
+  compare: 'Android + iOS',
+};
 
 function Capture({ platform, frame, show }) {
   const [size, resize] = useState();
@@ -49,9 +54,7 @@ function Capture({ platform, frame, show }) {
       </a>
       <details>
         <summary>Visible controls ({frame.controls.length})</summary>
-        <p>
-          Viewport coordinates · {platform === 'android' ? 'pixels' : 'points'}
-        </p>
+        <p>Viewport coordinates · {platform === 'ios' ? 'points' : 'pixels'}</p>
         {frame.controls.map(({ label, id, bounds }, i) => (
           <div key={i}>
             {label} <code>{id}</code>
@@ -82,30 +85,41 @@ export function Journey({ frames, coverage, outline }) {
   const [mode, select] = useState(platforms[0]);
   const [step, change] = useState(0);
   const [large, enlarge] = useState(false);
-  const modes = platforms.flatMap(p => [
-    [p, labels[p]],
-    [p + '-capture', labels[p] + ' + Screenshots'],
-  ]);
-  if (platforms.length > 1) modes.push(['compare', 'Android + iOS']);
-  const visible = mode === 'compare' ? platforms : [mode.split('-')[0]];
+  const [screenshots, toggleScreenshots] = useState(false);
+  const modes =
+    frames.android && frames.ios ? [...platforms, 'compare'] : platforms;
+  const compare = mode === 'compare';
+  const visible = compare ? ['android', 'ios'] : [mode];
   const flow = frames[visible[0]];
   const pane = useRef(null);
-  const paired = mode === 'compare' || mode.endsWith('-capture');
+  const paired = compare || screenshots;
   useLayoutEffect(() => {
     pane.current.scrollTop = 0;
-  }, [step, mode]);
+  }, [step, mode, paired]);
   return (
-    <main className="journey">
+    <main className="journey" data-mode={mode}>
       <header>
-        {modes.map(([id, label]) => (
+        {modes.map(id => (
           <button
             key={id}
             aria-pressed={mode === id}
-            onClick={() => select(id)}
+            onClick={() => {
+              // Only the unfolded terminal has steps for hiding and restoring Spaces.
+              const target = id === 'compare' ? frames.android : frames[id];
+              change(Math.min(step, target.steps.length - 1));
+              select(id);
+            }}
           >
-            {label}
+            {labels[id]}
           </button>
         ))}
+        <button
+          aria-pressed={!compare && screenshots}
+          disabled={compare}
+          onClick={() => toggleScreenshots(!screenshots)}
+        >
+          + Screenshots
+        </button>
       </header>
       <h1>{flow.title}</h1>
       <p>{flow.goal}</p>
@@ -152,7 +166,7 @@ export function Journey({ frames, coverage, outline }) {
             />
           </figure>
         ))}
-        {mode.endsWith('-capture') && (
+        {!compare && screenshots && (
           <Capture
             show={outline}
             platform={visible[0]}

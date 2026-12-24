@@ -1,5 +1,11 @@
 /* eslint-env browser */
-import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { expect, within } from 'storybook/test';
 import { Input } from '@/src/components/ui/input';
 import { Button } from '@/src/components/ui/button';
@@ -14,6 +20,8 @@ import {
 import Globe from 'lucide-react-native/icons/globe';
 import SettingsIcon from 'lucide-react-native/icons/settings';
 import Monitor from 'lucide-react-native/icons/monitor';
+import PanelLeft from 'lucide-react-native/icons/panel-left';
+import PanelLeftClose from 'lucide-react-native/icons/panel-left-close';
 import WifiOff from 'lucide-react-native/icons/wifi-off';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Server from 'lucide-react-native/icons/server';
@@ -35,11 +43,12 @@ const target = s =>
   s?.field ||
   (s?.type && terminalInput);
 
-function Action({ name, children, kind = '', swipeable = false }) {
-  const { next, advance } = useContext(Replay);
-  const active = target(next) === name;
+function Action({ name, children, kind = '', swipeable = false, onSelect }) {
+  const { next, advance: replay } = useContext(Replay);
+  const advance = onSelect || replay;
+  const active = !!onSelect || target(next) === name;
   const down = useRef(null);
-  const gesture = active && (next.longPress || next.swipeLeft);
+  const gesture = !onSelect && active && (next.longPress || next.swipeLeft);
   const content = (
     <Text
       style={{ color: 'inherit', fontSize: 'inherit', fontWeight: 'inherit' }}
@@ -142,7 +151,7 @@ function Jump({ label, blocked }) {
   );
 }
 
-function PaneRow({ host, space, task, offline, compact }) {
+function PaneRow({ host, space, task, offline, compact, sidebar }) {
   const { current } = useContext(Replay);
   const [title, state, activity] = task;
   const name =
@@ -156,8 +165,20 @@ function PaneRow({ host, space, task, offline, compact }) {
     (activity ? ', ' + activity : '');
   const swipe = current.swipeLeft === name;
   return (
-    <div className={'sim-row task ' + state + (swipe ? ' revealed' : '')}>
-      <Action name={name} kind="grow" swipeable>
+    <div
+      className={'sim-row task ' + state + (swipe ? ' revealed' : '')}
+      aria-current={
+        sidebar &&
+        sidebar.active.title === title &&
+        sidebar.active.host === host
+      }
+    >
+      <Action
+        name={name}
+        kind="grow"
+        swipeable
+        onSelect={sidebar && (() => sidebar.select({ host, space, title }))}
+      >
         {title}
         <br />
         <small>
@@ -226,9 +247,11 @@ function SpacePicker({ empty }) {
   );
 }
 
-function Feed({ single, added, empty }) {
+function Feed({ single, added, empty, sidebar }) {
   const { history, current } = useContext(Replay);
-  const query = history.find(s => s.field)?.text;
+  const query = history.find(
+    s => s.field === 'Search spaces, hosts and paths',
+  )?.text;
   const folded = new Set();
   for (const { tap } of history) {
     if (tap?.startsWith('Jump to Needs')) folded.delete('whip-xr on Cherusci');
@@ -309,6 +332,7 @@ function Feed({ single, added, empty }) {
               <div className="sim-group sim-singles">
                 {singles.map(([, space, [task]]) => (
                   <PaneRow
+                    sidebar={sidebar}
                     key={space}
                     space={space}
                     task={task}
@@ -371,6 +395,7 @@ function Feed({ single, added, empty }) {
                     <div className="sim-group">
                       {entries.map(task => (
                         <PaneRow
+                          sidebar={sidebar}
                           key={task[0]}
                           task={task}
                           host={host}
@@ -393,7 +418,11 @@ function Feed({ single, added, empty }) {
               <WifiOff size={16} />
               {host}
             </b>
-            {host === 'Build' && <small>Last seen 1h 23m ago</small>}
+            {host === 'Build' && (
+              <small aria-label="Last seen 1h 23m ago">
+                {sidebar ? '1h 23m' : 'Last seen 1h 23m ago'}
+              </small>
+            )}
             <Action name={'Connect to ' + host} kind="sim-connect">
               Connect
               <ChevronRight size={16} color="currentColor" />
@@ -590,6 +619,66 @@ function Settings({ form, expanded, platform }) {
   );
 }
 
+function Session({ platform, standalone, single }) {
+  const { current, next, advance } = useContext(Replay);
+  const [expanded, expand] = useState(current.spacesVisible ?? true);
+  const [other, select] = useState(null);
+  if (platform !== 'android-unfolded')
+    return <Terminal standalone={standalone} />;
+
+  const home = standalone
+    ? { host: 'Orchard', space: 'whip', title: 'Shell' }
+    : single
+      ? { host: 'Cherusci', space: 'docs', title: 'docs' }
+      : { host: 'Orchard', space: 'docs', title: tasksByHost.orchard[1][1] };
+  const active = other ?? home;
+  const sidebar = {
+    active,
+    select: pane =>
+      select(
+        pane.host === home.host && pane.title === home.title ? null : pane,
+      ),
+  };
+  const label = expanded ? 'Hide Spaces' : 'Show Spaces';
+  const Icon = expanded ? PanelLeftClose : PanelLeft;
+  return (
+    <div className="sim-workspace">
+      <aside aria-label="Spaces" hidden={!expanded}>
+        <Feed single={single} sidebar={sidebar} />
+      </aside>
+      <div className="sim-session">
+        <header>
+          <button
+            aria-label={label}
+            aria-expanded={expanded}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() =>
+              !other && next?.tap === label ? advance() : expand(!expanded)
+            }
+          >
+            <Icon size={20} color="currentColor" />
+          </button>
+          <b className="grow">{active.title}</b>
+          <small>
+            {active.host} · {active.space}
+          </small>
+        </header>
+        <div hidden={!!other} className="grow">
+          <Terminal standalone={standalone} />
+        </div>
+        {other && (
+          <div className="sim-terminal grow">
+            <pre className="grow">
+              {other.host.toLowerCase()} ~/{other.space} ${' '}
+            </pre>
+            <button onClick={() => select(null)}>Return to {home.title}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Terminal({ standalone }) {
   const { history, current } = useContext(Replay);
   const mode = standalone && history.filter(s => s.tap).at(-1)?.tap;
@@ -704,7 +793,8 @@ function Screen({ id, step, platform }) {
       );
     case 'main':
     case 'search':
-      if (current.tap?.startsWith('Open ')) return <Terminal />;
+      if (current.tap?.startsWith('Open '))
+        return <Session platform={platform} />;
       return (
         <>
           <Feed />
@@ -720,7 +810,8 @@ function Screen({ id, step, platform }) {
     case 'settings':
       return <Settings expanded={step > 0} platform={platform} />;
     case 'launcher':
-      if (current.tap?.startsWith('Start ')) return <Terminal />;
+      if (current.tap?.startsWith('Start '))
+        return <Session platform={platform} single />;
       return (
         <>
           <Feed single />
@@ -732,7 +823,7 @@ function Screen({ id, step, platform }) {
         </>
       );
     case 'terminal':
-      return <Terminal standalone />;
+      return <Session platform={platform} standalone />;
     case 'browser':
       return current.tap === 'Close browser' ? (
         <Feed />
