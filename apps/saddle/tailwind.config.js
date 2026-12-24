@@ -99,7 +99,7 @@ function iosTheme({ addComponents }) {
       '--secondary': '240 6% 90%',
       '--secondary-foreground': '212 100% 41%',
       '--muted': '240 6% 91%',
-      '--muted-foreground': '240 4% 40%',
+      '--muted-foreground': '240 4% 36%',
       '--accent': '240 6% 90%',
       '--accent-foreground': '0 0% 0%',
       '--destructive': '3 80% 45%',
