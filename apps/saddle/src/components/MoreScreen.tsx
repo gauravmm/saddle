@@ -69,6 +69,7 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
       <ScrollView className="flex-1">
         <SettingsHeader onBack={props.onBack} onNewHost={props.onNewHost} />
         <SettingsSection
+          notificationsAllowed={props.notificationsAllowed}
           alertsEnabled={props.alertsEnabled}
           agentAlertLevel={props.agentAlertLevel}
           backgroundMonitoringActive={active}

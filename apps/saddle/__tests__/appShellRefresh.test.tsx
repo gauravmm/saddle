@@ -34,6 +34,7 @@ jest.mock('../src/theme', () => ({
 jest.mock('../src/services/alerts', () => ({
   dismissAgentAlertsForTab: jest.fn(),
   alertAgent: jest.fn(),
+  testNotificationPresented: jest.fn(async () => true),
   transitionAgentAlert: jest.fn(),
 }));
 jest.mock('../src/services/backgroundMonitoring', () => ({
@@ -239,7 +240,7 @@ test('an iOS test notification uses the selected regular alert level', () => {
     expect(alertAgent).toHaveBeenCalledWith(
       expect.objectContaining({ agent_status: 'done' }),
       false,
-      expect.objectContaining({ paneId: 'whip-alert-test' }),
+      expect.objectContaining({ paneId: expect.stringMatching(/^whip-alert-test-\d+$/) }),
       'settings.testAgentNotificationTab',
       'regular',
       45_000,

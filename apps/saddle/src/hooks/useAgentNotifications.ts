@@ -1,5 +1,6 @@
 import { parseAgentNotificationTarget } from '../lib/notificationNavigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 import {
@@ -15,16 +16,23 @@ import {
 
 /** Owns notification setup, response delivery, and tap dismissal. */
 export function useAgentNotifications() {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState<boolean>();
   const [response, setResponse] =
     useState<Notifications.NotificationResponse | null>(null);
   const handledNotificationIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    reportBackgroundFailure(prepareAlerts().then(async () => {
-      if (active) setReady((await Notifications.getPermissionsAsync()).granted);
-    }), 'agent-alerts-prepare');
+    let latest = 0;
+    const refresh = async () => {
+      const check = ++latest;
+      const permission = await Notifications.getPermissionsAsync();
+      if (active && check === latest) setReady(permission.granted);
+    };
+    reportBackgroundFailure(prepareAlerts().then(refresh), 'agent-alerts-prepare');
+    const foreground = AppState.addEventListener('change', state => {
+      if (state === 'active') reportBackgroundFailure(refresh(), 'agent-alerts-permission');
+    });
     let receivedResponse = false;
     const accept = (value: Notifications.NotificationResponse) => {
       if (value.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
@@ -59,6 +67,7 @@ export function useAgentNotifications() {
       });
     return () => {
       active = false;
+      foreground.remove();
       subscription.remove();
     };
   }, []);

@@ -11,7 +11,7 @@ import {
   type LocalAlertRuntime,
 } from 'react-native-saddle-ssh';
 import * as Notifications from 'expo-notifications';
-import { Platform, Vibration } from 'react-native';
+import { Alert, Platform, Vibration } from 'react-native';
 
 import type { AgentInfo, AgentStatus } from '../types';
 import type { AgentNotificationTarget } from '../lib/notificationNavigation';
@@ -247,7 +247,16 @@ export async function prepareAlerts(): Promise<void> {
     }
   }
   try {
-    await Notifications.requestPermissionsAsync();
+    const permission = await Notifications.getPermissionsAsync();
+    if (!permission.granted && permission.canAskAgain) {
+      const request = Platform.OS !== 'android' || await new Promise<boolean>(resolve => {
+        Alert.alert(i18n.t('settings.agentNotifications'), i18n.t('alerts.permissionBenefit'), [
+          { text: i18n.t('alerts.notNow'), style: 'cancel', onPress: () => resolve(false) },
+          { text: i18n.t('alerts.continue'), onPress: () => resolve(true) },
+        ]);
+      });
+      if (request) await Notifications.requestPermissionsAsync();
+    }
     setNotificationDeliveryAvailable(true);
   } catch (error) {
     recordNotificationFailure('error', 'notification-setup-failed', error, {
@@ -306,6 +315,16 @@ function alertRequest(
     persistentTimeoutMs: persistentAlertTimeoutMs,
     android: Platform.OS === 'android',
   };
+}
+
+/** A scheduled alert can still be blocked by a system channel. Verify the exact test in the OS list. */
+export async function testNotificationPresented(paneId: string): Promise<boolean> {
+  for (const delay of [0, 250, 500, 1000]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    if (presented.some(item => item.request.content.data?.paneId === paneId)) return true;
+  }
+  return false;
 }
 
 export function alertAgent(

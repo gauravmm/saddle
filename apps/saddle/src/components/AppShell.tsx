@@ -17,7 +17,7 @@ import { paneRows, type HerdHostQueue } from '../herdQueue';
 import { shouldEnableAppGlass } from '../lib/appGlass';
 import { hostDisplayName } from '../lib/hostProfiles';
 import { isLiveHostSshConnected, visibleLiveHostLatency } from '../lib/liveHostLatency';
-import { dismissAgentAlertsForTab, alertAgent } from '../services/alerts';
+import { dismissAgentAlertsForTab, alertAgent, testNotificationPresented } from '../services/alerts';
 import {
   ignoreExpectedCancellation,
   reportBackgroundFailure,
@@ -41,6 +41,7 @@ import { ScreenUpdates, WarmScreenReveal } from './ScreenUpdates';
 import { Text } from './ui/text';
 
 interface AppShellProps {
+  notificationsAllowed?: boolean;
   preferences: DevicePreferencesController;
   hosts: HostManagementController;
   sessions: SessionRuntimeController;
@@ -54,6 +55,7 @@ interface AppShellProps {
 
 /** Main application presentation. State and lifecycle stay in domain controllers. */
 export function AppShell({
+  notificationsAllowed,
   preferences,
   hosts,
   sessions,
@@ -342,6 +344,7 @@ export function AppShell({
                             hosts.openNewHost();
                           }}
                           onBack={() => navigation.selectTab('herd')}
+                          notificationsAllowed={notificationsAllowed}
                           alertsEnabled={alertsEnabled}
                           agentAlertLevel={agentAlertLevel}
                           backgroundMonitoringAvailable={
@@ -397,27 +400,29 @@ export function AppShell({
                               value,
                             )
                           }
-                          onTestAgentNotification={() => {
-                            alertAgent(
+                          onTestAgentNotification={async () => {
+                            const paneId = `whip-alert-test-${Date.now()}`;
+                            await alertAgent(
                               {
                                 terminal_id: 'whip-alert-test',
                                 agent: 'Whip',
                                 agent_status: 'done',
                                 workspace_id: 'whip-alert-test',
                                 tab_id: 'whip-alert-test',
-                                pane_id: 'whip-alert-test',
+                                pane_id: paneId,
                                 focused: false,
                                 revision: 0,
                               },
                               false,
                               {
                                 hostId: 'whip-alert-test',
-                                paneId: 'whip-alert-test',
+                                paneId,
                               },
                               t('settings.testAgentNotificationTab'),
                               agentAlertLevel,
                               persistentAlertDurationSeconds * 1_000,
-                            ).catch(error => hosts.setError(String(error)));
+                            );
+                            return testNotificationPresented(paneId);
                           }}
                           onBiometricForKeysChange={value => {
                             ignoreExpectedCancellation(

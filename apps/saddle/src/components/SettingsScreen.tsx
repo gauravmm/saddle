@@ -98,6 +98,7 @@ const DOUBLE_TAP_MENU_COLLAPSE_DURATION = 220;
 export { SettingsDetailsProvider } from './SettingsDetails';
 
 export interface SettingsSectionProps {
+  notificationsAllowed?: boolean;
   alertsEnabled: boolean;
   agentAlertLevel: AgentAlertLevel;
   backgroundMonitoringActive: boolean | null;
@@ -122,7 +123,7 @@ export interface SettingsSectionProps {
   onAgentAlertLevelChange: (value: AgentAlertLevel) => void;
   onStartBackgroundMonitoring: () => Promise<void>;
   onPersistentAlertDurationChange: (value: number) => void;
-  onTestAgentNotification: () => void;
+  onTestAgentNotification: () => Promise<boolean>;
   onBiometricForKeysChange: (value: boolean) => void;
   onManageGlobalKeychain: () => void;
   onManageKnownHosts: () => void;
@@ -307,6 +308,21 @@ export function SettingsSection(props: SettingsSectionProps) {
     }),
   });
 
+  const blocked = props.notificationsAllowed === false;
+  const notificationSummary = props.alertsEnabled ? t(agentAlertLevelLabelKeys[props.agentAlertLevel]) : t('settings.off');
+  const [testing, setTesting] = useState(false);
+  const testNotification = async () => {
+    setTesting(true);
+    try {
+      const delivered = await props.onTestAgentNotification();
+      Alert.alert(t(delivered ? 'alerts.testDelivered' : 'alerts.testUnconfirmed'));
+    } catch {
+      Alert.alert(t('alerts.testUnconfirmed'));
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const changeNotificationSettings = async () => {
     try {
       await openNotificationSettings();
@@ -330,12 +346,22 @@ export function SettingsSection(props: SettingsSectionProps) {
       {displayConnected && xrSettings}
       <CollapsibleSectionCard
         title={t('settings.notifications')}
-        description={props.alertsEnabled ? t(agentAlertLevelLabelKeys[props.agentAlertLevel]) : t('settings.off')}
+        description={blocked && props.alertsEnabled ? t('alerts.blocked') : notificationSummary}
         icon={BellRing}
         iconTint="ios:bg-settings-notifications"
         expanded={notificationsExpanded}
         onToggle={toggleNotifications}>
         <SettingRow title={t('settings.agentNotifications')} copy={t('settings.agentNotificationsCopy')} value={props.alertsEnabled} onChange={props.onAlertsChange} />
+        {blocked && (
+          <ActionRow
+            title={t('alerts.blocked')}
+            copy={t('settings.changeNotificationSettingsCopy')}
+            value={t('alerts.openSettings')}
+            icon={BellRing}
+            onPress={changeNotificationSettings}
+            divided
+          />
+        )}
         {supportsLocalAlerts ? <AgentAlertLevelRow
           disabled={!props.alertsEnabled}
           onChange={props.onAgentAlertLevelChange}
@@ -380,16 +406,17 @@ export function SettingsSection(props: SettingsSectionProps) {
           title={t('settings.testAgentNotification')}
           copy={t('settings.testAgentNotificationCopy')}
           icon={BellRing}
-          onPress={props.onTestAgentNotification}
+          disabled={blocked || testing}
+          onPress={testNotification}
           divided
         /> : null}
-        <ActionRow
+        {!blocked && <ActionRow
           title={t('settings.changeNotificationSettings')}
           copy={t('settings.changeNotificationSettingsCopy')}
           icon={BellRing}
           onPress={changeNotificationSettings}
           divided
-        />
+        />}
       </CollapsibleSectionCard>
 
       <CollapsibleSectionCard

@@ -3,6 +3,7 @@ jest.mock('expo-notifications', () => ({
   AndroidNotificationPriority: { DEFAULT: 'default', MAX: 'max' },
   dismissNotificationAsync: jest.fn(),
   getPresentedNotificationsAsync: jest.fn(),
+  getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   requestPermissionsAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
@@ -36,6 +37,7 @@ jest.mock('react-native-saddle-ssh', () => ({
   LocalAlertCoordinator: jest.fn(() => mockNative),
 }));
 jest.mock('react-native', () => ({
+  Alert: { alert: jest.fn() },
   Platform: { OS: 'android' },
   Vibration: { vibrate: jest.fn() },
 }));
@@ -60,7 +62,7 @@ jest.mock('../src/i18n', () => ({
 }));
 
 import * as Notifications from 'expo-notifications';
-import { Platform, Vibration } from 'react-native';
+import { Alert, Platform, Vibration } from 'react-native';
 import {
   HerdrAgentStatus,
   LocalAlertAction,
@@ -79,6 +81,7 @@ import {
   dismissAgentAlertsForTab,
   isCoreAgentSeen,
   prepareAlerts,
+  testNotificationPresented,
   reconcilePresentedAgentAlerts,
   suppressAgentAlertsForPane,
   suppressAgentAlertsForTab,
@@ -804,7 +807,7 @@ test('prepares Android channels and permissions and keeps iOS channel setup plat
     'agent-state-regular-v1',
     { name: 'alerts.regularChannelName', importance: 'default' },
   );
-  expect(Notifications.requestPermissionsAsync).toHaveBeenCalled();
+  expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
   expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
     'agent-state-banner-v1',
     {
@@ -960,4 +963,30 @@ test('suppressAgentAlertsForPane suppresses the pane and clears presented notifi
   release();
   expect((await present('host-1', 'pane-1')).shouldShowBanner).toBe(true);
   expect(mockNative.setSuppression).toHaveBeenCalledWith('viewed-pane', undefined);
+});
+
+
+test.each([0, 1])('Android explains the benefit before requesting notifications, choice %i', async choice => {
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({
+    granted: false, canAskAgain: true,
+  } as Notifications.NotificationPermissionsStatus);
+  jest.mocked(Alert.alert).mockImplementationOnce((title, message, buttons) => {
+    expect(message).toBe('alerts.permissionBenefit');
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    buttons![choice].onPress!();
+  });
+  await prepareAlerts();
+  expect(Alert.alert).toHaveBeenCalledTimes(1);
+  expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(choice);
+});
+
+test('a previously delivered test cannot confirm a fresh test notification', async () => {
+  const notification = (paneId: string) => ({
+    request: { content: { data: { paneId } } },
+  }) as unknown as Notifications.Notification;
+  jest.mocked(Notifications.getPresentedNotificationsAsync)
+    .mockResolvedValueOnce([notification('old')])
+    .mockResolvedValueOnce([notification('fresh')]);
+  expect(await testNotificationPresented('fresh')).toBe(true);
+  expect(Notifications.getPresentedNotificationsAsync).toHaveBeenCalledTimes(2);
 });

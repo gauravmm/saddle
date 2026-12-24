@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import type { SettingsSectionProps } from '../src/components/SettingsScreen';
 import { defaultDevicePreferences } from '../src/services/devicePreferences';
 
@@ -17,6 +17,7 @@ jest.mock('react-native-reanimated', () => ({
   Easing: { inOut: jest.fn() }, cancelAnimation: jest.fn(), withTiming: jest.fn(),
 }));
 jest.mock('react-native', () => ({
+  Alert: { alert: jest.fn() },
   Switch: 'NativeSwitch',
   View: 'View', Image: 'Image', Pressable: 'Pressable', Modal: 'Modal', ScrollView: 'ScrollView',
   NativeModules: { WhipDevice: { motionState: async () => null } }, Platform: { OS: 'android', select: () => undefined }, StyleSheet: { create: (styles: object) => styles },
@@ -26,7 +27,8 @@ jest.mock('@react-native-community/slider', () => 'Slider');
 jest.mock('../src/services/appStorage', () => ({ appStorage: { getItem: async () => null } }));
 jest.mock('../src/services/appBackground', () => ({}));
 jest.mock('../src/services/terminalBackground', () => ({}));
-jest.mock('../src/services/notificationSettings', () => ({}));
+jest.mock('../src/services/notificationSettings', () => ({ openNotificationSettings: jest.fn() }));
+import { openNotificationSettings } from '../src/services/notificationSettings';
 jest.mock('../src/components/app-ui', () => ({ hapticPress: (fn: unknown) => fn, IconButton: 'IconButton' }));
 jest.mock('../src/components/GlassSurface', () => ({ GlassSurface: 'GlassSurface', useAppGlassEnabled: () => false }));
 jest.mock('../src/components/GlassControls', () => ({ GlassButton: 'GlassButton', GlassIconBadge: 'GlassIconBadge' }));
@@ -159,5 +161,28 @@ test('Android can explicitly resume monitoring only when eligible, and iOS omits
   } finally {
     act(() => renderer?.unmount());
     Platform.OS = os;
+  }
+});
+
+
+test('blocked notifications offer system settings and restored access shows the test result', async () => {
+  const props = settingsProps();
+  let renderer!: ReactTestRenderer;
+  await act(async () => { renderer = create(<SettingsSection {...props} notificationsAllowed={false} />); });
+  try {
+    const button = (title: string) => renderer.root.find(node => String(node.type) === 'Button' &&
+      node.findAllByProps({ children: title }).length > 0);
+    expect(renderer.root.findByProps({ title: 'settings.notifications' }).props.description).toBe('alerts.blocked');
+    expect(button('settings.testAgentNotification').props.disabled).toBe(true);
+    await act(async () => button('alerts.blocked').props.onPress());
+    expect(openNotificationSettings).toHaveBeenCalled();
+    await act(async () => renderer.update(<SettingsSection {...props} notificationsAllowed />));
+    for (const delivered of [false, true]) {
+      jest.mocked(props.onTestAgentNotification).mockResolvedValueOnce(delivered);
+      await act(async () => button('settings.testAgentNotification').props.onPress());
+      expect(Alert.alert).toHaveBeenLastCalledWith(delivered ? 'alerts.testDelivered' : 'alerts.testUnconfirmed');
+    }
+  } finally {
+    act(() => renderer.unmount());
   }
 });

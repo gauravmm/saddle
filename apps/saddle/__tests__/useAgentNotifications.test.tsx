@@ -1,9 +1,11 @@
+import { AppState } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import * as Notifications from 'expo-notifications';
 import { useAgentNotifications } from '../src/hooks/useAgentNotifications';
 import { dismissAgentAlertsForPane, dismissAgentNotification } from '../src/services/alerts';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
+jest.mock('react-native', () => ({ AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })) } }));
 jest.mock('expo-notifications', () => ({
   DEFAULT_ACTION_IDENTIFIER: 'open',
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
@@ -38,6 +40,12 @@ test('swiping a Done alert never navigates to its terminal or consumes the visib
     },
   };
   try {
+    expect(controller.ready).toBe(true);
+    const foreground = jest.mocked(AppState.addEventListener).mock.calls[0][1];
+    jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({ granted: false } as Notifications.NotificationPermissionsStatus);
+    await act(async () => { foreground('active'); });
+    expect(controller.ready).toBe(false);
+    await act(async () => { foreground('active'); });
     expect(controller.ready).toBe(true);
     act(() => receive({ actionIdentifier: 'dismiss', notification }));
     expect(controller.response).toBeNull();

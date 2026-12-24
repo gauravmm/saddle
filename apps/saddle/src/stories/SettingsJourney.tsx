@@ -24,7 +24,7 @@ const settings: SettingsSectionProps = {
   onAgentAlertLevelChange: ignore,
   onStartBackgroundMonitoring: ignoreAsync,
   onPersistentAlertDurationChange: ignore,
-  onTestAgentNotification: ignore,
+  onTestAgentNotification: () => Promise.resolve(true),
   onBiometricForKeysChange: ignore,
   onManageGlobalKeychain: ignore,
   onManageKnownHosts: ignore,

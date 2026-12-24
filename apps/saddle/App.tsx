@@ -177,6 +177,7 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
         setFirstScreenLaidOut(true);
       }}>
         <AppShell
+          notificationsAllowed={notifications.ready}
           preferences={preferences}
           hosts={hosts}
           sessions={sessions}
