@@ -13,6 +13,7 @@ import unittest
 
 from .app import CONTAINER, MODE_BUTTON, App, Mode
 from .backend import Backend
+from .journeys import journey
 from .phone import HardwareKeyboard, Phone
 from .wait import wait_until
 
@@ -43,14 +44,6 @@ def suite(
         if platform == "android" or f"{cls.__name__}.{name}" not in ANDROID_ONLY
     ]
     return unittest.TestSuite(sorted(found, key=lambda test: test.id())[shard::shards])
-
-
-def terminal_steps() -> tuple[str, str, str, str]:
-    """Replay the same mode labels and direct command as the native and Storybook journeys."""
-    flows = json.loads((Path(__file__).parents[1] / "xr-journeys.json").read_text())
-    (flow,) = (item for item in flows if item["id"] == "terminal")
-    _, keys, command, compose, _, hide = flow["steps"]
-    return keys["tap"], command["type"], compose["tap"], hide["tap"]
 
 
 def submitted(draft: str, bracketed: bool = True) -> bytes:
@@ -110,20 +103,61 @@ class Harness(Scenario):
         self.assertEqual(selected, [MODE_BUTTON + mode])
 
     def test_typing_on_the_real_keyboard_reaches_the_shell(self) -> None:
-        keys, command, compose, hide = terminal_steps()
+        steps = journey("terminal")["steps"]
+        self.assertEqual([step["id"] for step in steps], [f"terminal-{i:02}" for i in range(1, 7)])
+        start, keys, command, compose, draft, hide = steps
+
+        self.phone.by_id("terminal-surface")
+        self.phone.expect_keyboard(False)
+        self.check_selection("hidden")
+        self.checkpoint(start["id"])
+
         with self.phone.transitions("show"):
-            self.phone.tap(self.phone.by_label(keys))
+            self.phone.tap(self.phone.by_label(keys["tap"]))
         self.check_selection("keys")
+        self.phone.expect_direct_keyboard()
+        self.checkpoint(keys["id"])
+
         mark = self.backend.mark()
-        self.phone.type(command)
+        self.phone.type(command["type"])
         self.backend.expect("t1", mark, b"pwd\r")
         self.assertEqual(self.backend.received("t2", mark), b"")
+        self.checkpoint(command["id"])
+
         with self.phone.transitions(settle=True):
-            self.phone.tap(self.phone.by_label(compose))
+            self.phone.tap(self.phone.by_label(compose["tap"]))
         self.check_selection("compose")
+        self.app.expect_composer_focus(typing_next=True)
+        self.checkpoint(compose["id"])
+
+        mark = self.backend.mark()
+        self.assertEqual(draft["field"], "Message or command…")
+        self.phone.fill("terminal-compose-input", draft["text"])
+        self.app.expect_draft(draft["text"])
+        self.phone.by_id("terminal-compose-send")
+        self.assertEqual(self.backend.received("t1", mark), b"")
+        self.checkpoint(draft["id"])
+
         with self.phone.transitions("hide"):
-            self.phone.tap(self.phone.by_label(hide))
+            self.phone.tap(self.phone.by_label(hide["tap"]))
         self.check_selection("hidden")
+        # Reopen to check the exact retained text, including punctuation, without submitting it.
+        self.app.enter("compose")
+        self.app.expect_draft(draft["text"])
+        for terminal in ("t1", "t2"):
+            self.assertEqual(self.backend.received(terminal, mark), b"")
+        self.checkpoint(hide["id"])
+
+        # Leave the shared terminal empty for the next scenario.
+        self.phone.backspace(len(draft["text"]))
+        self.phone.wait_for(
+            "an empty composer",
+            lambda n: n.id == "terminal-compose-input" and n.text in ("", draft["field"]),
+        )
+        self.app.enter("hidden")
+
+    def checkpoint(self, step_id: str) -> None:
+        self.phone.trace.append(f"journey:{step_id}")
 
 
 class ModeButtons(Scenario):

@@ -198,8 +198,8 @@ class Phone:
         self.screen.double_tap(x, y, gap_ms)
 
     def fill(self, label: str, text: str, clear: int = 0) -> None:
-        """Set-up only: injected key events, not the on-screen keyboard."""
-        field = self.wait_for(f"field {label!r}", lambda node: node.editable and node.label == label)
+        """Fill a form or draft via injected key events. Direct typing uses the keyboard."""
+        field = self.wait_for(f"field {label!r}", lambda node: node.editable and label in (node.id, node.label))
         self.tap(field)
         wait_until(f"field {label!r} has focus", lambda: self._focused(label), UI_TIMEOUT)
         if clear:
@@ -207,7 +207,7 @@ class Phone:
         self.shell(f"input text {shlex.quote(text)}")
 
     def _focused(self, label: str) -> bool:
-        return any(node.editable and node.focused and node.label == label for node in self.nodes())
+        return any(node.editable and node.focused and label in (node.id, node.label) for node in self.nodes())
 
     def scroll_down(self) -> None:
         width, height = self.size()
