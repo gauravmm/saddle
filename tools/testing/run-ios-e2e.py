@@ -65,6 +65,24 @@ class IPhone(Phone):
         return items
 
     def fill(self, label: str, text: str, clear: int = 0) -> None:
+        if label == "Tab name, optional":
+            # The tab editor selects its text on focus. Tapping its initial
+            # coordinates as the keyboard lifts the sheet can hit Cancel.
+            self.expect_keyboard(True)
+            field = self.wait_for(label, lambda n: n.editable and n.label == label)
+
+            def settled() -> bool:
+                nonlocal field
+                previous = field.bounds
+                time.sleep(0.35)
+                field = self.wait_for(label, lambda n: n.editable and n.label == label)
+                return field.bounds == previous
+
+            wait_until("tab editor to stop moving", settled, UI_TIMEOUT)
+            # Collapse the initial selection at the end before deleting.
+            self.tap_at(field.bounds[2] - 16, field.center[1])
+            self.driver.type("\b" * clear + text)
+            return
         if clear and label == "terminal-compose-input":
             # Reopening the draft restores the caret at the end. A tap in the
             # middle of the field would leave the trailing text untouched.

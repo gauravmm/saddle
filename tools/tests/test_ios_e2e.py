@@ -63,6 +63,21 @@ class IOSKeyboardTests(unittest.TestCase):
         self.assertEqual(set[str]().union(*observed), cases(ios.suite([])))
         self.assertEqual(sum(len(group) for group in observed), ios.suite([]).countTestCases())
 
+    def test_tab_rename_taps_the_settled_field_after_the_keyboard_moves_it(self) -> None:
+        driver = mock.Mock()
+        driver.sim.return_value = "/unused"
+        phone = ios.IPhone(driver)
+        label = "Tab name, optional"
+        field = Node("", "Terminal", label, (32, 300, 345, 344), False, False, True)
+        keyboard = Node("ios-keyboard", "", "", (0, 510, 402, 874), False, False, False)
+        moving = Node("", "Terminal", label, (32, 420, 345, 464), False, False, True)
+        driver.nodes.side_effect = [[keyboard], [moving], [field], [field]]
+        with mock.patch.object(ios.time, "sleep"):
+            phone.fill(label, "probe", clear=8)
+        driver.call.assert_called_once_with("tap", 329, 322)
+        driver.type.assert_called_once_with("\b" * 8 + "probe")
+        driver.fill.assert_not_called()
+
     def test_composer_portal_uses_measured_button_only_with_complete_unambiguous_controls(self) -> None:
         def node(name: str, top: int) -> Node:
             return Node(name, "", "", (6, top, 50, top + 36), False, False, False)
