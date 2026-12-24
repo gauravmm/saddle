@@ -38,6 +38,8 @@ def perform(driver: IOSDriver, step: dict[str, Any]) -> None:
         driver.scroll_to_end()
     if "swipeLeft" in step:
         driver.swipe_left(step["swipeLeft"])
+    elif "longPress" in step:
+        driver.call("hold", *driver.expect(step["longPress"]).center, 0.8)
     elif "tap" in step:
         driver.tap(step["tap"])
     elif "type" in step:
@@ -63,8 +65,8 @@ def perform(driver: IOSDriver, step: dict[str, Any]) -> None:
 def record(driver: IOSDriver, flow: dict[str, Any], output: Path) -> None:
     driver.launch(["-SaddleJourney", flow["id"]])
     steps = flow["steps"]
-    if len(steps) > 1 and not any(key in steps[0] for key in ("tap", "start", "field")):
-        driver.expect(steps[1].get("tap") or steps[1]["field"])
+    if len(steps) > 1 and not any(key in steps[0] for key in ("tap", "longPress", "start", "field")):
+        driver.expect(steps[1].get("tap") or steps[1].get("longPress") or steps[1]["field"])
     for step in steps:
         print(f"Recording iOS {step['image']} · {step['action']}", flush=True)
         perform(driver, step)

@@ -118,6 +118,7 @@ class JourneyRecorder {
               )
               android.os.ParcelFileDescriptor.AutoCloseInputStream(swipe).use { it.readBytes() }
             }
+            step.has("longPress") -> tap(find(step.getString("longPress")), holdMs = 800L)
             step.has("tap") -> tap(find(step.getString("tap")))
             step.has("type") -> instrumentation.sendStringSync(step.getString("type"))
             step.has("field") -> {
@@ -127,7 +128,7 @@ class JourneyRecorder {
               }
               editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text)
             }
-            i == 0 && steps.length() > 1 -> find(steps.getJSONObject(1).let { it.optString("tap", it.optString("field")) })
+            i == 0 && steps.length() > 1 -> find(steps.getJSONObject(1).let { it.optString("tap", it.optString("longPress", it.optString("field"))) })
           }
           SystemClock.sleep(step.optLong("settle", 850))
           if (step.has("expect")) find(step.getString("expect"))
@@ -329,12 +330,13 @@ class JourneyRecorder {
     for (i in 0 until childCount) getChild(i)?.let { yieldAll(it.flatten()) }
   }
 
-  private fun tap(node: AccessibilityNodeInfo) {
+  private fun tap(node: AccessibilityNodeInfo, holdMs: Long = 0L) {
     val target = generateSequence(node) { it.parent }.firstOrNull { it.isClickable } ?: node
     val bounds = Rect()
     target.getBoundsInScreen(bounds)
     val start = SystemClock.uptimeMillis()
     for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+      if (action == MotionEvent.ACTION_UP && holdMs > 0) SystemClock.sleep(holdMs)
       val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action,
         bounds.exactCenterX(), bounds.exactCenterY(), 0)
       try {

@@ -27,6 +27,7 @@ class IOSJourneysTest(unittest.TestCase):
 
     def test_records_gestures_typed_commands_screenshots_and_controls(self) -> None:
         driver = mock.Mock()
+        driver.expect.return_value.center = (20, 40)
         driver.screenshot.return_value = PNG
         driver.controls.return_value = [{"id": "x", "label": "Hello"}]
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(ios_journeys.time, "sleep"):
@@ -39,6 +40,21 @@ class IOSJourneysTest(unittest.TestCase):
                     self.assertEqual(frame.read_bytes(), PNG)
                     controls = json.loads(frame.with_suffix(".ui.json").read_text())
                     self.assertEqual(controls["visible"], driver.controls.return_value)
+            driver.assert_has_calls(
+                [
+                    mock.call.expect("whip-xr on Cherusci, 2 windows, 1 blocked"),
+                    mock.call.call("hold", 20, 40, 0.8),
+                    mock.call.expect("Close space"),
+                    mock.call.controls(),
+                    mock.call.screenshot(),
+                    mock.call.tap("Close space"),
+                    mock.call.expect("Close space?"),
+                    mock.call.controls(),
+                    mock.call.screenshot(),
+                    mock.call.tap("Cancel"),
+                    mock.call.expect("whip-xr on Cherusci, 2 windows, 1 blocked"),
+                ]
+            )
             driver.swipe_left.assert_any_call("spaces-navigation")
             self.assertTrue(any("viewport" in call.args[0] for call in driver.swipe_left.call_args_list))
             driver.expect.assert_any_call("Close browser")
