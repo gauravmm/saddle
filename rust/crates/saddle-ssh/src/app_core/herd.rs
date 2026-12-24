@@ -489,7 +489,7 @@ mod tests {
                 std::slice::from_ref(&pane),
                 &routes,
                 &OnlineRoutes {
-                    direct: online.iter().map(|s| s.to_string()).collect(),
+                    direct: online.iter().map(ToString::to_string).collect(),
                     ..Default::default()
                 },
             );
