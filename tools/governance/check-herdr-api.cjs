@@ -11,11 +11,17 @@ function typedRequests() {
   const files = readdirSync(dir).filter(name => name.endsWith('.rs') && name !== 'generated.rs')
     .map(name => join(dir, name));
   files.push(join(crates, 'saddle-ssh/src/hc_transport.rs'));
-  const source = files.map(read).join('\n').replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '');
+  return dispatchedRequests(files.map(read).join('\n'));
+}
+
+// A request constructed for bookkeeping (e.g. session channel tracking) is
+// not evidence that the app sends it. Require an explicit transport call.
+function dispatchedRequests(rust) {
+  const source = rust.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '');
   const calls = new Set();
   // The framed protocol starts with a raw JSON handshake before typed RPCs work.
-  if (source.includes('Session::hello_request()')) calls.add('hello');
-  for (const [, name] of source.matchAll(/\bRequest::([a-z]\w*)\s*\(/g)) {
+  if (/\.write\s*\(\s*Session::hello_request\(\)\s*\)/.test(source)) calls.add('hello');
+  for (const [, name] of source.matchAll(/\.rpc\s*\(\s*Request::([a-z]\w*)\s*\(/g)) {
     if (name !== 'from_method_params') calls.add(name.replaceAll('_', '.'));
   }
   return calls;
@@ -56,7 +62,7 @@ function check() {
   return flows;
 }
 
-module.exports = {check, validate, typedRequests};
+module.exports = {check, validate, typedRequests, dispatchedRequests};
 if (require.main === module) {
   check();
   const {supported, exempt, operations} = require('./herdr-api.json');

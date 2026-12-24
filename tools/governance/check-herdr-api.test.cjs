@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {check, typedRequests, validate} = require('./check-herdr-api.cjs');
+const {check, typedRequests, validate, dispatchedRequests} = require('./check-herdr-api.cjs');
 const {evaluate} = require('./check-e2e.cjs');
 const policy = require('./herdr-api.json');
 const flows = require('./e2e-flows.json');
@@ -35,4 +35,18 @@ test('closing a tab cannot stand in for closing its space, even with the same wi
   assert.deepEqual(evaluate(cases, required, []).missing.map(gap => gap.flow), [flow]);
   cases.get('lifecycle').trace.push(...flows[flow]);
   assert.deepEqual(evaluate(cases, required, []).missing, []);
+});
+
+test('only dispatch counts, including for channel tracking and the raw handshake', () => {
+  const rust = `
+    let ignored = Session::hello_request();
+    Request::events_subscribe(params);
+    // io.rpc(Request::terminal_get(params))
+    /* io.rpc(Request::terminal_list(params)) */
+    io.rpc(
+        Request::terminal_read(params)
+    ).await?;
+  `;
+  assert.deepEqual([...dispatchedRequests(rust)], ['terminal.read']);
+  assert.deepEqual([...dispatchedRequests('core.write(Session::hello_request())')], ['hello']);
 });
