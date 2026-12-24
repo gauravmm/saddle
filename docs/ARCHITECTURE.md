@@ -169,7 +169,9 @@ A saved-host list is the entry surface. It shows identity, address, last connect
 
 ### Herd
 
-The attention surface combines every live host. Host shortcuts scroll to their sections and returning from a shell keeps the full feed visible. It orders agents by actionable status: blocked, done, working, idle, unknown, while preserving host, workspace, and pane context for terminal attachment and host-specific actions.
+The feed combines live sessions with saved hosts. Its machine sections and jump buttons follow profile creation time, oldest first. The profile ID breaks ties. Sessions without a saved creation time follow in stable ID order. Reconnecting, going offline and receiving an agent update all preserve that order.
+
+Herdr Core stores the pin on the terminal. The feed places a shortcut for each pinned pane above the machines and keeps the original in its space. A shortcut shows `machine:path` and stays visible when the space is folded. The pin and the attention dot share a position, with the dot taking priority. Search filters both rows. Counts and notifications use the underlying panes and agents, so a shortcut never adds another alert.
 
 ### Workspaces
 

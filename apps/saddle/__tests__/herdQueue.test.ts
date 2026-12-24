@@ -74,5 +74,12 @@ test('every pane is reachable, even when programs share a terminal or tab metada
   const indirect = { ...host, hiddenPaneIds: ['pane', 'other'] };
   expect(paneRows(indirect, [shell, agent], [ranked])).toEqual([]);
   expect(paneRows(host, [shell, agent], [ranked])).toHaveLength(2);
+  const core = { ...host, pinnedTerminals: ['t1'] };
+  expect(paneRows(core, [shell, { ...shell, pane_id: 'vim', terminal_id: 'editor' }], [])
+    .map(row => row.corePinned)).toEqual([true, false]);
+  expect(paneRows({ ...core, hiddenPaneIds: ['pane'] }, [shell], [])).toEqual([]);
+  const cached = { ...shell, state_labels: { 'herdr.pinned': '1' } };
+  expect(paneRows({ ...host, connected: false }, [cached], [])[0].corePinned).toBe(true);
+  expect(paneRows({ ...host, pinnedTerminals: [] }, [cached], [])[0].corePinned).toBe(false);
   expect(host.agents).toEqual([agent]);
 });

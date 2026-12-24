@@ -45,8 +45,8 @@ ______________________________________________________________________
 ### 3. Herd Attention Queue & Multi-Host Supervision
 
 - **User stories:**
-  - Monitor all connected hosts in a single actionable attention queue ordered by agent state (`blocked`, `done`, `working`, `idle`, `unknown`).
-  - Jump to hosts in the combined feed, search tabs by name or working directory, pin or mark items unread and swipe to close tabs. Choose a workspace in the host’s + menu.
+  - Monitor saved machines in the order they were added. Their jump buttons and feed sections stay in place through connection and agent state changes.
+  - Pin a Core pane to add a `machine:path` shortcut above the machines. Search tabs by name or working directory, mark agents unread and swipe to close tabs. Choose a workspace in the host’s + menu.
   - Launch or restart agents/commands with persistent history, and install/start/check Herdr on a remote host over SSH (`HerdrInstallPopup`).
 - **Key files & modules:**
   - UI: `HerdScreen.tsx`, `HerdHostSetup.tsx`, `HerdrInstallPopup.tsx`, `AgentActionsPopup.tsx`, `AgentTypeIcon.tsx`, `PaneDetail.tsx`, `ResourceEditorSheet.tsx`

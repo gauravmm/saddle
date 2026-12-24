@@ -92,27 +92,48 @@ const TARGET_HEIGHT = feedTargetHeight(Platform.OS);
 const MACHINE_GAP = 8;
 
 type GroupPos = 'only' | 'first' | 'middle' | 'last';
+type PaneLayout = 'single' | 'grouped' | 'pinned';
+
+type MachineHeader = { kind: 'host-header'; key: string; label: string } & (
+  | { queue: HerdHostQueue; host?: HostProfile }
+  | { queue?: undefined; host: HostProfile }
+);
+
+// Native queues rank by attention and connectivity. Saved profiles rank by recency.
+// Merge before sorting so even a machine without a cached session keeps its place.
+function herdMachines(queues: readonly HerdHostQueue[], savedHosts: readonly HostProfile[]): MachineHeader[] {
+  const profiles = new Map(savedHosts.map(host => [host.id, host]));
+  const listed = new Set<string>();
+  const machines: MachineHeader[] = queues.map(queue => {
+    const id = queue.profileId ?? queue.id;
+    listed.add(id);
+    return { kind: 'host-header', key: `host:${queue.id}`, label: queue.label, queue, host: profiles.get(id) };
+  });
+  for (const host of savedHosts) {
+    if (!listed.has(host.id)) {
+      machines.push({ kind: 'host-header', key: `offline:${host.id}`, label: host.name || host.host, host });
+    }
+  }
+  const created = (machine: MachineHeader) => {
+    const time = Date.parse(machine.host?.createdAt ?? '');
+    return Number.isFinite(time) ? time : Number.MAX_SAFE_INTEGER;
+  };
+  const profileId = ({ host, queue }: MachineHeader) => queue ? queue.profileId ?? queue.id : host.id;
+  return machines.sort((a, b) => created(a) - created(b)
+    || profileId(a).localeCompare(profileId(b)) || a.key.localeCompare(b.key));
+}
 
 type FeedItem =
   | { kind: 'space'; key: string; offline: boolean; host: string; title: string; hostId: string; spaceId: string; editable: boolean; count: number; blocked: number; done: number; expanded: boolean }
   | { kind: 'empty'; key: string }
-  | {
-      kind: 'host-header';
-      key: string;
-      queue: HerdHostQueue;
-    }
+  | MachineHeader
   | {
       kind: 'agent';
       key: string;
       item: HerdQueueAgent;
       position: GroupPos;
-      single?: boolean;
+      layout: PaneLayout;
       editable?: boolean;
-    }
-  | {
-      kind: 'offline-host';
-      key: string;
-      host: HostProfile;
     };
 
 interface Props {
@@ -411,7 +432,7 @@ const HerdScreenContent = memo(function HerdContent({
     [onRestartAgent, runAgentAction],
   );
 
-  const listedHostIds = useMemo(() => new Set(queues.map(queue => queue.profileId ?? queue.id)), [queues]);
+  const machines = useMemo(() => herdMachines(queues, savedHosts), [queues, savedHosts]);
 
   const visibleRows = useMemo(
     () =>
@@ -421,24 +442,12 @@ const HerdScreenContent = memo(function HerdContent({
           (!normalizedSearch ||
             [item.tabLabel, item.workspaceLabel, item.hostLabel, item.agent.cwd, item.agent.foreground_cwd,
               herdAgentLabel(item), item.agent.terminal_id, item.paneLabel,
+              item.corePinned ? `${item.hostLabel}:${herdSpaceName(item) ?? ''}` : undefined,
             ].some(
               value => value?.toLowerCase().includes(normalizedSearch),
             )),
       ),
     [closingTabKey, normalizedSearch, agents],
-  );
-
-  const disconnectedHosts = useMemo(
-    () =>
-      savedHosts.filter(
-        host =>
-          !listedHostIds.has(host.id) &&
-          (!normalizedSearch ||
-            [host.name, host.host, host.username].some(value =>
-              value?.toLowerCase().includes(normalizedSearch),
-            )),
-      ),
-    [listedHostIds, normalizedSearch, savedHosts],
   );
 
   const blockedCount = useMemo(
@@ -448,24 +457,33 @@ const HerdScreenContent = memo(function HerdContent({
 
   const feedItems = useMemo<FeedItem[]>(() => {
     const items: FeedItem[] = [];
+    const pinned: { item: HerdQueueAgent; editable: boolean }[] = [];
     const posOf = (index: number, total: number): GroupPos =>
       total === 1 ? 'only' : index === 0 ? 'first' : index === total - 1 ? 'last' : 'middle';
 
-    for (const queue of queues) {
+    for (const machine of machines) {
+      const { queue, host } = machine;
+      if (!queue) {
+        if (!normalizedSearch || [host.name, host.host, host.username].some(value =>
+          value?.toLowerCase().includes(normalizedSearch))) items.push(machine);
+        continue;
+      }
       const windows = visibleRows.filter(item => item.hostId === queue.id);
       if (!windows.length && normalizedSearch) continue;
-      items.push({
-        kind: 'host-header',
-        key: `host:${queue.id}`,
-        queue,
-      });
+      items.push(machine);
       const groups = herdSpaces(queue, windows, agents);
       const singles = groups.filter(group => group.count === 1);
       const editable = (id: string) => queue.connected && queue.running && queue.workspaces.some(space => space.workspace_id === id);
+      // Collect shortcuts before folding spaces, without adding to pane counts.
+      for (const group of groups) {
+        for (const item of group.items) {
+          if (item.corePinned) pinned.push({ item, editable: group.count === 1 && editable(group.id) });
+        }
+      }
       singles.forEach((group, idx) => {
         const item = group.items[0];
         items.push({
-          kind: 'agent', key: `agent:${herdPaneKey(item)}`, item, single: true,
+          kind: 'agent', key: `agent:${herdPaneKey(item)}`, item, layout: 'single',
           editable: editable(group.id), position: posOf(idx, singles.length),
         });
       });
@@ -488,39 +506,43 @@ const HerdScreenContent = memo(function HerdContent({
             kind: 'agent',
             key: `agent:${herdPaneKey(item)}`,
             item,
+            layout: 'grouped',
             position: posOf(idx, group.items.length),
           });
         });
       }
     }
 
-    for (const host of disconnectedHosts) {
-      items.push({ kind: 'offline-host', key: `offline:${host.id}`, host });
-    }
-    return items;
+    if (!pinned.length) return items;
+    const shortcuts = pinned.map(({ item, editable }, idx): FeedItem => ({
+      kind: 'agent', key: `pinned:${herdPaneKey(item)}`, item, layout: 'pinned',
+      editable, position: posOf(idx, pinned.length),
+    }));
+    return [...shortcuts, ...items];
   }, [
     agents,
     collapsedGroups,
-    disconnectedHosts,
+    machines,
     normalizedSearch,
-    queues,
     visibleRows,
   ]);
 
   // FlatList counts the search/setup header as child zero.
   const stickyHeaderIndices = useMemo(
     () => feedItems.flatMap((item, index) =>
-      item.kind === 'host-header' || item.kind === 'offline-host' ? [index + 1] : []),
+      item.kind === 'host-header' ? [index + 1] : []),
     [feedItems],
   );
 
   const scrollToFeedIndex = useCallback((index: number) => {
-    const belowFirstMachine = stickyHeaderIndices.length > 1 && index >= stickyHeaderIndices[1];
+    const target = feedItems[index];
+    const headerHasGap = stickyHeaderIndices.some(header => header > 1 && header <= index);
     flatListRef.current?.scrollToIndex({
       index,
       animated: true,
       // Keep the target visible below the sticky server header.
-      viewOffset: feedItems[index]?.kind === 'agent' ? headerHeight + (belowFirstMachine ? MACHINE_GAP : 0) : 0,
+      viewOffset: target?.kind === 'agent' && target.layout !== 'pinned'
+        ? headerHeight + (headerHasGap ? MACHINE_GAP : 0) : 0,
     });
   }, [feedItems, headerHeight, stickyHeaderIndices]);
 
@@ -534,14 +556,14 @@ const HerdScreenContent = memo(function HerdContent({
   }, [feedItems, onlineIds, revealBlocked, scrollToFeedIndex]);
 
   const jumpToBlocked = () => {
-    const group = feedItems.find(item => item.kind === 'space' && !item.offline && item.blocked);
-    if (group?.kind === 'space' && !group.expanded) toggleGroup(group.key);
+    const first = feedItems.find(item => item.kind === 'space'
+      ? !item.offline && item.blocked
+      : item.kind === 'agent' && onlineIds.has(item.item.hostId) && herdStatus(item.item) === 'blocked');
+    if (first?.kind === 'space' && !first.expanded) toggleGroup(first.key);
     setRevealBlocked(true);
   };
-  const offlineCount = disconnectedHosts.length + feedItems.filter(item =>
-    item.kind === 'host-header' && !item.queue.connected).length;
-  const offlineIndex = feedItems.findIndex(item => item.kind === 'offline-host' ||
-    (item.kind === 'host-header' && !item.queue.connected));
+  const offlineIndices = feedItems.flatMap((item, index) =>
+    item.kind === 'host-header' && !item.queue?.connected ? [index] : []);
   const menuItem = agentMenuTarget
     ? agents.find(item => herdPaneKey(item) === herdPaneKey(agentMenuTarget) &&
         item.agent.workspace_id === agentMenuTarget.agent.workspace_id &&
@@ -561,7 +583,7 @@ const HerdScreenContent = memo(function HerdContent({
       session: item.agent.agent_session,
     });
     return !!(editable || state.sessionValue || (state.launch && onCopyAgent) ||
-      (state.restart && onRestartAgent) || (state.attention && (onSetAgentPinned || onMarkAgentUnread)));
+      (state.restart && onRestartAgent) || (state.pin && onSetAgentPinned) || (state.unread && onMarkAgentUnread));
   }, [onCopyAgent, onRestartAgent, onSetAgentPinned, onMarkAgentUnread]);
   const menuPreference = menuItem?.control;
   const editableSingle = menuItem && feedItems.some(row => row.kind === 'agent' && row.editable && row.item === menuItem);
@@ -653,11 +675,8 @@ const HerdScreenContent = memo(function HerdContent({
           </View>
         );
       }
-      if (item.kind === 'host-header' || item.kind === 'offline-host') {
-        const queue = item.kind === 'host-header' ? item.queue : undefined;
-        const host = item.kind === 'offline-host' ? item.host
-          : savedHosts.find(profile => profile.id === (item.queue.profileId ?? item.queue.id));
-        const label = item.kind === 'host-header' ? item.queue.label : item.host.name;
+      if (item.kind === 'host-header') {
+        const { queue, host, label } = item;
         const samples = queue && telemetry?.get(queue.id);
         const latency = samples?.latencyMs ?? null;
         const pending = queue?.pending ?? (host && connectingHostIds?.has(host.id) ? 'connecting' : undefined);
@@ -738,12 +757,12 @@ const HerdScreenContent = memo(function HerdContent({
           enabled={viewableKeys.has(item.key)}
         >
           <AgentRow
-            key={item.single ? 'single' : 'grouped'}
+            key={item.layout}
             client={getClient?.(item.item.hostId)}
             selected={item.item.hostId === selectedHostId && item.item.agent.pane_id === selectedPaneId}
             item={item.item}
             position={item.position}
-            single={!!item.single}
+            layout={item.layout}
             onSpaceAction={item.editable ? singleAction : undefined}
             onOpenTerminal={onOpenTerminal}
             onOpenFiles={onOpenFiles}
@@ -769,7 +788,6 @@ const HerdScreenContent = memo(function HerdContent({
       hasActions,
       closingTabKey,
       normalizedSearch,
-      savedHosts,
       t,
       colors,
       getClient,
@@ -800,10 +818,10 @@ const HerdScreenContent = memo(function HerdContent({
             <JumpButton label={`Needs you · ${blockedCount}`} color={colors.blocked} onPress={jumpToBlocked} />
           )}
           {feedItems.map((item, index) => item.kind === 'host-header' && (
-            <JumpButton key={item.key} label={item.queue.label} onPress={() => scrollToFeedIndex(index)} />
+            <JumpButton key={item.key} label={item.label} onPress={() => scrollToFeedIndex(index)} />
           ))}
-          {offlineCount > 0 && (
-            <JumpButton label={`Offline · ${offlineCount}`} onPress={() => scrollToFeedIndex(offlineIndex)} />
+          {offlineIndices.length > 0 && (
+            <JumpButton label={`Offline · ${offlineIndices.length}`} onPress={() => scrollToFeedIndex(offlineIndices[0])} />
           )}
           <View className="flex-1" />
           {onOpenBrowser && (
@@ -1451,7 +1469,7 @@ const AgentRow = memo(
     client,
     item,
     position,
-    single,
+    layout,
     onSpaceAction,
     readOnly,
     onCloseTab,
@@ -1465,7 +1483,7 @@ const AgentRow = memo(
     client?: HerdrClient;
     item: HerdQueueAgent;
     position: GroupPos;
-    single: boolean;
+    layout: PaneLayout;
     onSpaceAction?: (item: HerdQueueAgent, action: 'add' | 'edit' | 'close') => void;
     readOnly: boolean;
     onCloseTab: (item: HerdQueueAgent) => void;
@@ -1507,10 +1525,8 @@ const AgentRow = memo(
     const tone = readOnly ? colors.textSecondary : status === 'idle'
       ? sessionTabStatusColor(status, item.terminalStatus, colors)
       : statusColor(status, colors);
-    const spaceName =
-      item.workspaceLabel ||
-      (agent.foreground_cwd || agent.cwd || '').split('/').filter(Boolean).pop() ||
-      t('herd.untitledTask');
+    const spaceName = herdSpaceName(item) || t('herd.untitledTask');
+    const pathLabel = layout === 'pinned' ? `${item.hostLabel}:${spaceName}` : spaceName;
     const radiusStyle = groupedLozengeRadius(position);
     const borderStyle = groupedLozengeBorder(
       position,
@@ -1562,7 +1578,7 @@ const AgentRow = memo(
     const closeLabel = t('session.closeTab', { tab: item.tabLabel });
 
     return (
-        <View className="relative overflow-hidden" style={single && (position === 'first' || position === 'only')
+        <View className="relative overflow-hidden" style={layout !== 'grouped' && (position === 'first' || position === 'only')
           ? { ...radiusStyle, marginTop: MACHINE_GAP } : radiusStyle}>
           <Animated.View
             className="absolute inset-y-0 right-0 overflow-hidden"
@@ -1608,7 +1624,7 @@ const AgentRow = memo(
             className="relative overflow-hidden"
             style={[
               radiusStyle,
-              single && (position === 'middle' || position === 'last')
+              layout !== 'grouped' && (position === 'middle' || position === 'last')
                 ? { ...borderStyle, borderTopWidth: 0 } : borderStyle,
               contentStyle,
               {
@@ -1622,23 +1638,20 @@ const AgentRow = memo(
             {selected && (
               <View pointerEvents="none" className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: colors.link }} />
             )}
-            {isBlocked ? (
+            {isBlocked || item.corePinned ? (
               <View
                 pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  top: 8,
-                  right: 8,
-                  width: 7,
-                  height: 7,
-                  borderRadius: 999,
-                  backgroundColor: colors.blocked,
-                }}
-              />
+                className="absolute right-[5px] top-[5px] size-[13px] items-center justify-center"
+              >
+                {isBlocked
+                  ? <View className="size-[7px] rounded-full" style={{ backgroundColor: colors.blocked }} />
+                  : <Icon as={Pin} size={13} color={colors.textTertiary} />}
+              </View>
             ) : null}
             <Pressable
               accessibilityState={selected ? { selected: true } : undefined}
-              testID={single ? `herd-single-${spaceName}` : undefined}
+              testID={layout === 'pinned' ? `herd-pinned-${item.hostId}-${agent.pane_id}`
+                : layout === 'single' ? `herd-single-${spaceName}` : undefined}
               accessibilityActions={
                 readOnly || actionPending
                   ? undefined
@@ -1660,7 +1673,7 @@ const AgentRow = memo(
                     ]
               }
               accessibilityLabel={
-                t('herd.openAgentTerminal', {
+                t(layout === 'pinned' ? 'herd.openPinnedTerminal' : 'herd.openAgentTerminal', {
                   agent: rowLabel,
                   host: item.hostLabel,
                 }) +
@@ -1694,18 +1707,13 @@ const AgentRow = memo(
               }
             >
               <View className="min-w-0 flex-1">
-                <View className="flex-row items-center gap-1.5">
-                  <Text
-                    className={`min-w-0 flex-1 ${listStyles.title}`}
-                    style={readOnly ? { color: colors.textSecondary } : undefined}
-                    numberOfLines={1}
-                  >
-                    {rowLabel}
-                  </Text>
-                  {item.corePinned ? (
-                    <Icon as={Pin} size={13} color={colors.textTertiary} />
-                  ) : null}
-                </View>
+                <Text
+                  className={listStyles.title}
+                  style={readOnly ? { color: colors.textSecondary } : undefined}
+                  numberOfLines={1}
+                >
+                  {rowLabel}
+                </Text>
 
                 {/* Leading agent icon directly to the left of space name */}
                 <View className="mt-1 min-w-0 flex-row items-center gap-1.5">
@@ -1723,8 +1731,8 @@ const AgentRow = memo(
                     numberOfLines={1}
                   >
                     {gitLabel
-                      ? `${spaceName}${HERD_AGENT_LABEL_SEPARATOR}${gitLabel}`
-                      : spaceName}
+                      ? `${pathLabel}${HERD_AGENT_LABEL_SEPARATOR}${gitLabel}`
+                      : pathLabel}
                   </Text>
                 </View>
 
@@ -1741,7 +1749,7 @@ const AgentRow = memo(
               {stateLabel ? (
                 <View
                   className="items-end justify-center pl-1"
-                  style={isBlocked ? { paddingTop: 6 } : undefined}
+                  style={isBlocked || item.corePinned ? { paddingTop: 6 } : undefined}
                 >
                   <Text
                     className={listStyles.status}
@@ -1766,7 +1774,7 @@ const AgentRow = memo(
     previous.item.corePinned === next.item.corePinned &&
     previous.item.coreHierarchy === next.item.coreHierarchy &&
     previous.selected === next.selected &&
-    previous.single === next.single &&
+    previous.layout === next.layout &&
     previous.onSpaceAction === next.onSpaceAction &&
     previous.position === next.position &&
     previous.readOnly === next.readOnly &&
@@ -1784,6 +1792,10 @@ function herdTabKey(item: HerdQueueAgent): string {
 
 function herdPaneKey(item: HerdQueueAgent): string {
   return JSON.stringify([item.hostId, item.agent.pane_id]);
+}
+
+function herdSpaceName({ workspaceLabel, agent }: HerdQueueAgent) {
+  return workspaceLabel || (agent.foreground_cwd || agent.cwd || '').split('/').filter(Boolean).pop();
 }
 
 function herdAgentLabel(item: HerdQueueAgent): string {

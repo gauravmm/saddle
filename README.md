@@ -16,7 +16,9 @@ Saddle is an SSH client for Android, Android XR and iOS. Open a shell on a remot
 
 Open **Settings → Add host** and enter the SSH address, username and password or private key. Check the host fingerprint on first connection. For machines behind a bastion, set up a jump host.
 
-Open a regular SSH shell, or use **Herd** to browse running Herdr sessions. The feed groups windows by machine and directory. Tap **Needs you** to find blocked work, or search by project path or task name.
+Open a regular SSH shell, or use **Herd** to browse running Herdr sessions. The feed and jump bar list machines in the order you added them, even when they disconnect. Tap **Needs you** to find blocked work, or search by project path or task name.
+
+On Herdr Core, press and hold a pane and turn on **Pin pane** or **Pin agent**. A shortcut labeled with its machine and path, such as `Cherusci:docs`, appears above the machines. The original pane stays in its space. When a pane needs attention, the dot replaces its pin until the request clears.
 
 Connected machines show a latency graph. When a machine disconnects, its header changes color and shows when Saddle last heard from it. With Herdr Core, a completed session stays **Done** until you view its terminal. It then becomes **Idle**. Dismissing a completion alert leaves the result unread.
 

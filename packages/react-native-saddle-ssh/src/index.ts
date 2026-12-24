@@ -865,6 +865,8 @@ export type HerdSessionMetadata = NativeHerdSessionMetadata;
 
 export type HerdHostProjection = {
   id: string;
+  hiddenPaneIds: string[];
+  pinnedTerminals?: string[];
   label: string;
   address: string;
   connected: boolean;
@@ -908,6 +910,8 @@ function herdProjection(value: NativeHerdView): HerdProjection {
     revision: Number(value.revision),
     hosts: value.hosts.map(host => ({
       id: host.id,
+      hiddenPaneIds: host.hiddenPaneIds,
+      pinnedTerminals: host.coreBackend ? host.pinnedTerminals : undefined,
       label: host.label,
       address: host.address,
       connected: host.connected,

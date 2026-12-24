@@ -855,6 +855,7 @@ export const en = {
   'herd.sessionDetails': 'Session details',
   'herd.agentActions': "Agent actions",
   'herd.pinAgent': 'Pin agent',
+  'herd.pinPane': 'Pin pane',
   'herd.spaceOnHost': '{{space}} on {{host}}',
   'herd.addPaneTo': 'Add pane to {{space}} on {{host}}',
   'herd.addPane': 'Add pane',
@@ -934,6 +935,7 @@ export const en = {
   'herd.gitClean': 'clean',
   'herd.gitChanges': '{{count}} changed',
   'herd.openAgentTerminal': 'Open {{agent}} terminal on {{host}}',
+  'herd.openPinnedTerminal': 'Open pinned {{agent}} terminal on {{host}}',
 
   'rail.space': 'Space',
   'rail.actions': 'Actions',

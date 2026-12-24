@@ -142,7 +142,8 @@ export function agentActionState({ kind, corePinned, preference, session }: Pick
   const supported = SUPPORTED_AGENTS.has(kind || '');
   const sessionId = preference?.sessionId?.trim();
   return {
-    attention: !!kind && corePinned !== undefined,
+    pin: corePinned !== undefined,
+    unread: !!kind && corePinned !== undefined,
     launch: supported,
     restart: supported && !!sessionId,
     sessionValue: sessionId || session?.value.trim() || undefined,
@@ -158,8 +159,9 @@ export function AgentActionsContent({
   const [expanded, setExpanded] = useState(false);
   const state = agentActionState({ kind, corePinned, preference, session });
   const { sessionValue } = state;
-  const pin = state.attention && onPinChange;
-  const unread = state.attention && onMarkUnread;
+  const pin = state.pin && onPinChange;
+  const pinLabel = kind ? t('herd.pinAgent') : t('herd.pinPane');
+  const unread = state.unread && onMarkUnread;
   const launch = state.launch && onCopy;
   const restart = state.restart && onRestart;
 
@@ -178,10 +180,10 @@ export function AgentActionsContent({
       {(pin || unread) && (
         <View className="border-t border-border py-1">
           {pin && (
-            <Switch accessibilityLabel={t('herd.pinAgent')} checked={!!corePinned} disabled={busy}
+            <Switch accessibilityLabel={pinLabel} checked={!!corePinned} disabled={busy}
               className="w-full gap-3" onCheckedChange={pin}>
               <Icon as={Pin} size={20} />
-              <Text className="flex-1">{t('herd.pinAgent')}</Text>
+              <Text className="flex-1">{pinLabel}</Text>
             </Switch>
           )}
           {unread && <ActionRow icon={Mail} label={t('herd.markUnread')} disabled={busy} onPress={unread} />}

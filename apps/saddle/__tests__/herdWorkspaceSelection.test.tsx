@@ -656,6 +656,39 @@ describe('Herd feed and new sessions', () => {
     expect(onConnectSavedHost).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'other' }));
   });
 
+  test('machine headers and jumps retain creation order across reconnects and attention changes', () => {
+    const oldest = { id: 'profile-z', name: 'Orchard', createdAt: '2025-01-01' };
+    const newer = { id: 'profile-a', name: 'Build', createdAt: '2025-02-01' };
+    const sameDay = { id: 'profile-b', name: 'Atlas', createdAt: newer.createdAt };
+    const orchard = { ...queue([]), id: 'session-3', profileId: oldest.id, label: oldest.name };
+    const build = { ...queue([]), id: 'session-2', profileId: newer.id, label: newer.name };
+    const atlas = { ...queue([]), id: 'session-1', profileId: sameDay.id, label: sameDay.name };
+    const unsaved = { ...queue([]), id: 'session-0', label: 'Guest' };
+    const render = (queues: HerdHostQueue[], savedHosts: typeof oldest[], status: AgentStatus) => {
+      const row = agentTray().agents[0];
+      const agents = [{ ...row, hostId: atlas.id, hostLabel: atlas.label, agent: { ...row.agent, agent_status: status } }];
+      return <HerdScreen {...props({ queues, savedHosts, agents })} />;
+    };
+    const expectOrder = () => {
+      const labels = ['Orchard', 'Build', 'Atlas', 'Guest'];
+      const headers = findHost(renderer.root, 'FlatList').findAllByProps({ accessibilityRole: 'header' });
+      expect(headers.map(header => header.props.children)).toEqual(labels);
+      const jumps = renderer.root.findByProps({ testID: 'spaces-navigation' })
+        .findAll(node => node.props.accessibilityLabel?.startsWith('Jump to '))
+        .map(node => node.props.accessibilityLabel)
+        .filter(label => !label.includes(' · '));
+      expect(jumps).toEqual(labels.map(label => `Jump to ${label}`));
+    };
+    act(() => { renderer = create(render([atlas, unsaved, build], [sameDay, newer, oldest], 'blocked')); });
+    expectOrder();
+    const reconnecting = { ...orchard, connected: false, pending: 'reconnecting' as const };
+    act(() => renderer.update(render([build, atlas, unsaved, reconnecting], [newer, sameDay, oldest], 'idle')));
+    expectOrder();
+    const recent = { ...oldest, lastConnectedAt: '2026-01-01' };
+    act(() => renderer.update(render([atlas, orchard, build, unsaved], [recent, sameDay, newer], 'blocked')));
+    expectOrder();
+  });
+
   test('host actions jump without claiming to filter the list', () => {
     const screenProps = props({
       queues: [
@@ -1346,6 +1379,43 @@ describe('Herd feed and new sessions', () => {
     expect(renderer.root.findAll(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.toggleChildren')).toHaveLength(0);
   });
 
+  test('pinned shortcuts survive folding, respect search and share one attention count with the original pane', () => {
+    const tray = multiTray();
+    const [first, second] = tray.agents;
+    const pinned = { ...second, corePinned: true };
+    const view = (row: HerdQueueAgent) => <HerdScreen {...tray} agents={[first, row]} />;
+    act(() => { renderer = create(view(pinned)); });
+    const feed = findHost(renderer.root, 'FlatList');
+    expect(feed.props.data[0].item).toBe(pinned);
+    expect(feed.props.stickyHeaderIndices).toEqual([2]);
+    expect(feedAgents(renderer.root)).toEqual([pinned, first, pinned]);
+    const keys = feed.props.data.map(({ key }: { key: string }) => key);
+    expect(new Set(keys).size).toBe(keys.length);
+    const shortcut = button('herd.openPinnedTerminal, Idle');
+    expect(shortcut.findByProps({ children: 'Host 1:space-a' })).toBeDefined();
+    expect(feed.findAllByProps({ children: 'space-a' })).toHaveLength(3);
+    expect(feed.findAllByProps({ as: 'Pin' })).toHaveLength(2);
+    act(() => { shortcut.props.onPress(); });
+    expect(tray.onOpenTerminal).toHaveBeenCalledWith(pinned.hostId, pinned.agent);
+
+    const blocked = { ...pinned, agent: { ...pinned.agent, agent_status: 'blocked' as const } };
+    act(() => renderer.update(view(blocked)));
+    expect(feed.findAllByProps({ as: 'Pin' })).toHaveLength(0);
+    expect(button('Jump to Needs you · 1')).toBeDefined();
+    act(() => { button('herd.spaceOnHost').props.onPress(); });
+    expect(feedAgents(renderer.root)).toEqual([blocked]);
+    act(() => { button('Jump to Needs you · 1').props.onPress(); });
+    expect(feedAgents(renderer.root)).toEqual([blocked]);
+    act(() => { button('herd.searchAgents').props.onChangeText('tab-1'); });
+    expect(feedAgents(renderer.root)).toEqual([first]);
+    act(() => { button('herd.searchAgents').props.onChangeText('Host 1:space-a'); });
+    expect(feedAgents(renderer.root)).toEqual([blocked, blocked]);
+    act(() => { button('herd.searchAgents').props.onChangeText(''); });
+    act(() => { button('herd.spaceOnHost').props.onPress(); });
+    act(() => renderer.update(view(second)));
+    expect(feedAgents(renderer.root)).toEqual([first, second]);
+  });
+
   test('shared attention actions are present only on Core agent rows', async () => {
     const onSetAgentPinned = jest.fn().mockResolvedValue(undefined);
     const onMarkAgentUnread = jest.fn().mockResolvedValue(undefined);
@@ -1456,7 +1526,7 @@ describe('Herd feed and new sessions', () => {
     },
   );
 
-  test('hides unsupported controls for a plain terminal tab', () => {
+  test('supports pinning a Core shell without offering agent-only controls', () => {
     const tray = agentTray({ onSetAgentPinned: jest.fn(), onMarkAgentUnread: jest.fn() });
     tray.agents[0].corePinned = false;
     tray.agents[0].agent.agent = undefined;
@@ -1466,7 +1536,7 @@ describe('Herd feed and new sessions', () => {
     const menu = renderer.root.findByType(AgentActionsPopup);
     const actions = menu.findAll(node => ['Switch', 'Pressable'].includes(String(node.type))
       && node.props.accessibilityLabel !== 'common.close');
-    expect(actions.map(node => node.props.accessibilityLabel)).toEqual(['herd.editSpace', 'herd.closeSpace']);
+    expect(actions.map(node => node.props.accessibilityLabel)).toEqual(['herd.pinPane', 'herd.editSpace', 'herd.closeSpace']);
   });
 
   test('a shell in a multi-pane space offers no empty actions sheet', () => {

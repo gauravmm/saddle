@@ -6,6 +6,8 @@ import type { AgentInfo, AgentStatus, PaneInfo, TabInfo, WorkspaceInfo } from '.
 export interface HerdHostQueue {
   profileId?: string;
   hiddenPaneIds?: readonly string[];
+  // Core supports terminal labels even for panes that run a plain shell.
+  pinnedTerminals?: readonly string[];
   connected: boolean;
   pending?: 'connecting' | 'reconnecting';
   lastActivityMs?: number;
@@ -84,6 +86,7 @@ export function paneRows(
   agents: readonly HerdQueueAgent[],
 ): HerdQueueAgent[] {
   const hidden = new Set(host.hiddenPaneIds);
+  const pinned = host.pinnedTerminals && new Set(host.pinnedTerminals);
   const byPane = new Map(agents.map(row => [row.agent.pane_id, row]));
   const byTerminal = new Map(agents.map(row => [row.agent.terminal_id, row]));
   const tabs = new Map(host.tabs.map(tab => [tab.tab_id, tab]));
@@ -98,17 +101,22 @@ export function paneRows(
     const row = byPane.get(pane.pane_id);
     const shared = byTerminal.get(pane.terminal_id);
     const tabLabel = tab?.label || pane.label || pane.terminal_title_stripped || pane.terminal_id;
-    const item = row ?? {
+    let item = row ?? {
       hostId: host.id,
       hostLabel: host.label,
       agent: pane,
       workspaceLabel: spaces.get(pane.workspace_id) || '',
       tabLabel,
       primaryLabel: tabLabel,
-      corePinned: shared?.corePinned,
+      corePinned: shared?.corePinned ?? pinned?.has(pane.terminal_id),
       coreHierarchy: shared?.coreHierarchy,
       control: shared?.control,
     };
+    // At cold start the cached snapshot may precede Core identification. Keep
+    // its visible shortcuts read-only until the live projection takes over.
+    if (!host.connected && item.corePinned === undefined && pane.state_labels?.['herdr.pinned']) {
+      item = { ...item, corePinned: true };
+    }
     ordered.set(pane.pane_id, tab && tab.pane_count > 1
       ? { ...item, paneLabel: `${position}/${tab.pane_count}` }
       : item);
