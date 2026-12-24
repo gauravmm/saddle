@@ -95,6 +95,7 @@ fn replacing_a_renderer_rejects_old_intent() {
         true,
         true,
         HostTerminalGeometry::normalized(1, 1, 0, 0),
+        None,
     );
     assert!(!runtime.inner.state.lock().terminal_admission["t"].ready);
 }

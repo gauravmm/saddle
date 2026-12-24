@@ -5,7 +5,12 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
 
-use super::{HostRuntime, HostRuntimeError, HostTerminalGeometry, HostTerminalState, RuntimeInner};
+use herdr_protocol::hc::terminal::Colors;
+
+use super::{
+    HostRuntime, HostRuntimeError, HostTerminalColors, HostTerminalGeometry, HostTerminalState,
+    RuntimeInner,
+};
 
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
@@ -17,6 +22,7 @@ pub(super) struct Arbitration {
     ready: bool,
     eligible: bool,
     geometry: HostTerminalGeometry,
+    pub(super) colors: Option<Colors>,
     next_ticket: u64,
     pub(super) pending: VecDeque<u64>,
 }
@@ -47,6 +53,7 @@ impl Arbitration {
             ready: false,
             eligible: false,
             geometry: HostTerminalGeometry::normalized(80, 24, 0, 0),
+            colors: None,
             next_ticket: 0,
             pending: VecDeque::new(),
         }
@@ -54,6 +61,24 @@ impl Arbitration {
 
     pub(super) fn recovery_allowed(&self) -> bool {
         self.eligible
+    }
+
+    /// Remember the latest valid palette for reconnects. A suspended viewer
+    /// flushes its pending palette on resume, even if only eligibility changed.
+    fn update_colors(
+        &mut self,
+        colors: Option<HostTerminalColors>,
+        eligible: bool,
+    ) -> Option<Colors> {
+        if self.ssh {
+            return None;
+        }
+        let previous = self.colors;
+        if let Some(c) = colors {
+            self.colors = Colors::from_hex(&c.bg, &c.fg, &c.cursor).or(previous);
+        }
+        self.colors
+            .filter(|_| eligible && (!self.eligible || previous != self.colors))
     }
 }
 
@@ -374,24 +399,47 @@ impl HostRuntime {
         ready: bool,
         eligible: bool,
         geometry: HostTerminalGeometry,
+        colors: Option<HostTerminalColors>,
     ) {
-        if let Some(a) = self
-            .inner
-            .state
-            .lock()
+        let mut state = self.inner.state.lock();
+        let Some(a) = state
             .terminal_admission
             .get_mut(&terminal_id)
-            && a.renderer.as_ref() == Some(&renderer)
+            .filter(|a| a.renderer.as_ref() == Some(&renderer))
+        else {
+            return;
+        };
+        let update = a.update_colors(colors, eligible);
+        a.ready = ready;
+        a.eligible = eligible;
+        a.geometry = HostTerminalGeometry::normalized(
+            geometry.columns,
+            geometry.rows,
+            geometry.cell_width_px,
+            geometry.cell_height_px,
+        );
+        if let Some(colors) = update
+            && state.connection == super::HostConnectionState::Connected
+            && let Some(t) = state.terminals.get(&terminal_id)
+            && t.state == HostTerminalState::Attached
+            && let Some(id) = t.bridge_id
+            && let Err(error) = crate::herdr_terminal::update_terminal_colors(
+                &self.inner.id,
+                &terminal_id,
+                id,
+                colors,
+            )
         {
-            a.ready = ready;
-            a.eligible = eligible;
-            a.geometry = HostTerminalGeometry::normalized(
-                geometry.columns,
-                geometry.rows,
-                geometry.cell_width_px,
-                geometry.cell_height_px,
+            drop(state);
+            super::schedule_terminal_retry(
+                self.inner.clone(),
+                terminal_id,
+                Some(id),
+                error.to_string(),
             );
+            return;
         }
+        drop(state);
         self.inner.terminal_settled.notify_waiters();
     }
 

@@ -21,6 +21,7 @@ fn exhausted_terminal_setup_can_be_retried_instead_of_waiting_forever() -> TestR
             true,
             true,
             HostTerminalGeometry::normalized(80, 24, 8, 16),
+            None,
         );
         let first = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
         let second = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
@@ -715,6 +716,7 @@ fn renderer_detach_cancels_input_during_handshake_without_closing_terminal() -> 
             true,
             true,
             HostTerminalGeometry::normalized(80, 24, 8, 16),
+            None,
         );
         let permit = fixture
             .runtime
@@ -785,16 +787,25 @@ impl FakeCore {
     }
 
     /// Assert the next frames on `channel` resize to `columns` x `rows`.
-    async fn expect_resize(&mut self, channel: u32, columns: u16, rows: u16) -> TestResult {
+    async fn expect_resize(
+        &mut self,
+        channel: u32,
+        columns: u16,
+        rows: u16,
+    ) -> TestResult<serde_json::Value> {
         let resize = self.next_channel_frame(channel).await?;
         assert_eq!(resize.kind, herdr_protocol::hc::wire::Kind::Resize);
         let mut expected = columns.to_le_bytes().to_vec();
         expected.extend(rows.to_le_bytes());
         assert_eq!(resize.payload, expected);
         // Cell metrics travel with every resize.
+        self.facts(channel).await
+    }
+
+    async fn facts(&mut self, channel: u32) -> TestResult<serde_json::Value> {
         let facts = self.next_channel_frame(channel).await?;
         assert_eq!(facts.kind, herdr_protocol::hc::wire::Kind::Facts);
-        Ok(())
+        Ok(serde_json::from_slice(&facts.payload)?)
     }
 
     async fn expect_input(&mut self, channel: u32, text: &[u8]) -> TestResult {
@@ -803,6 +814,77 @@ impl FakeCore {
         assert_eq!(input.payload, text);
         Ok(())
     }
+}
+
+#[test]
+fn core_viewer_colors_follow_attach_live_changes_resize_and_recovery() -> TestResult {
+    use herdr_protocol::hc::wire::Kind;
+    use serde_json::json;
+    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
+    crate::runtime()?.block_on(async {
+        let fixture = CoreTerminalFixture::new("core-viewer-colors").await?;
+        let runtime = &fixture.runtime;
+        runtime.bind_terminal_renderer(TERMINAL_ID.into(), "r".into(), false);
+        let update = |renderer: &str, bg: &str, fg: &str, cursor: &str| {
+            runtime.update_terminal_renderer(
+                TERMINAL_ID.into(),
+                renderer.into(),
+                true,
+                true,
+                HostTerminalGeometry::normalized(80, 24, 8, 16),
+                Some(crate::HostTerminalColors {
+                    bg: bg.into(),
+                    fg: fg.into(),
+                    cursor: cursor.into(),
+                }),
+            );
+        };
+        update("r", "#010203", "#abcDEF", "#112233");
+        let opening = fixture.open();
+        let mut core = FakeCore::accept(&fixture.listener).await?;
+        let (id, params) = core.request("terminal.attach").await?;
+        assert_eq!(
+            params["display"],
+            json!({
+                "cell": [8,16], "bg":"#010203", "fg":"#abcdef", "cursor":"#112233"
+            })
+        );
+
+        // The theme changed before the first attach reply arrived.
+        update("r", "#fefefe", "#123456", "#445566");
+        let channel = core.attach(id).await?;
+        tokio::time::timeout(CORE_TEST_TIMEOUT, opening).await???;
+        assert_eq!(core.next_channel_frame(channel).await?.kind, Kind::Focus);
+        assert_eq!(
+            core.facts(channel).await?,
+            json!({
+                "cell":[8,16], "bg":"#fefefe", "fg":"#123456", "cursor":"#445566"
+            })
+        );
+
+        // A live change must produce exactly one Facts, without a Resize.
+        update("r", "#020304", "#789abc", "#778899");
+        update("r", "#020304", "#789abc", "#778899");
+        update("old", "#111111", "#222222", "#333333");
+        update("r", "#00000080", "#222222", "#333333");
+        runtime.resize_terminal(TERMINAL_ID.into(), 90, 30, 9, 18, false)?;
+        let mut expected = json!({
+            "cell":[8,16], "bg":"#020304", "fg":"#789abc", "cursor":"#778899"
+        });
+        assert_eq!(core.facts(channel).await?, expected);
+        expected["cell"] = json!([9, 18]);
+        assert_eq!(core.expect_resize(channel, 90, 30).await?, expected);
+
+        core.send(channel, Kind::Close, Vec::new()).await?;
+        let (id, params) =
+            tokio::time::timeout(CORE_TEST_TIMEOUT, core.request("terminal.attach")).await??;
+        assert_eq!(params["display"], expected);
+        let restored = core.attach(id).await?;
+        core.expect_channel_frame(restored, Kind::Focus).await?;
+        runtime.disconnect().await?;
+        Ok(())
+    })
 }
 
 /// No connection attempt may start while admission is withheld. This is a
@@ -831,6 +913,7 @@ fn input_waits_for_readiness_and_foreground_and_uses_geometry_measured_during_op
             false,
             true,
             HostTerminalGeometry::normalized(80, 24, 8, 16),
+            None,
         );
         let permit = runtime.reserve_terminal_input(TERMINAL_ID.into(), "r".into())?;
         let pending = {
@@ -845,6 +928,7 @@ fn input_waits_for_readiness_and_foreground_and_uses_geometry_measured_during_op
             true,
             false,
             HostTerminalGeometry::normalized(100, 24, 8, 16),
+            None,
         );
         assert_no_core_connection(&fixture.listener).await;
         // Ready and foreground, but the host connection is not.
@@ -855,6 +939,7 @@ fn input_waits_for_readiness_and_foreground_and_uses_geometry_measured_during_op
             true,
             true,
             HostTerminalGeometry::normalized(100, 24, 8, 16),
+            None,
         );
         assert_no_core_connection(&fixture.listener).await;
         assert!(!pending.is_finished());
@@ -870,6 +955,7 @@ fn input_waits_for_readiness_and_foreground_and_uses_geometry_measured_during_op
             true,
             true,
             HostTerminalGeometry::normalized(120, 32, 9, 18),
+            None,
         );
         let mut core = FakeCore::welcome(stream).await?;
         let (id, params) =
@@ -908,6 +994,7 @@ fn input_queued_across_a_lost_bridge_is_written_in_order_after_reattach() -> Tes
             true,
             true,
             HostTerminalGeometry::normalized(80, 24, 8, 16),
+            None,
         );
         let (mut core, first) = fixture.attached(None).await?;
 

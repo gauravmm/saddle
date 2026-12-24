@@ -7694,6 +7694,55 @@ const FfiConverterTypeHostRuntimeStatus = (() => {
   return new FFIConverter();
 })();
 
+export type HostTerminalColors = {
+  bg: string;
+  fg: string;
+  cursor: string;
+};
+
+/**
+ * Generated factory for {@link HostTerminalColors} record objects.
+ */
+export const HostTerminalColors = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<HostTerminalColors, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<HostTerminalColors>,
+  });
+})();
+
+const FfiConverterTypeHostTerminalColors = (() => {
+  type TypeName = HostTerminalColors;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        bg: FfiConverterString.readFromCursor(c),
+        fg: FfiConverterString.readFromCursor(c),
+        cursor: FfiConverterString.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.bg, c);
+      FfiConverterString.writeIntoCursor(value.fg, c);
+      FfiConverterString.writeIntoCursor(value.cursor, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.bg) +
+        FfiConverterString.allocationSize(value.fg) +
+        FfiConverterString.allocationSize(value.cursor)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
 export type HostTerminalGeometry = {
   columns: number;
   rows: number;
@@ -26195,6 +26244,7 @@ export interface HostRuntimeLike {
     ready: boolean,
     eligible: boolean,
     geometry: HostTerminalGeometry,
+    colors: HostTerminalColors | undefined,
   ): void;
 }
 /**
@@ -29656,6 +29706,7 @@ export class HostRuntime
     ready: boolean,
     eligible: boolean,
     geometry: HostTerminalGeometry,
+    colors: HostTerminalColors | undefined,
   ): void {
     uniffiCaller.rustCall(
       /*caller:*/ callStatus => {
@@ -29667,6 +29718,10 @@ export class HostRuntime
           FfiConverterBool.lower(eligible, nativeModule().rustbuffer_alloc),
           FfiConverterTypeHostTerminalGeometry.lower(
             geometry,
+            nativeModule().rustbuffer_alloc,
+          ),
+          FfiConverterOptionalTypeHostTerminalColors.lower(
+            colors,
             nativeModule().rustbuffer_alloc,
           ),
           callStatus,
@@ -38186,6 +38241,11 @@ const FfiConverterOptionalTypeTransferProgress = new FfiConverterOptional(
   FfiConverterTypeTransferProgress,
 );
 
+// FfiConverter for HostTerminalColors | undefined
+const FfiConverterOptionalTypeHostTerminalColors = new FfiConverterOptional(
+  FfiConverterTypeHostTerminalColors,
+);
+
 // FfiConverter for Array<HerdSessionMetadata>
 const FfiConverterSequenceTypeHerdSessionMetadata = new FfiConverterArray(
   FfiConverterTypeHerdSessionMetadata,
@@ -40096,7 +40156,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_update_terminal_renderer() !==
-    20447
+    60411
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_update_terminal_renderer',
@@ -40938,6 +40998,7 @@ export default Object.freeze({
     FfiConverterTypeHostSshCredential,
     FfiConverterTypeHostStateSnapshot,
     FfiConverterTypeHostSyncStatus,
+    FfiConverterTypeHostTerminalColors,
     FfiConverterTypeHostTerminalGeometry,
     FfiConverterTypeHostTerminalResizeOutcome,
     FfiConverterTypeHostTerminalState,

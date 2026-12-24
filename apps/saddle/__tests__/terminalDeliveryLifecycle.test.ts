@@ -7,6 +7,8 @@ function fixture() {
     generation: string; ready: () => void; take: jest.Mock; acknowledge: jest.Mock; detach: jest.Mock;
   }> = [];
   const runtime = {
+    bindTerminalRenderer: jest.fn(),
+    updateTerminalRenderer: jest.fn(),
     attachTerminalDelivery: jest.fn((_terminal: string, _key: string, _identity: string, ready: () => void) => {
       const route = { generation: String(routes.length + 1), ready, take: jest.fn(), acknowledge: jest.fn(), detach: jest.fn() };
       routes.push(route);
@@ -27,6 +29,22 @@ function fixture() {
   const attach = () => controller.openTerminal('term-1', onFrame, undefined, onControl, undefined, renderer);
   return { controller, renderer, routes, runtime, attach, onFrame, onControl, legacy: (event: HerdrBridgeEvent) => legacyHandler?.(event) };
 }
+
+test('only the current renderer can change the viewer colors, even when the size is unchanged', () => {
+  const { controller, runtime } = fixture();
+  const size = { columns: 80, rows: 24, cellWidthPx: 7.8, cellHeightPx: 16.2 };
+  const light = { bg: '#e1e2e7', fg: '#343b58', cursor: '#2e52a3' };
+  const dark = { bg: '#1a1b26', fg: '#c0caf5', cursor: '#c0caf5' };
+  controller.registerInputRenderer('t1', 'current');
+  controller.updateInputRenderer('t1', 'current', true, true, size, light);
+  controller.updateInputRenderer('t1', 'current', true, true, size, dark);
+  controller.updateInputRenderer('t1', 'previous', true, true, size, light);
+  expect(runtime.bindTerminalRenderer).toHaveBeenCalledTimes(1);
+  expect(runtime.updateTerminalRenderer).toHaveBeenCalledTimes(2);
+  expect(runtime.updateTerminalRenderer).toHaveBeenLastCalledWith(
+    't1', 'current', true, true, { ...size, cellWidthPx: 8, cellHeightPx: 16 }, dark,
+  );
+});
 
 test('readiness gates delivery and xterm completion returns batch credit', async () => {
   const f = fixture();

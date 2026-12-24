@@ -565,6 +565,12 @@ export type RuntimeTerminalGeometry = {
   cellHeightPx: number;
 };
 
+export type RuntimeTerminalColors = {
+  bg: string;
+  fg: string;
+  cursor: string;
+};
+
 export type RuntimeTerminalResizeOutcome =
   | 'deferred'
   | 'deduplicated'
@@ -2446,8 +2452,15 @@ export class NativeHostRuntime {
     this.runtime.bindTerminalRenderer(terminalId, identity, terminalId === '__whip_ssh_shell__' || terminalId.startsWith('__whip_ssh_shell__:'));
   }
 
-  updateTerminalRenderer(terminalId: string, identity: string, ready: boolean, eligible: boolean, size: RuntimeTerminalGeometry): void {
-    this.runtime.updateTerminalRenderer(terminalId, identity, ready, eligible, size);
+  updateTerminalRenderer(
+    terminalId: string,
+    identity: string,
+    ready: boolean,
+    eligible: boolean,
+    size: RuntimeTerminalGeometry,
+    colors?: RuntimeTerminalColors,
+  ): void {
+    this.runtime.updateTerminalRenderer(terminalId, identity, ready, eligible, size, colors);
   }
 
   detachTerminalRenderer(terminalId: string, identity: string): void {

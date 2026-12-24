@@ -246,18 +246,24 @@ pub(super) async fn open_terminal_inner(
         RuntimeDiagnosticOperation::TerminalAttach
     };
     ensure_herdr_server(&inner).await?;
-    let terminal = {
+    let (terminal, colors) = {
         let state = inner.state.lock();
         if state.connection != HostConnectionState::Connected {
             return Err(HostRuntimeError::RuntimeDisconnected(
                 "host runtime is not connected".to_owned(),
             ));
         }
-        state.terminals.get(&terminal_id).cloned().ok_or_else(|| {
+        let terminal = state.terminals.get(&terminal_id).cloned().ok_or_else(|| {
             HostRuntimeError::TerminalUnavailable(format!(
                 "terminal {terminal_id} is not registered"
             ))
-        })?
+        })?;
+        let colors = state
+            .terminal_admission
+            .get(&terminal_id)
+            .and_then(|a| a.colors);
+        drop(state);
+        (terminal, colors)
     };
     let claim_inner = inner.clone();
     let claim_terminal_id = terminal_id.clone();
@@ -268,6 +274,7 @@ pub(super) async fn open_terminal_inner(
         terminal.rows,
         terminal.cell_width_px,
         terminal.cell_height_px,
+        colors,
         move |bridge_id| {
             claim_terminal_bridge(
                 claim_inner.as_ref(),
@@ -280,6 +287,10 @@ pub(super) async fn open_terminal_inner(
     .await;
     let opened_bridge_id = result.as_ref().ok().copied();
     let mut state = inner.state.lock();
+    let latest_colors = state
+        .terminal_admission
+        .get(&terminal_id)
+        .and_then(|a| a.colors);
     let Some(current) = state.terminals.get_mut(&terminal_id) else {
         drop(state);
         if let Some(bridge_id) = opened_bridge_id {
@@ -311,6 +322,19 @@ pub(super) async fn open_terminal_inner(
         result = Err(HerdrBridgeError::BridgeClosed(format!(
             "terminal {terminal_id} bridge {bridge_id} closed before attachment committed"
         )));
+    }
+    // A renderer may change themes while the attach RPC is in flight.
+    if let Ok(&bridge_id) = result.as_ref()
+        && latest_colors != colors
+        && let Some(latest) = latest_colors
+        && let Err(error) = crate::herdr_terminal::update_terminal_colors(
+            &inner.id,
+            &terminal_id,
+            bridge_id,
+            latest,
+        )
+    {
+        result = Err(error);
     }
     match result {
         Ok(bridge_id) => {

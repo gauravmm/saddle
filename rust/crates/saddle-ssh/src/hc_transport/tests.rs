@@ -157,6 +157,7 @@ fn real_core_socket_multiplex_documents_reconnect_and_exec_fallback() {
             24,
             8,
             16,
+            None,
             |_| Ok(()),
         )
         .await

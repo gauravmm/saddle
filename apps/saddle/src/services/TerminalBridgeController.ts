@@ -1,6 +1,7 @@
 import {
   type HerdrBridgeEvent,
   type HostRuntimeConnection,
+  type RuntimeTerminalColors,
   type RuntimeTerminalGeometry,
   type RuntimeTerminalResizeOutcome,
   type RuntimeTerminalDelivery,
@@ -85,7 +86,10 @@ export class TerminalBridgeController {
     this.inputRenderers.set(terminalId, { identity, runtime: null });
   }
 
-  updateInputRenderer(terminalId: string, identity: string, ready: boolean, eligible: boolean, size: RuntimeTerminalGeometry): void {
+  updateInputRenderer(
+    terminalId: string, identity: string, ready: boolean, eligible: boolean,
+    size: RuntimeTerminalGeometry, colors?: RuntimeTerminalColors,
+  ): void {
     const binding = this.inputRenderers.get(terminalId);
     const runtime = this.currentRuntime();
     if (binding?.identity !== identity || !runtime) return;
@@ -97,7 +101,7 @@ export class TerminalBridgeController {
       ...size,
       cellWidthPx: Math.max(0, Math.round(size.cellWidthPx)),
       cellHeightPx: Math.max(0, Math.round(size.cellHeightPx)),
-    });
+    }, colors);
   }
 
   detachInputRenderer(terminalId: string, identity: string): void {

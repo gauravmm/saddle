@@ -1719,6 +1719,7 @@ extern "C" {
         int8_t ready, 
         int8_t eligible, 
         RustBuffer geometry, 
+        RustBuffer colors, 
         RustCallStatus *uniffi_out_err
     );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_clone_hostruntimeeventsink(
@@ -15020,7 +15021,7 @@ NativeWhipSsh::NativeWhipSsh(
     props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_update_terminal_renderer"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_update_terminal_renderer"),
-        6,
+        7,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_update_terminal_renderer(rt, thisVal, args, count);
         }
@@ -22075,7 +22076,7 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_reserve_term
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_update_terminal_renderer(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        uniffi_whip_ssh_fn_method_hostruntime_update_terminal_renderer(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), uniffi_jsi::Bridging<int8_t>::fromJs(rt, callInvoker, args[3]), uniffi_jsi::Bridging<int8_t>::fromJs(rt, callInvoker, args[4]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[5]), 
+        uniffi_whip_ssh_fn_method_hostruntime_update_terminal_renderer(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), uniffi_jsi::Bridging<int8_t>::fromJs(rt, callInvoker, args[3]), uniffi_jsi::Bridging<int8_t>::fromJs(rt, callInvoker, args[4]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[5]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[6]), 
             &status
         );
         uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);

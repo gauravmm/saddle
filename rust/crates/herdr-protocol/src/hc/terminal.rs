@@ -4,11 +4,38 @@ use super::{
     generated::{Display, Request, TerminalAttachParams},
     wire::Kind,
 };
+
+/// The opaque default colors of a single viewer, independent of the PTY.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Colors {
+    bg: u32,
+    fg: u32,
+    cursor: u32,
+}
+
+impl Colors {
+    pub fn from_hex(bg: &str, fg: &str, cursor: &str) -> Option<Self> {
+        fn rgb(value: &str) -> Option<u32> {
+            let hex = value.strip_prefix('#')?;
+            if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            u32::from_str_radix(hex, 16).ok()
+        }
+        Some(Self {
+            bg: rgb(bg)?,
+            fg: rgb(fg)?,
+            cursor: rgb(cursor)?,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Geometry {
     pub columns: u16,
     pub rows: u16,
     pub cell: [u32; 2],
+    pub colors: Option<Colors>,
 }
 impl Geometry {
     pub fn new(columns: u32, rows: u32, cell: [u32; 2]) -> Result<Self, Error> {
@@ -24,14 +51,15 @@ impl Geometry {
             columns,
             rows,
             cell,
+            colors: None,
         })
     }
     pub fn display(self) -> Display {
         Display {
             cell: (self.cell[0] > 0 && self.cell[1] > 0).then_some(self.cell),
-            bg: None,
-            fg: None,
-            cursor: None,
+            bg: self.colors.map(|c| format!("#{:06x}", c.bg)),
+            fg: self.colors.map(|c| format!("#{:06x}", c.fg)),
+            cursor: self.colors.map(|c| format!("#{:06x}", c.cursor)),
             extra: std::collections::BTreeMap::default(),
         }
     }
@@ -45,12 +73,12 @@ impl Geometry {
             ..Default::default()
         })
     }
+    pub fn facts(self) -> Result<(Kind, Vec<u8>), Error> {
+        Ok((Kind::Facts, serde_json::to_vec(&self.display())?))
+    }
     pub fn updates(self) -> Result<[(Kind, Vec<u8>); 2], Error> {
         let mut resize = self.columns.to_le_bytes().to_vec();
         resize.extend(self.rows.to_le_bytes());
-        Ok([
-            (Kind::Resize, resize),
-            (Kind::Facts, serde_json::to_vec(&self.display())?),
-        ])
+        Ok([(Kind::Resize, resize), self.facts()?])
     }
 }

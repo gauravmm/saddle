@@ -1585,6 +1585,7 @@ interface NativeModuleInterface {
     ready: number,
     eligible: number,
     geometry: Uint8Array,
+    colors: Uint8Array,
     uniffi_out_err: UniffiRustCallStatus,
   ): void;
   ubrn_uniffi_whip_ssh_fn_method_hostruntimeeventsink_event(

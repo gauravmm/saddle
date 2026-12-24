@@ -174,6 +174,13 @@ pub struct HostTerminalGeometry {
     pub cell_height_px: u32,
 }
 
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct HostTerminalColors {
+    pub bg: String,
+    pub fg: String,
+    pub cursor: String,
+}
+
 impl HostTerminalGeometry {
     fn normalized(columns: u32, rows: u32, cell_width_px: u32, cell_height_px: u32) -> Self {
         Self {

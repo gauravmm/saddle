@@ -287,13 +287,15 @@ pub(crate) async fn start_bridge_on_runtime<F>(
     rows: u32,
     cell_width_px: u32,
     cell_height_px: u32,
+    colors: Option<hc::terminal::Colors>,
     claim_active_bridge: F,
 ) -> Result<HerdrBridgeId, HerdrBridgeError>
 where
     F: FnOnce(HerdrBridgeId) -> Result<(), HerdrBridgeError>,
 {
-    let geometry = hc::terminal::Geometry::new(columns, rows, [cell_width_px, cell_height_px])
+    let mut geometry = hc::terminal::Geometry::new(columns, rows, [cell_width_px, cell_height_px])
         .map_err(|e| HerdrBridgeError::BridgeUnavailable(e.to_string()))?;
+    geometry.colors = colors;
     let core = connection
         .core()
         .await
@@ -426,15 +428,52 @@ pub fn herdr_terminal_resize(
         .lock()
         .clone()
         .ok_or(HerdrBridgeError::TransportUnavailable)?;
-    let geometry = hc::terminal::Geometry::new(columns, rows, [cell_width_px, cell_height_px])
+    let mut geometry = hc::terminal::Geometry::new(columns, rows, [cell_width_px, cell_height_px])
         .map_err(|e| HerdrBridgeError::BridgeUnavailable(e.to_string()))?;
+    let mut current = core.geometry.lock();
+    geometry.colors = current.colors;
     for (kind, bytes) in geometry
         .updates()
         .map_err(|e| HerdrBridgeError::BridgeUnavailable(e.to_string()))?
     {
         core.send(kind, bytes)?;
     }
-    *core.geometry.lock() = geometry;
+    *current = geometry;
+    drop(current);
+    Ok(())
+}
+
+/// A palette change only updates viewer facts, keeping the dispatched cell
+/// dimensions even if a new renderer measurement is still pending.
+pub(crate) fn update_terminal_colors(
+    client_key: &str,
+    terminal_id: &str,
+    bridge_id: HerdrBridgeId,
+    colors: hc::terminal::Colors,
+) -> Result<(), HerdrBridgeError> {
+    let bridge = require_active_bridge(client_key, terminal_id)?;
+    if bridge.id != bridge_id {
+        return Err(HerdrBridgeError::TransportUnavailable);
+    }
+    let core = bridge
+        .core
+        .lock()
+        .clone()
+        .ok_or(HerdrBridgeError::TransportUnavailable)?;
+    let mut current = core.geometry.lock();
+    if current.colors == Some(colors) {
+        return Ok(());
+    }
+    let next = hc::terminal::Geometry {
+        colors: Some(colors),
+        ..*current
+    };
+    let (kind, bytes) = next
+        .facts()
+        .map_err(|e| HerdrBridgeError::BridgeUnavailable(e.to_string()))?;
+    core.send(kind, bytes)?;
+    *current = next;
+    drop(current);
     Ok(())
 }
 
