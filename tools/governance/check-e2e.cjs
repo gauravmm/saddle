@@ -13,6 +13,15 @@ const digest = file => hash(readFileSync(file));
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const write = (file, data) => writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 
+// Product-owner approvals in GOVERNANCE.md apply only to file coverage.
+const approvedPaths = new Set([
+  'src/components/AppLogsScreen.tsx',
+  'src/components/ConnectRequiredScreen.tsx',
+  'src/components/GlobalKeychainScreen.tsx',
+  'src/components/KnownHostsScreen.tsx',
+  'src/components/LicensesScreen.tsx',
+]);
+
 function appInputs(base) {
   const sources = captureNativeAppSources(base);
   sources['apps/saddle/App.tsx'] = digest(join(base, 'apps/saddle/App.tsx'));
@@ -96,9 +105,11 @@ function evaluate(cases, flows, files) {
     if (hits.length === 1) scenarios[hits[0]].exclusive.push(flow);
   }
   const rendered = new Set([...cases.values()].flatMap(report => report.rendered));
-  const unobserved = files.filter(file => !rendered.has(file));
+  const withoutHits = files.filter(file => !rendered.has(file));
+  const approvedScreens = withoutHits.filter(file => approvedPaths.has(file));
+  const unobserved = withoutHits.filter(file => !approvedPaths.has(file));
   const missingScreens = unobserved.filter(file => /(?:Screen|View)\.tsx$/.test(file));
-  return {required: Object.keys(flows).length, missing, missingScreens, unobserved, scenarios};
+  return {required: Object.keys(flows).length, missing, missingScreens, approvedScreens, unobserved, scenarios};
 }
 
 function main([command, apk, before]) {
@@ -115,8 +126,8 @@ function main([command, apk, before]) {
       .filter(path => path.endsWith('.tsx') && !path.startsWith('stories/')).sort().map(path => 'src/' + path);
     const report = evaluate(loadRun(root), require('./check-herdr-api.cjs').check(), files);
     write(output, report);
-    console.log('Android E2E covered %d/%d flows. %d TSX files unobserved. %s',
-      report.required - report.missing.length, report.required, report.unobserved.length, output);
+    console.log('Android E2E covered %d/%d flows. %d screens counted as viewed by approval. %d TSX files unobserved. %s',
+      report.required - report.missing.length, report.required, report.approvedScreens.length, report.unobserved.length, output);
     for (const gap of report.missing) console.error('Missing flow "%s" at %s', gap.flow, gap.next);
     for (const screen of report.missingScreens) console.error('Unobserved screen ' + screen);
     if (report.missing.length || report.missingScreens.length) process.exitCode = 1;

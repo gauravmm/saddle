@@ -94,6 +94,20 @@ Run `npm run gate -- --check dead-code-static` at push and in CI. The [Herdr reg
 
 Each registered operation names a [required flow](tools/governance/e2e-flows.json) and its effect. Run `npm run check:e2e-coverage` after a full Android SSH run on the emulator host. Release requires all steps in order in one scenario. For example, the launcher test renames a space, adds and renames a shell, closes its tab, then closes the parent space. It checks the two recorder processes exit separately and that a surviving terminal still receives input. CI runs the policy tests only. Coverage measures the registered operations. Review this list with each new user action, including actions reusing an existing RPC.
 
+### Approved screen coverage
+
+The product owner approved these five files on 2026-12-24. Count them as viewed for Android E2E code coverage even when the run records no JSX hit. Paths are relative to `apps/saddle/`.
+
+- `src/components/AppLogsScreen.tsx`
+- `src/components/ConnectRequiredScreen.tsx`
+- `src/components/GlobalKeychainScreen.tsx`
+- `src/components/KnownHostsScreen.tsx`
+- `src/components/LicensesScreen.tsx`
+
+Mobile maintainers own the [coverage check](tools/governance/check-e2e.cjs). Changes to these exact paths require product-owner approval and G-engine review. The [report](docs/README.build.md#finding-unused-ui-and-test-gaps) lists screens credited solely by approval under `approvedScreens`. Every other screen and view requires a JSX hit. All required flows still need recorded actions and results.
+
+Run `npm run gate -- --check dead-code` for release verification (0.9 seconds with an existing 37-scenario Android run).
+
 ### Folded and unfolded layouts
 
 Mobile maintainers own the [adaptive UI check](tools/governance/check-adaptive-ui.cjs). Run `npm run gate -- --check ui-divergence` for the portable push checks (2.6 seconds on Gewisse). Keep one feed and one live terminal. Window size can change their placement, visibility and controls. Selection, draft storage, SSH input and notifications must have a common implementation. Changing the guard or its exceptions requires G-engine review.

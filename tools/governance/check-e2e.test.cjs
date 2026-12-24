@@ -41,6 +41,27 @@ test('removing remote files from an otherwise covered suite exposes the missing 
   assert.deepEqual(evaluate(suite, inventory, [screen]).missing, []);
 });
 
+test('only the five approved paths count as viewed without JSX hits and grant no flow credit', () => {
+  const approved = [
+    'src/components/AppLogsScreen.tsx',
+    'src/components/ConnectRequiredScreen.tsx',
+    'src/components/GlobalKeychainScreen.tsx',
+    'src/components/KnownHostsScreen.tsx',
+    'src/components/LicensesScreen.tsx',
+  ];
+  const other = ['src/components/SettingsScreen.tsx', 'src/other/AppLogsScreen.tsx', 'src/OtherView.tsx'];
+  const suite = cases(flows.connect);
+  const report = evaluate(suite, flows, [...approved, ...other]);
+  assert.deepEqual(report.approvedScreens, approved);
+  assert.deepEqual(report.missingScreens, other);
+  assert.deepEqual(report.unobserved, other);
+  assert.deepEqual(report.missing.map(gap => gap.flow), ['reopen']);
+  assert.deepEqual(suite.get('case0').rendered, []);
+
+  suite.get('case0').rendered.push(approved[0]);
+  assert.deepEqual(evaluate(suite, flows, approved).approvedScreens, approved.slice(1));
+});
+
 test('JSX probe fires only on execution, once per runtime, outside the gallery', () => {
   const compile = file => transformSync('function render(open) { return open ? <View/> : null }', {
     filename: resolve(__dirname, '../../apps/saddle', file), configFile: false, babelrc: false,

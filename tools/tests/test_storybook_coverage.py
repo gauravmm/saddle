@@ -68,6 +68,11 @@ class StorybookCoverageTest(unittest.TestCase):
                     "2/3 required flows covered",
                 ),
                 ({"unmeasured": "private"}, ["--include-coverage"], "coverage unavailable"),
+                (
+                    {"required": 1, "missing": [], "missingScreens": [], "approvedScreens": ["private"]},
+                    ["--include-coverage"],
+                    "1 counted by approval",
+                ),
                 ({"required": 1, "missing": [], "missingScreens": []}, [], '"coverage": null'),
             ]
             for data, flags, expected in cases:

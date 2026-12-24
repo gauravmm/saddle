@@ -62,7 +62,8 @@ def main() -> None:
             required = int(report["required"])
             summary = (
                 f"Android E2E · {required - len(report['missing'])}/{required} required flows covered · "
-                f"{len(report['missingScreens'])} unobserved screens"
+                f"{len(report['missingScreens'])} uncovered screens · "
+                f"{len(report.get('approvedScreens', []))} counted by approval"
             )
     lines = [
         'import { Journey, checkJourney } from "../Journey.jsx";',
