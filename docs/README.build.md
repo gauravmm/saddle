@@ -86,7 +86,7 @@ By default the runner captures journeys and then runs the SSH tests. With `--pla
 
 ### Storybook
 
-Install the isolated dependencies and Chromium with the two npm commands above once per checkout. Use `npm run check:components` for the shared React Native controls without any mobile captures. These checks exercise editing, disabled state, submission and scaled text through React Native Web. Use the simulator journeys for native styling and behavior.
+Install the isolated dependencies and Chromium with the two npm commands above once per checkout. Use `npm run check:components` for the shared React Native controls without any mobile captures. These checks exercise interactive states and scaled text through React Native Web. Use the simulator journeys for native styling and behavior.
 
 To rebuild from existing captures, run the following commands. Choose `android`, `ios` or `both`. Append `--include-coverage` only after refreshing the Android E2E report with `npm run check:e2e-coverage`. The gallery includes aggregate counts even if the check identified missing flows.
 
@@ -98,9 +98,18 @@ python3 -m http.server 6006 --bind 127.0.0.1 --directory artifacts/storybook
 
 Open [the local gallery](http://127.0.0.1:6006/). Choose Android or iOS to interact with the guided replay. Add Screenshots to see that platform’s recording beside it, or select Android + iOS to compare the two simulations. Both surfaces scroll together. The step menu moves both to the same point. Open the image at full resolution or expand the visible controls to inspect their bounds. The Outline tool overlays measured regions on single-viewport captures. Android’s stitched pages span several viewports, so those list coordinates without an overlay.
 
-Use Components → Measurements to adjust labels, width, variants and target dimensions. The readout reports the rendered web size, padding, radius, font size and clipping. Confirm changes against native captures.
+Under Components, start with Basic for individual primitives, Intermediate for assembled controls and Composite for larger sections. Adjust the story arguments and inspect the rendered size, padding, radius, type and clipping. Compare the result with the native capture. Android previews load the app’s Inter weights. iOS previews use the local system UI font, which varies by browser host.
 
-The [journey specification](../tools/testing/xr-journeys.json) supplies actions and expected controls to Android instrumentation, iOS XCUITest and the [Storybook generator](../tools/testing/prepare-storybook.py). The native stories and browser share [hosts, tasks, folders and agents](../apps/saddle/src/stories/journeySeed.ts). The generator joins each step to its named PNG and accessibility controls. Storybook play functions replay these actions on a guided React simulation. The [live SSH scenarios](../tools/testing/keyboard_e2e/scenarios.py) share one discovery function across platforms and reuse the terminal journey’s command and mode labels. Their independent assertions check actual bytes and process lifecycles. The full SSH trace is separate from the browser replay.
+Edit the [E2E journey declarations](../tools/testing/keyboard_e2e/journeys.py) and [launcher steps](../tools/testing/keyboard_e2e/launcher_journey.py). Both SSH runners and the mobile orchestrator generate [xr-journeys.json](../tools/testing/xr-journeys.json) before starting devices. For an offline export or a read-only drift check, run these commands.
+
+```bash
+python3 tools/testing/export-journeys.py
+python3 tools/testing/export-journeys.py --check
+```
+
+Android instrumentation, iOS XCUITest and the [Storybook generator](../tools/testing/prepare-storybook.py) consume the export. The native fixture and browser share [hosts, tasks, folders and agents](../apps/saddle/src/stories/journeySeed.ts). The generator joins each step to its PNG and accessibility controls. Storybook play functions replay the gestures in a guided simulation.
+
+The [live SSH scenarios](../tools/testing/keyboard_e2e/scenarios.py) verify the ordered Terminal and Browser steps and eight shared launcher checkpoints. The gallery starts Shell after demonstrating an agent change. The live launcher starts Pi, checks the process directory and adds a shell in the renamed space. Live tests also verify bytes and process lifecycles. The remaining visual journeys use the simulator fixture. Device logs and failed actions never become expected steps. Each live scenario records its observations in a separate `.ui.json` file.
 
 The standard browser test checks that every published PNG matches its native source byte for byte. To test the live render against the native reference, run `npm --prefix storybook test -- --exact`. This optional diagnostic records differing pixel counts in `artifacts/storybook-parity.json` and fails on any difference. It removes the pinned devices’ status bars except in the notification journey. Native text, keyboards, icons and layouts can differ from the browser, so use native-to-native baselines for visual approval. Publish only the static Storybook directory.
 

@@ -14,6 +14,7 @@ import unittest
 
 from ios_driver import APP, BUNDLE, IOSDriver
 from keyboard_e2e import scenarios
+from keyboard_e2e.journeys import export
 from keyboard_e2e.app import CONNECT_TIMEOUT, MODE_BUTTON, App
 from keyboard_e2e.backend import USERNAME, Backend, build_image
 from keyboard_e2e.phone import KEYBOARD_TIMEOUT, UI_TIMEOUT, Keyboard, Phone
@@ -258,6 +259,7 @@ def suite(patterns: list[str]) -> unittest.TestSuite:
 
 
 def main() -> int:
+    export()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-k", action="append", default=[])
     parser.add_argument("--shards", type=int, default=os.environ.get("SADDLE_IOS_SHARDS", "1"))

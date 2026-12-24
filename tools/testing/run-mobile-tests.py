@@ -9,6 +9,8 @@ import re
 import subprocess
 import sys
 
+from keyboard_e2e.journeys import export
+
 ROOT = Path(__file__).resolve().parents[2]
 RECORDER = ("python3", "tools/testing/record-android-journeys.py")
 
@@ -52,6 +54,7 @@ def journeys(build: bool, ios: bool) -> bool:
 
 
 def main() -> int:
+    export()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", help="SSH host for both simulators, overridden per platform by environment variables")
     parser.add_argument("--no-build", action="store_true", help="Reuse previously built apps")

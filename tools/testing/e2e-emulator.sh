@@ -39,9 +39,7 @@ adb="$ANDROID_HOME/platform-tools/adb"
 
 # Four on a Mac, three where agent-run caps each emulator, otherwise one.
 default_shards() {
-  if [[ "$suite" == journeys ]]; then
-    echo 1
-  elif [[ "$system" == Darwin ]]; then
+  if [[ "$system" == Darwin ]]; then
     echo 4
   elif [[ -x "$HOME/.local/bin/agent-run" ]] && (("$(nproc)" >= 12)); then
     echo 3
@@ -181,7 +179,11 @@ start() {
 
 start_all() {
   local shards jobs=() job failed=0
-  shards="$(affordable_shards "${SADDLE_E2E_SHARDS:-$(default_shards)}")"
+  # The visual recorder uses a single serial even when SSH tests are sharded.
+  shards=1
+  if [[ "$suite" == keyboard ]]; then
+    shards="$(affordable_shards "${SADDLE_E2E_SHARDS:-$(default_shards)}")"
+  fi
   prepare
   "$adb" start-server 2>/dev/null
   # Containers need a Linux VM on a Mac.

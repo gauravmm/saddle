@@ -21,6 +21,7 @@ import unittest
 
 from android_emulator import Device, EmulatorError
 from keyboard_e2e import scenarios
+from keyboard_e2e.journeys import export
 from keyboard_e2e.app import App
 from keyboard_e2e.backend import Backend, BackendError, build_image
 from keyboard_e2e.phone import Phone
@@ -123,6 +124,7 @@ def run_all(options: argparse.Namespace, serials: list[str]) -> bool:
 
 
 def main() -> int:
+    export()
     if os.environ.get("SADDLE_E2E_HOST"):
         (ROOT / "artifacts/keyboard-e2e/run.json").unlink(missing_ok=True)
         return subprocess.call(

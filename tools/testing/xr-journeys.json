@@ -5,21 +5,112 @@
     "title": "Monitor hosts and open a session",
     "goal": "I want to collapse spaces on one machine and open a session on another.",
     "steps": [
-      {"action": "Review the feed", "fullHeight": true, "description": "Cherusci shows live latency. Orchard retains its windows and shows when it was last seen while reconnecting."},
-      {"action": "Collapse whip-xr", "tap": "whip-xr on Cherusci, 2 windows, 1 blocked", "fullHeight": true, "description": "The blocked count remains visible after the windows are folded away."},
-      {"action": "Reveal whip-xr", "tap": "whip-xr on Cherusci, 2 windows, 1 blocked", "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "fullHeight": true, "description": "Tap the folded title to bring both panes and the approval request back into view."},
-      {"action": "Fold whip-xr again", "tap": "whip-xr on Cherusci, 2 windows, 1 blocked", "fullHeight": true, "description": "The two panes disappear while the title and blocked count stay in place."},
-      {"action": "Press and hold whip-xr", "longPress": "whip-xr on Cherusci, 2 windows, 1 blocked", "expect": "Close space", "description": "Space actions are available even when the windows are folded away."},
-      {"action": "Review the close confirmation", "tap": "Close space", "expect": "Close space?", "description": "The confirmation gives you a chance to keep the space and its windows."},
-      {"action": "Keep the space", "tap": "Cancel", "expect": "whip-xr on Cherusci, 2 windows, 1 blocked", "description": "Cancelling returns to the feed with whip-xr still collapsed."},
-      {"action": "Jump to the blocked task", "tap": "Jump to Needs you · 1", "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "description": "Needs you opens the folded space and scrolls to the blocked pane."},
-      {"action": "Collapse docs on Cherusci", "tap": "docs on Cherusci, 1 window", "fullHeight": true, "description": "The docs space on Orchard stays open independently."},
-      {"action": "Fold the first machine", "scrollToStart": true, "tap": "whip-xr on Cherusci, 2 windows, 1 blocked", "fullHeight": true, "description": "Both spaces on Cherusci are closed. Its blocked count stays visible above Orchard."},
-      {"action": "Collapse the last space", "tap": "api-server on Orchard, 1 window", "fullHeight": true, "description": "The last space on the last machine closes directly above Disconnected hosts."},
-      {"action": "Collapse herdr-core", "tap": "herdr-core on Orchard, 1 window", "fullHeight": true, "description": "Only the release notes space remains visible on Orchard."},
-      {"action": "Fold the last machine", "tap": "docs on Orchard, 1 window, 1 done", "fullHeight": true, "description": "All spaces are closed on both machines. Orchard still shows one completed task."},
-      {"action": "Reopen docs on Orchard", "tap": "docs on Orchard, 1 window, 1 done", "expect": "Open Publish release notes terminal on Orchard, Offline, last known Done", "description": "The matching space on Cherusci stays closed."},
-      {"action": "Open a session", "tap": "Open Publish release notes terminal on Orchard, Offline, last known Done", "settle": 3000, "description": "The shell opens with the recent output for this project."}
+      {
+        "action": "Review the feed",
+        "fullHeight": true,
+        "description": "Cherusci shows live latency. Orchard retains its windows and shows when it was last seen while reconnecting.",
+        "id": "main-01"
+      },
+      {
+        "action": "Collapse whip-xr",
+        "tap": "whip-xr on Cherusci, 2 windows, 1 blocked",
+        "fullHeight": true,
+        "description": "The blocked count remains visible after the windows are folded away.",
+        "id": "main-02"
+      },
+      {
+        "action": "Reveal whip-xr",
+        "tap": "whip-xr on Cherusci, 2 windows, 1 blocked",
+        "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?",
+        "fullHeight": true,
+        "description": "Tap the folded title to bring both panes and the approval request back into view.",
+        "id": "main-03"
+      },
+      {
+        "action": "Fold whip-xr again",
+        "tap": "whip-xr on Cherusci, 2 windows, 1 blocked",
+        "fullHeight": true,
+        "description": "The two panes disappear while the title and blocked count stay in place.",
+        "id": "main-04"
+      },
+      {
+        "action": "Press and hold whip-xr",
+        "longPress": "whip-xr on Cherusci, 2 windows, 1 blocked",
+        "expect": "Close space",
+        "description": "Space actions are available even when the windows are folded away.",
+        "id": "main-05"
+      },
+      {
+        "action": "Review the close confirmation",
+        "tap": "Close space",
+        "expect": "Close space?",
+        "description": "The confirmation gives you a chance to keep the space and its windows.",
+        "id": "main-06"
+      },
+      {
+        "action": "Keep the space",
+        "tap": "Cancel",
+        "expect": "whip-xr on Cherusci, 2 windows, 1 blocked",
+        "description": "Cancelling returns to the feed with whip-xr still collapsed.",
+        "id": "main-07"
+      },
+      {
+        "action": "Jump to the blocked task",
+        "tap": "Jump to Needs you · 1",
+        "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?",
+        "description": "Needs you opens the folded space and scrolls to the blocked pane.",
+        "id": "main-08"
+      },
+      {
+        "action": "Collapse docs on Cherusci",
+        "tap": "docs on Cherusci, 1 window",
+        "fullHeight": true,
+        "description": "The docs space on Orchard stays open independently.",
+        "id": "main-09"
+      },
+      {
+        "action": "Fold the first machine",
+        "scrollToStart": true,
+        "tap": "whip-xr on Cherusci, 2 windows, 1 blocked",
+        "fullHeight": true,
+        "description": "Both spaces on Cherusci are closed. Its blocked count stays visible above Orchard.",
+        "id": "main-10"
+      },
+      {
+        "action": "Collapse the last space",
+        "tap": "api-server on Orchard, 1 window",
+        "fullHeight": true,
+        "description": "The last space on the last machine closes directly above Disconnected hosts.",
+        "id": "main-11"
+      },
+      {
+        "action": "Collapse herdr-core",
+        "tap": "herdr-core on Orchard, 1 window",
+        "fullHeight": true,
+        "description": "Only the release notes space remains visible on Orchard.",
+        "id": "main-12"
+      },
+      {
+        "action": "Fold the last machine",
+        "tap": "docs on Orchard, 1 window, 1 done",
+        "fullHeight": true,
+        "description": "All spaces are closed on both machines. Orchard still shows one completed task.",
+        "id": "main-13"
+      },
+      {
+        "action": "Reopen docs on Orchard",
+        "tap": "docs on Orchard, 1 window, 1 done",
+        "expect": "Open Publish release notes terminal on Orchard, Offline, last known Done",
+        "description": "The matching space on Cherusci stays closed.",
+        "id": "main-14"
+      },
+      {
+        "action": "Open a session",
+        "tap": "Open Publish release notes terminal on Orchard, Offline, last known Done",
+        "settle": 3000,
+        "description": "The shell opens with the recent output for this project.",
+        "id": "main-15"
+      }
     ]
   },
   {
@@ -28,11 +119,40 @@
     "title": "Find a running task",
     "goal": "I remember part of a task name and want to find it immediately from the search bar.",
     "steps": [
-      {"action": "Reveal search", "start": "Jump to Needs you · 1", "scrollToStart": true, "fullHeight": true, "description": "Scroll to the top of the feed to reveal the search field."},
-      {"action": "Enter viewport", "field": "Search spaces, hosts and paths", "text": "viewport", "description": "Matching tasks filter live across hosts and spaces."},
-      {"action": "Swipe the blocked task left", "swipeLeft": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "description": "Swiping reveals Close. The tab remains open."},
-      {"action": "Review the close request", "tap": "Close Check keyboard & XR viewport tab", "description": "The prompt names the tab and host and warns that closing the tab ends all its panes."},
-      {"action": "Keep the tab", "tap": "Cancel", "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?", "description": "The blocked task remains in the search results."}
+      {
+        "action": "Reveal search",
+        "start": "Jump to Needs you · 1",
+        "scrollToStart": true,
+        "fullHeight": true,
+        "description": "Scroll to the top of the feed to reveal the search field.",
+        "id": "search-01"
+      },
+      {
+        "action": "Enter viewport",
+        "field": "Search spaces, hosts and paths",
+        "text": "viewport",
+        "description": "Matching tasks filter live across hosts and spaces.",
+        "id": "search-02"
+      },
+      {
+        "action": "Swipe the blocked task left",
+        "swipeLeft": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?",
+        "description": "Swiping reveals Close. The tab remains open.",
+        "id": "search-03"
+      },
+      {
+        "action": "Review the close request",
+        "tap": "Close Check keyboard & XR viewport tab",
+        "description": "The prompt names the tab and host and warns that closing the tab ends all its panes.",
+        "id": "search-04"
+      },
+      {
+        "action": "Keep the tab",
+        "tap": "Cancel",
+        "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?",
+        "description": "The blocked task remains in the search results.",
+        "id": "search-05"
+      }
     ]
   },
   {
@@ -41,9 +161,29 @@
     "title": "Save another server",
     "goal": "I want to save a server now so I can connect to it later.",
     "steps": [
-      {"action": "Open Settings", "scrollNavigationEnd": true, "tap": "Settings", "settle": 1800, "description": "Add host is beside the Settings title."},
-      {"action": "Add Studio", "tap": "Add host", "fullHeight": true, "description": "Review the sample address and username in the prefilled form."},
-      {"action": "Save the host", "scrollToEnd": true, "tap": "Save host", "fullHeight": true, "description": "Studio joins the disconnected hosts section at the bottom of the unified feed."}
+      {
+        "action": "Open Settings",
+        "scrollNavigationEnd": true,
+        "tap": "Settings",
+        "settle": 1800,
+        "description": "Add host is beside the Settings title.",
+        "id": "add-01"
+      },
+      {
+        "action": "Add Studio",
+        "tap": "Add host",
+        "fullHeight": true,
+        "description": "Review the sample address and username in the prefilled form.",
+        "id": "add-02"
+      },
+      {
+        "action": "Save the host",
+        "scrollToEnd": true,
+        "tap": "Save host",
+        "fullHeight": true,
+        "description": "Studio joins the disconnected hosts section at the bottom of the unified feed.",
+        "id": "add-03"
+      }
     ]
   },
   {
@@ -52,17 +192,83 @@
     "title": "Start a session in a remote folder",
     "goal": "Choose a folder and an agent on the host where I tapped plus.",
     "steps": [
-      {"action": "Choose a host", "start": "New session on Cherusci", "scrollToStart": true, "description": "The host strip determines where the session will run."},
-      {"action": "Browse remote folders", "tap": "New session on Cherusci", "description": "The launcher opens at the remote home directory."},
-      {"action": "Check available agents", "tap": "Choose agent, Codex", "description": "Dimmed agents remain selectable. Choosing one checks availability again."},
-      {"action": "Select Claude Code", "tap": "Claude Code", "description": "Saddle remembers the choice for Cherusci."},
-      {"action": "Visit projects", "tap": "projects", "description": "The action starts Claude Code in the current folder."},
-      {"action": "Choose docs", "tap": "docs", "description": "The full remote path stays visible, even in a folder with no children."},
-      {"action": "Change the agent", "tap": "Choose agent, Claude Code", "description": "The check marks the current choice."},
-      {"action": "Select Shell", "tap": "Shell", "description": "Changing the agent keeps the selected folder."},
-      {"action": "Start the shell", "tap": "Start Shell here", "settle": 3000, "description": "The new shell opens in the docs folder on Cherusci."},
-      {"action": "Return to the feed", "tap": "Back to Spaces", "description": "Existing sessions open directly from their feed rows."},
-      {"action": "Add a pane", "tap": "Add pane to whip-xr on Cherusci", "expect": "Close session launcher", "description": "The plus beside a space starts another agent or shell there without choosing a folder."}
+      {
+        "action": "Choose a host",
+        "start": "New session on Cherusci",
+        "scrollToStart": true,
+        "description": "The host strip determines where the session will run.",
+        "id": "launcher-01"
+      },
+      {
+        "checkpoint": "browse",
+        "action": "Browse remote folders",
+        "tap": "New session on Cherusci",
+        "description": "The launcher opens at the remote home directory.",
+        "id": "launcher-02"
+      },
+      {
+        "checkpoint": "agent-menu",
+        "action": "Check available agents",
+        "tap": "Choose agent, Codex",
+        "description": "Dimmed agents remain selectable. Choosing one checks availability again.",
+        "id": "launcher-03"
+      },
+      {
+        "checkpoint": "choose-agent",
+        "action": "Select Claude Code",
+        "tap": "Claude Code",
+        "description": "Saddle remembers the choice for Cherusci.",
+        "id": "launcher-04"
+      },
+      {
+        "checkpoint": "projects",
+        "action": "Visit projects",
+        "tap": "projects",
+        "description": "The action starts Claude Code in the current folder.",
+        "id": "launcher-05"
+      },
+      {
+        "checkpoint": "docs",
+        "action": "Choose docs",
+        "tap": "docs",
+        "description": "The full remote path stays visible, even in a folder with no children.",
+        "id": "launcher-06"
+      },
+      {
+        "action": "Change the agent",
+        "tap": "Choose agent, Claude Code",
+        "description": "The check marks the current choice.",
+        "id": "launcher-07"
+      },
+      {
+        "action": "Select Shell",
+        "tap": "Shell",
+        "description": "Changing the agent keeps the selected folder.",
+        "id": "launcher-08"
+      },
+      {
+        "checkpoint": "start-here",
+        "action": "Start the shell",
+        "tap": "Start Shell here",
+        "description": "The new shell opens in the docs folder on Cherusci.",
+        "settle": 3000,
+        "id": "launcher-09"
+      },
+      {
+        "checkpoint": "return",
+        "action": "Return to the feed",
+        "tap": "Back to Spaces",
+        "description": "Existing sessions open directly from their feed rows.",
+        "id": "launcher-10"
+      },
+      {
+        "checkpoint": "add-pane",
+        "action": "Add a pane",
+        "tap": "Add pane to whip-xr on Cherusci",
+        "description": "The plus beside a space starts another agent or shell there without choosing a folder.",
+        "expect": "Close session launcher",
+        "id": "launcher-11"
+      }
     ]
   },
   {
@@ -71,12 +277,47 @@
     "title": "Run a command, then draft a longer one",
     "goal": "I want to read recent output, type straight into the shell, and switch to an editor when a message needs more thought.",
     "steps": [
-      {"action": "Read the output", "settle": 3000, "description": "The keyboard starts hidden, so the output has the whole screen. Three linked buttons in the scrolling key row let me hide the keyboard, type directly or compose a draft. The selected button shows the current mode."},
-      {"action": "Show the keys", "tap": "Keys", "settle": 1600, "description": "The Android keyboard opens below the key row. The prompt stays above them."},
-      {"action": "Run pwd", "type": "pwd\n", "settle": 1200, "description": "Typing goes straight to the shell, which prints /home/dev/whip."},
-      {"action": "Switch to the composer", "tap": "Compose", "settle": 1600, "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty."},
-      {"action": "Draft a message", "field": "Message or command…", "text": "Run the viewport tests, then summarise any failures.", "description": "The up arrow sends the draft. I can review and edit it first."},
-      {"action": "Hide the keyboard and keep the draft", "tap": "Hide keyboard", "settle": 1600, "description": "The crossed-out keyboard shows that typing is off. The dot marks the unsent draft in this pane."}
+      {
+        "action": "Read the output",
+        "settle": 3000,
+        "description": "The keyboard starts hidden, so the output has the whole screen. Three linked buttons in the scrolling key row let me hide the keyboard, type directly or compose a draft. The selected button shows the current mode.",
+        "id": "terminal-01"
+      },
+      {
+        "action": "Show the keys",
+        "tap": "Keys",
+        "settle": 1600,
+        "description": "The Android keyboard opens below the key row. The prompt stays above them.",
+        "id": "terminal-02"
+      },
+      {
+        "action": "Run pwd",
+        "type": "pwd\n",
+        "settle": 1200,
+        "description": "Typing goes straight to the shell, which prints /home/dev/whip.",
+        "id": "terminal-03"
+      },
+      {
+        "action": "Switch to the composer",
+        "tap": "Compose",
+        "settle": 1600,
+        "description": "The message field replaces direct typing. The return arrow sends Enter when the field is empty.",
+        "id": "terminal-04"
+      },
+      {
+        "action": "Draft a message",
+        "field": "Message or command…",
+        "text": "Run the viewport tests, then summarise any failures.",
+        "description": "The up arrow sends the draft. I can review and edit it first.",
+        "id": "terminal-05"
+      },
+      {
+        "action": "Hide the keyboard and keep the draft",
+        "tap": "Hide keyboard",
+        "settle": 1600,
+        "description": "The crossed-out keyboard shows that typing is off. The dot marks the unsent draft in this pane.",
+        "id": "terminal-06"
+      }
     ]
   },
   {
@@ -85,9 +326,28 @@
     "title": "Preview a page",
     "goal": "Check a page inside Saddle or continue in the phone’s browser.",
     "steps": [
-      {"action": "Open the preview", "scrollNavigationEnd": true, "tap": "Open browser", "expect": "Open browser menu", "description": "The address field opens a fresh tab. Closing the preview discards the tabs."},
-      {"action": "Find Open in browser", "tap": "Open browser menu", "expect": "Close browser", "description": "Open in browser ↗ becomes available once the tab has a web address. The phone’s browser handles downloads and bookmarks."},
-      {"action": "Return to the feed", "tap": "Close browser", "expect": "Settings", "description": "Closing returns to the same hosts and sessions."}
+      {
+        "action": "Open the preview",
+        "scrollNavigationEnd": true,
+        "tap": "Open browser",
+        "expect": "Open browser menu",
+        "description": "The address field opens a fresh tab. Closing the preview discards the tabs.",
+        "id": "browser-01"
+      },
+      {
+        "action": "Find Open in browser",
+        "tap": "Open browser menu",
+        "expect": "Close browser",
+        "description": "Open in browser ↗ becomes available once the tab has a web address. The phone’s browser handles downloads and bookmarks.",
+        "id": "browser-02"
+      },
+      {
+        "action": "Return to the feed",
+        "tap": "Close browser",
+        "expect": "Settings",
+        "description": "Closing returns to the same hosts and sessions.",
+        "id": "browser-03"
+      }
     ]
   },
   {
@@ -96,11 +356,35 @@
     "title": "Read earlier output with a head tilt",
     "goal": "I want the prompt at my comfortable resting angle and earlier lines visible when I look up.",
     "steps": [
-      {"action": "Start on the phone", "description": "The phone preview fits the full double-height terminal."},
-      {"action": "Switch to Glasses", "tap": "Glasses", "description": "The simulator shows a cropped view at my resting pitch of −12°."},
-      {"action": "Set bottom here", "tap": "Set bottom here", "description": "The bottom angle is now −12°. The prompt stays in view."},
-      {"action": "Look up", "tap": "Look up", "description": "Earlier output fills the viewport as the simulated pitch reaches +12°."},
-      {"action": "Look down", "tap": "Look down", "description": "I return to the prompt at the saved resting angle."}
+      {
+        "action": "Start on the phone",
+        "description": "The phone preview fits the full double-height terminal.",
+        "id": "xr-01"
+      },
+      {
+        "action": "Switch to Glasses",
+        "tap": "Glasses",
+        "description": "The simulator shows a cropped view at my resting pitch of −12°.",
+        "id": "xr-02"
+      },
+      {
+        "action": "Set bottom here",
+        "tap": "Set bottom here",
+        "description": "The bottom angle is now −12°. The prompt stays in view.",
+        "id": "xr-03"
+      },
+      {
+        "action": "Look up",
+        "tap": "Look up",
+        "description": "Earlier output fills the viewport as the simulated pitch reaches +12°.",
+        "id": "xr-04"
+      },
+      {
+        "action": "Look down",
+        "tap": "Look down",
+        "description": "I return to the prompt at the saved resting angle.",
+        "id": "xr-05"
+      }
     ]
   },
   {
@@ -109,7 +393,16 @@
     "title": "Background session notification",
     "goal": "See the monochrome saddle tray icon and minimal connected-hosts notification in the Android shade.",
     "steps": [
-      {"action": "Open notification shade", "showBackgroundNotification": true, "hostCount": 1, "disconnected": 1, "blocked": 2, "settle": 1400, "description": "The expanded notification shows the blocked count and explains that swiping it away pauses monitoring."}
+      {
+        "action": "Open notification shade",
+        "showBackgroundNotification": true,
+        "hostCount": 1,
+        "disconnected": 1,
+        "blocked": 2,
+        "settle": 1400,
+        "description": "The expanded notification shows the blocked count and explains that swiping it away pauses monitoring.",
+        "id": "notification-01"
+      }
     ]
   },
   {
@@ -117,8 +410,22 @@
     "title": "Settings",
     "goal": "Browse the settings available on Android in one continuous view.",
     "steps": [
-      {"action": "Settings overview", "start": "Settings", "fullHeight": true, "settle": 1800, "description": "Each section shows its current preferences. Notifications and Terminal come first on the phone."},
-      {"action": "Check notifications", "tap": "Notifications, Persistent", "fullHeight": true, "settle": 1000, "description": "Expand Notifications to check alert preferences, test a notification or open system settings."}
+      {
+        "action": "Settings overview",
+        "start": "Settings",
+        "fullHeight": true,
+        "settle": 1800,
+        "description": "Each section shows its current preferences. Notifications and Terminal come first on the phone.",
+        "id": "settings-01"
+      },
+      {
+        "action": "Check notifications",
+        "tap": "Notifications, Persistent",
+        "fullHeight": true,
+        "settle": 1000,
+        "description": "Expand Notifications to check alert preferences, test a notification or open system settings.",
+        "id": "settings-02"
+      }
     ]
   }
 ]

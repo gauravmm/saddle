@@ -14,6 +14,7 @@ import unittest
 from .app import CONTAINER, MODE_BUTTON, App, Mode
 from .backend import Backend
 from .journeys import journey
+from .launcher_journey import live_launcher_steps
 from .phone import HardwareKeyboard, Phone
 from .wait import wait_until
 
@@ -87,6 +88,19 @@ class Scenario(unittest.TestCase):
             self.capture()
         return outcome
 
+    def checkpoint(self, step_id: str) -> None:
+        self.phone.trace.append(f"journey:{step_id}")
+
+    def verify_journey(self, name: str) -> None:
+        observed = [event.removeprefix("journey:") for event in self.phone.trace if event.startswith("journey:")]
+        steps = journey(name)["steps"]
+        if name == "launcher":
+            self.assertEqual(observed, [f"launcher:{key}" for key in live_launcher_steps()])
+            shared = ["launcher:" + step["checkpoint"] for step in steps if "checkpoint" in step]
+            self.assertEqual(observed[: len(shared)], shared)
+        else:
+            self.assertEqual(observed, [step["id"] for step in steps])
+
     def capture(self) -> None:
         self.output.mkdir(parents=True, exist_ok=True)
         (self.output / f"{self.id().rpartition('scenarios.')[2]}.png").write_bytes(
@@ -147,17 +161,15 @@ class Harness(Scenario):
         for terminal in ("t1", "t2"):
             self.assertEqual(self.backend.received(terminal, mark), b"")
         self.checkpoint(hide["id"])
+        self.verify_journey("terminal")
 
         # Leave the shared terminal empty for the next scenario.
-        self.phone.backspace(len(draft["text"]))
+        self.phone.fill("terminal-compose-input", "", clear=len(draft["text"]))
         self.phone.wait_for(
             "an empty composer",
             lambda n: n.id == "terminal-compose-input" and n.text in ("", draft["field"]),
         )
         self.app.enter("hidden")
-
-    def checkpoint(self, step_id: str) -> None:
-        self.phone.trace.append(f"journey:{step_id}")
 
 
 class ModeButtons(Scenario):
@@ -556,16 +568,29 @@ class HardwareKeys(Scenario):
 class WorkspaceLauncher(Scenario):
     """Use the recorder as a local Pi stand-in and verify the actual process directory."""
 
+    def launch_step(self, name: str) -> None:
+        step = self.actions[name]
+        if "tapId" in step:
+            target = self.phone.by_id(step["tapId"])
+        elif "tapPrefix" in step:
+            target = self.phone.wait_for("renamed space", lambda n: n.label.startswith(step["tapPrefix"]))
+            self.phone.trace.append("verified:space-renamed")
+        else:
+            target = self.phone.by_label(step["tap"])
+        self.phone.tap(target)
+        if "expectId" in step:
+            self.phone.by_id(step["expectId"])
+        self.checkpoint("launcher:" + name)
+
     def test_launch_in_selected_remote_folder(self) -> None:
         self.app.to_herd()
-        self.phone.tap(self.phone.by_id("herd-new-session"))
-        self.phone.tap(self.phone.by_label("test projects"))
-        self.phone.tap(self.phone.by_label("docs"))
-        self.phone.tap(self.phone.by_id("launcher-agent"))
-        self.phone.tap(self.phone.by_label("Pi"))
+        self.actions = live_launcher_steps()
+        for action in self.actions:
+            if action == "start-here":
+                break
+            self.launch_step(action)
         mark = self.backend.mark()
-        self.phone.tap(self.phone.by_label("Start Pi here"))
-        self.phone.by_id("terminal-surface")
+        self.launch_step("start-here")
 
         def started() -> bool:
             for event in self.backend.events()[mark.line :]:
@@ -583,8 +608,9 @@ class WorkspaceLauncher(Scenario):
         self.assertEqual(self.backend.received("t1", mark), b"")
         self.assertEqual(self.backend.received("t2", mark), b"")
         self.app.enter("hidden")
-        self.app.to_herd()
+        self.launch_step("return")
         self.rename_space_and_add_shell()
+        self.verify_journey("launcher")
         self.rename_and_close_tab()
         self.close_space()
         self.app.open_terminal()
@@ -598,15 +624,12 @@ class WorkspaceLauncher(Scenario):
         self.phone.fill("Space name", "qa", clear=len("docs"))
         self.phone.tap(self.phone.by_label("Save"))
         self.phone.trace.append("tap:save-space")
-        add = self.phone.wait_for("renamed space", lambda n: n.label.startswith("Add pane to qa on "))
-        self.phone.trace.append("verified:space-renamed")
-        self.phone.tap(add)
+        self.launch_step("add-pane")
         self.phone.trace.append("tap:add-pane")
-        self.phone.tap(self.phone.by_id("launcher-agent"))
-        self.phone.tap(self.phone.by_label("Shell"))
+        self.launch_step("pane-menu")
+        self.launch_step("choose-shell")
         mark = self.backend.mark()
-        self.phone.tap(self.phone.by_label("Start Shell here"))
-        self.phone.by_id("terminal-surface")
+        self.launch_step("start-shell")
 
         def shell_started() -> bool:
             for event in self.backend.events()[mark.line :]:
@@ -668,12 +691,18 @@ class Browser(Scenario):
 
     def test_preview_menu_close_and_return_to_terminal(self) -> None:
         self.app.to_herd()
-        self.phone.tap(self.phone.by_label("Open browser"))
-        self.phone.tap(self.phone.by_label("Open browser menu"))
+        preview, menu, close = journey("browser")["steps"]
+        for step in (preview, menu):
+            self.phone.tap(self.phone.by_label(step["tap"]))
+            self.phone.by_label(step["expect"])
+            self.checkpoint(step["id"])
         self.phone.by_label("Open in browser ↗")
         retired = {"Bookmark current page", "Open bookmarks", "Open browsing history", "Open downloads"}
         self.assertFalse(retired.intersection(node.label for node in self.phone.nodes() if node.visible))
-        self.phone.tap(self.phone.by_label("Close browser"))
+        self.phone.tap(self.phone.by_label(close["tap"]))
+        self.app.expect_herd()
+        self.checkpoint(close["id"])
+        self.verify_journey("browser")
         self.app.open_terminal()
 
         # Remote files still belong to the SSH session after closing a web preview.

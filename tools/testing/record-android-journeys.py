@@ -26,6 +26,7 @@ import ios_journeys
 import xr_journey_report
 from android_emulator import Device, EmulatorError, require_single_pass
 from journey_layout import check_collapse
+from keyboard_e2e.journeys import export
 from xr_journey_report import confined, output_root, read_confined, validate_flows, write_confined, write_report
 
 PACKAGE = "io.github.gauravmm.saddle.journeys"
@@ -402,4 +403,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    export(check=True)
     main()

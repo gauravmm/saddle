@@ -8,6 +8,7 @@ import shutil
 from typing import Any
 
 from ios_journeys import FLOWS, ios_flows
+from keyboard_e2e.journeys import export
 from xr_journey_report import output_root, read_confined, validate_flows
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,4 +74,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    export(check=True)
     main()

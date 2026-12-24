@@ -204,7 +204,8 @@ class Phone:
         wait_until(f"field {label!r} has focus", lambda: self._focused(label), UI_TIMEOUT)
         if clear:
             self.shell("input keyevent KEYCODE_MOVE_END" + " KEYCODE_DEL" * clear)
-        self.shell(f"input text {shlex.quote(text)}")
+        if text:
+            self.shell(f"input text {shlex.quote(text)}")
 
     def _focused(self, label: str) -> bool:
         return any(node.editable and node.focused and label in (node.id, node.label) for node in self.nodes())

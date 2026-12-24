@@ -97,7 +97,7 @@ The recorder writes a local diagnostic report to `artifacts/journeys/index.html`
 
 - Recording all Android flows takes about 3 minutes, including booting and stopping the emulator.
 - A rebuild after a change to JavaScript or the recorder takes about 1 minute, because Gradle reuses the native build. A JavaScript change needs no other route; a first build, or one after native changes, takes much longer.
-- A change to `tools/testing/xr-journeys.json` alone needs no rebuild.
+- For changes confined to the journey declarations, run `python3 tools/testing/export-journeys.py` and record again. You can reuse the current app binaries.
 
 Recording uses `~/saddle-e2e/journeys` on the Mac, with its own AVD, console port 5600 and adb server on port 5137, so it can run alongside the keyboard tests.
 
