@@ -59,13 +59,13 @@ test('every pane is reachable, even when programs share a terminal or tab metada
     tabLabel: 'Project', agent, corePinned: true,
   };
   const result = paneRows(host, [
-    agent, shell, { ...shell, pane_id: 'second-view' },
+    shell, agent, { ...shell, pane_id: 'second-view' },
     { ...agent, pane_id: 'another-view' },
     { ...shell, pane_id: 'missing', terminal_id: 'orphan', tab_id: 'gone', label: 'vim' },
   ], [ranked]);
   expect(result.map(row => [row.agent.pane_id, row.tabLabel, row.paneLabel, row.corePinned])).toEqual([
-    ['other', 'Project', '1/4', true],
-    ['pane', 'Project', '2/4', undefined],
+    ['pane', 'Project', '1/4', undefined],
+    ['other', 'Project', '2/4', true],
     ['second-view', 'Project', '3/4', undefined],
     ['another-view', 'Project', '4/4', true],
     ['missing', 'vim', undefined, undefined],

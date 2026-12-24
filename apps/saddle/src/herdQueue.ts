@@ -87,6 +87,7 @@ export function paneRows(
   const tabs = new Map(host.tabs.map(tab => [tab.tab_id, tab]));
   const spaces = new Map(host.workspaces.map(space => [space.workspace_id, space.label]));
   const positions = new Map<string, number>();
+  const ordered = new Map<string, HerdQueueAgent>();
   for (const pane of panes) {
     const tab = tabs.get(pane.tab_id);
     const position = (positions.get(pane.tab_id) ?? 0) + 1;
@@ -105,9 +106,12 @@ export function paneRows(
       coreHierarchy: shared?.coreHierarchy,
       control: shared?.control,
     };
-    byPane.set(pane.pane_id, tab && tab.pane_count > 1
+    ordered.set(pane.pane_id, tab && tab.pane_count > 1
       ? { ...item, paneLabel: `${position}/${tab.pane_count}` }
       : item);
   }
-  return [...byPane.values()];
+  // The core agent projection is ranked by attention. Use snapshot pane
+  // order instead, retaining any rows ahead of the latest pane snapshot.
+  for (const [id, row] of byPane) if (!ordered.has(id)) ordered.set(id, row);
+  return [...ordered.values()];
 }
