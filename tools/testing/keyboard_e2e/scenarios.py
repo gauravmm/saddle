@@ -689,9 +689,21 @@ class WorkspaceLauncher(Scenario):
         self.phone.type("ok")
         self.backend.expect("t1", mark, b"ok")
 
+    def rename_field(self, label: str, previous: str, value: str) -> None:
+        self.phone.fill(label, value, clear=len(previous))
+        # The keyboard can swallow the first character while opening. Repair the
+        # draft once, before submitting anything to the remote host.
+        self.phone.expect_keyboard(True)
+        field = self.phone.wait_for(label, lambda n: n.editable and label in (n.id, n.label))
+        if field.text != value:
+            self.phone.fill(label, value, clear=len(field.text))
+            self.phone.wait_for(
+                f"{label} reads {value!r}", lambda n: n.editable and label in (n.id, n.label) and n.text == value
+            )
+
     def rename_space_and_add_shell(self) -> None:
         self.edit_space("docs")
-        self.phone.fill("Space name", "qa", clear=len("docs"))
+        self.rename_field("Space name", "docs", "qa")
         self.phone.tap(self.phone.by_label("Save"))
         self.phone.trace.append("tap:save-space")
         # Saving collapses the editor back to a compact single-pane row.
@@ -725,7 +737,7 @@ class WorkspaceLauncher(Scenario):
         x, y = self.phone.by_label("Open Terminal tab").center
         self.phone.hold(x, y, 800)
         self.phone.tap(self.phone.by_label("Rename tab"))
-        self.phone.fill("Tab name, optional", "probe", clear=len("Terminal"))
+        self.rename_field("Tab name, optional", "Terminal", "probe")
         self.phone.tap(self.phone.by_label("Save"))
         self.phone.by_id("terminal-surface")
         self.app.to_herd()
@@ -769,20 +781,28 @@ class WorkspaceLauncher(Scenario):
 class WorkspacePins(Scenario):
     """A pinned shell is a shortcut to the same live terminal."""
 
-    def toggle_pin(self, label: str) -> None:
+    def toggle_pin(self, label: str, *, pin: bool) -> None:
         phone = self.phone
         phone.hold(*phone.by_label(label).center, 800)
         phone.trace.append("hold:" + label)
-        phone.tap(phone.by_label("Pin pane"))
+        # Android includes the state in the switch label. Its text child has no label.
+        before, after = ("off", "on") if pin else ("on", "off")
+        switch = phone.wait_for("Pin pane switch", lambda n: n.label in {"Pin pane", f"Pin pane, {before}"})
+        phone.tap(switch)
+        if switch.label != "Pin pane":
+            phone.trace.append("tap:Pin pane")
+            phone.by_label(f"Pin pane, {after}")
 
-        # Close is disabled while the host saves the change. Never retry the toggle.
+        # Both the backdrop and button are named Close. Tap the button directly,
+        # since Phone.tap resolves duplicate labels to the first match.
         def dismissed() -> bool:
             nodes = [node for node in phone.nodes() if node.visible]
-            if not any(node.label == "Pin pane" for node in nodes):
-                return True
-            close = next((node for node in nodes if node.label == "Close"), None)
-            if close:
-                phone.tap(close)
+            if not any(node.label.startswith("Pin pane") for node in nodes):
+                return any(node.id == "herd-new-session" for node in nodes)
+            buttons = [node for node in nodes if node.label == "Close"]
+            if buttons:
+                button = min(buttons, key=lambda n: n.bounds[2] - n.bounds[0])
+                phone.tap_at(*button.center)
             return False
 
         wait_until("the pane actions close", dismissed, UI_TIMEOUT)
@@ -793,7 +813,7 @@ class WorkspacePins(Scenario):
         original = "Open t1 terminal on 127.0.0.1"
         pinned = "Open pinned t1 terminal on 127.0.0.1"
         self.app.to_herd()
-        self.toggle_pin(original)
+        self.toggle_pin(original, pin=True)
         shortcut = phone.by_label(pinned)
         header = phone.by_id("herd-new-session")
         self.assertLessEqual(shortcut.bounds[3], header.bounds[1])
@@ -811,7 +831,7 @@ class WorkspacePins(Scenario):
 
         self.app.enter("hidden")
         self.app.to_herd()
-        self.toggle_pin(pinned)
+        self.toggle_pin(pinned, pin=False)
 
         def only_original() -> bool:
             labels = [node.label for node in phone.nodes() if node.visible]
