@@ -26,7 +26,7 @@ interface Props {
   preferred: string;
   busy: boolean;
   onClose: () => void;
-  onCreate: { folder: (path: string, choice: LauncherChoice) => void } | { space: string; add: (choice: LauncherChoice) => void };
+  onCreate: { folder: (path: string, choice: LauncherChoice) => Promise<void> } | { space: string; add: (choice: LauncherChoice) => Promise<void> };
 }
 
 function useAgentChoice(id: string, remote: LauncherRemote | undefined, preferred: string) {
@@ -154,7 +154,7 @@ function FolderBrowser({ remote, busy, action, onCreate }: {
   remote?: LauncherRemote;
   busy: boolean;
   action: string;
-  onCreate: (path: string) => void;
+  onCreate: (path: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [listing, setListing] = useState<RuntimeRemoteDirectoryListing>();
