@@ -51,7 +51,7 @@ function SingleRow({ host, name, pane, open, plus }) {
   const [revealed, reveal] = useState(false);
   const start = useRef(null);
   const row = useRef(null);
-  const more = useRef(null);
+  const front = useRef(null);
   useEffect(() => {
     if (!revealed) return;
     const away = e => {
@@ -71,14 +71,36 @@ function SingleRow({ host, name, pane, open, plus }) {
       onKeyDown={e => {
         if (e.key === 'Escape') {
           reveal(false);
-          more.current.focus();
+          front.current.focus();
         }
       }}
     >
       <div
+        ref={front}
         className="xp-row xp-front"
+        role="button"
+        tabIndex={0}
+        aria-expanded={revealed}
+        aria-label={
+          pane.title +
+          ', ' +
+          pane.status +
+          ', actions for ' +
+          name +
+          ' on ' +
+          host
+        }
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (!e.repeat) reveal(!revealed);
+          }
+        }}
+        onClick={e => {
+          if (e.detail === 0) reveal(!revealed);
+        }}
         onPointerDown={e => {
-          if (e.button !== 0 || e.target.closest('button')) return;
+          if (e.button !== 0) return;
           start.current = { x: e.clientX, y: e.clientY };
           if (e.isTrusted) e.currentTarget.setPointerCapture(e.pointerId);
         }}
@@ -95,14 +117,6 @@ function SingleRow({ host, name, pane, open, plus }) {
         }}
       >
         <Pane pane={pane} detail={name} />
-        <button
-          ref={more}
-          aria-expanded={revealed}
-          aria-label={'Actions for ' + name + ' on ' + host}
-          onClick={() => reveal(!revealed)}
-        >
-          …
-        </button>
       </div>
       {revealed && (
         <div className="xp-actions" onClick={() => reveal(false)}>
@@ -245,8 +259,8 @@ function Experiment() {
         </button>
       </nav>
       <p>
-        Swipe left on a single pane or tap … for Add pane and Close. The machine
-        + also lists hidden empty spaces.
+        Swipe left on a single pane for Add pane and Close. The machine + also
+        lists hidden empty spaces.
       </p>
       <div className="xp-pair">
         {['android', 'ios'].map(platform => (
@@ -423,7 +437,7 @@ export const SinglePane = {
         getComputedStyle(heading.querySelector('button')).paddingBottom,
       ).toBe('8px');
     }
-    const menu = android.getByLabelText('Actions for docs on Cherusci');
+    const menu = android.getByLabelText(/actions for docs on Cherusci/);
     const target = android.getByText('Update quick start guide');
     await userEvent.pointer([
       { target, coords: { x: 220, y: 40 }, keys: '[MouseLeft>]' },
@@ -434,14 +448,19 @@ export const SinglePane = {
     await expect(canvas.getByText('Close pane in “docs”?')).toBeVisible();
     await userEvent.click(canvas.getByText('Cancel'));
     await expect(target).toBeVisible();
-    await userEvent.click(menu);
+    menu.focus();
+    await userEvent.keyboard(' ');
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.keyboard('{Escape}');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{Enter}');
     await userEvent.click(android.getByText('Close'));
     await userEvent.click(
       within(canvas.getByRole('dialog')).getByText('Close'),
     );
     await expect(android.queryByText('Update quick start guide')).toBeNull();
     await userEvent.click(canvas.getByText('Reset'));
-    android.getByLabelText('Actions for docs on Cherusci').focus();
+    android.getByLabelText(/actions for docs on Cherusci/).focus();
     await userEvent.keyboard('{Enter}');
     await userEvent.click(
       android.getByLabelText('Add pane to docs on Cherusci'),
