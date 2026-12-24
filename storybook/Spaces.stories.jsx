@@ -1,5 +1,5 @@
 /* eslint-env browser */
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { expect, within } from 'storybook/test';
 import Trash from 'lucide-react-native/icons/trash-2';
 import Plus from 'lucide-react-native/icons/plus';
@@ -37,12 +37,79 @@ function seed() {
 
 function Pane({ pane, detail }) {
   return (
-    <div className="xp-pane">
+    <div className="xp-pane task">
       <div>
-        <strong>{pane.title}</strong>
+        <b>{pane.title}</b>
         {detail && <small>{detail}</small>}
       </div>
       <span className={'xp-' + pane.status}>{pane.status}</span>
+    </div>
+  );
+}
+
+function SingleRow({ host, name, pane, open, plus }) {
+  const [revealed, reveal] = useState(false);
+  const start = useRef(null);
+  const row = useRef(null);
+  const more = useRef(null);
+  useEffect(() => {
+    if (!revealed) return;
+    const away = e => {
+      if (!row.current?.contains(e.target)) reveal(false);
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('focusin', away);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('focusin', away);
+    };
+  }, [revealed]);
+  return (
+    <div
+      ref={row}
+      className="xp-single"
+      onKeyDown={e => {
+        if (e.key === 'Escape') {
+          reveal(false);
+          more.current.focus();
+        }
+      }}
+    >
+      <div
+        className="xp-row xp-front"
+        onPointerDown={e => {
+          if (e.button !== 0 || e.target.closest('button')) return;
+          start.current = { x: e.clientX, y: e.clientY };
+          if (e.isTrusted) e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerCancel={() => {
+          start.current = null;
+        }}
+        onPointerUp={e => {
+          const point = start.current;
+          start.current = null;
+          if (!point) return;
+          const dx = e.clientX - point.x;
+          if (Math.abs(e.clientY - point.y) < Math.max(10, Math.abs(dx)))
+            reveal(dx < -32);
+        }}
+      >
+        <Pane pane={pane} detail={name} />
+        <button
+          ref={more}
+          aria-expanded={revealed}
+          aria-label={'Actions for ' + name + ' on ' + host}
+          onClick={() => reveal(!revealed)}
+        >
+          …
+        </button>
+      </div>
+      {revealed && (
+        <div className="xp-actions" onClick={() => reveal(false)}>
+          {plus(name)}
+          <button onClick={() => open({ host, close: name })}>Close</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -66,19 +133,23 @@ function Machine({ machine, showEmpty, open }) {
   const singles = spaces.filter(s => s.panes.length === 1);
   return (
     <section>
-      <header>
+      <header className="machine">
         <Monitor size={17} />
         <b>{host}</b>
         <small>{host === 'Orchard' ? '32' : '14'} ms</small>
         {plus()}
       </header>
       {!!singles.length && (
-        <div className="xp-list">
+        <div className="xp-list sim-group">
           {singles.map(({ name, panes }) => (
-            <div className="xp-row" key={name}>
-              <Pane pane={panes[0]} detail={name} />
-              {plus(name)}
-            </div>
+            <SingleRow
+              key={name}
+              host={host}
+              name={name}
+              pane={panes[0]}
+              open={open}
+              plus={plus}
+            />
           ))}
         </div>
       )}
@@ -86,7 +157,7 @@ function Machine({ machine, showEmpty, open }) {
         if (!panes.length)
           return (
             showEmpty && (
-              <div key={name} className="xp-row xp-heading">
+              <div key={name} className="xp-row xp-heading sim-space">
                 <b>{name}</b>
                 <small>No panes</small>
                 {plus(name)}
@@ -97,7 +168,7 @@ function Machine({ machine, showEmpty, open }) {
         const closed = folded.includes(name);
         return (
           <div key={name}>
-            <div className="xp-row xp-heading">
+            <div className="xp-row xp-heading sim-space">
               <button
                 type="button"
                 aria-expanded={!closed}
@@ -118,7 +189,7 @@ function Machine({ machine, showEmpty, open }) {
               {plus(name)}
             </div>
             {!closed && (
-              <div className="xp-list xp-group">
+              <div className="xp-list xp-group sim-group">
                 {panes.map((pane, i) => (
                   <Pane key={i} pane={pane} />
                 ))}
@@ -174,8 +245,8 @@ function Experiment() {
         </button>
       </nav>
       <p>
-        Use + beside a pane to add another pane to its space. The machine + also
-        lists hidden empty spaces.
+        Swipe left on a single pane or tap … for Add pane and Close. The machine
+        + also lists hidden empty spaces.
       </p>
       <div className="xp-pair">
         {['android', 'ios'].map(platform => (
@@ -184,7 +255,7 @@ function Experiment() {
             <div
               className="simulation"
               data-simulation={platform}
-              style={{ '--target': feedTargetHeight(platform) + 'px' }}
+              style={{ '--feed-target': feedTargetHeight(platform) + 'px' }}
             >
               {machines.map(machine => (
                 <Machine
@@ -206,7 +277,33 @@ function Experiment() {
           onCancel={() => open(null)}
         >
           <small>{dialog.host}</small>
-          {dialog.remove ? (
+          {dialog.close ? (
+            <>
+              <h2>Close pane in “{dialog.close}”?</h2>
+              <p>This leaves the space empty.</p>
+              <div className="xp-row">
+                <button onClick={() => open(null)}>Cancel</button>
+                <button
+                  className="xp-remove"
+                  onClick={() => {
+                    const spaces = selected.spaces.map(s =>
+                      s.name === dialog.close && s.panes.length === 1
+                        ? { ...s, panes: [] }
+                        : s,
+                    );
+                    setMachines(
+                      machines.map(m =>
+                        m === selected ? { ...m, spaces } : m,
+                      ),
+                    );
+                    open(null);
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          ) : dialog.remove ? (
             <>
               <h2>Remove empty space “{dialog.remove}”?</h2>
               <div className="xp-row">
@@ -298,7 +395,9 @@ function Experiment() {
               ))}
             </>
           )}
-          {!dialog.remove && <button onClick={() => open(null)}>Cancel</button>}
+          {!dialog.close && !dialog.remove && (
+            <button onClick={() => open(null)}>Cancel</button>
+          )}
         </dialog>
       )}
     </main>
@@ -309,6 +408,41 @@ export const SinglePane = {
   async play({ canvas, canvasElement, userEvent }) {
     const android = within(canvas.getByLabelText('android'));
     const ios = within(canvas.getByLabelText('ios'));
+    for (const platform of ['android', 'ios']) {
+      const surface = canvas.getByLabelText(platform);
+      const row = surface.querySelector('.xp-front');
+      const heading = surface.querySelector('.xp-heading');
+      await expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+        feedTargetHeight(platform) + 24,
+      );
+      await expect(
+        heading.getBoundingClientRect().top -
+          row.closest('.xp-list').getBoundingClientRect().bottom,
+      ).toBe(8);
+      await expect(
+        getComputedStyle(heading.querySelector('button')).paddingBottom,
+      ).toBe('8px');
+    }
+    const menu = android.getByLabelText('Actions for docs on Cherusci');
+    const target = android.getByText('Update quick start guide');
+    await userEvent.pointer([
+      { target, coords: { x: 220, y: 40 }, keys: '[MouseLeft>]' },
+      { target, coords: { x: 40, y: 40 }, keys: '[/MouseLeft]' },
+    ]);
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(android.getByText('Close'));
+    await expect(canvas.getByText('Close pane in “docs”?')).toBeVisible();
+    await userEvent.click(canvas.getByText('Cancel'));
+    await expect(target).toBeVisible();
+    await userEvent.click(menu);
+    await userEvent.click(android.getByText('Close'));
+    await userEvent.click(
+      within(canvas.getByRole('dialog')).getByText('Close'),
+    );
+    await expect(android.queryByText('Update quick start guide')).toBeNull();
+    await userEvent.click(canvas.getByText('Reset'));
+    android.getByLabelText('Actions for docs on Cherusci').focus();
+    await userEvent.keyboard('{Enter}');
     await userEvent.click(
       android.getByLabelText('Add pane to docs on Cherusci'),
     );
@@ -318,7 +452,19 @@ export const SinglePane = {
         device.getByRole('button', { name: 'docs 2' }),
       ).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(canvas.getByText('Show empty spaces'));
-    await expect(ios.getByText('No panes')).toBeVisible();
+    for (const device of [android, ios]) {
+      const hint = device.getByText('No panes');
+      await expect(hint).toBeVisible();
+      const plus = device.getByLabelText('Add pane to scratch on Cherusci');
+      for (const label of [device.getByText('scratch'), hint]) {
+        await expect(
+          Math.abs(
+            label.getBoundingClientRect().bottom -
+              plus.getBoundingClientRect().bottom,
+          ),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
     await userEvent.click(canvas.getByText('Show empty spaces'));
     await expect(ios.queryByText('scratch')).toBeNull();
     await userEvent.click(
