@@ -26,7 +26,7 @@ interface Props {
   preferred: string;
   busy: boolean;
   onClose: () => void;
-  onCreate: (path: string, choice: LauncherChoice) => void;
+  onCreate: { folder: (path: string, choice: LauncherChoice) => void } | { space: string; add: (choice: LauncherChoice) => void };
 }
 
 function useAgentChoice(id: string, remote: LauncherRemote | undefined, preferred: string) {
@@ -91,6 +91,7 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
   const { selected, select, available, checking, failed } = useAgentChoice(host.profileId ?? host.id, remote, preferred);
   const name = (value: LauncherChoice) => value === 'shell' ? t('launcher.shell') : agentNames[value];
   const missing = (value: LauncherChoice) => value !== 'shell' && available && !available.includes(value);
+  const adding = 'add' in onCreate;
   const back = () => {
     if (busy) return;
     if (expanded) setExpanded(false);
@@ -101,11 +102,11 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
       <View className="flex-1 justify-end bg-black/50 ios:bg-black/30">
         <Pressable accessibilityLabel={t('herd.closeTabLauncher')} className="flex-1" disabled={busy} onPress={onClose} />
         <View className="w-full max-w-xl self-center rounded-t-3xl ios:rounded-t-[34px] bg-background px-4 pt-3"
-          style={{ paddingBottom: Math.max(16, bottom), height: '85%', maxHeight: 720 }}>
+          style={{ paddingBottom: Math.max(16, bottom), height: adding && !expanded ? undefined : '85%', maxHeight: 720 }}>
           <View className="mb-3 flex-row items-center">
             <View className="min-w-0 flex-1 px-2">
-              <Text className="text-xl font-semibold">{t('launcher.title')}</Text>
-              <Text className="text-sm text-muted-foreground" numberOfLines={1}>{host.label}</Text>
+              <Text className="text-xl font-semibold">{adding ? t('herd.addPane') : t('launcher.title')}</Text>
+              <Text className="text-sm text-muted-foreground" numberOfLines={1}>{adding ? `${onCreate.space} · ${host.label}` : host.label}</Text>
             </View>
             {busy && <ActivityIndicator />}
             <Button variant="ghost" size="icon" className="size-12 rounded-full ios:bg-secondary" accessibilityLabel={t('herd.closeTabLauncher')} disabled={busy} onPress={onClose}>
@@ -134,10 +135,15 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
               </Button>
             ))}
           </ScrollView>}
-          <View className="mt-3 flex-1" style={{ display: expanded ? 'none' : 'flex' }}>
+          {adding ? !expanded && (
+            <Button className="my-3 h-12 rounded-full" disabled={busy} accessibilityLabel={t('launcher.startHere', { agent: name(selected) })}
+              onPress={() => onCreate.add(selected)}>
+              <Text>{t('launcher.startHere', { agent: name(selected) })}</Text>
+            </Button>
+          ) : <View className="mt-3 flex-1" style={{ display: expanded ? 'none' : 'flex' }}>
             <FolderBrowser remote={remote} busy={busy} action={t('launcher.startHere', { agent: name(selected) })}
-              onCreate={path => onCreate(path, selected)} />
-          </View>
+              onCreate={path => onCreate.folder(path, selected)} />
+          </View>}
         </View>
       </View>
     </Modal>

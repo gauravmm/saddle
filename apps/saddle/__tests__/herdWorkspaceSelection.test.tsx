@@ -251,6 +251,8 @@ function props(overrides: Record<string, unknown> = {}) {
     agents: [],
     agentCommand: 'codex',
     onCreateWorkspace: jest.fn(),
+    onAddPane: jest.fn(),
+    onRenameSpace: jest.fn(),
     onCloseTab: jest.fn(),
     onRefresh: jest.fn(),
     onOpenTerminal: jest.fn(),
@@ -332,13 +334,33 @@ describe('Herd feed and new sessions', () => {
     expect(choice()).toBe('launcher.shell');
   });
 
+  test('space plus starts a pane in that space without browsing folders', async () => {
+    const remote = remoteHost();
+    const screenProps = props({ getLauncherRemote: () => remote });
+    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
+    await act(async () => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })[1].props.onPress(); });
+    expect(remote.listDirectory).not.toHaveBeenCalled();
+    await act(async () => button('launcher.startHere').props.onPress());
+    expect(screenProps.onAddPane).toHaveBeenCalledWith('host-1', 'space-b', 'codex');
+    expect(screenProps.onCreateWorkspace).not.toHaveBeenCalled();
+  });
+
+  test('long pressing a space renames it by ID', async () => {
+    const screenProps = props();
+    act(() => { renderer = create(<HerdScreen {...screenProps} />); });
+    act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.onLongPress(); });
+    act(() => { button('herd.spaceName').props.onChangeText('  Review  '); });
+    await act(async () => renderer.root.findByProps({ title: 'herd.renameSpace' }).props.onSave());
+    expect(screenProps.onRenameSpace).toHaveBeenCalledWith('host-1', 'space-a', 'Review');
+  });
+
   test('the host opens remote folders directly and changing agents preserves the directory', async () => {
     const remote = remoteHost();
     const screenProps = props({ getLauncherRemote: () => remote });
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
     await act(async () => { openLauncher(); });
     expect(choice()).toBe('Codex');
-    expect(renderer.root.findAllByProps({ children: 'space-a' })).toHaveLength(0);
+    expect(renderer.root.find(node => String(node.type) === 'Modal' && node.props.visible).findAllByProps({ children: 'space-a' })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.openSpace' })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'README' })).toHaveLength(0);
     await act(async () => button('src').props.onPress());
@@ -554,7 +576,7 @@ describe('Herd feed and new sessions', () => {
     const screen = agentTray({ onOpenSettings: jest.fn(), queues: [queue([])] });
     screen.agents[0].agent.agent_status = 'blocked';
     act(() => { renderer = create(<HerdScreen {...screen} />); });
-    act(() => { button('herd.directoryOnHost').props.onPress(); });
+    act(() => { button('herd.spaceOnHost').props.onPress(); });
     expect(feedAgents(renderer.root)).toHaveLength(0);
     act(() => { button('Jump to Needs you · 1').props.onPress(); });
     expect(feedAgents(renderer.root)).toEqual(screen.agents);
@@ -577,7 +599,7 @@ describe('Herd feed and new sessions', () => {
     const sticky = () => findHost(renderer.root, 'FlatList').props.stickyHeaderIndices;
     // Search occupies index zero. Each server has a directory and a pane.
     expect(sticky()).toEqual([1, 4, 7]);
-    act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.directoryOnHost' })[0].props.onPress(); });
+    act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.onPress(); });
     expect(sticky()).toEqual([1, 3, 6]);
     act(() => { button('herd.searchAgents').props.onChangeText('Second task'); });
     expect(feedAgents(renderer.root)).toEqual([second]);
@@ -770,7 +792,7 @@ describe('Herd feed and new sessions', () => {
       expect(renderer.root.findAllByProps({ accessibilityLabel: 'hosts.add' })).toHaveLength(0);
       expect(list.props.contentContainerStyle?.paddingBottom).toBe(Math.max(bottom, 16) + 32);
       const lastCard = renderer.root.findAll(
-        node => String(node.type) === 'Pressable' && node.props.onLongPress,
+        node => String(node.type) === 'Pressable' && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'),
       ).at(-1)!;
       act(() => { lastCard.props.onPress(); });
       expect(screenProps.onOpenTerminal).toHaveBeenCalledWith(
@@ -932,17 +954,17 @@ describe('Herd feed and new sessions', () => {
     screenProps.agents = [parent, child, grandchild];
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
     const list = () => feedAgents(renderer.root);
-    const directory = () => renderer.root.find(node => String(node.type) === 'Pressable'
-      && node.props.accessibilityState?.expanded !== undefined && node.props.accessibilityHint === undefined
-      && node.props.accessibilityState?.disabled === false);
-    expect(list()).toEqual([child, parent, grandchild]);
-    expect(rowStatusLabels(renderer.root)).toEqual(['Blocked', 'Idle', 'Unknown']);
+    const directory = () => renderer.root.findAll(node => String(node.type) === 'Pressable'
+      && node.props.accessibilityState?.expanded !== undefined && node.props.accessibilityLabel === 'herd.spaceOnHost'
+      && node.props.accessibilityState?.disabled === false)[0];
+    expect(list()).toEqual([parent, child, grandchild]);
+    expect(rowStatusLabels(renderer.root)).toEqual(['Idle', 'Blocked', 'Unknown']);
     act(() => { directory().props.onPress(); });
     expect(list()).toEqual([]);
     expect(directory().props.accessibilityState.expanded).toBe(false);
     expect(directory().findAll(node => node.props.children === 'herd.directoryBlocked').length).toBeGreaterThan(0);
     act(() => { renderer.root.find(node => String(node.type) === 'TextInput' && node.props.accessibilityLabel === 'herd.searchAgents').props.onChangeText(parent.tabLabel); });
-    expect(list()).toEqual([child, parent, grandchild]);
+    expect(list()).toEqual([parent, child, grandchild]);
     act(() => { renderer.root.find(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.closeSearch').props.onPress(); });
     expect(list()).toEqual([]);
     act(() => { directory().props.onPress(); });

@@ -64,7 +64,7 @@ import { DEFAULT_SPRING_CONFIG } from '@/src/lib/motion';
 import { runWithInFlightGuard } from '@/src/lib/inFlightSubmission';
 import { colorWithAlpha, radii, sessionTabStatusColor, statusColor, useTheme } from '@/src/theme';
 import type { AgentInfo, HostProfile } from '@/src/types';
-import { herdDirectories, herdStatus } from '../lib/herdDirectories';
+import { herdSpaces, herdStatus } from '../lib/herdSpaces';
 import { SessionLauncher } from './SessionLauncher';
 import type { LauncherChoice, LauncherRemote } from '../services/sessionLauncher';
 import { listStyles } from '../lib/listStyles';
@@ -92,7 +92,7 @@ const SERVER_HEADER_HEIGHT = 48;
 type GroupPos = 'only' | 'first' | 'middle' | 'last';
 
 type FeedItem =
-  | { kind: 'directory'; key: string; offline: boolean; host: string; title: string; path: string; count: number; blocked: number; done: number; expanded: boolean }
+  | { kind: 'space'; key: string; offline: boolean; host: string; title: string; hostId: string; spaceId: string; editable: boolean; count: number; blocked: number; done: number; expanded: boolean }
   | { kind: 'section-header'; key: string; title: string; count: number }
   | {
       kind: 'host-header';
@@ -127,6 +127,8 @@ interface Props {
   agents: HerdQueueAgent[];
   agentCommand: string;
   getLauncherRemote?: (id: string) => LauncherRemote | undefined;
+  onAddPane: (hostId: string, workspaceId: string, choice: LauncherChoice) => Promise<void>;
+  onRenameSpace: (hostId: string, workspaceId: string, label: string) => Promise<void>;
   onCreateWorkspace: (hostId: string, cwd: string, choice: LauncherChoice) => Promise<void>;
   onCloseTab: (hostId: string, tabId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
@@ -161,6 +163,8 @@ const HerdScreenContent = memo(function HerdContent({
   agents,
   agentCommand,
   getLauncherRemote,
+  onAddPane,
+  onRenameSpace,
   onCreateWorkspace,
   onCloseTab,
   onRefresh,
@@ -219,14 +223,17 @@ const HerdScreenContent = memo(function HerdContent({
   const [copyTarget, setCopyTarget] = useState<HerdQueueAgent | null>(null);
   const [copyNameDraft, setCopyNameDraft] = useState('');
   const agentActionInFlight = useRef(false);
-  const [launcherHostId, setLauncherHostId] = useState<string | null>(null);
+  const [spaceAction, setSpaceAction] = useState<
+    { hostId: string; spaceId?: string; kind: 'launch' } |
+    { hostId: string; spaceId: string; kind: 'rename'; draft: string }
+  >();
   const onlineIds = useMemo(() => new Set(queues.filter(queue => queue.connected).map(queue => queue.id)), [queues]);
-  const targetQueue = queues.find(queue => queue.id === launcherHostId && queue.connected && queue.running);
+  const targetQueue = queues.find(queue => queue.id === spaceAction?.hostId && queue.connected && queue.running);
+  const targetSpace = targetQueue?.workspaces.find(space => space.workspace_id === spaceAction?.spaceId);
+  const validTarget = !!targetQueue && (spaceAction?.spaceId === undefined || !!targetSpace);
   useEffect(() => {
-    if (!targetQueue) {
-      setLauncherHostId(null);
-    }
-  }, [targetQueue]);
+    if (!validTarget) setSpaceAction(undefined);
+  }, [validTarget]);
 
   const workspaceActionInFlight = useRef(false);
 
@@ -296,20 +303,20 @@ const HerdScreenContent = memo(function HerdContent({
       onOpenSshShell(queue.id);
       return;
     }
-    setLauncherHostId(queue.id);
+    setSpaceAction({ kind: 'launch', hostId: queue.id });
   }, [onOpenSshShell]);
 
-  const startSession = async (path: string, choice: LauncherChoice) => {
-    if (!targetQueue) return;
+  const submitSpaceAction = async (submit: () => Promise<void>) => {
+    if (!validTarget) return;
     await runWithInFlightGuard(workspaceActionInFlight, async () => {
       setWorkspaceBusy(true);
       try {
-        await onCreateWorkspace(targetQueue.id, path, choice);
+        await submit();
       } catch (error) {
         showHerdrError(error);
       } finally {
         setWorkspaceBusy(false);
-        setLauncherHostId(current => current === targetQueue.id ? null : current);
+        setSpaceAction(current => current === spaceAction ? undefined : current);
       }
     });
   };
@@ -390,7 +397,7 @@ const HerdScreenContent = memo(function HerdContent({
 
   const listedHostIds = useMemo(() => new Set(queues.map(queue => queue.profileId ?? queue.id)), [queues]);
 
-  const visibleSorted = useMemo(
+  const visibleRows = useMemo(
     () =>
       agents.filter(
         item =>
@@ -419,8 +426,8 @@ const HerdScreenContent = memo(function HerdContent({
   );
 
   const blockedCount = useMemo(
-    () => visibleSorted.filter(item => onlineIds.has(item.hostId) && herdStatus(item) === 'blocked').length,
-    [onlineIds, visibleSorted],
+    () => visibleRows.filter(item => onlineIds.has(item.hostId) && herdStatus(item) === 'blocked').length,
+    [onlineIds, visibleRows],
   );
 
   const feedItems = useMemo<FeedItem[]>(() => {
@@ -429,19 +436,20 @@ const HerdScreenContent = memo(function HerdContent({
       total === 1 ? 'only' : index === 0 ? 'first' : index === total - 1 ? 'last' : 'middle';
 
     for (const queue of queues) {
-      const windows = visibleSorted.filter(item => item.hostId === queue.id);
+      const windows = visibleRows.filter(item => item.hostId === queue.id);
       if (!windows.length && normalizedSearch) continue;
       items.push({
         kind: 'host-header',
         key: `host:${queue.id}`,
         queue,
       });
-      for (const group of herdDirectories(windows)) {
-        const key = JSON.stringify([queue.id, group.path]);
+      for (const group of herdSpaces(queue, windows, !!normalizedSearch)) {
+        const key = JSON.stringify([queue.id, group.id]);
         const expanded = !!normalizedSearch || !collapsedGroups.has(key);
         items.push({
-          kind: 'directory', key, expanded, offline: !queue.connected, host: queue.label,
-          path: group.path, title: group.label, count: group.items.length,
+          kind: 'space', key, expanded, offline: !queue.connected, host: queue.label,
+          spaceId: group.id, hostId: queue.id, title: group.label, count: group.items.length,
+          editable: queue.connected && queue.running && queue.workspaces.some(space => space.workspace_id === group.id),
           blocked: group.blocked, done: group.done,
         });
         if (expanded) group.items.forEach((item, idx) => {
@@ -480,7 +488,7 @@ const HerdScreenContent = memo(function HerdContent({
     disconnectedHosts,
     normalizedSearch,
     queues,
-    visibleSorted,
+    visibleRows,
   ]);
 
   // FlatList counts the search/setup header as child zero. The saved-host
@@ -515,11 +523,11 @@ const HerdScreenContent = memo(function HerdContent({
   }, [feedItems, onlineIds, revealBlocked, scrollToFeedIndex]);
 
   const jumpToBlocked = () => {
-    const group = feedItems.find(item => item.kind === 'directory' && !item.offline && item.blocked);
-    if (group?.kind === 'directory' && !group.expanded) toggleGroup(group.key);
+    const group = feedItems.find(item => item.kind === 'space' && !item.offline && item.blocked);
+    if (group?.kind === 'space' && !group.expanded) toggleGroup(group.key);
     setRevealBlocked(true);
   };
-  const windowCount = new Set(visibleSorted.map(herdTabKey)).size;
+  const windowCount = new Set(visibleRows.map(herdTabKey)).size;
   const offlineCount = disconnectedHosts.length + feedItems.filter(item =>
     item.kind === 'host-header' && !item.queue.connected).length;
   const offlineIndex = feedItems.findIndex(item => item.kind === 'section-header' ||
@@ -547,35 +555,49 @@ const HerdScreenContent = memo(function HerdContent({
           </View>
         );
       }
-      if (item.kind === 'directory') {
+      if (item.kind === 'space') {
+        const { hostId, spaceId } = item;
+        const title = item.title || t('herd.untitledSpace');
+        const expanded = item.expanded && item.count > 0;
+        const placement = expanded ? 'justify-end pb-1' : 'justify-center';
         return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: item.expanded, disabled: !!normalizedSearch }}
-            accessibilityLabel={t('herd.directoryOnHost', { directory: item.title || t('herd.unknownDirectory'), host: item.host })}
-            accessibilityValue={{ text: [
-              t('herd.windowCount', { count: item.count }),
-              item.blocked ? t('herd.directoryBlocked', { count: item.blocked }) : '',
-              item.done ? t('herd.directoryDone', { count: item.done }) : '',
-            ].filter(Boolean).join(', ') }}
-            accessibilityHint={item.path || undefined}
-            disabled={!!normalizedSearch}
-            onPress={hapticPress(() => toggleGroup(item.key))}
-            className={`min-h-12 flex-row items-center gap-2 px-1 ${item.expanded ? 'pt-4' : ''}`}
-          >
-            <Text className={`shrink ${listStyles.group} text-muted-foreground`} numberOfLines={1} ellipsizeMode="head">
-              {item.title || t('herd.unknownDirectory')}
-            </Text>
-            <Text className="font-mono text-[11px] text-muted-foreground">{item.count}</Text>
-            <View className="flex-1" />
-            {!item.expanded && item.blocked > 0 && (
-              <Text className="text-[11px]" style={{ color: item.offline ? colors.textSecondary : colors.blocked }}>{t('herd.directoryBlocked', { count: item.blocked })}</Text>
+          <View className={`flex-row items-stretch ${expanded ? 'mt-2' : ''}`}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: item.expanded, disabled: !!normalizedSearch && !item.editable }}
+              accessibilityLabel={t('herd.spaceOnHost', { space: title, host: item.host })}
+              accessibilityValue={{ text: [
+                t('herd.windowCount', { count: item.count }),
+                item.blocked ? t('herd.directoryBlocked', { count: item.blocked }) : '',
+                item.done ? t('herd.directoryDone', { count: item.done }) : '',
+              ].filter(Boolean).join(', ') }}
+              accessibilityHint={item.editable ? t('herd.renameSpaceHint') : undefined}
+              disabled={!!normalizedSearch && !item.editable}
+              onPress={normalizedSearch ? undefined : hapticPress(() => toggleGroup(item.key))}
+              onLongPress={item.editable ? hapticPress(() => setSpaceAction({ kind: 'rename', hostId, spaceId, draft: item.title })) : undefined}
+              className={`min-h-12 min-w-0 flex-1 px-1 ${placement}`}
+            >
+              <View className="flex-row items-center gap-2">
+                <Text className={`shrink ${listStyles.group} text-muted-foreground`} numberOfLines={1} ellipsizeMode="head">{title}</Text>
+                <Text className="font-mono text-[11px] text-muted-foreground">{item.count}</Text>
+                <View className="flex-1" />
+                {!item.expanded && item.blocked > 0 && (
+                  <Text className="text-[11px]" style={{ color: item.offline ? colors.textSecondary : colors.blocked }}>{t('herd.directoryBlocked', { count: item.blocked })}</Text>
+                )}
+                {!item.expanded && item.done > 0 && (
+                  <Text className="text-[11px]" style={{ color: item.offline ? colors.textSecondary : colors.done }}>{t('herd.directoryDone', { count: item.done })}</Text>
+                )}
+                {!normalizedSearch && <Icon as={ChevronRight} size={14} color={colors.textSecondary} style={{ transform: [{ rotate: item.expanded ? '90deg' : '0deg' }] }} />}
+              </View>
+            </Pressable>
+            {item.editable && (
+              <Pressable accessibilityRole="button" accessibilityLabel={t('herd.addPaneTo', { space: title, host: item.host })}
+                className={`min-h-12 w-12 items-center ${placement}`}
+                onPress={hapticPress(() => setSpaceAction({ kind: 'launch', hostId, spaceId }))}>
+                <Icon as={Plus} size={18} color={colors.link} />
+              </Pressable>
             )}
-            {!item.expanded && item.done > 0 && (
-              <Text className="text-[11px]" style={{ color: item.offline ? colors.textSecondary : colors.done }}>{t('herd.directoryDone', { count: item.done })}</Text>
-            )}
-            {!normalizedSearch && <Icon as={ChevronRight} size={14} color={colors.textSecondary} style={{ transform: [{ rotate: item.expanded ? '90deg' : '0deg' }] }} />}
-          </Pressable>
+          </View>
         );
       }
       if (item.kind === 'host-header') {
@@ -945,16 +967,33 @@ const HerdScreenContent = memo(function HerdContent({
         }
       />
 
-      {targetQueue && (
+      {targetQueue && validTarget && spaceAction?.kind === 'launch' && (
         <SessionLauncher
           key={targetQueue.id}
           host={targetQueue}
           remote={getLauncherRemote?.(targetQueue.id)}
           preferred={agentCommand.trim().split(/\s+/)[0]}
           busy={workspaceBusy}
-          onClose={() => setLauncherHostId(null)}
-          onCreate={startSession}
+          onClose={() => setSpaceAction(undefined)}
+          onCreate={targetSpace
+            ? { space: targetSpace.label, add: choice => submitSpaceAction(() => onAddPane(targetQueue.id, targetSpace.workspace_id, choice)) }
+            : { folder: (path, choice) => submitSpaceAction(() => onCreateWorkspace(targetQueue.id, path, choice)) }}
         />
+      )}
+      {targetQueue && targetSpace && spaceAction?.kind === 'rename' && (
+        <ResourceEditorSheet visible icon={TerminalIcon} title={t('herd.renameSpace')} context={targetQueue.label}
+          busy={workspaceBusy} saveLabel={t('common.save')} onClose={() => setSpaceAction(undefined)}
+          onSave={() => {
+            const label = spaceAction.draft.trim();
+            if (!label) return;
+            return submitSpaceAction(() => onRenameSpace(targetQueue.id, targetSpace.workspace_id, label));
+          }}>
+          <ResourceEditorField label={t('herd.spaceName')}>
+            <Input autoFocus accessibilityLabel={t('herd.spaceName')} autoCapitalize="none" autoCorrect={false}
+              editable={!workspaceBusy} value={spaceAction.draft}
+              onChangeText={draft => setSpaceAction({ ...spaceAction, draft })} />
+          </ResourceEditorField>
+        </ResourceEditorSheet>
       )}
       <AppAlertPopup
         message={appAlert?.message}

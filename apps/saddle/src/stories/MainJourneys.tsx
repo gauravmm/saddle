@@ -168,6 +168,7 @@ export function MainJourneys({ singleHost = false, initialSettings = false, onOp
     host.id === 'build' ? { ...host, lastConnectedAt: new Date(Date.now() - 83 * 60_000).toISOString() } : host,
   ));
   const [connectedIds, setConnectedIds] = useState<string[]>(singleHost ? ['cherusci'] : ['cherusci', 'orchard']);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [lastSeen] = useState(() => Date.now() - 67 * 60_000);
   const [page, setPage] = useState<'feed' | 'settings' | 'add'>(initialSettings ? 'settings' : 'feed');
   const [terminalTab, setTerminalTab] = useState<{ tab: string; hostId: string; cwd: string } | null>(null);
@@ -205,7 +206,13 @@ export function MainJourneys({ singleHost = false, initialSettings = false, onOp
     .filter(host => connectedIds.includes(host.id))
     .map(host => host.id === 'orchard' && !singleHost
       ? { ...queueFor(host), connected: false, pending: 'reconnecting' as const, lastActivityMs: lastSeen }
-      : queueFor(host));
+      : queueFor(host))
+    .map(queue => ({
+      ...queue,
+      workspaces: queue.workspaces.map(space => ({
+        ...space, label: names[queue.id + '/' + space.workspace_id] ?? space.label,
+      })),
+    }));
   // In the app the native core orders this list.
   const agents: HerdQueueAgent[] = queues
     .flatMap(queue =>
@@ -213,7 +220,7 @@ export function MainJourneys({ singleHost = false, initialSettings = false, onOp
         hostId: queue.id,
         hostLabel: queue.label,
         agent,
-        workspaceLabel: agent.workspace_id,
+        workspaceLabel: names[queue.id + '/' + agent.workspace_id] ?? agent.workspace_id,
         tabLabel: queue.tabs[i].label,
         primaryLabel: queue.tabs[i].label,
       })),
@@ -236,6 +243,14 @@ export function MainJourneys({ singleHost = false, initialSettings = false, onOp
         onOpenSettings={() => setPage('settings')}
         onCreateWorkspace={(hostId, cwd) => {
           setTerminalTab({ tab: cwd.split('/').pop() || 'Shell', hostId, cwd });
+          return complete();
+        }}
+        onAddPane={(hostId, spaceId, tab) => {
+          setTerminalTab({ tab, hostId, cwd: '/home/dev/' + spaceId });
+          return complete();
+        }}
+        onRenameSpace={(hostId, spaceId, label) => {
+          setNames(previous => ({ ...previous, [hostId + '/' + spaceId]: label }));
           return complete();
         }}
         onCloseTab={complete}
