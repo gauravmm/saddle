@@ -71,11 +71,13 @@ import {
   LocalAlertOutcome,
   type LocalAlertRequest,
   type LocalAlertEffect,
+  type AppSessionProjection,
 } from 'react-native-saddle-ssh';
 import type { AgentInfo } from '../src/types';
 import {
   alertAgent,
   transitionAgentAlert,
+  updateAgentAlertRoutes,
   dismissAgentAlerts,
   dismissAgentAlertsForPane,
   dismissAgentAlertsForTab,
@@ -965,6 +967,55 @@ test('suppressAgentAlertsForPane suppresses the pane and clears presented notifi
   expect(mockNative.setSuppression).toHaveBeenCalledWith('viewed-pane', undefined);
 });
 
+
+test('a route handoff retires the physical alert and keeps a viewed pane quiet across both paths', async () => {
+  const via = { hostId: 'gateway', paneId: 'lab/p1' };
+  const owner = { ownerSessionId: target.hostId, ownerPaneId: target.paneId };
+  const project = (direct: boolean) => updateAgentAlertRoutes([
+    { id: via.hostId, hostId: 'profile-a', paneRoutes: { [via.paneId]: { ...owner, selected: !direct } } },
+    { id: target.hostId, hostId: 'profile-b', paneRoutes: direct ? undefined : { [target.paneId]: { ...owner, selected: false } } },
+  ] as AppSessionProjection[]);
+  const present = (data: typeof target) => notificationHandler.handleNotification({
+    request: { content: { data } },
+  } as unknown as Notifications.Notification);
+  const alert = (data: typeof target) => transitionAgentAlert(agent, 'blocked', data, {
+    enabled: true, foreground: false, speak: false, delivery: 'regular', timeoutMs: 10_000,
+  });
+  project(false);
+  try {
+    await alertAgent(agent, false, via);
+    const { content } = jest.mocked(Notifications.scheduleNotificationAsync).mock.calls[0][0];
+    expect(content.data).toMatchObject({ ...via, ownerHostId: 'profile-b', ownerPaneId: target.paneId });
+    jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([
+      { request: { identifier: 'via-alert', content } },
+    ] as Notifications.Notification[]);
+    const pending = alertAgent(agent, false, via);
+    project(true);
+    await pending;
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    expect((await present(via)).shouldShowList).toBe(false);
+    expect((await present(target)).shouldShowList).toBe(true);
+    expect(mockNative.dismiss).toHaveBeenCalledWith(expect.objectContaining({ tag: 'Pane', inner: via }));
+    expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith('via-alert');
+
+    const release = suppressAgentAlertsForPane('viewed-pane', via.hostId, via.paneId);
+    try {
+      expect((await present(target)).shouldShowList).toBe(false);
+      await alert(target);
+      project(false);
+      await alert(via);
+      expect(mockNative.transition).not.toHaveBeenCalled();
+      expect((await present({ ...target, hostId: 'unrelated' })).shouldShowList).toBe(true);
+    } finally {
+      release();
+    }
+    await alert(via);
+    expect(mockNative.transition).toHaveBeenCalledTimes(1);
+    expect((await present(via)).shouldShowList).toBe(true);
+  } finally {
+    updateAgentAlertRoutes([]);
+  }
+});
 
 test.each([0, 1])('Android explains the benefit before requesting notifications, choice %i', async choice => {
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({

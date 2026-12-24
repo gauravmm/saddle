@@ -927,6 +927,15 @@ function pendingImageUpload() {
 }
 const pastedImage = { uri: 'file:///clipboard/photo.png', name: 'photo.png', mimeType: 'image/png' };
 
+test('pasting an image in a forwarded terminal never uploads it to the gateway', async () => {
+  const onImagePasteBlocked = jest.fn();
+  mount({ onImagePasteBlocked });
+  await enter('compose');
+  act(() => { ui('MessageComposer').props.onImagePaste(pastedImage); });
+  expect(onImagePasteBlocked).toHaveBeenCalledTimes(1);
+  expect(uploadPastedComposerImage).not.toHaveBeenCalled();
+});
+
 test.each([false, true])('the composer shows byte progress and cancels just the selected upload (expanded=%s)', async expanded => {
   const upload = pendingImageUpload();
   mount();

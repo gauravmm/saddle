@@ -1,4 +1,4 @@
-import type { AgentControlView, CoreAgentHierarchy } from 'react-native-saddle-ssh';
+import type { AgentControlView, AppPaneRoute, CoreAgentHierarchy } from 'react-native-saddle-ssh';
 import type { TerminalSessionStatus } from './terminalSessions';
 import { agentStatusPriority } from './lib/agentStatusPriority';
 import type { AgentInfo, AgentStatus, PaneInfo, TabInfo, WorkspaceInfo } from './types';
@@ -23,8 +23,10 @@ export interface HerdHostQueue {
 }
 
 export interface HerdQueueAgent {
+  // Commands and client lookups always use the transport session and its original IDs.
   hostId: string;
   hostLabel: string;
+  route?: Pick<AppPaneRoute, 'ownerSessionId' | 'ownerPaneId'> & { viaLabel: string };
   agent: AgentInfo;
   workspaceLabel: string;
   tabLabel: string;
@@ -34,6 +36,24 @@ export interface HerdQueueAgent {
   corePinned?: boolean;
   coreHierarchy?: CoreAgentHierarchy;
   terminalStatus?: TerminalSessionStatus;
+}
+
+export function herdMachineId(row: HerdQueueAgent) {
+  return row.route?.ownerSessionId ?? row.hostId;
+}
+
+// A gateway's launcher can create local sessions. Never offer a forwarded
+// workspace there, even when its owning machine is temporarily unreachable.
+export function launcherQueue(queue: HerdHostQueue, rows: readonly HerdQueueAgent[]): HerdHostQueue {
+  const forwarded = new Set<string>();
+  for (const row of rows) {
+    if (row.hostId === queue.id && row.route) forwarded.add(row.agent.workspace_id);
+  }
+  if (!forwarded.size) return queue;
+  for (const row of rows) {
+    if (row.hostId === queue.id && !row.route) forwarded.delete(row.agent.workspace_id);
+  }
+  return { ...queue, workspaces: queue.workspaces.filter(space => !forwarded.has(space.workspace_id)) };
 }
 
 export function compareAgentStatusPriority(a: AgentStatus, b: AgentStatus): number {

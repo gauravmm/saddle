@@ -6,6 +6,8 @@ import {
   LocalAlertScope,
   LocalAlertAction_Tags,
   LocalAlertOutcome,
+  type AppPaneRoute,
+  type AppSessionProjection,
   type LocalAlertEffect,
   type LocalAlertRequest,
   type LocalAlertRuntime,
@@ -145,8 +147,59 @@ subscribeNotificationRuntimeChanges(hostId => {
 // Expo can present a previously scheduled alert after Rust has dismissed it
 // and the OS notification list has already been reconciled.
 const suppressedPanes = new Map<string, AlertTarget>();
+const paneKey = (hostId: string, paneId: string) => JSON.stringify([hostId, paneId]);
+const paneRoutes = new Map<string, Record<string, AppPaneRoute>>();
+const profileIds = new Map<string, string>();
+let suppressedRoutes = new Set<string>();
+
+// Keep the physical target for runtime fencing and taps. A viewed pane also
+// suppresses its other paths, including when the direct connection recovers.
+export function updateAgentAlertRoutes(sessions: readonly AppSessionProjection[]): void {
+  paneRoutes.clear();
+  profileIds.clear();
+  for (const session of sessions) {
+    profileIds.set(session.id, session.hostId);
+    if (session.paneRoutes) paneRoutes.set(session.id, session.paneRoutes);
+  }
+  reconcileSuppressedRoutes();
+}
+
+function reconcileSuppressedRoutes(): void {
+  const viewed = new Set<string>();
+  for (const { hostId, paneId } of suppressedPanes.values()) {
+    const route = paneRoutes.get(hostId)?.[paneId];
+    viewed.add(paneKey(route?.ownerSessionId ?? hostId, route?.ownerPaneId ?? paneId));
+  }
+  const next = new Set<string>();
+  const dismiss: AlertTarget[] = [];
+  const suppress = (hostId: string, paneId: string) => {
+    const key = paneKey(hostId, paneId);
+    if (!suppressedRoutes.has(key) && !next.has(key)) dismiss.push({ hostId, paneId });
+    next.add(key);
+  };
+  for (const [hostId, routes] of paneRoutes) {
+    for (const [paneId, route] of Object.entries(routes)) {
+      const focused = viewed.has(paneKey(route.ownerSessionId, route.ownerPaneId));
+      if (!route.selected || focused) suppress(hostId, paneId);
+      if (focused) suppress(route.ownerSessionId, route.ownerPaneId);
+    }
+  }
+  suppressedRoutes = next;
+  if (!dismiss.length) return;
+  const owner = native();
+  // Dismiss in Rust synchronously to invalidate in-flight scheduling. Scan
+  // the OS once for the whole handoff, including alerts from a previous run.
+  reportBackgroundFailure(Promise.all([
+    ...dismiss.map(target => runEffects(owner, owner.dismiss(new LocalAlertScope.Pane(target)))),
+    dismissPresentedNotificationsMatching(data =>
+      typeof data.hostId === 'string' && typeof data.paneId === 'string' &&
+      suppressedRoutes.has(paneKey(data.hostId, data.paneId))),
+  ]), 'agent-alert-route-change');
+}
 
 function paneSuppressed(hostId: unknown, paneId: unknown): boolean {
+  if (typeof hostId !== 'string' || typeof paneId !== 'string') return false;
+  if (suppressedRoutes.has(paneKey(hostId, paneId))) return true;
   for (const pane of suppressedPanes.values()) {
     if (pane.hostId === hostId && pane.paneId === paneId) return true;
   }
@@ -371,6 +424,7 @@ export function transitionAgentAlert(
     workspaceName?: string;
   },
 ): Promise<void> {
+  if (paneSuppressed(target.hostId, target.paneId)) return Promise.resolve();
   const owner = native();
   return runEffects(
     owner,
@@ -489,6 +543,7 @@ export function suppressAgentAlertsForPane(
   const owner = native();
   const target = { hostId, paneId };
   suppressedPanes.set(token, target);
+  reconcileSuppressedRoutes();
   reportBackgroundFailure(
     Promise.all([
       runEffects(
@@ -504,6 +559,7 @@ export function suppressAgentAlertsForPane(
   return () => {
     if (suppressedPanes.get(token) !== target) return;
     suppressedPanes.delete(token);
+    reconcileSuppressedRoutes();
     reportBackgroundFailure(
       runEffects(owner, owner.setSuppression(token, undefined)),
       'pane-alert-suppression-release',
@@ -635,6 +691,8 @@ async function performEffect(
       break;
     case LocalAlertAction_Tags.Schedule: {
       const request = action.inner.request;
+      const route = paneRoutes.get(request.hostId)?.[request.paneId];
+      const ownerHostId = route && profileIds.get(route.ownerSessionId);
       const regular = request.delivery === LocalAlertDelivery.Regular;
       const persistent = request.delivery === LocalAlertDelivery.Persistent;
       const silent = request.delivery === LocalAlertDelivery.Silent;
@@ -655,6 +713,7 @@ async function performEffect(
         if (channel?.importance === Notifications.AndroidImportance.NONE)
           return new LocalAlertOutcome.Skipped();
       }
+      if (suppressedRoutes.has(paneKey(request.hostId, request.paneId))) return new LocalAlertOutcome.Skipped();
       if (Platform.OS !== 'android' && !regular && !quietReplacement) {
         Vibration.vibrate();
       }
@@ -675,6 +734,7 @@ async function performEffect(
         data: {
           hostId: request.hostId,
           paneId: request.paneId,
+          ...(ownerHostId && { ownerHostId, ownerPaneId: route.ownerPaneId }),
           tabId: request.tabId,
           status: STATUS_NAME[request.status],
           [ALERT_LEVEL_DATA_KEY]: delivery,

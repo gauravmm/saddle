@@ -199,6 +199,7 @@ interface Props {
   onPasteConsumed?: (id: number) => void;
   onRequestAttachment?: (blurTarget?: RefObject<ViewInstance | null>) => void;
   onRequestFiles?: () => void;
+  onImagePasteBlocked?: () => void;
   onRequestGithub?: () => void;
   githubStatusLabel?: string;
   githubDiscovering?: boolean;
@@ -394,6 +395,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       onPasteConsumed,
       onRequestAttachment,
       onRequestFiles,
+      onImagePasteBlocked,
       onRequestGithub,
       githubStatusLabel,
       githubDiscovering,
@@ -1297,6 +1299,11 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         discardClipboardAttachment(picked);
         return;
       }
+      if (onImagePasteBlocked) {
+        discardClipboardAttachment(picked);
+        onImagePasteBlocked();
+        return;
+      }
       let upload: ReturnType<typeof uploadPastedComposerImage>;
       try {
         upload = uploadPastedComposerImage(target.client.native, picked,
@@ -1317,7 +1324,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       }).finally(() => {
         composerStore.finishImagePaste(target.key, id);
       }), 'composer-image-upload');
-    }, [composerStore]);
+    }, [composerStore, onImagePasteBlocked]);
 
     const swapArrowControls = (control: TerminalControlId) => {
       setControlOrder(order => swapTerminalArrowControls(order, control));

@@ -18,6 +18,8 @@ export interface AgentNotificationTarget {
   notificationId: string;
   hostId: string;
   paneId: string;
+  ownerHostId?: string;
+  ownerPaneId?: string;
 }
 
 export const notificationNavigationErrors = {
@@ -31,11 +33,35 @@ export function parseAgentNotificationTarget(
 ): AgentNotificationTarget | null {
   if (response.actionIdentifier !== defaultActionIdentifier) return null;
   const { identifier, content } = response.notification.request;
-  const { hostId, paneId } = content.data || {};
+  const { hostId, paneId, ownerHostId, ownerPaneId } = content.data || {};
   if (typeof identifier !== 'string' || !identifier) return null;
   if (typeof hostId !== 'string' || !hostId) return null;
   if (typeof paneId !== 'string' || !paneId) return null;
-  return { notificationId: identifier, hostId, paneId };
+  const target = { notificationId: identifier, hostId, paneId };
+  return typeof ownerHostId === 'string' && ownerHostId && typeof ownerPaneId === 'string' && ownerPaneId
+    ? { ...target, ownerHostId, ownerPaneId } : target;
+}
+
+/** A tap can outlive its SSH route. Use Core's current choice for the same machine and pane. */
+export function routeAgentNotification(
+  { sessions }: AppCoreProjection, target: AgentNotificationTarget,
+): AgentNotificationTarget {
+  const original = sessions.find(s => s.hostId === target.hostId);
+  const route = original?.paneRoutes?.[target.paneId];
+  const owner = target.ownerHostId
+    ? sessions.find(s => s.hostId === target.ownerHostId)
+    : route ? sessions.find(s => s.id === route.ownerSessionId) : original;
+  const localId = target.ownerPaneId ?? route?.ownerPaneId ?? target.paneId;
+  if (!owner) return target;
+  for (const session of sessions) {
+    if (session.connectionStatus !== 'ready' || session.hostState?.freshness !== 'fresh') continue;
+    for (const [paneId, candidate] of Object.entries(session.paneRoutes ?? {})) {
+      if (candidate.selected && candidate.ownerSessionId === owner.id && candidate.ownerPaneId === localId) {
+        return { ...target, hostId: session.hostId, paneId };
+      }
+    }
+  }
+  return { ...target, hostId: owner.hostId, paneId: localId };
 }
 
 export function resolveAgentNotificationTarget(

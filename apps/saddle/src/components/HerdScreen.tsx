@@ -37,7 +37,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
-import { type HerdHostQueue, type HerdQueueAgent } from '@/src/herdQueue';
+import { herdMachineId, launcherQueue, type HerdHostQueue, type HerdQueueAgent } from '@/src/herdQueue';
 import {
   LATENCY_HISTORY_WINDOW_MS,
   LATENCY_OUTAGE_GAP_MS,
@@ -265,7 +265,10 @@ const HerdScreenContent = memo(function HerdContent({
     { hostId: string; spaceId: string; kind: 'edit'; draft: string; closing?: boolean }
   >();
   const onlineIds = useMemo(() => new Set(queues.filter(queue => queue.connected).map(queue => queue.id)), [queues]);
-  const targetQueue = queues.find(queue => queue.id === spaceAction?.hostId && queue.connected && queue.running);
+  const targetQueue = useMemo(() => {
+    const queue = queues.find(item => item.id === spaceAction?.hostId && item.connected && item.running);
+    return queue && launcherQueue(queue, agents);
+  }, [agents, queues, spaceAction?.hostId]);
   const targetSpace = targetQueue?.workspaces.find(space => space.workspace_id === spaceAction?.spaceId);
   const validTarget = !!targetQueue && (spaceAction?.spaceId === undefined || !!targetSpace);
   useEffect(() => {
@@ -468,23 +471,29 @@ const HerdScreenContent = memo(function HerdContent({
           value?.toLowerCase().includes(normalizedSearch))) items.push(machine);
         continue;
       }
-      const windows = visibleRows.filter(item => item.hostId === queue.id);
+      const windows = visibleRows.filter(item => herdMachineId(item) === queue.id);
       if (!windows.length && normalizedSearch) continue;
       items.push(machine);
-      const groups = herdSpaces(queue, windows, agents);
+      // A forwarded pane belongs under its owner, but its workspace and tab
+      // IDs are only meaningful in the transport's snapshot.
+      const groups = [...new Set(windows.map(row => row.hostId))].flatMap(id => {
+        const source = queues.find(candidate => candidate.id === id);
+        return source ? herdSpaces(source, windows, agents) : [];
+      });
       const singles = groups.filter(group => group.count === 1);
-      const editable = (id: string) => queue.connected && queue.running && queue.workspaces.some(space => space.workspace_id === id);
+      const editable = (group: typeof groups[number]) => !group.items[0].route && queue.connected &&
+        queue.running && queue.workspaces.some(space => space.workspace_id === group.id);
       // Collect shortcuts before folding spaces, without adding to pane counts.
       for (const group of groups) {
         for (const item of group.items) {
-          if (item.corePinned) pinned.push({ item, editable: group.count === 1 && editable(group.id) });
+          if (item.corePinned) pinned.push({ item, editable: group.count === 1 && editable(group) });
         }
       }
       singles.forEach((group, idx) => {
         const item = group.items[0];
         items.push({
           kind: 'agent', key: `agent:${herdPaneKey(item)}`, item, layout: 'single',
-          editable: editable(group.id), position: posOf(idx, singles.length),
+          editable: editable(group), position: posOf(idx, singles.length),
         });
       });
       if (!groups.length && queue.connected && queue.running) {
@@ -492,12 +501,13 @@ const HerdScreenContent = memo(function HerdContent({
       }
       for (const group of groups) {
         if (group.count === 1) continue;
-        const key = JSON.stringify([queue.id, group.id]);
+        const transport = group.items[0].hostId;
+        const key = JSON.stringify([queue.id, transport, group.id]);
         const expanded = !!normalizedSearch || !collapsedGroups.has(key);
         items.push({
-          kind: 'space', key, expanded, offline: !queue.connected, host: queue.label,
+          kind: 'space', key, expanded, offline: !onlineIds.has(transport), host: queue.label,
           spaceId: group.id, hostId: queue.id, title: group.label, count: group.count,
-          editable: editable(group.id),
+          editable: editable(group),
           blocked: group.blocked, done: group.done,
         });
         if (!expanded) continue;
@@ -524,6 +534,8 @@ const HerdScreenContent = memo(function HerdContent({
     collapsedGroups,
     machines,
     normalizedSearch,
+    onlineIds,
+    queues,
     visibleRows,
   ]);
 
@@ -582,7 +594,7 @@ const HerdScreenContent = memo(function HerdContent({
       preference: item.control,
       session: item.agent.agent_session,
     });
-    return !!(editable || state.sessionValue || (state.launch && onCopyAgent) ||
+    return !!(editable || state.sessionValue || (state.launch && !item.route && onCopyAgent) ||
       (state.restart && onRestartAgent) || (state.pin && onSetAgentPinned) || (state.unread && onMarkAgentUnread));
   }, [onCopyAgent, onRestartAgent, onSetAgentPinned, onMarkAgentUnread]);
   const menuPreference = menuItem?.control;
@@ -752,6 +764,7 @@ const HerdScreenContent = memo(function HerdContent({
           </View>
         );
       }
+      const machineId = herdMachineId(item.item);
       return (
         <AnimationVisibilityProvider
           enabled={viewableKeys.has(item.key)}
@@ -759,7 +772,8 @@ const HerdScreenContent = memo(function HerdContent({
           <AgentRow
             key={item.layout}
             client={getClient?.(item.item.hostId)}
-            selected={item.item.hostId === selectedHostId && item.item.agent.pane_id === selectedPaneId}
+            selected={machineId === selectedHostId &&
+              (item.item.route?.ownerPaneId ?? item.item.agent.pane_id) === selectedPaneId}
             item={item.item}
             position={item.position}
             layout={item.layout}
@@ -1106,7 +1120,7 @@ const HerdScreenContent = memo(function HerdContent({
             : undefined
         }
         onCopy={
-          menuItem && onCopyAgent
+          menuItem && !menuItem.route && onCopyAgent
             ? () => {
                 setAgentMenuTarget(null);
                 setCopyNameDraft('');
@@ -1496,7 +1510,8 @@ const AgentRow = memo(
     const { colors } = useTheme();
     const { t } = useTranslation();
     const { agent } = item;
-    const git = useCachedRemoteGitState(client, agent.foreground_cwd || agent.cwd);
+    const git = useCachedRemoteGitState(item.route ? undefined : client, agent.foreground_cwd || agent.cwd);
+    const via = item.route ? t('herd.viaHost', { host: item.route.viaLabel }) : undefined;
     const gitLabel = [
       git.branch,
       git.changedFiles === undefined ? undefined
@@ -1657,10 +1672,10 @@ const AgentRow = memo(
                   ? undefined
                   : [
                       ...(onActions ? [{ name: 'agent-actions', label: t('herd.agentActions') }] : []),
-                      {
+                      ...(!item.route ? [{
                         name: 'open-files',
                         label: t('terminal.openFiles'),
-                      },
+                      }] : []),
                       ...(onSpaceAction ? [
                         { name: 'add-pane', label: addLabel },
                         { name: 'edit-space', label: t('herd.editSpace') },
@@ -1677,6 +1692,7 @@ const AgentRow = memo(
                   agent: rowLabel,
                   host: item.hostLabel,
                 }) +
+                (via ? `, ${via}` : '') +
                 (readOnly ? ', Offline' : '') +
                 (stateLabel ? `, ${readOnly ? 'last known ' : ''}${stateLabel}` : '') +
                 (subtitle ? `, ${subtitle}` : '')
@@ -1687,7 +1703,7 @@ const AgentRow = memo(
                 if (readOnly || actionPending) return;
                 if (event.nativeEvent.actionName === 'agent-actions') {
                   onActions?.(item);
-                } else if (event.nativeEvent.actionName === 'open-files') {
+                } else if (event.nativeEvent.actionName === 'open-files' && !item.route) {
                   onOpenFiles(item.hostId, agent);
                 } else if (event.nativeEvent.actionName === 'add-pane') {
                   onSpaceAction?.(item, 'add');
@@ -1730,9 +1746,7 @@ const AgentRow = memo(
                     className={`min-w-0 shrink font-mono ${listStyles.subtitle} text-muted-foreground`}
                     numberOfLines={1}
                   >
-                    {gitLabel
-                      ? `${pathLabel}${HERD_AGENT_LABEL_SEPARATOR}${gitLabel}`
-                      : pathLabel}
+                    {[pathLabel, via, gitLabel].filter(Boolean).join(HERD_AGENT_LABEL_SEPARATOR)}
                   </Text>
                 </View>
 
@@ -1768,6 +1782,7 @@ const AgentRow = memo(
     previous.item.agent === next.item.agent &&
     previous.item.hostId === next.item.hostId &&
     previous.item.hostLabel === next.item.hostLabel &&
+    previous.item.route === next.item.route &&
     previous.item.workspaceLabel === next.item.workspaceLabel &&
     previous.item.tabLabel === next.item.tabLabel &&
     previous.item.paneLabel === next.item.paneLabel &&

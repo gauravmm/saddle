@@ -71,6 +71,30 @@ pub(crate) fn machine(key: &DocumentKey) -> &str {
 pub fn workspace_on(workspace: &str, machine: &str) -> bool {
     workspace.starts_with(&id("w", &[machine]))
 }
+
+/// A remote desktop keeps its original space, tab and node IDs. Synthetic
+/// fallback tabs and nodes instead use the full, route-qualified address.
+pub fn local_pane_id(
+    pane: &HerdrPaneInfo,
+    machine: &str,
+    terminal: &str,
+    local: &[HerdrPaneInfo],
+) -> String {
+    let remote_node = terminal_node(&pane.terminal_id);
+    let remote_fallback = id("p", &[machine, FALLBACK_SPACE, &remote_node, &remote_node]);
+    if pane.pane_id != remote_fallback
+        && let Some(parts) = pane.pane_id.strip_prefix(&id("p", &[machine]))
+    {
+        return id("p", &[""]) + parts;
+    }
+    // A gateway-local layout can also embed a remote terminal directly.
+    if let Some(existing) = local.iter().find(|p| p.terminal_id == terminal) {
+        return existing.pane_id.clone();
+    }
+    let node = terminal_node(terminal);
+    id("p", &["", FALLBACK_SPACE, &node, &node])
+}
+
 pub(crate) fn space_id(location: &SpaceLocation) -> String {
     id("w", &[machine(&location.key), &location.space])
 }

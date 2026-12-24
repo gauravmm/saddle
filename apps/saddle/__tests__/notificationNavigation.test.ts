@@ -2,6 +2,7 @@ import {
   parseAgentNotificationTarget,
   resolveAgentNotificationTarget,
   restoreAgentNotificationTarget,
+  routeAgentNotification,
 } from '../src/lib/notificationNavigation';
 import type { AppSessionProjection, WhipHostSnapshot } from 'react-native-saddle-ssh';
 import type { PaneInfo } from '../src/types';
@@ -55,6 +56,31 @@ function session(id: string, hostId: string, panes: PaneInfo[]): AppSessionProje
 }
 
 describe('agent notification navigation', () => {
+  test('a notification follows the owning machine through a gateway and back to direct', () => {
+    const direct = session('direct', 'b', [pane('p', 't1')]);
+    const gateway = session('via', 'a', [pane('lab/p', 'lab/t1')]);
+    const unrelated = session('other', 'c', [pane('p', 't1')]);
+    const route = { ownerSessionId: 'direct', ownerPaneId: 'p', selected: true };
+    const state = { revision: 1, sessions: [unrelated, gateway, direct] };
+    const alert = { notificationId: 'notification-42', hostId: 'b', paneId: 'p' };
+    const indirect = { ...alert, hostId: 'a', paneId: 'lab/p' };
+    gateway.paneRoutes = { 'lab/p': route };
+    direct.connectionStatus = 'disconnected';
+    expect(routeAgentNotification(state, alert)).toEqual(indirect);
+    expect(routeAgentNotification(state, { ...alert, hostId: 'c' }).hostId).toBe('c');
+    gateway.hostState!.freshness = 'stale';
+    expect(routeAgentNotification(state, alert)).toEqual(alert);
+
+    gateway.hostState!.freshness = 'fresh';
+    direct.connectionStatus = 'ready';
+    gateway.paneRoutes['lab/p'].selected = false;
+    expect(routeAgentNotification(state, indirect)).toEqual(alert);
+    const saved = parseAgentNotificationTarget(response({
+      ...indirect, ownerHostId: 'b', ownerPaneId: 'p',
+    }), DEFAULT_ACTION)!;
+    expect(routeAgentNotification({ ...state, sessions: [direct] }, saved)).toMatchObject(alert);
+  });
+
   test('parses a default notification tap with its host and pane', () => {
     expect(parseAgentNotificationTarget(
       response({ hostId: 'savior', paneId: 'w1:p4' }),

@@ -3969,6 +3969,58 @@ const FfiConverterTypeTerminalRailView = (() => {
   return new FFIConverter();
 })();
 
+/**
+ * Display identity only. Transport operations still use the source session and pane.
+ */
+export type AppPaneRoute = {
+  ownerSessionId: string;
+  ownerPaneId: string;
+  selected: boolean;
+};
+
+/**
+ * Generated factory for {@link AppPaneRoute} record objects.
+ */
+export const AppPaneRoute = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<AppPaneRoute, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<AppPaneRoute>,
+  });
+})();
+
+const FfiConverterTypeAppPaneRoute = (() => {
+  type TypeName = AppPaneRoute;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        ownerSessionId: FfiConverterString.readFromCursor(c),
+        ownerPaneId: FfiConverterString.readFromCursor(c),
+        selected: FfiConverterBool.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.ownerSessionId, c);
+      FfiConverterString.writeIntoCursor(value.ownerPaneId, c);
+      FfiConverterBool.writeIntoCursor(value.selected, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.ownerSessionId) +
+        FfiConverterString.allocationSize(value.ownerPaneId) +
+        FfiConverterBool.allocationSize(value.selected)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
 export type AppSessionView = {
   id: string;
   hostId: string;
@@ -3979,6 +4031,7 @@ export type AppSessionView = {
   hostState?: HostStateSnapshot;
   terminalRail: TerminalRailView;
   agentControls: Array<AgentControlView>;
+  paneRoutes: Map<string, AppPaneRoute>;
 };
 
 /**
@@ -4013,6 +4066,7 @@ const FfiConverterTypeAppSessionView = (() => {
         terminalRail: FfiConverterTypeTerminalRailView.readFromCursor(c),
         agentControls:
           FfiConverterSequenceTypeAgentControlView.readFromCursor(c),
+        paneRoutes: FfiConverterMapStringTypeAppPaneRoute.readFromCursor(c),
       };
     }
     writeIntoCursor(value: TypeName, c: UniffiCursor): void {
@@ -4034,6 +4088,10 @@ const FfiConverterTypeAppSessionView = (() => {
         value.agentControls,
         c,
       );
+      FfiConverterMapStringTypeAppPaneRoute.writeIntoCursor(
+        value.paneRoutes,
+        c,
+      );
     }
     allocationSize(value: TypeName): number {
       return (
@@ -4051,7 +4109,8 @@ const FfiConverterTypeAppSessionView = (() => {
         FfiConverterTypeTerminalRailView.allocationSize(value.terminalRail) +
         FfiConverterSequenceTypeAgentControlView.allocationSize(
           value.agentControls,
-        )
+        ) +
+        FfiConverterMapStringTypeAppPaneRoute.allocationSize(value.paneRoutes)
       );
     }
   }
@@ -38000,6 +38059,12 @@ const FfiConverterSequenceTypeAgentControlView = new FfiConverterArray(
   FfiConverterTypeAgentControlView,
 );
 
+// FfiConverter for Map<string, AppPaneRoute>
+const FfiConverterMapStringTypeAppPaneRoute = new FfiConverterMap(
+  FfiConverterString,
+  FfiConverterTypeAppPaneRoute,
+);
+
 // FfiConverter for Array<AppSessionView>
 const FfiConverterSequenceTypeAppSessionView = new FfiConverterArray(
   FfiConverterTypeAppSessionView,
@@ -40879,6 +40944,7 @@ export default Object.freeze({
     FfiConverterTypeAppConnectionStatus,
     FfiConverterTypeAppCore,
     FfiConverterTypeAppCoreView,
+    FfiConverterTypeAppPaneRoute,
     FfiConverterTypeAppSessionView,
     FfiConverterTypeAppStorageEntry,
     FfiConverterTypeAppStorageError,

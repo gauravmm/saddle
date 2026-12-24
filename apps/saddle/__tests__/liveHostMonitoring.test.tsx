@@ -98,6 +98,19 @@ test('notification counts follow connection and fresh blocked terminals without 
   let renderer!: ReactTestRenderer;
   await act(async () => { renderer = create(<Harness sessions={[session('ready'), session('reconnecting')]} />); });
   expect(updateMonitoringCounts).toHaveBeenLastCalledWith(1, 1, 2);
+  const gateway = (selected: boolean) => {
+    const source = session('ready');
+    source.paneRoutes = { remote: { ownerSessionId: 'direct', ownerPaneId: 'local', selected } };
+    source.hostState!.snapshot!.agents = [{
+      pane_id: 'remote', terminal_id: 'lab/a', agent_status: 'blocked',
+      workspace_id: 'lab', tab_id: 'tab', focused: false, revision: 1,
+    }];
+    return source;
+  };
+  await act(async () => renderer.update(<Harness sessions={[gateway(false), session('ready')]} />));
+  expect(updateMonitoringCounts).toHaveBeenLastCalledWith(2, 0, 2);
+  await act(async () => renderer.update(<Harness sessions={[gateway(true), session('reconnecting')]} />));
+  expect(updateMonitoringCounts).toHaveBeenLastCalledWith(1, 1, 1);
   await act(async () => renderer.update(<Harness sessions={[session('disconnected'), session('error')]} />));
   expect(updateMonitoringCounts).toHaveBeenLastCalledWith(0, 2, 0);
   await act(async () => renderer.update(<Harness sessions={[session('connected', false)]} />));

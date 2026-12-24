@@ -10,6 +10,7 @@ import { AppState } from 'react-native';
 import type { TFunction } from 'i18next';
 import { disconnectHostRuntime } from 'react-native-saddle-ssh';
 import type {
+  AppCoreProjection,
   HostRuntimeState,
   RuntimeAgentStatusTransition,
   RuntimeDiagnostic,
@@ -79,9 +80,9 @@ export function useSessionConnectionLifecycle({
   clearLatency: (sessionId: string) => void;
   recordLatencyOutage: (sessionId: string) => void;
   handleAgentStateChange: (change: {
+    view: AppCoreProjection;
     sessionId: string;
     hostName: string;
-    snapshot: HerdrSnapshot;
     fresh: boolean;
     transitions: RuntimeAgentStatusTransition[];
   }) => void;
@@ -194,15 +195,16 @@ export function useSessionConnectionLifecycle({
             'remote-files-agent-done',
           );
         }
+        const view = appCore.view();
         handleAgentStateChange({
+          view,
           sessionId,
           hostName: runtime.profile.name.trim() || runtime.profile.host,
-          snapshot,
           fresh: hostState.freshness === 'fresh',
           transitions,
         });
         startTransition(() => {
-          commitAppCore(appCore.view());
+          commitAppCore(view);
         });
         if (
           hostState.freshness === 'fresh' ||

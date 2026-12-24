@@ -15,7 +15,7 @@ import type { useApplicationSecurity } from '../hooks/useApplicationSecurity';
 import type { useLiveHostTelemetry } from '../hooks/useLiveHostTelemetry';
 import type { useTerminalHistory } from '../hooks/useTerminalHistory';
 import type { useTerminalSessions } from '../hooks/useTerminalSessions';
-import { paneRows, type HerdHostQueue } from '../herdQueue';
+import { paneRows, type HerdHostQueue, type HerdQueueAgent } from '../herdQueue';
 import { shouldEnableAppGlass } from '../lib/appGlass';
 import { hostDisplayName } from '../lib/hostProfiles';
 import { isLiveHostSshConnected, visibleLiveHostLatency } from '../lib/liveHostLatency';
@@ -158,10 +158,24 @@ export function AppShell({
           lastActivityMs: Math.max(state?.lastEventAtMs ?? 0, state?.lastSyncedAtMs ?? 0),
         };
       });
+      const queuesById = new Map(herdQueues.map(queue => [queue.id, queue]));
       const rows = herdQueues.flatMap(host => {
         const session = presentationSessions.find(item => item.id === host.id);
         const hostAgents = herdProjection.agents.filter(item => item.hostId === host.id);
-        return paneRows(host, session?.snapshot.panes ?? [], hostAgents);
+        const panes = paneRows(host, session?.snapshot.panes ?? [], hostAgents);
+        const routes = session?.paneRoutes;
+        if (!routes) return panes;
+        return panes.flatMap<HerdQueueAgent>(item => {
+          const route = routes[item.agent.pane_id];
+          if (!route) return [item];
+          const owner = queuesById.get(route.ownerSessionId);
+          if (!route.selected || !owner) return [];
+          if (owner.id === host.id) return [item];
+          return [{
+            ...item, hostLabel: owner.label,
+            route: { ownerSessionId: owner.id, ownerPaneId: route.ownerPaneId, viaLabel: host.label },
+          }];
+        });
       });
       const agents = rows.map(item => ({
         ...item,
@@ -179,13 +193,15 @@ export function AppShell({
 
   const renderHerd = () => {
     const { herdQueues, agents } = getHerdPresentation();
+    const selectedPane = viewportTerminalState?.sessions.find(
+      terminal => terminal.terminalId === viewportTerminalState.activeTerminalId,
+    )?.paneId;
+    const route = selectedPane ? viewportSession?.paneRoutes?.[selectedPane] : undefined;
     return (
       <HerdScreen
         sidebarWidth={split ? sidebarWidth : undefined}
-        selectedHostId={split ? viewportSessionId : undefined}
-        selectedPaneId={split ? viewportTerminalState?.sessions.find(
-          terminal => terminal.terminalId === viewportTerminalState.activeTerminalId,
-        )?.paneId : undefined}
+        selectedHostId={split ? route?.ownerSessionId ?? viewportSessionId : undefined}
+        selectedPaneId={split ? route?.ownerPaneId ?? selectedPane : undefined}
         getClient={getClient}
         getLauncherRemote={id => getClient(id)?.activeNative ?? undefined}
         queues={herdQueues}
@@ -498,7 +514,8 @@ export function AppShell({
                         toggle: toggleSidebar,
                         needsAttention: !sidebarWidth && presentationSessions.some(session =>
                           session.connectionStatus === 'ready' &&
-                          session.snapshot.panes.some(pane => paneDisplayStatus(pane) === 'blocked'),
+                          session.snapshot.panes.some(pane => session.paneRoutes?.[pane.pane_id]?.selected !== false &&
+                            paneDisplayStatus(pane) === 'blocked'),
                         ),
                       } : undefined}
                       session={viewportSession}

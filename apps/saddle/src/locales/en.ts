@@ -936,6 +936,7 @@ export const en = {
   'herd.gitChanges': '{{count}} changed',
   'herd.openAgentTerminal': 'Open {{agent}} terminal on {{host}}',
   'herd.openPinnedTerminal': 'Open pinned {{agent}} terminal on {{host}}',
+  'herd.viaHost': 'via {{host}}',
 
   'rail.space': 'Space',
   'rail.actions': 'Actions',
@@ -1020,6 +1021,8 @@ export const en = {
   'terminal.attach': 'Attach image or file',
   'terminal.removeAttachment': 'Remove image attachment',
   'terminal.openFiles': 'Open remote files',
+  'terminal.directFilesTitle': 'Direct connection needed',
+  'terminal.directFilesCopy': 'Connect directly to this machine and reopen the pane to browse files or upload attachments.',
   'terminal.scanLinks': 'Scan terminal for web links',
   'terminal.linksTitle': 'Terminal links',
   'terminal.linksLatestFirst': 'Latest first',

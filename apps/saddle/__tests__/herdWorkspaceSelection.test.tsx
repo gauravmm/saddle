@@ -1379,6 +1379,49 @@ describe('Herd feed and new sessions', () => {
     expect(renderer.root.findAll(node => String(node.type) === 'Pressable' && node.props.accessibilityLabel === 'herd.toggleChildren')).toHaveLength(0);
   });
 
+  test('a forwarded pane stays usable under its disconnected owner without exposing gateway file or launch actions', async () => {
+    const onSetAgentPinned = jest.fn().mockResolvedValue(undefined);
+    const tray = agentTray({ onSetAgentPinned, getLauncherRemote: () => remoteHost() });
+    const local = tray.agents[0];
+    const forwarded = {
+      ...local, hostLabel: 'Build', workspaceLabel: 'space-b', corePinned: false,
+      route: { ownerSessionId: 'owner', ownerPaneId: 'pane-1', viaLabel: local.hostLabel },
+      agent: { ...local.agent, pane_id: 'via-pane', terminal_id: 'lab/t1', workspace_id: 'space-b',
+        tab_id: 'via-tab', agent_status: 'blocked' as const },
+    };
+    const owner = { ...queue([]), id: 'owner', label: 'Build', connected: false };
+    act(() => { renderer = create(<HerdScreen {...tray} queues={[...tray.queues, owner]} agents={[local, forwarded]}
+      selectedHostId="owner" selectedPaneId="pane-1" />); });
+    const list = findHost(renderer.root, 'FlatList');
+    expect(list.props.data).toMatchObject([
+      { label: 'Host 1' }, { item: local }, { label: 'Build' }, { item: forwarded },
+    ]);
+    expect(button('Jump to Needs you · 1')).toBeDefined();
+    const row = renderer.root.findByProps({ testID: 'herd-single-space-b' });
+    expect(row.props.accessibilityState.selected).toBe(true);
+    expect(row.props.accessibilityLabel).toContain('herd.viaHost');
+    expect(row.props.accessibilityActions.map((action: { name: string }) => action.name))
+      .toEqual(['agent-actions', 'close-tab']);
+    act(() => {
+      row.props.onAccessibilityAction({ nativeEvent: { actionName: 'open-files' } });
+      row.props.onPress();
+    });
+    expect(tray.onOpenFiles).not.toHaveBeenCalled();
+    expect(tray.onOpenTerminal).toHaveBeenCalledWith(local.hostId, forwarded.agent);
+    act(() => { row.props.onLongPress(); });
+    const menu = renderer.root.findByType(AgentActionsPopup);
+    expect(menu.props.onCopy).toBeUndefined();
+    await act(async () => menu.props.onPinChange(true));
+    expect(onSetAgentPinned).toHaveBeenCalledWith(local.hostId, 'lab/t1', true);
+    act(() => { menu.props.onClose(); });
+    openPicker();
+    const choices = renderer.root.findAllByProps({ testID: 'launcher-add-pane' });
+    expect(choices).toHaveLength(1);
+    await act(async () => choices[0].props.onPress());
+    await act(async () => button('launcher.startHere').props.onPress());
+    expect(tray.onAddPane).toHaveBeenCalledWith(local.hostId, 'space-a', 'codex');
+  });
+
   test('pinned shortcuts survive folding, respect search and share one attention count with the original pane', () => {
     const tray = multiTray();
     const [first, second] = tray.agents;

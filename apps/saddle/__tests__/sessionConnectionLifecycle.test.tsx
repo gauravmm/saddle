@@ -295,7 +295,7 @@ test('fresh updates export cache and stale updates invalidate queued alert speec
     needsResync: false,
     focus: {},
   };
-  const { handleAgentStateChange } = setup();
+  const { handleAgentStateChange, stateRef } = setup();
   await act(async () => {
     jest.mocked(runSessionConnection).mockImplementationOnce(async () => {
       const adapter = jest.mocked(sessionConnectionPlatform).mock.calls.at(-1)![0];
@@ -324,6 +324,7 @@ test('fresh updates export cache and stale updates invalidate queued alert speec
   );
   expect(herdrSnapshotCache.schedule).toHaveBeenCalledTimes(1);
   expect(handleAgentStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ fresh: true, hostName: 'thinker' }));
+  expect(jest.mocked(handleAgentStateChange).mock.calls.at(-1)![0].view).toBe(stateRef.current);
 
   await act(async () => {
     handler({

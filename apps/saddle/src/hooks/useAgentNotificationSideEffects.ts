@@ -15,11 +15,13 @@ import {
   parseAgentNotificationTarget,
   notificationNavigationErrors,
   restoreAgentNotificationTarget,
+  routeAgentNotification,
 } from '../lib/notificationNavigation';
 import {
   dismissAgentAlertsForPane,
   isCoreAgentSeen,
   reconcilePresentedAgentAlerts,
+  updateAgentAlertRoutes,
   transitionAgentAlert,
 } from '../services/alerts';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
@@ -28,23 +30,27 @@ import {
   type AgentAlertLevel,
 } from '../services/devicePreferences';
 import { recordNetworkDiagnostic } from '../services/networkDiagnostics';
-import type { HerdrSnapshot, PaneInfo } from '../types';
+import type { PaneInfo } from '../types';
 
 interface AgentStateChange {
+  view: SessionRuntimeStore['state'];
   sessionId: string;
   hostName: string;
-  snapshot: HerdrSnapshot;
   fresh: boolean;
   transitions: RuntimeAgentStatusTransition[];
 }
 
 export function useAgentNotificationSideEffects({
+  state,
+  sessionProfilesRef,
   alertsEnabled,
   afkMode,
   agentAlertLevel,
   persistentAlertDurationSeconds,
   herdVisible = false,
 }: {
+  state: SessionRuntimeStore['state'];
+  sessionProfilesRef: SessionRuntimeStore['sessionProfilesRef'];
   alertsEnabled: boolean;
   afkMode: boolean;
   agentAlertLevel: AgentAlertLevel;
@@ -65,31 +71,46 @@ export function useAgentNotificationSideEffects({
   persistentAlertDurationSecondsRef.current = persistentAlertDurationSeconds;
   herdVisibleRef.current = herdVisible;
 
+  // Route changes can arrive on another connection without a status edge.
+  // Handle them before delivery, even while React is rendering an older view.
+  const routeRevision = useRef(-1);
+  const syncRoutes = useCallback((view: SessionRuntimeStore['state']) => {
+    if (view.revision < routeRevision.current) return;
+    routeRevision.current = view.revision;
+    updateAgentAlertRoutes(view.sessions);
+  }, []);
+  useLayoutEffect(() => {
+    if (state.revision > routeRevision.current) syncRoutes(state);
+  }, [state, syncRoutes]);
+
   return useCallback(
-    ({ sessionId, hostName, snapshot, fresh, transitions }: AgentStateChange): void => {
+    ({ view, sessionId, hostName, fresh, transitions }: AgentStateChange): void => {
+      syncRoutes(view);
+      const session = view.sessions.find(item => item.id === sessionId);
+      const snapshot = session?.hostState?.snapshot;
+      if (!fresh || !snapshot || session.hostState?.freshness !== 'fresh' ||
+          session.connectionStatus !== 'ready' || view.revision < routeRevision.current) return;
       const foreground = AppState.currentState === 'active';
       const herdForeground = foreground && herdVisibleRef.current;
 
-      if (fresh) {
-        const signature = snapshot.agents
-          .map(
-            item =>
-              `${item.pane_id}:${item.agent_status}:${isCoreAgentSeen(item) ? '1' : '0'}`,
-          )
-          .sort()
-          .join('|');
-        if (lastReconciledSignatureRef.current.get(sessionId) !== signature) {
-          lastReconciledSignatureRef.current.set(sessionId, signature);
-          reportBackgroundFailure(
-            reconcilePresentedAgentAlerts(sessionId, snapshot.agents),
-            'agent-alert-reconcile',
-          );
-        }
+      const agents = snapshot.agents.filter(agent => session.paneRoutes?.[agent.pane_id]?.selected !== false);
+      const signature = JSON.stringify(agents.map(item => [item.pane_id, item.agent_status, isCoreAgentSeen(item)]));
+      if (lastReconciledSignatureRef.current.get(sessionId) !== signature) {
+        lastReconciledSignatureRef.current.set(sessionId, signature);
+        reportBackgroundFailure(
+          reconcilePresentedAgentAlerts(sessionId, agents),
+          'agent-alert-reconcile',
+        );
       }
 
       for (const transition of transitions) {
         const { paneId, current: status } = transition;
-        const agent = snapshot.agents.find(item => item.pane_id === paneId);
+        const route = session.paneRoutes?.[paneId];
+        if (route?.selected === false) continue;
+        const agent = agents.find(item => item.pane_id === paneId);
+        if (status !== agent?.agent_status) continue;
+        const ownerSession = route && view.sessions.find(item => item.id === route.ownerSessionId);
+        const owner = ownerSession && sessionProfilesRef.current.get(ownerSession.hostId);
         const finishedWorking =
           transition.previous === 'working' && status === 'idle';
         const wouldAlert =
@@ -129,7 +150,7 @@ export function useAgentNotificationSideEffects({
               tabName: agent
                 ? tabNameForAgent(agent, snapshot.tabs)
                 : undefined,
-              hostName,
+              hostName: owner?.name.trim() || owner?.host || hostName,
               workspaceName: snapshot.workspaces.find(
                 workspace => workspace.workspace_id === agent?.workspace_id,
               )?.label,
@@ -146,7 +167,7 @@ export function useAgentNotificationSideEffects({
         });
       }
     },
-    [],
+    [sessionProfilesRef, syncRoutes],
   );
 }
 
@@ -183,17 +204,17 @@ export function useAgentNotificationNavigation({
   }, []);
   const openNotificationTarget = useEffectEvent(async () => {
     if (!notifications.response) return;
-    const target = parseAgentNotificationTarget(
+    const requested = parseAgentNotificationTarget(
       notifications.response,
       Notifications.DEFAULT_ACTION_IDENTIFIER,
     );
-    if (!target || notifications.wasHandled(target.notificationId)
-      || (pending.current?.id === target.notificationId && navigation.notificationCurrent(pending.current.token))) return;
-    beginNotificationNavigation(target);
-    const token = navigation.beginNotification(target);
+    if (!requested || notifications.wasHandled(requested.notificationId)
+      || (pending.current?.id === requested.notificationId && navigation.notificationCurrent(pending.current.token))) return;
+    beginNotificationNavigation(requested);
+    const token = navigation.beginNotification(requested);
     hosts.closeEditor();
-    pending.current = { id: target.notificationId, token };
-    appCore.connectionCore.prioritizeNotificationHost(target.hostId);
+    pending.current = { id: requested.notificationId, token };
+    appCore.connectionCore.prioritizeNotificationHost(requested.hostId);
     const started = Date.now();
     const checkNavigation = () => {
       if (!attached.current || !navigation.notificationCurrent(token)) throw new Error('Notification navigation superseded');
@@ -201,6 +222,8 @@ export function useAgentNotificationNavigation({
     try {
       await appCore.connectionCore.waitSessionInitialization();
       checkNavigation();
+      const target = routeAgentNotification(getState(), requested);
+      if (target.hostId !== requested.hostId) appCore.connectionCore.prioritizeNotificationHost(target.hostId);
       const host = hosts.getHosts().find(item => item.id === target.hostId);
       if (!host) throw new Error('This notification belongs to a removed host');
       let runtime: LiveRuntime | undefined;
@@ -263,9 +286,9 @@ export function useAgentNotificationNavigation({
     } catch (error) {
       if (attached.current && navigation.notificationCurrent(token)) {
         navigation.failNotification(token, String(error));
-        notificationNavigationFailed(target.notificationId);
-        notifications.consume(target.notificationId);
-        recordNetworkDiagnostic('warn', 'notification-navigation-failed', { ...target, elapsedMs: Date.now() - started, error: String(error) });
+        notificationNavigationFailed(requested.notificationId);
+        notifications.consume(requested.notificationId);
+        recordNetworkDiagnostic('warn', 'notification-navigation-failed', { ...requested, elapsedMs: Date.now() - started, error: String(error) });
       }
     } finally {
       if (pending.current?.token === token) pending.current = null;

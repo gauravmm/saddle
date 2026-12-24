@@ -393,6 +393,56 @@ test('Herd uses the latest host event or sync and refreshes each machine accordi
   }
 });
 
+test('the feed keeps the owner selected as a shell changes between direct and forwarded routes', () => {
+  const { props } = setup();
+  const pane = { ...props.sessions.activeSession!.snapshot.panes[0], agent: undefined, pane_id: 'local', terminal_id: 'shell' };
+  const forwarded = { ...pane, pane_id: 'via-lab', terminal_id: 'lab/shell' };
+  const render = (direct: boolean) => {
+    const owner = { ownerSessionId: 'b', ownerPaneId: 'local' };
+    const sessions = [
+      { id: 'a', host: { name: 'Gateway' }, snapshot: { panes: [forwarded] },
+        paneRoutes: { 'via-lab': { ...owner, selected: !direct } } },
+      { id: 'b', host: { name: 'Build' }, snapshot: { panes: [pane] },
+        paneRoutes: direct ? undefined : { local: { ...owner, selected: false } } },
+    ];
+    const herdView = () => ({
+      hosts: sessions.map(({ id, host }) => ({
+        id, label: host.name, connected: id === 'a' || direct, tabs: [], workspaces: [],
+      })),
+      agents: [],
+    });
+    const view = {
+      ...props,
+      navigation: { ...props.navigation, mountedTabs: new Set(['herd', 'terminal']) },
+      sessions: { ...props.sessions, activeSession: sessions[0], presentationSessions: sessions, herdView },
+      terminals: { get: () => ({ activeTerminalId: 'lab/shell', sessions: [{ terminalId: 'lab/shell', paneId: 'via-lab' }] }) },
+    } as unknown as Props;
+    return <AppShell {...view} />;
+  };
+  let renderer!: ReactTestRenderer;
+  const feed = () => renderer.root.findByType('HerdScreen' as never).props;
+  try {
+    mockWindow.width = 692;
+    act(() => { renderer = create(render(true)); });
+    act(() => { renderer.root.find(node => !!node.props.onLayout).props.onLayout({
+      nativeEvent: { layout: { ...mockWindow, y: 0 } },
+    }); });
+    expect(feed().agents).toMatchObject([{ hostId: 'b', agent: pane }]);
+    act(() => renderer.update(render(false)));
+    expect(feed().agents).toMatchObject([{
+      hostId: 'a', hostLabel: 'Build', agent: forwarded,
+      route: { ownerSessionId: 'b', ownerPaneId: 'local', viaLabel: 'Gateway' },
+    }]);
+    expect(feed()).toMatchObject({ selectedHostId: 'b', selectedPaneId: 'local' });
+    act(() => renderer.update(render(true)));
+    expect(feed().agents).toMatchObject([{ hostId: 'b', agent: pane }]);
+    expect(feed()).toMatchObject({ selectedHostId: 'b', selectedPaneId: 'local' });
+  } finally {
+    mockWindow.width = 351;
+    act(() => renderer?.unmount());
+  }
+});
+
 test('unfolding and toggling reuse the selected terminal and the full Spaces feed', () => {
   const { props } = setup();
   const session = props.sessions.activeSession!;

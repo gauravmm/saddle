@@ -1,12 +1,13 @@
 //! Compact Herd projection over authoritative runtime snapshots.
 
-use herdr_protocol::hc::{client::CoreRoutes, hierarchy, projection::workspace_on};
+use herdr_protocol::hc::{hierarchy, projection::workspace_on};
 use std::collections::{HashMap, HashSet};
 
 use crate::herdr_api::{HerdrAgentInfo, HerdrAgentStatus, HerdrTabInfo, HerdrWorkspaceInfo};
 use crate::host_runtime::AgentControlView;
-use crate::host_state::{HostFreshness, HostSyncStatus};
+use crate::host_state::HostSyncStatus;
 
+use super::routing::hidden_pane;
 use super::sessions::{AppConnectionStatus, AppCoreState};
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -70,27 +71,14 @@ pub(super) fn project(state: &mut AppCoreState, metadata: Vec<HerdSessionMetadat
         .into_iter()
         .map(|entry| (entry.session_id.clone(), entry))
         .collect::<HashMap<_, _>>();
-    let mut online = OnlineRoutes::default();
-    let hosts = state
+    let routed = super::routing::sessions(state);
+    let mut hosts = state
         .sessions
-        .iter_mut()
-        .map(|session| {
-            let session_view = session.view();
+        .iter()
+        .zip(routed)
+        .map(|(session, (session_view, hidden))| {
             let host_state = session_view.host_state.as_ref();
             let snapshot = host_state.and_then(|state| state.snapshot.as_ref());
-            if session_view.connection_status == AppConnectionStatus::Ready
-                && snapshot.is_some()
-                && host_state.is_some_and(|state| state.freshness == HostFreshness::Fresh)
-                && let Some(route) = session
-                    .runtime
-                    .as_ref()
-                    .and_then(|runtime| runtime.core_routes())
-                && !route.direct.is_empty()
-            {
-                online.record(&route);
-                // Remember identity, never liveness, while a disconnected host still shows cached panes.
-                session.last_routes = Some(route);
-            }
             let core_backend = session.core_backend();
             let pinned_terminals =
                 snapshot
@@ -119,41 +107,30 @@ pub(super) fn project(state: &mut AppCoreState, metadata: Vec<HerdSessionMetadat
                         .then_with(|| compare_agent_priority(left, right))
                 });
             }
-            (
-                HerdHostView {
-                    id: session.id.clone(),
-                    label: meta
-                        .map(|value| value.host_label.clone())
-                        .unwrap_or_else(|| session.host_id.clone()),
-                    address: meta.map(|value| value.address.clone()).unwrap_or_default(),
-                    connected: matches!(
-                        session_view.connection_status,
-                        AppConnectionStatus::Connected | AppConnectionStatus::Ready
-                    ),
-                    running: snapshot.is_some(),
-                    refreshing: host_state
-                        .is_some_and(|state| state.sync_status == HostSyncStatus::Syncing),
-                    agent_status: aggregate_status(agents.iter().map(|agent| agent.agent_status)),
-                    agents,
-                    workspaces: snapshot.map_or_else(Vec::new, |value| value.workspaces.clone()),
-                    tabs: snapshot.map_or_else(Vec::new, |value| value.tabs.clone()),
-                    agent_controls: session_view.agent_controls,
-                    core_backend,
-                    pinned_terminals,
-                    hidden_pane_ids: Vec::new(),
-                },
-                session_view.host_state,
-                session.last_routes.as_ref(),
-            )
-        })
-        .collect::<Vec<_>>();
-    let mut hosts = hosts
-        .into_iter()
-        .map(|(mut host, state, route)| {
-            if let Some(route) = route
-                && let Some(snapshot) = state.as_ref().and_then(|s| s.snapshot.as_ref())
-            {
-                prefer_direct(&mut host, &snapshot.panes, route, &online);
+            let mut host = HerdHostView {
+                id: session.id.clone(),
+                label: meta
+                    .map(|value| value.host_label.clone())
+                    .unwrap_or_else(|| session.host_id.clone()),
+                address: meta.map(|value| value.address.clone()).unwrap_or_default(),
+                connected: matches!(
+                    session_view.connection_status,
+                    AppConnectionStatus::Connected | AppConnectionStatus::Ready
+                ),
+                running: snapshot.is_some(),
+                refreshing: host_state
+                    .is_some_and(|state| state.sync_status == HostSyncStatus::Syncing),
+                agent_status: aggregate_status(agents.iter().map(|agent| agent.agent_status)),
+                agents,
+                workspaces: snapshot.map_or_else(Vec::new, |value| value.workspaces.clone()),
+                tabs: snapshot.map_or_else(Vec::new, |value| value.tabs.clone()),
+                agent_controls: session_view.agent_controls,
+                core_backend,
+                pinned_terminals,
+                hidden_pane_ids: Vec::new(),
+            };
+            if let Some(snapshot) = snapshot {
+                filter_routes(&mut host, &snapshot.panes, &hidden);
             }
             host
         })
@@ -169,39 +146,12 @@ pub(super) fn project(state: &mut AppCoreState, metadata: Vec<HerdSessionMetadat
     project_hosts(state.revision, hosts)
 }
 
-#[derive(Default)]
-struct OnlineRoutes {
-    direct: HashSet<String>,
-    via: HashSet<String>,
-}
-
-impl OnlineRoutes {
-    fn record(&mut self, route: &CoreRoutes) {
-        self.direct.insert(route.direct.clone());
-        self.via.extend(route.machines.values().cloned());
-    }
-}
-
-// Filter the feed only. Keep the transport snapshot and any open terminal intact
-// so disconnecting the direct route immediately exposes the indirect copy.
-fn prefer_direct(
+// Filter only the feed. Keep every source snapshot and open terminal intact.
+fn filter_routes(
     host: &mut HerdHostView,
     panes: &[crate::herdr_api::HerdrPaneInfo],
-    routes: &CoreRoutes,
-    online: &OnlineRoutes,
+    hidden: &HashSet<String>,
 ) {
-    let mut hidden = routes
-        .machines
-        .iter()
-        .filter_map(|(name, id)| {
-            (!name.is_empty() && online.direct.contains(id.as_str())).then_some(name.as_str())
-        })
-        .collect::<HashSet<_>>();
-    // The empty machine prefix denotes a local space. Suppress its stale rows
-    // only while another connected server provides a live path to this core.
-    if !online.direct.contains(&routes.direct) && online.via.contains(&routes.direct) {
-        hidden.insert("");
-    }
     if hidden.is_empty() {
         return;
     }
@@ -213,11 +163,11 @@ fn prefer_direct(
     let remote_space = |space: &str| hidden.iter().any(|name| workspace_on(space, name));
     host.hidden_pane_ids = panes
         .iter()
-        .filter(|p| indirect(&p.terminal_id) || remote_space(&p.workspace_id))
+        .filter(|p| hidden_pane(&p.terminal_id, &p.workspace_id, hidden))
         .map(|p| p.pane_id.clone())
         .collect();
     host.agents
-        .retain(|a| !indirect(&a.terminal_id) && !remote_space(&a.workspace_id));
+        .retain(|a| !hidden_pane(&a.terminal_id, &a.workspace_id, hidden));
     host.tabs.retain(|t| !remote_space(&t.workspace_id));
     host.workspaces.retain(|w| !remote_space(&w.workspace_id));
     host.agent_controls.retain(|c| !indirect(&c.terminal_id));
@@ -386,6 +336,9 @@ fn aggregate_status(statuses: impl Iterator<Item = HerdrAgentStatus>) -> HerdrAg
 mod tests {
     use super::*;
 
+    use super::super::routing::Routes;
+    use herdr_protocol::hc::client::CoreRoutes;
+
     fn workspace(id: &str) -> HerdrWorkspaceInfo {
         HerdrWorkspaceInfo {
             workspace_id: id.to_owned(),
@@ -484,14 +437,22 @@ mod tests {
         .unwrap();
         let project = |online: &[&str]| {
             let mut visible = source.clone();
-            prefer_direct(
+            let mut routes_now = Routes::default();
+            routes_now.record("gateway", &routes, true);
+            for id in online {
+                routes_now.record(
+                    id,
+                    &CoreRoutes {
+                        direct: (*id).to_owned(),
+                        ..Default::default()
+                    },
+                    true,
+                );
+            }
+            filter_routes(
                 &mut visible,
                 std::slice::from_ref(&pane),
-                &routes,
-                &OnlineRoutes {
-                    direct: online.iter().map(ToString::to_string).collect(),
-                    ..Default::default()
-                },
+                &routes_now.hidden("gateway", &routes),
             );
             visible
         };
@@ -524,18 +485,19 @@ mod tests {
             direct: "b".into(),
             ..Default::default()
         };
-        let project = |online: &OnlineRoutes| {
+        let project = |online: &Routes| {
             let mut b = host("b", &["hc:w:0:1:x"]);
             b.connected = false;
-            prefer_direct(&mut b, &[], &direct, online);
+            filter_routes(&mut b, &[], &online.hidden("b", &direct));
             b
         };
-        let mut online = OnlineRoutes::default();
+        let mut online = Routes::default();
+        online.record("b", &direct, false);
         assert_eq!(project(&online).agents.len(), 1);
-        online.record(&gateway);
+        online.record("gateway", &gateway, true);
         let stale = project(&online);
         assert!(stale.agents.is_empty() && stale.workspaces.is_empty() && stale.tabs.is_empty());
-        online.record(&direct);
+        online.record("b", &direct, true);
         assert_eq!(project(&online).agents.len(), 1);
     }
 

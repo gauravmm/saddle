@@ -32,6 +32,7 @@ function monitoringCounts(sessions: readonly AppSessionProjection[]) {
     if (session.hostState?.freshness !== 'fresh') continue;
     const waiting = new Set<string>();
     for (const agent of session.hostState.snapshot?.agents ?? []) {
+      if (session.paneRoutes?.[agent.pane_id]?.selected === false) continue;
       if (paneDisplayStatus(agent) === 'blocked') waiting.add(agent.terminal_id);
     }
     blocked += waiting.size;

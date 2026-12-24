@@ -173,6 +173,8 @@ export function useSessionRuntimeManager({
   useSessionOfflineRestore(store);
 
   const handleAgentStateChange = useAgentNotificationSideEffects({
+    state,
+    sessionProfilesRef,
     alertsEnabled,
     afkMode,
     agentAlertLevel,

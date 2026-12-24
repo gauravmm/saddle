@@ -35,7 +35,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { type RuntimeTransferProgress } from 'react-native-saddle-ssh';
+import type { AppSessionProjection, RuntimeTransferProgress } from 'react-native-saddle-ssh';
 import WebView from 'react-native-webview';
 import PanelsTopLeft from 'lucide-react-native/icons/panels-top-left';
 import { browserRegistry } from '../browser/registry';
@@ -110,6 +110,7 @@ interface Props {
   attentionVisible?: boolean;
   hostId: string;
   hostSessionId: string;
+  paneRoutes?: NonNullable<AppSessionProjection['paneRoutes']>;
   visible: boolean;
   retainCanvas?: boolean;
   snapshot: HerdrSnapshot;
@@ -200,6 +201,7 @@ function SessionContent({
   deferRefresh,
   hostId,
   hostSessionId,
+  paneRoutes,
   visible,
   retainCanvas,
   attentionVisible = true,
@@ -409,6 +411,12 @@ function SessionContent({
     terminalState.activeTerminalId,
   );
   const activePaneId = activePane?.pane_id;
+  // Herdr forwards terminal traffic. SFTP and repository discovery use the SSH machine itself.
+  const route = activePaneId ? paneRoutes?.[activePaneId] : undefined;
+  const viaGateway = !!route && route.ownerSessionId !== hostSessionId;
+  const requireDirectFiles = useCallback(() => {
+    showAppAlert(t('terminal.directFilesTitle'), t('terminal.directFilesCopy'));
+  }, [showAppAlert, t]);
   const activePaneWorkspaceId = activePane?.workspace_id;
   const activePaneTabId = activePane?.tab_id;
   const shellDirectory = useSshShellDirectory(client, activePane ? undefined : activeTerminalSession?.terminalId);
@@ -416,7 +424,7 @@ function SessionContent({
     activePane.foreground_cwd,
     activePane.cwd,
     snapshot.workspaces.find(item => item.workspace_id === activePane.workspace_id)?.worktree?.checkout_path,
-  ] : [shellDirectory], visible && activeTerminalSession?.status === 'connected', activeTerminalSession?.terminalId);
+  ] : [shellDirectory], !viaGateway && visible && activeTerminalSession?.status === 'connected', activeTerminalSession?.terminalId);
   useEffect(() => {
     if (client || !activePaneId) return;
     setWorkspaceId(activePaneWorkspaceId || '');
@@ -1171,9 +1179,10 @@ function SessionContent({
             pasteRequest={pendingPastes.find(request => request.hostSessionId === hostSessionId &&
               request.terminalId === activeTerminalSession?.terminalId)}
             onPasteConsumed={consumePaste}
-            onRequestAttachment={openAttachments}
-            onRequestFiles={openFileManager}
-            onRequestGithub={github.repository ? () => {
+            onRequestAttachment={viaGateway ? requireDirectFiles : openAttachments}
+            onRequestFiles={viaGateway ? requireDirectFiles : openFileManager}
+            onImagePasteBlocked={viaGateway ? requireDirectFiles : undefined}
+            onRequestGithub={!viaGateway && github.repository ? () => {
               if (github.repository) {
                 Linking.openURL(github.repository.url).catch(error => {
                   showAppAlert(t('terminal.linkOpenFailed'), error);

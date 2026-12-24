@@ -817,6 +817,12 @@ export type RuntimeHostState = {
   snapshot?: WhipHostSnapshot;
 };
 
+export type AppPaneRoute = {
+  ownerSessionId: string;
+  ownerPaneId: string;
+  selected: boolean;
+};
+
 export type AppSessionProjection = {
   id: string;
   hostId: string;
@@ -837,6 +843,7 @@ export type AppSessionProjection = {
   hostState?: RuntimeHostState;
   terminalRail: AppTerminalRailProjection;
   agentControls: AgentControlView[];
+  paneRoutes?: Record<string, AppPaneRoute>;
 };
 
 export type AppTerminalEntryProjection = {
@@ -1838,6 +1845,7 @@ function appCoreProjection(value: NativeAppCoreView): AppCoreProjection {
         ? runtimeHostState(session.hostState)
         : undefined,
       agentControls: session.agentControls,
+      paneRoutes: session.paneRoutes?.size ? Object.fromEntries(session.paneRoutes) : undefined,
       terminalRail: {
         resumeBlob: session.terminalRail.resumeBlob,
         terminals: session.terminalRail.terminals.map(terminal => ({

@@ -758,6 +758,18 @@ test('the neighboring browser control keeps its toolbar slot while disconnected'
   expect(browser.props.disabled).toBe(true);
 });
 
+test('a forwarded pane cannot browse or upload files on the gateway', () => {
+  const { props } = setup('codex');
+  const routes = { 'pane-1': { ownerSessionId: 'other', ownerPaneId: 'local', selected: true } };
+  act(() => { renderer = create(<SessionScreen {...props} paneRoutes={routes} />); });
+  const terminal = ui('TerminalScreen');
+  act(() => { terminal.props.onRequestFiles(); });
+  expect(props.onOpenFiles).not.toHaveBeenCalled();
+  expect(ui('Alert').props.title).toBe('terminal.directFilesTitle');
+  expect(terminal.props.onRequestAttachment).toBe(terminal.props.onImagePasteBlocked);
+  expect(terminal.props.onRequestGithub).toBeUndefined();
+});
+
 test('the Spaces toggle leaves Back and the active renderer intact', () => {
   const { props } = setup('codex');
   const sidebar = { width: 280, toggle: jest.fn(), needsAttention: false };

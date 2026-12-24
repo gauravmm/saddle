@@ -2,6 +2,7 @@
 
 mod herd;
 pub(crate) mod offline;
+mod routing;
 mod sessions;
 mod terminal_rail;
 

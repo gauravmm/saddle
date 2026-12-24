@@ -22,6 +22,8 @@ On Herdr Core, press and hold a pane and turn on **Pin pane** or **Pin agent**. 
 
 Connected machines show a latency graph. When a machine disconnects, its header changes color and shows when Saddle last heard from it. With Herdr Core, a completed session stays **Done** until you view its terminal. It then becomes **Idle**. Dismissing a completion alert leaves the result unread.
 
+If you connect to B directly and A also lists B, Saddle uses the direct connection for B’s panes and notifications. If that link drops, B’s available panes stay under B with a **via A** label. Tap a pane or its notification to open it through A. File transfers require a direct SSH connection to B.
+
 Tap **+** beside a host to choose a remote folder and launch an agent or shell. Tap an existing pane to return to it.
 
 Saddle reads activity and completion from Herdr. The agent’s output stays in its terminal.

@@ -21,13 +21,19 @@ function response(id: string, paneId = 'pane') {
 }
 let root: ReactTestRenderer;
 let navigation: AppNavigationController;
-function setup() {
+function setup(viaGateway = false) {
   const panes = ['pane', 'second'].map(paneId => ({ pane_id: paneId, terminal_id: `terminal-${paneId}` }));
   const hostState = { freshness: 'fresh', syncStatus: 'synced', needsResync: false, connectionGeneration: 1,
     snapshot: { panes } };
   const session = { id: 'host', hostId: 'host', connectionStatus: 'ready', hostState, terminalRail: { terminals: [] } };
-  const state = { revision: 1, sessions: [session] };
-  const host = { id: 'host' };
+  const gateway = {
+    ...session, id: 'gateway', hostId: 'gateway',
+    hostState: { ...hostState, snapshot: { panes: [{ pane_id: 'lab/pane', terminal_id: 'lab/t1' }] } },
+    paneRoutes: { 'lab/pane': { ownerSessionId: 'host', ownerPaneId: 'pane', selected: true } },
+  };
+  if (viaGateway) session.connectionStatus = 'disconnected';
+  const state = { revision: 1, sessions: viaGateway ? [session, gateway] : [session] };
+  const host = { id: viaGateway ? 'gateway' : 'host' };
   let connected = true;
   const native = { runtimeIncarnation: '1', hostState: () => hostState,
     status: () => ({ state: connected ? 'connected' : 'reconnecting', generation: 1n }),
@@ -35,7 +41,7 @@ function setup() {
   const runtime = { profile: host, client: { native, activeNative: native,
     refreshHostState: jest.fn(async () => { hostState.freshness = 'fresh'; return hostState; }) },
     acceptHostState: jest.fn() };
-  const runtimesRef = { current: new Map([['host', runtime]]) };
+  const runtimesRef = { current: new Map([[host.id, runtime]]) };
   const core = { prioritizeNotificationHost: jest.fn(), waitSessionInitialization: jest.fn(async () => {}),
     waitConnection: jest.fn(async () => {}), notificationRuntimeCurrent: jest.fn(() => true) };
   const connect = jest.fn(async () => { runtimesRef.current.set('host', runtime); return true; });
@@ -61,6 +67,17 @@ function setup() {
     } };
 }
 afterEach(() => { act(() => root?.unmount()); jest.clearAllMocks(); });
+
+test('a tap for a disconnected host uses its live gateway without reconnecting the direct link', async () => {
+  const f = setup(true);
+  await f.tap('from-direct');
+  expect(f.core.waitConnection).toHaveBeenCalledWith('gateway');
+  expect(f.connect).not.toHaveBeenCalled();
+  expect(f.openPaneTerminal).toHaveBeenCalledWith('gateway', expect.objectContaining({
+    pane_id: 'lab/pane', terminal_id: 'lab/t1',
+  }), true);
+  expect(f.consume).toHaveBeenCalledWith('from-direct');
+});
 
 test('a fresh tap selects only its terminal without connection or snapshot work', async () => {
   const f = setup();

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use parking_lot::Mutex;
 
@@ -25,6 +25,14 @@ pub struct SessionSelection {
     pub pane_id: Option<String>,
 }
 
+/// Display identity only. Transport operations still use the source session and pane.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AppPaneRoute {
+    pub owner_session_id: String,
+    pub owner_pane_id: String,
+    pub selected: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct AppSessionView {
     pub id: String,
@@ -36,6 +44,7 @@ pub struct AppSessionView {
     pub host_state: Option<HostStateSnapshot>,
     pub terminal_rail: TerminalRailView,
     pub agent_controls: Vec<AgentControlView>,
+    pub pane_routes: HashMap<String, AppPaneRoute>,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -51,6 +60,7 @@ pub(super) struct AppSession {
     pub(super) runtime: Option<Arc<HostRuntime>>,
     cached_host_state: Option<HostStateSnapshot>,
     pub(super) last_routes: Option<herdr_protocol::hc::client::CoreRoutes>,
+    pub(super) observed_route_state: Option<(AppConnectionStatus, bool)>,
     placeholder_status: AppConnectionStatus,
     placeholder_error: Option<String>,
     placeholder_reconnect_attempt: u32,
@@ -134,6 +144,7 @@ impl AppSession {
             host_state,
             terminal_rail: self.terminal_rail.view(),
             agent_controls: self.agent_controls(),
+            pane_routes: HashMap::new(),
         }
     }
 
@@ -246,6 +257,7 @@ impl AppCoreState {
                 runtime: None,
                 cached_host_state: None,
                 last_routes: None,
+                observed_route_state: None,
                 placeholder_status: AppConnectionStatus::Connecting,
                 placeholder_error: None,
                 placeholder_reconnect_attempt: 0,
@@ -320,9 +332,13 @@ impl AppCoreState {
                 active.map(|session| session.host_id.clone()),
             );
         }
+        let sessions = super::routing::sessions(self)
+            .into_iter()
+            .map(|(view, _)| view)
+            .collect();
         AppCoreView {
             revision: self.revision,
-            sessions: self.sessions.iter().map(AppSession::view).collect(),
+            sessions,
             active_session_id: self.active_session_id.clone(),
         }
     }
@@ -944,6 +960,7 @@ mod tests {
             runtime: None,
             cached_host_state: None,
             last_routes: None,
+            observed_route_state: None,
             placeholder_status: AppConnectionStatus::Connecting,
             placeholder_error: None,
             placeholder_reconnect_attempt: 0,
@@ -1052,6 +1069,29 @@ mod tests {
         );
 
         assert_eq!(view.sessions[0].reconnect_attempt, 0);
+    }
+
+    #[test]
+    fn route_visibility_changes_advance_the_view_without_a_new_host_snapshot() {
+        let mut state = AppCoreState::default();
+        let mut host = session("a", "profile-a");
+        host.last_routes = Some(herdr_protocol::hc::client::CoreRoutes {
+            direct: "core-a".into(),
+            ..Default::default()
+        });
+        host.observed_route_state = Some((AppConnectionStatus::Ready, true));
+        host.placeholder_status = AppConnectionStatus::Ready;
+        state.sessions.push(host);
+        let before = state.revision;
+        let lost = state.view();
+        assert!(lost.revision > before);
+        assert_eq!(state.view(), lost);
+        assert_eq!(
+            state.sessions[0].last_routes.as_ref().unwrap().direct,
+            "core-a"
+        );
+        state.sessions[0].placeholder_status = AppConnectionStatus::Reconnecting;
+        assert!(state.view().revision > lost.revision);
     }
 
     #[test]
