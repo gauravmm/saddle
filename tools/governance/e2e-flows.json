@@ -1,6 +1,10 @@
 {
   "Connect and trust a host": ["tap:Settings", "tap:Add host", "tap:Connect", "tap:Trust host", "tap:Back to Spaces", "see:herd-new-session", "see:terminal-surface"],
   "Launch Pi in a remote folder": ["tap:herd-new-session", "tap:test projects", "tap:docs", "tap:launcher-agent", "tap:Pi", "tap:Start Pi here", "verified:process-directory", "verified:bytes:pi"],
+  "Rename a space": ["hold:space", "tap:save-space", "verified:space-renamed"],
+  "Add a pane to a space": ["tap:add-pane", "tap:Shell", "tap:Start Shell here", "verified:bytes:added"],
+  "Close a tab": ["tap:Close Terminal tab", "verified:tab-closed"],
+  "Close a space": ["hold:space", "tap:Close space", "tap:confirm-close-space", "verified:space-closed", "verified:bytes:t1"],
   "Return to the feed and reopen a terminal": ["see:terminal-surface", "back", "see:herd-new-session", "see:terminal-surface"],
   "Select all input modes": ["tap:terminal-mode-keys", "mode:keys", "tap:terminal-mode-compose", "mode:compose", "tap:terminal-mode-hidden", "mode:hidden"],
   "Direct typing reaches SSH": ["mode:keys", "type:keys", "verified:bytes:t1"],

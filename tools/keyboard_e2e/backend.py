@@ -149,3 +149,13 @@ class Backend:
         if actual != expected:
             raise AssertionError(f"{terminal} received {actual!r}, expected exactly {expected!r}")
         self.trace.append(f"verified:bytes:{terminal}")
+
+    def expect_stopped(self, *terminals: str) -> None:
+        """A killed recorder may never write a close event. Check its actual PID in the test container."""
+        expected = {str(self.sessions[name]) for name in terminals}
+
+        def stopped() -> bool:
+            pids = docker("exec", self.container, "ls", "-1", "/proc").splitlines()
+            return expected.isdisjoint(pids)
+
+        wait_until(f"recorders {terminals} stopped", stopped, 15)

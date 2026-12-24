@@ -56,6 +56,9 @@ class IPhone(Phone):
         self.visible_controls.update((item.id, item.label) for item in items if item.id or item.label)
         return items
 
+    def fill(self, label: str, text: str, clear: int = 0) -> None:
+        self.driver.fill(label, "\b" * clear + text)
+
     def tap(self, node: Node) -> None:
         # iOS moves the toolbar as suggestions appear and the draft resizes.
         # Wait for two stable readings before tapping near the keyboard.

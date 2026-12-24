@@ -508,6 +508,67 @@ class WorkspaceLauncher(Scenario):
         self.backend.expect("pi", mark, b"hello")
         self.assertEqual(self.backend.received("t1", mark), b"")
         self.assertEqual(self.backend.received("t2", mark), b"")
+        self.app.enter("hidden")
+        self.app.to_herd()
+        self.edit_space("docs")
+        self.phone.fill("Space name", "qa", clear=len("docs"))
+        self.phone.tap(self.phone.by_label("Save"))
+        self.phone.trace.append("tap:save-space")
+        add = self.phone.wait_for("renamed space", lambda n: n.label.startswith("Add pane to qa on "))
+        self.phone.trace.append("verified:space-renamed")
+        self.phone.tap(add)
+        self.phone.trace.append("tap:add-pane")
+        self.phone.tap(self.phone.by_id("launcher-agent"))
+        self.phone.tap(self.phone.by_label("Shell"))
+        mark = self.backend.mark()
+        self.phone.tap(self.phone.by_label("Start Shell here"))
+        self.phone.by_id("terminal-surface")
+
+        def shell_started() -> bool:
+            for event in self.backend.events()[mark.line :]:
+                if event["event"] == "open":
+                    self.backend.sessions["added"] = event["session"]
+                    return True
+            return False
+
+        wait_until("a new shell started", shell_started, 15)
+        self.app.enter("keys")
+        self.phone.type("new")
+        self.backend.expect("added", mark, b"new")
+        self.app.enter("hidden")
+        self.app.to_herd()
+        row = self.phone.wait_for("new tab", lambda n: n.label.startswith("Open Terminal terminal on "))
+        left, _, right, _ = row.bounds
+        _, y = row.center
+        self.phone.shell(f"input swipe {right - 20} {y} {left + 20} {y} 300")
+        self.phone.tap(self.phone.by_label("Close Terminal tab"))
+        self.backend.expect_stopped("added")
+        self.phone.trace.append("verified:tab-closed")
+        self.edit_space("qa")
+        self.phone.tap(self.phone.by_label("Close space"))
+        self.phone.by_label("Close space?")
+        self.phone.tap(self.phone.by_label("Close space"))
+        self.phone.trace.append("tap:confirm-close-space")
+        self.app.expect_herd()
+
+        def removed() -> bool:
+            return not any(n.label.startswith(("qa on ", "Add pane to qa on ")) for n in self.phone.nodes())
+
+        wait_until("renamed space disappeared", removed, 15)
+        self.backend.expect_stopped("pi", "added")
+        self.phone.trace.append("verified:space-closed")
+        self.app.open_terminal()
+        self.app.open_tab("t1")
+        self.app.enter("keys")
+        self.phone.type("ok")
+        self.backend.expect("t1", mark, b"ok")
+
+    def edit_space(self, title: str) -> None:
+        header = self.phone.wait_for(title, lambda n: n.label.startswith(f"{title} on "))
+        x, y = header.center
+        self.phone.shell(f"input swipe {x} {y} {x} {y} 800")
+        self.phone.by_label("Space name")
+        self.phone.trace.append("hold:space")
 
 
 class Browser(Scenario):
