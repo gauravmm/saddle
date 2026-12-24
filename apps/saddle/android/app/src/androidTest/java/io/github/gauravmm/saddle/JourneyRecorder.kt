@@ -314,10 +314,16 @@ class JourneyRecorder {
     while (SystemClock.elapsedRealtime() < deadline) {
       val root = instrumentation.uiAutomation.rootInActiveWindow
       if (root?.packageName == context.packageName) {
-        root.flatten().firstOrNull { node ->
+        // A modal backdrop may share the Cancel button's label. Its center
+        // is covered by the dialog, so prefer the smaller visible target.
+        root.flatten().filter { node ->
           node.isVisibleToUser && (!editable || node.isEditable) && listOf(node.text, node.contentDescription).any {
             it?.toString()?.trim()?.removeSuffix(",") == label
           }
+        }.minByOrNull { node ->
+          val bounds = Rect()
+          node.getBoundsInScreen(bounds)
+          bounds.width().toLong() * bounds.height()
         }?.let { return it }
       }
       SystemClock.sleep(180)
