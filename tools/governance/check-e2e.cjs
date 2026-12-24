@@ -27,7 +27,7 @@ function harnessInputs(base) {
   const files = readdirSync(join(base, harness), {recursive: true})
     .filter(path => /(?:^|\/)Dockerfile$|\.(py|sh|xml|java)$/.test(path))
     .map(path => harness + '/' + path);
-  files.push('tools/run-keyboard-e2e.py', 'tools/android_emulator.py');
+  files.push('tools/run-keyboard-e2e.py', 'tools/android_emulator.py', 'tools/xr-journeys.json');
   return Object.fromEntries(files.map(path => [path, digest(join(base, path))]));
 }
 
@@ -113,7 +113,7 @@ function main([command, apk, before]) {
   try {
     const files = readdirSync(join(root, 'apps/saddle/src'), {recursive: true})
       .filter(path => path.endsWith('.tsx') && !path.startsWith('stories/')).sort().map(path => 'src/' + path);
-    const report = evaluate(loadRun(root), require('./e2e-flows.json'), files);
+    const report = evaluate(loadRun(root), require('./check-herdr-api.cjs').check(), files);
     write(output, report);
     console.log('Android E2E covered %d/%d flows. %d TSX files unobserved. %s',
       report.required - report.missing.length, report.required, report.unobserved.length, output);

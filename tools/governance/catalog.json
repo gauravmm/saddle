@@ -113,11 +113,12 @@
     {
       "id": "dead-code-static",
       "stage": "push",
-      "summary": "Knip checks app source reachability from the shipping app entry point.",
+      "summary": "Check Herdr API classification, required user journeys and Knip reachability.",
       "risk": "Obsolete screens and helpers can survive through test-only imports.",
       "tools": ["node", "npm", "node_modules"],
       "steps": [
-        { "argv": ["node", "--test", "tools/governance/check-e2e.test.cjs"] },
+        { "argv": ["node", "--test", "tools/governance/check-e2e.test.cjs", "tools/governance/check-herdr-api.test.cjs"] },
+        { "argv": ["node", "tools/governance/check-herdr-api.cjs"] },
         { "argv": ["npm", "run", "--silent", "check:dead-code:static"] }
       ]
     },

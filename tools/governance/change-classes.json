@@ -62,6 +62,7 @@
     "tools/tests/run.py",
     "tools/test-android-xr-ui.py",
     "tools/record-android-journeys.py",
+    "tools/journey_layout.py",
     "rust/crates/saddle-ssh/tests/live-ssh.sh",
     "apps/saddle/__tests__/mockSaddleSsh.js",
     "apps/saddle/test-support/**",

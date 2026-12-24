@@ -1,0 +1,38 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const {check, typedRequests, validate} = require('./check-herdr-api.cjs');
+const {evaluate} = require('./check-e2e.cjs');
+const policy = require('./herdr-api.json');
+const flows = require('./e2e-flows.json');
+const methods = require('../../rust/crates/herdr-protocol/schema/hc.openrpc.json').methods.map(m => m.name);
+const calls = typedRequests();
+
+test('both upstream snapshots and production requests match the protected inventory', () => {
+  assert.equal(check(), flows);
+  assert.throws(() => validate(policy, [...methods, 'workspace.archive'], calls, flows), /Unclassified/);
+  assert.throws(() => validate(policy, methods.slice(1), calls, flows), /Stale/);
+  const duplicate = structuredClone(policy);
+  duplicate.exempt['terminal.kill'] = 'also exempt';
+  assert.throws(() => validate(duplicate, methods, calls, flows), /duplicate/);
+  const empty = structuredClone(policy);
+  empty.exempt['file.write'] = ' ';
+  assert.throws(() => validate(empty, methods, calls, flows), /reason/);
+});
+
+test('a generated binding or an exemption cannot take the place of a typed request', () => {
+  const removed = new Set(calls);
+  removed.delete('terminal.kill');
+  assert.throws(() => validate(policy, methods, removed, flows), /terminal.kill/);
+  assert.throws(() => validate(policy, methods, new Set([...calls, 'file.write']), flows), /file.write/);
+});
+
+test('closing a tab cannot stand in for closing its space, even with the same wire calls', () => {
+  const flow = 'Close a space';
+  const weaker = {...flows, [flow]: ['tap:Close space', 'see:Close space?']};
+  assert.throws(() => validate(policy, methods, calls, weaker), /workspace.close/);
+  const cases = new Map([['lifecycle', {rendered: [], trace: [...flows['Close a tab'], ...weaker[flow]]}]]);
+  const required = {[flow]: flows[flow], 'Close a tab': flows['Close a tab']};
+  assert.deepEqual(evaluate(cases, required, []).missing.map(gap => gap.flow), [flow]);
+  cases.get('lifecycle').trace.push(...flows[flow]);
+  assert.deepEqual(evaluate(cases, required, []).missing, []);
+});

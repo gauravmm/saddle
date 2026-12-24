@@ -1,0 +1,41 @@
+{
+  "supported": [
+    "hello", "terminal.run", "terminal.list", "terminal.get", "terminal.kill", "terminal.label",
+    "terminal.read", "terminal.attach", "terminal.send", "terminal.keys", "doc.get", "doc.set", "events.subscribe"
+  ],
+  "exempt": {
+    "server.status": "Server health comes from the active SSH transport and handshake.",
+    "server.stop": "Saddle does not administer the shared daemon.",
+    "server.restart": "Saddle does not administer the shared daemon.",
+    "templates.list": "Agent availability comes from the remote shell.",
+    "terminal.rm": "Closing a terminal preserves its server-side record.",
+    "terminal.keep": "Retention is selected at launch.",
+    "terminal.wait": "Lifecycle changes arrive over the event stream.",
+    "terminal.interrupt": "Interrupts use the attached terminal's input stream.",
+    "terminal.put": "Text entry uses the attached terminal's input stream.",
+    "machine.exec": "Host commands run over SSH.",
+    "file.read": "Remote file operations use SFTP.",
+    "file.write": "Remote file operations use SFTP.",
+    "file.edit": "Remote file operations use SFTP.",
+    "machine.add": "Saddle manages SSH profiles independently of the core machine registry.",
+    "machine.list": "Saddle manages SSH profiles independently of the core machine registry.",
+    "machine.connect": "Connections go directly to each host over SSH.",
+    "machine.rename": "Saddle manages SSH profiles independently of the core machine registry.",
+    "machine.rm": "Saddle manages SSH profiles independently of the core machine registry.",
+    "rpc.discover": "Saddle negotiates the pinned generation in hello."
+  },
+  "operations": {
+    "connect": ["Connect and trust a host", "see:terminal-surface"],
+    "workspace.create": ["Launch Pi in a remote folder", "verified:process-directory"],
+    "agent.start": ["Launch Pi in a remote folder", "verified:bytes:pi"],
+    "workspace.rename": ["Rename a space", "verified:space-renamed"],
+    "workspace.close": ["Close a space", "verified:space-closed"],
+    "tab.create": ["Add a pane to a space", "verified:bytes:added"],
+    "tab.rename": ["Rename a tab", "verified:tab-renamed"],
+    "tab.close": ["Close a tab", "verified:tab-closed"],
+    "tab.focus": ["Switch the active shell", "verified:bytes:t2"],
+    "pane.focus": ["Return to the feed and reopen a terminal", "see:terminal-surface"],
+    "terminal.type": ["Direct typing reaches SSH", "verified:bytes:t1"],
+    "terminal.submit": ["Send a composed message", "verified:bytes:t1"]
+  }
+}
