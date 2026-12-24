@@ -38,12 +38,15 @@ test('uses workspace IDs and server order despite duplicate labels, paths and ch
   blocked.agent.workspace_id = 'b';
   blocked.corePinned = true;
   const partial = windowAt('/repo', 'working');
-  const groups = herdSpaces(queue, [partial, blocked, last, first], false);
-  expect(groups.map(group => group.id)).toEqual(['a', 'empty', 'b', 'workspace']);
+  const groups = herdSpaces(queue, [partial, blocked, last, first]);
+  expect(groups.map(group => group.id)).toEqual(['a', 'b', 'workspace']);
   expect(groups[0]).toMatchObject({ label: 'Same', items: [first, last], done: 1 });
-  expect(groups[2]).toMatchObject({ label: 'Same', items: [blocked], blocked: 1 });
-  expect(groups[3].items).toEqual([partial]);
-  expect(herdSpaces(queue, [blocked], true).map(group => group.id)).toEqual(['b']);
+  expect(groups[1]).toMatchObject({ label: 'Same', items: [blocked], blocked: 1 });
+  expect(groups[2].items).toEqual([partial]);
+  expect(herdSpaces(queue, [first], [first, last])[0].count).toBe(2);
+  queue.workspaces[0].pane_count = 3;
+  expect(herdSpaces(queue, [first])[0].count).toBe(3);
+  expect(herdSpaces(queue, [blocked]).map(group => group.id)).toEqual(['b']);
 });
 
 test('Codex title activity only overrides missing or still-working display state', () => {
@@ -51,13 +54,13 @@ test('Codex title activity only overrides missing or still-working display state
   item.agent.agent = 'codex';
   item.agent.terminal_title = '[ ! ] Action Required | Task | repo';
   item.coreHierarchy = { ancestors: [], depth: 0, descendantCount: 0, groupStatus: 'working', delegated: false };
-  expect(herdSpaces(host, [item], false)[0].blocked).toBe(1);
+  expect(herdSpaces(host, [item])[0].blocked).toBe(1);
   item.agent.terminal_title = '⠼ Task | repo';
-  expect(herdSpaces(host, [item], false)[0].blocked).toBe(0);
+  expect(herdSpaces(host, [item])[0].blocked).toBe(0);
   item.agent.terminal_title = '[ . ] Action Required | Task | repo';
   item.agent.agent = 'claude';
-  expect(herdSpaces(host, [item], false)[0].blocked).toBe(0);
+  expect(herdSpaces(host, [item])[0].blocked).toBe(0);
   item.agent.agent = 'codex';
   item.agent.agent_status = item.coreHierarchy.groupStatus = 'done';
-  expect(herdSpaces(host, [item], false)[0].done).toBe(1);
+  expect(herdSpaces(host, [item])[0].done).toBe(1);
 });

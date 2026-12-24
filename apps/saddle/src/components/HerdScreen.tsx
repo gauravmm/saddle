@@ -107,6 +107,8 @@ type FeedItem =
       key: string;
       item: HerdQueueAgent;
       position: GroupPos;
+      single?: boolean;
+      editable?: boolean;
     }
   | {
       kind: 'offline-host';
@@ -232,7 +234,7 @@ const HerdScreenContent = memo(function HerdContent({
   const [copyNameDraft, setCopyNameDraft] = useState('');
   const agentActionInFlight = useRef(false);
   const [spaceAction, setSpaceAction] = useState<
-    { hostId: string; spaceId?: string; kind: 'launch' } |
+    { hostId: string; spaceId?: string; kind: 'launch' | 'pick' } |
     { hostId: string; spaceId: string; kind: 'edit'; draft: string; closing?: boolean }
   >();
   const onlineIds = useMemo(() => new Set(queues.filter(queue => queue.connected).map(queue => queue.id)), [queues]);
@@ -311,7 +313,7 @@ const HerdScreenContent = memo(function HerdContent({
       onOpenSshShell(queue.id);
       return;
     }
-    setSpaceAction({ kind: 'launch', hostId: queue.id });
+    setSpaceAction({ kind: 'pick', hostId: queue.id });
   }, [onOpenSshShell]);
 
   const submitSpaceAction = async (submit: () => Promise<void>) => {
@@ -451,17 +453,27 @@ const HerdScreenContent = memo(function HerdContent({
         key: `host:${queue.id}`,
         queue,
       });
-      const groups = herdSpaces(queue, windows, !!normalizedSearch);
+      const groups = herdSpaces(queue, windows, agents);
+      const singles = groups.filter(group => group.count === 1);
+      const editable = (id: string) => queue.connected && queue.running && queue.workspaces.some(space => space.workspace_id === id);
+      singles.forEach((group, idx) => {
+        const item = group.items[0];
+        items.push({
+          kind: 'agent', key: `agent:${herdPaneKey(item)}`, item, single: true,
+          editable: editable(group.id), position: posOf(idx, singles.length),
+        });
+      });
       if (!groups.length && queue.connected && queue.running) {
         items.push({ kind: 'empty', key: `empty-host:${queue.id}` });
       }
       for (const group of groups) {
+        if (group.count === 1) continue;
         const key = JSON.stringify([queue.id, group.id]);
         const expanded = !!normalizedSearch || !collapsedGroups.has(key);
         items.push({
           kind: 'space', key, expanded, offline: !queue.connected, host: queue.label,
-          spaceId: group.id, hostId: queue.id, title: group.label, count: group.items.length,
-          editable: queue.connected && queue.running && queue.workspaces.some(space => space.workspace_id === group.id),
+          spaceId: group.id, hostId: queue.id, title: group.label, count: group.count,
+          editable: editable(group.id),
           blocked: group.blocked, done: group.done,
         });
         if (!expanded) continue;
@@ -481,6 +493,7 @@ const HerdScreenContent = memo(function HerdContent({
     }
     return items;
   }, [
+    agents,
     collapsedGroups,
     disconnectedHosts,
     normalizedSearch,
@@ -527,6 +540,14 @@ const HerdScreenContent = memo(function HerdContent({
     ? agents.find(item => herdPaneKey(item) === herdPaneKey(agentMenuTarget))
     : undefined;
   const menuPreference = menuItem?.control;
+  const editableSingle = menuItem && feedItems.some(row => row.kind === 'agent' && row.editable && row.item === menuItem);
+  const singleAction = useCallback((item: HerdQueueAgent, action: 'add' | 'edit' | 'close') => {
+    const hostId = item.hostId;
+    const spaceId = item.agent.workspace_id;
+    setAgentMenuTarget(null);
+    setSpaceAction(action === 'add' ? { kind: 'launch', hostId, spaceId }
+      : { kind: 'edit', hostId, spaceId, draft: item.workspaceLabel, closing: action === 'close' });
+  }, []);
   const { viewableKeys, onViewableItemsChanged } = useViewableKeys();
 
   const renderFeedItem = useCallback(
@@ -544,7 +565,7 @@ const HerdScreenContent = memo(function HerdContent({
       if (item.kind === 'space') {
         const { hostId, spaceId } = item;
         const title = item.title || t('herd.untitledSpace');
-        const canCollapse = item.count > 0 && !normalizedSearch;
+        const canCollapse = !normalizedSearch;
         const disabled = !canCollapse && !item.editable;
         const counts = !item.expanded && (item.blocked > 0 || item.done > 0) && (
           <View className="flex-row flex-wrap items-center gap-2">
@@ -566,7 +587,7 @@ const HerdScreenContent = memo(function HerdContent({
               accessibilityState={{ expanded: canCollapse ? item.expanded : undefined, disabled }}
               accessibilityLabel={t('herd.spaceOnHost', { space: title, host: item.host })}
               accessibilityValue={{ text: [
-                item.count ? t('herd.windowCount', { count: item.count }) : t('herd.noPanes'),
+                t('herd.windowCount', { count: item.count }),
                 item.blocked ? t('herd.directoryBlocked', { count: item.blocked }) : '',
                 item.done ? t('herd.directoryDone', { count: item.done }) : '',
               ].filter(Boolean).join(', ') }}
@@ -586,12 +607,7 @@ const HerdScreenContent = memo(function HerdContent({
             >
               <View className="flex-row items-end gap-2 pb-2" style={{ minHeight: lineHeight }}>
                 <Text className={`shrink ${listStyles.group} text-muted-foreground`} numberOfLines={1} ellipsizeMode="head">{title}</Text>
-                <Text
-                  testID={item.count ? undefined : 'herd-no-panes'}
-                  className="shrink-0 font-mono text-[11px] text-muted-foreground"
-                >
-                  {item.count || t('herd.noPanes')}
-                </Text>
+                <Text className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.count}</Text>
                 <View className="flex-1" />
                 {!stackHeader && counts}
                 {canCollapse && <Icon as={ChevronRight} size={14} color={colors.textSecondary} style={{ transform: [{ rotate: item.expanded ? '90deg' : '0deg' }] }} />}
@@ -635,7 +651,7 @@ const HerdScreenContent = memo(function HerdContent({
                 className={stackHeader ? 'min-w-0 flex-1 px-5' : 'min-w-0 flex-1 flex-row items-center justify-between px-5'}
                 testID={queue?.connected ? 'herd-new-session' : undefined}
                 accessibilityRole="button"
-                accessibilityLabel={queue?.connected ? `New session on ${label}` : queue ? t('hosts.edit', { host: label }) : label}
+                accessibilityLabel={queue?.connected ? t('launcher.machine', { host: label }) : queue ? t('hosts.edit', { host: label }) : label}
                 {...(queue?.connected || !queue && !pending ? editAction : undefined)}
                 accessibilityHint={(!queue || queue.connected) && edit ? t('hosts.editHint') : undefined}
                 disabled={!queue && !connect}
@@ -693,9 +709,12 @@ const HerdScreenContent = memo(function HerdContent({
           enabled={viewableKeys.has(item.key)}
         >
           <AgentRow
+            key={item.single ? 'single' : 'grouped'}
             client={getClient?.(item.item.hostId)}
             item={item.item}
             position={item.position}
+            single={!!item.single}
+            onSpaceAction={item.editable ? singleAction : undefined}
             onOpenTerminal={onOpenTerminal}
             onOpenFiles={onOpenFiles}
             readOnly={!onlineIds.has(item.item.hostId)}
@@ -714,6 +733,7 @@ const HerdScreenContent = memo(function HerdContent({
       stackHeader,
       feedItems,
       requestClose,
+      singleAction,
       closingTabKey,
       normalizedSearch,
       savedHosts,
@@ -943,7 +963,7 @@ const HerdScreenContent = memo(function HerdContent({
         }
       />
 
-      {targetQueue && validTarget && spaceAction?.kind === 'launch' && (
+      {targetQueue && validTarget && spaceAction && spaceAction.kind !== 'edit' && (
         <SessionLauncher
           key={targetQueue.id}
           host={targetQueue}
@@ -951,7 +971,11 @@ const HerdScreenContent = memo(function HerdContent({
           preferred={agentCommand.trim().split(/\s+/)[0]}
           busy={workspaceBusy}
           onClose={() => setSpaceAction(undefined)}
-          onCreate={targetSpace
+          onCreate={spaceAction.kind === 'pick' ? {
+            rows: agents,
+            pick: spaceId => setSpaceAction({ kind: 'launch', hostId: targetQueue.id, spaceId }),
+            remove: spaceId => submitSpaceAction(() => onCloseSpace(targetQueue.id, spaceId)),
+          } : targetSpace
             ? { space: targetSpace.label, add: choice => submitSpaceAction(() => onAddPane(targetQueue.id, targetSpace.workspace_id, choice)) }
             : { folder: (path, choice) => submitSpaceAction(() => onCreateWorkspace(targetQueue.id, path, choice)) }}
         />
@@ -998,6 +1022,7 @@ const HerdScreenContent = memo(function HerdContent({
         onClose={() => setAppAlert(null)}
       />
       <AgentActionsPopup
+        onEditSpace={editableSingle && menuItem ? () => singleAction(menuItem, 'edit') : undefined}
         corePinned={menuItem?.corePinned}
         onPinChange={menuItem && onSetAgentPinned
           ? pinned => { void runAgentAction(menuItem, () =>
@@ -1387,6 +1412,8 @@ const AgentRow = memo(
     client,
     item,
     position,
+    single,
+    onSpaceAction,
     readOnly,
     onCloseTab,
     onOpenTerminal,
@@ -1398,6 +1425,8 @@ const AgentRow = memo(
     client?: HerdrClient;
     item: HerdQueueAgent;
     position: GroupPos;
+    single: boolean;
+    onSpaceAction?: (item: HerdQueueAgent, action: 'add' | 'edit' | 'close') => void;
     readOnly: boolean;
     onCloseTab: (item: HerdQueueAgent) => void;
     onOpenTerminal: (hostId: string, agent: AgentInfo) => void;
@@ -1448,6 +1477,9 @@ const AgentRow = memo(
       isBlocked ? colorWithAlpha(colors.blocked, '33') : colors.divider,
     );
 
+    const addWidth = onSpaceAction && !delegated ? TARGET_HEIGHT : 0;
+    const actionWidth = HERD_TAB_ACTION_WIDTH + addWidth;
+    const addLabel = t('herd.addPaneTo', { space: spaceName, host: item.hostLabel });
     const contentStyle = useAnimatedStyle(() => ({
       transform: [{ translateX: translateX.value }],
     }));
@@ -1458,8 +1490,8 @@ const AgentRow = memo(
     }));
     const settle = useCallback((open: boolean) => {
       setRevealed(open);
-      translateX.value = withSpring(open ? -HERD_TAB_ACTION_WIDTH : 0, DEFAULT_SPRING_CONFIG);
-    }, [translateX]);
+      translateX.value = withSpring(open ? -actionWidth : 0, DEFAULT_SPRING_CONFIG);
+    }, [actionWidth, translateX]);
 
     useEffect(() => {
       if (gestureDisabled) settle(false);
@@ -1470,15 +1502,19 @@ const AgentRow = memo(
         !gestureDisabled && shouldClaimHerdTabSwipe(gesture.dx, gesture.dy, revealed),
       onPanResponderGrant: () => cancelAnimation(translateX),
       onPanResponderMove: (_event, gesture) => {
-        translateX.value = herdTabSwipeOffset(gesture.dx, revealed);
+        translateX.value = herdTabSwipeOffset(gesture.dx, revealed, actionWidth);
       },
       onPanResponderRelease: (_event, gesture) => {
-        settle(shouldRevealHerdTabAction(gesture.dx, gesture.vx, revealed));
+        settle(shouldRevealHerdTabAction(gesture.dx, gesture.vx, revealed, actionWidth));
       },
       onPanResponderTerminate: () => settle(false),
       onPanResponderTerminationRequest: () => false,
-    }), [gestureDisabled, revealed, settle, translateX]);
+    }), [actionWidth, gestureDisabled, revealed, settle, translateX]);
 
+    const requestAdd = () => {
+      settle(false);
+      if (!gestureDisabled) onSpaceAction?.(item, 'add');
+    };
     const requestClose = () => {
       settle(false);
       if (!gestureDisabled) onCloseTab(item);
@@ -1486,7 +1522,8 @@ const AgentRow = memo(
     const closeLabel = t('session.closeTab', { tab: item.tabLabel });
 
     return (
-        <View className="relative overflow-hidden" style={radiusStyle}>
+        <View className="relative overflow-hidden" style={single && (position === 'first' || position === 'only')
+          ? { ...radiusStyle, marginTop: MACHINE_GAP } : radiusStyle}>
           <Animated.View
             className="absolute inset-y-0 right-0 overflow-hidden"
             style={revealStyle}
@@ -1496,11 +1533,21 @@ const AgentRow = memo(
             {/* Only back the curved corners. A full-height overlap can bleed
                 through a square separator when Android rounds the row height. */}
             <View className="absolute inset-y-0 right-0 bg-destructive" style={{ left: radii.md }} />
+            {addWidth > 0 && (
+              <View className="absolute inset-y-0 items-center justify-center bg-primary"
+                style={{ width: addWidth, right: HERD_TAB_ACTION_WIDTH }}>
+                <Icon as={Plus} size={18} color={colors.onPrimary} />
+                {revealed && !gestureDisabled && (
+                  <Pressable className="absolute inset-0" accessibilityRole="button"
+                    accessibilityLabel={addLabel} onPress={hapticPress(requestAdd)} />
+                )}
+              </View>
+            )}
             {radiusStyle.borderTopRightRadius > 0 && (
-              <View className="absolute left-0 top-0 bg-destructive" style={{ width: radii.md, height: radii.md }} />
+              <View className={`absolute left-0 top-0 ${addWidth ? 'bg-primary' : 'bg-destructive'}`} style={{ width: radii.md, height: radii.md }} />
             )}
             {radiusStyle.borderBottomRightRadius > 0 && (
-              <View className="absolute left-0 bottom-0 bg-destructive" style={{ width: radii.md, height: radii.md }} />
+              <View className={`absolute left-0 bottom-0 ${addWidth ? 'bg-primary' : 'bg-destructive'}`} style={{ width: radii.md, height: radii.md }} />
             )}
             <View
               className="absolute inset-y-0 right-0 items-center justify-center"
@@ -1523,7 +1570,8 @@ const AgentRow = memo(
             className="relative overflow-hidden"
             style={[
               radiusStyle,
-              borderStyle,
+              single && (position === 'middle' || position === 'last')
+                ? { ...borderStyle, borderTopWidth: 0 } : borderStyle,
               contentStyle,
               {
                 backgroundColor: readOnly ? colors.surfaceRaised : isBlocked
@@ -1548,6 +1596,7 @@ const AgentRow = memo(
               />
             ) : null}
             <Pressable
+              testID={single ? `herd-single-${spaceName}` : undefined}
               accessibilityActions={
                 readOnly || actionPending
                   ? undefined
@@ -1557,6 +1606,11 @@ const AgentRow = memo(
                         name: 'open-files',
                         label: t('terminal.openFiles'),
                       },
+                      ...(onSpaceAction ? [
+                        { name: 'add-pane', label: addLabel },
+                        { name: 'edit-space', label: t('herd.editSpace') },
+                        { name: 'close-space', label: t('herd.closeSpace') },
+                      ] : []),
                       ...(!gestureDisabled && !revealed ? [{
                         name: 'close-tab',
                         label: closeLabel,
@@ -1580,6 +1634,12 @@ const AgentRow = memo(
                   onActions(item);
                 } else if (event.nativeEvent.actionName === 'open-files') {
                   onOpenFiles(item.hostId, agent);
+                } else if (event.nativeEvent.actionName === 'add-pane') {
+                  onSpaceAction?.(item, 'add');
+                } else if (event.nativeEvent.actionName === 'edit-space') {
+                  onSpaceAction?.(item, 'edit');
+                } else if (event.nativeEvent.actionName === 'close-space') {
+                  onSpaceAction?.(item, 'close');
                 } else if (event.nativeEvent.actionName === 'close-tab' && !delegated) {
                   requestClose();
                 }
@@ -1663,6 +1723,8 @@ const AgentRow = memo(
     previous.item.paneLabel === next.item.paneLabel &&
     previous.item.corePinned === next.item.corePinned &&
     previous.item.coreHierarchy === next.item.coreHierarchy &&
+    previous.single === next.single &&
+    previous.onSpaceAction === next.onSpaceAction &&
     previous.position === next.position &&
     previous.readOnly === next.readOnly &&
     previous.busy === next.busy &&

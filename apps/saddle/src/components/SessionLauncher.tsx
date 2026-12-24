@@ -4,6 +4,7 @@ import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Folder from 'lucide-react-native/icons/folder';
 import SquareTerminal from 'lucide-react-native/icons/square-terminal';
+import Trash from 'lucide-react-native/icons/trash-2';
 import X from 'lucide-react-native/icons/x';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
@@ -11,7 +12,9 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RuntimeAgentKind, RuntimeRemoteDirectoryListing } from 'react-native-saddle-ssh';
 
-import type { HerdHostQueue } from '../herdQueue';
+import { useCommittedCallbacks } from '../hooks/useCommittedCallbacks';
+import type { HerdQueueAgent, HerdHostQueue } from '../herdQueue';
+import { feedTargetHeight } from '../lib/listStyles';
 import { cn } from '../lib/utils';
 import { parentRemotePath, sortRemoteEntries } from '../lib/remoteFiles';
 import { agentKinds, agentNames, detectAgents, launcherCache, type LauncherChoice, type LauncherRemote } from '../services/sessionLauncher';
@@ -20,13 +23,19 @@ import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
 
+interface Picker {
+  rows: readonly HerdQueueAgent[];
+  pick: (spaceId?: string) => void;
+  remove: (spaceId: string) => Promise<void>;
+}
+
 interface Props {
   host: HerdHostQueue;
   remote?: LauncherRemote;
   preferred: string;
   busy: boolean;
   onClose: () => void;
-  onCreate: { folder: (path: string, choice: LauncherChoice) => Promise<void> } | { space: string; add: (choice: LauncherChoice) => Promise<void> };
+  onCreate: Picker | { folder: (path: string, choice: LauncherChoice) => Promise<void> } | { space: string; add: (choice: LauncherChoice) => Promise<void> };
 }
 
 function useAgentChoice(id: string, remote: LauncherRemote | undefined, preferred: string) {
@@ -88,7 +97,8 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const [expanded, setExpanded] = useState(false);
-  const { selected, select, available, checking, failed } = useAgentChoice(host.profileId ?? host.id, remote, preferred);
+  const picking = 'pick' in onCreate;
+  const { selected, select, available, checking, failed } = useAgentChoice(host.profileId ?? host.id, picking ? undefined : remote, preferred);
   const name = (value: LauncherChoice) => value === 'shell' ? t('launcher.shell') : agentNames[value];
   const missing = (value: LauncherChoice) => value !== 'shell' && available && !available.includes(value);
   // Keep the sheet mounted through UIKit dismissal. Navigating first can
@@ -108,7 +118,10 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
       <View className="flex-1 justify-end bg-black/50 ios:bg-black/30">
         <Pressable accessibilityLabel={t('herd.closeTabLauncher')} className="flex-1" disabled={busy} onPress={onClose} />
         <View className="w-full max-w-xl self-center rounded-t-3xl ios:rounded-t-[34px] bg-background px-4 pt-3"
-          style={{ paddingBottom: Math.max(16, bottom), height: adding && !expanded ? undefined : '85%', maxHeight: 720 }}>
+          style={{ paddingBottom: Math.max(16, bottom), height: picking || adding && !expanded ? undefined : '85%', maxHeight: picking ? '85%' : 720 }}>
+          {picking ? (
+            <SpacePicker host={host} {...onCreate} busy={busy} onClose={onClose} />
+          ) : <>
           <View className="mb-3 flex-row items-center">
             <View className="min-w-0 flex-1 px-2">
               <Text className="text-xl font-semibold">{adding ? t('herd.addPane') : t('launcher.title')}</Text>
@@ -150,9 +163,83 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
             <FolderBrowser remote={remote} busy={busy} action={t('launcher.startHere', { agent: name(selected) })}
               onCreate={path => onCreate.folder(path, selected)} />
           </View>}
+          </>}
         </View>
       </View>
     </Modal>
+  );
+}
+
+function SpacePicker({ host, rows, pick, remove, busy, onClose }: Picker & Pick<Props, 'host' | 'busy' | 'onClose'>) {
+  const { t } = useTranslation();
+  const [pending, setPending] = useState<string>();
+  const target = feedTargetHeight(Platform.OS);
+  // Search and collapse apply only to the feed. A pane can arrive before the
+  // corresponding workspace or tab count is refreshed.
+  const observed = new Map<string, number>();
+  for (const { hostId, agent } of rows) {
+    if (hostId === host.id) observed.set(agent.workspace_id, (observed.get(agent.workspace_id) ?? 0) + 1);
+  }
+  const spaces = host.workspaces.map(space => ({
+    id: space.workspace_id,
+    label: space.label || t('herd.untitledSpace'),
+    count: Math.max(space.pane_count, observed.get(space.workspace_id) ?? 0),
+  }));
+  const empty = spaces.find(space => space.id === pending && space.count === 0);
+  const { confirm } = useCommittedCallbacks({
+    confirm: (id: string) => {
+      if (!busy && empty?.id === id) return remove(id);
+    },
+  });
+  useEffect(() => {
+    if (pending && !empty) setPending(undefined);
+  }, [empty, pending]);
+  if (empty) return (
+    <View className="gap-4 py-2">
+      <Text accessibilityRole="header" className="text-xl font-semibold">{t('launcher.removeTitle')}</Text>
+      <Text>{t('launcher.removeBody', { space: empty.label, host: host.label })}</Text>
+      <View className="flex-row gap-2">
+        <Button className="h-12 flex-1" variant="outline" disabled={busy} onPress={() => setPending(undefined)}>
+          <Text>{t('common.cancel')}</Text>
+        </Button>
+        <Button className="h-12 flex-1" variant="destructive" accessibilityLabel={t('common.remove')} disabled={busy}
+          onPress={() => confirm(empty.id)}>
+          <Text>{t('common.remove')}</Text>
+        </Button>
+      </View>
+    </View>
+  );
+  return (
+    <>
+      <Text accessibilityRole="header" className="mb-3 px-2 text-xl font-semibold">{host.label}</Text>
+      <Button className="h-12 rounded-full" accessibilityLabel={t('launcher.title')} testID="launcher-new-session"
+        onPress={() => pick()}>
+        <Text>{t('launcher.title')}</Text>
+      </Button>
+      {spaces.length > 0 && <>
+        <Text className="mb-2 mt-4 px-2 font-semibold">{t('launcher.existing')}</Text>
+        <ScrollView className="shrink rounded-xl bg-card">
+          {spaces.map(({ id, label, count }) => (
+            <View className="flex-row items-center" key={id}>
+              <Pressable accessibilityRole="button" testID="launcher-add-pane" style={{ minHeight: target }} className="flex-1 flex-row items-center gap-2 px-3"
+                accessibilityLabel={t('herd.addPaneTo', { space: label, host: host.label })}
+                accessibilityValue={{ text: count ? t('launcher.panes', { count }) : t('herd.noPanes') }}
+                onPress={() => pick(id)}>
+                <Text className="flex-1" numberOfLines={2}>{label}</Text>
+                <Text className="text-sm text-muted-foreground">{count ? t('launcher.panes', { count }) : t('herd.noPanes')}</Text>
+              </Pressable>
+              <View style={{ width: target, height: target }} testID="launcher-delete-column">
+                {count === 0 && <Button variant="ghost" size="icon" style={{ width: target, height: target }}
+                  accessibilityLabel={t('launcher.removeEmpty', { space: label })} onPress={() => setPending(id)}>
+                  <Icon as={Trash} size={17} className="text-muted-foreground" />
+                </Button>}
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+      </>}
+      <Button variant="ghost" className="mt-2 h-12" onPress={onClose}><Text>{t('common.cancel')}</Text></Button>
+    </>
   );
 }
 

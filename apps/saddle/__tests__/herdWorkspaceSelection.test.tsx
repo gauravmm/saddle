@@ -31,6 +31,7 @@ jest.mock('lucide-react-native/icons/arrow-up', () => 'ArrowUp');
 jest.mock('lucide-react-native/icons/chevron-down', () => 'ChevronDown');
 jest.mock('lucide-react-native/icons/check', () => 'Check');
 jest.mock('lucide-react-native/icons/folder', () => 'Folder');
+jest.mock('lucide-react-native/icons/trash-2', () => 'Trash');
 jest.mock('react-native-saddle-ssh', () =>
   require('./mockSaddleSsh').createMockWhipSshModule(),
 );
@@ -139,7 +140,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, values?: { count?: number; duration?: string; host?: string; tab?: string }) =>
-    key === 'herd.confirmCloseTab' ? `${values?.tab} on ${values?.host}` : key === 'hosts.lastSeen'
+    key === 'launcher.machine' ? `New session or add pane on ${values?.host}` : key === 'herd.confirmCloseTab' ? `${values?.tab} on ${values?.host}` : key === 'hosts.lastSeen'
     ? `Last seen ${values?.duration} ago` : key === 'herd.gitChanges'
     ? `${values?.count} changed` : key === 'herd.gitClean' ? 'clean' : key }),
 }));
@@ -296,8 +297,13 @@ describe('Herd feed and new sessions', () => {
     mockStorage.clear();
   });
 
-  function openLauncher() {
+  function openPicker() {
     act(() => { renderer.root.findByProps({ testID: 'herd-new-session' }).props.onPress(); });
+  }
+
+  async function openLauncher() {
+    openPicker();
+    await act(async () => { renderer.root.findByProps({ testID: 'launcher-new-session' }).props.onPress(); });
   }
 
   function remoteHost() {
@@ -335,15 +341,40 @@ describe('Herd feed and new sessions', () => {
     act(() => { strip.props.onAccessibilityAction({ nativeEvent: { actionName: 'edit-host' } }); });
     expect(onEditHost).toHaveBeenCalledTimes(2);
     expect(renderer.root.findAllByProps({ testID: 'launcher-agent' })).toHaveLength(0);
-    openLauncher();
-    expect(choice()).toBe('launcher.shell');
+    openPicker();
+    expect(button('launcher.title')).toBeDefined();
   });
 
-  test('space plus starts a pane in that space without browsing folders', async () => {
+  test('only an empty space has a remove control, and adding a pane cancels a pending removal', async () => {
+    const busy = { ...workspace('busy'), pane_count: 2 };
+    const scratch = workspace('scratch');
+    const screen = props({ queues: [queue([busy, scratch])] });
+    act(() => { renderer = create(<HerdScreen {...screen} />); });
+    openPicker();
+    const columns = () => renderer.root.findAllByProps({ testID: 'launcher-delete-column' });
+    expect(columns()).toHaveLength(2);
+    expect(columns()[0].findAllByProps({ accessibilityLabel: 'launcher.removeEmpty' })).toHaveLength(0);
+    act(() => { button('launcher.removeEmpty').props.onPress(); });
+    const stale = button('common.remove').props.onPress;
+    expect(screen.onCloseSpace).not.toHaveBeenCalled();
+    act(() => { renderer.update(<HerdScreen {...screen} queues={[queue([busy, { ...scratch, pane_count: 1 }])]} />); });
+    expect(columns()).toHaveLength(2);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'launcher.removeEmpty' })).toHaveLength(0);
+    await act(async () => stale());
+    expect(screen.onCloseSpace).not.toHaveBeenCalled();
+    act(() => { renderer.update(<HerdScreen {...screen} />); });
+    act(() => { button('launcher.removeEmpty').props.onPress(); });
+    await act(async () => button('common.remove').props.onPress());
+    expect(screen.onCloseSpace).toHaveBeenCalledWith('host-1', 'scratch');
+    expect(screen.onCloseSpace).toHaveBeenCalledTimes(1);
+  });
+
+  test('the machine picker starts a pane in that space without browsing folders', async () => {
     const remote = remoteHost();
     const screenProps = props({ getLauncherRemote: () => remote });
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    await act(async () => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })[1].props.onPress(); });
+    openPicker();
+    await act(async () => { renderer.root.findAllByProps({ testID: 'launcher-add-pane' })[1].props.onPress(); });
     expect(remote.listDirectory).not.toHaveBeenCalled();
     await act(async () => button('launcher.startHere').props.onPress());
     expect(screenProps.onAddPane).toHaveBeenCalledWith('host-1', 'space-b', 'codex');
@@ -356,7 +387,8 @@ describe('Herd feed and new sessions', () => {
     try {
       const screenProps = props({ getLauncherRemote: () => remoteHost() });
       act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-      await act(async () => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })[1].props.onPress(); });
+      openPicker();
+      await act(async () => { renderer.root.findAllByProps({ testID: 'launcher-add-pane' })[1].props.onPress(); });
       const sheet = renderer.root.find(node => String(node.type) === 'Modal' && node.props.visible);
       await act(async () => button('launcher.startHere').props.onPress());
       expect(sheet.props.visible).toBe(false);
@@ -370,7 +402,7 @@ describe('Herd feed and new sessions', () => {
   });
 
   test('long pressing a space renames it by ID', async () => {
-    const screenProps = props();
+    const screenProps = multiTray();
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
     act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.onLongPress(); });
     act(() => { button('herd.spaceName').props.onChangeText('  Review  '); });
@@ -379,7 +411,7 @@ describe('Herd feed and new sessions', () => {
   });
 
   test('a collapsed space exposes editing and confirmed closing without a long press', async () => {
-    const screen = agentTray();
+    const screen = multiTray();
     act(() => { renderer = create(<HerdScreen {...screen} />); });
     const header = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0];
     const invoke = (actionName: string) => {
@@ -401,7 +433,7 @@ describe('Herd feed and new sessions', () => {
   });
 
   test('collapse preserves header spacing and closing requires confirmation on the selected space', async () => {
-    const screen = agentTray();
+    const screen = multiTray();
     act(() => { renderer = create(<HerdScreen {...screen} />); });
     const header = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0];
     const spacing = () => [header().parent?.props.className, header().props.className, buttonForSpace().props.className];
@@ -423,11 +455,11 @@ describe('Herd feed and new sessions', () => {
     expect(screen.onRenameSpace).not.toHaveBeenCalled();
   });
 
-  test('the host opens remote folders directly and changing agents preserves the directory', async () => {
+  test('New session opens remote folders and changing agents preserves the directory', async () => {
     const remote = remoteHost();
     const screenProps = props({ getLauncherRemote: () => remote });
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    await act(async () => { openLauncher(); });
+    await openLauncher();
     expect(choice()).toBe('Codex');
     expect(renderer.root.find(node => String(node.type) === 'Modal' && node.props.visible).findAllByProps({ children: 'space-a' })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.openSpace' })).toHaveLength(0);
@@ -443,7 +475,7 @@ describe('Herd feed and new sessions', () => {
     expect(choice()).toBe('Claude Code');
     await act(async () => button('launcher.startHere').props.onPress());
     expect(screenProps.onCreateWorkspace).toHaveBeenCalledWith('host-1', '/home/dev/src', 'claude');
-    await act(async () => { openLauncher(); });
+    await openLauncher();
     expect(choice()).toBe('Claude Code');
     expect(remote.execute).toHaveBeenCalledTimes(2);
   });
@@ -454,7 +486,7 @@ describe('Herd feed and new sessions', () => {
     remote.listDirectory.mockRejectedValueOnce(new Error('offline'));
     const screenProps = props({ getLauncherRemote: () => remote });
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    await act(async () => { openLauncher(); });
+    await openLauncher();
     expect(button('launcher.startHere').props.disabled).toBe(true);
     const retry = renderer.root.find(node => String(node.type) === 'Button' &&
       node.findAllByProps({ children: 'launcher.retry' }).length > 0);
@@ -471,7 +503,7 @@ describe('Herd feed and new sessions', () => {
     const remote = remoteHost();
     const screenProps = props({ getLauncherRemote: () => remote });
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    await act(async () => { openLauncher(); });
+    await openLauncher();
     act(() => renderer.update(<HerdScreen {...screenProps} queues={[{ ...queue([]), id: 'other' }]} />));
     expect(renderer.root.findAllByProps({ testID: 'launcher-agent' })).toHaveLength(0);
     expect(screenProps.onCreateWorkspace).not.toHaveBeenCalled();
@@ -484,36 +516,23 @@ describe('Herd feed and new sessions', () => {
     mockStorage.set('whip.launcher.v1.choice.host-1', 'pi');
     mockStorage.set('whip.launcher.v1.agents.host-1', JSON.stringify({ agents: ['pi'], time: stale }));
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
-    await act(async () => { openLauncher(); });
+    await openLauncher();
     expect(choice()).toBe('Pi');
     expect(remote.execute).toHaveBeenCalledTimes(1);
     expect(renderer.root.findByProps({ children: 'launcher.missing' })).toBeDefined();
     act(() => renderer.update(<HerdScreen {...screenProps} queues={[{ ...screenProps.queues[0], id: 'other' }]} />));
-    await act(async () => { openLauncher(); });
+    await openLauncher();
     expect(choice()).toBe('Codex');
     expect(remote.execute).toHaveBeenCalledTimes(2);
   });
 
-  test('empty spaces report no panes inline and retain editing and add without collapse', () => {
-    const screen = props({
-      queues: [queue([workspace('scratch')]), { ...queue([]), id: 'other', label: 'Orchard' }],
-    });
+  test('empty spaces are hidden but the machine retains its launcher', () => {
+    const screen = props({ queues: [queue([workspace('scratch')])] });
     act(() => { renderer = create(<HerdScreen {...screen} />); });
-    expect(renderer.root.findByProps({ testID: 'herd-no-panes' }).props.children).toBe('herd.noPanes');
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })).toHaveLength(0);
     expect(renderer.root.findByProps({ testID: 'herd-no-spaces' }).props.children).toBe('herd.noSpaces');
-    expect(button('New session on Orchard')).toBeDefined();
-    expect(button('herd.addPaneTo')).toBeDefined();
-    const sticky = () => findHost(renderer.root, 'FlatList').props.stickyHeaderIndices;
-    expect(sticky()).toEqual([1, 3]);
-    const title = button('herd.spaceOnHost');
-    expect(title.findByProps({ testID: 'herd-no-panes' }).props.children).toBe('herd.noPanes');
-    expect(title.props.onPress).toBeUndefined();
-    expect(title.props.accessibilityState.expanded).toBeUndefined();
-    expect(title.props.accessibilityValue.text).toBe('herd.noPanes');
-    act(() => { title.props.onLongPress(); });
-    expect(button('herd.spaceName').props.value).toBe('scratch');
-    act(() => { renderer.root.findByProps({ title: 'herd.editSpace' }).props.onClose(); });
-    act(() => { button('herd.searchAgents').props.onChangeText('absent'); });
+    expect(button('New session or add pane on Host 1')).toBeDefined();
+    act(() => { button('herd.searchAgents').props.onChangeText('scratch'); });
     expect(findHost(renderer.root, 'FlatList').props.data).toEqual([]);
   });
 
@@ -677,8 +696,48 @@ describe('Herd feed and new sessions', () => {
     });
   }
 
+  function multiTray(overrides: Record<string, unknown> = {}) {
+    const screen = agentTray(overrides);
+    const first = screen.agents[0];
+    screen.agents = [first, {
+      ...first, tabLabel: 'tab-2',
+      agent: { ...first.agent, pane_id: 'pane-2', tab_id: 'tab-2', terminal_id: 'terminal-2' },
+    }];
+    return screen;
+  }
+
+  test('single spaces precede grouped spaces and react to pane changes without changing shape for search', () => {
+    const screen = multiTray();
+    const first = screen.agents[0];
+    const single = { ...first, workspaceLabel: 'space-b',
+      agent: { ...first.agent, pane_id: 'b1', workspace_id: 'space-b', terminal_id: 'b1', tab_id: 'b1' } };
+    const view = (agents: typeof screen.agents) => <HerdScreen {...screen} agents={agents} />;
+    act(() => { renderer = create(view([...screen.agents, single])); });
+    const headers = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' });
+    expect(feedAgents(renderer.root)).toEqual([single, ...screen.agents]);
+    expect(headers()).toHaveLength(1);
+    act(() => { button('herd.searchAgents').props.onChangeText('tab-2'); });
+    expect(headers()).toHaveLength(1);
+    expect(feedAgents(renderer.root)).toEqual([screen.agents[1]]);
+    act(() => { button('herd.searchAgents').props.onChangeText(''); });
+    const keys = () => findHost(renderer.root, 'FlatList').props.data.map(({ key }: { key: string }) => key);
+    expect(new Set(keys()).size).toBe(keys().length);
+    act(() => renderer.update(view(screen.agents)));
+    swipe(-100);
+    expect(closeButton()).toBeDefined();
+    act(() => renderer.update(view([first, single])));
+    expect(closeButton()).toBeUndefined();
+    expect(headers()).toHaveLength(0);
+    const rows = renderer.root.findAll(node => String(node.type) === 'AnimatedView' && node.props.onPanResponderGrant);
+    expect(rows[1].props.style[1].borderTopWidth).toBe(0);
+    swipe(-150);
+    act(() => renderer.update(view(screen.agents)));
+    expect(closeButton()).toBeUndefined();
+    expect(headers()).toHaveLength(1);
+  });
+
   test('text jumps expand blocked panes and only Settings stays outside the scrollable shortcuts', () => {
-    const screen = agentTray({ onOpenSettings: jest.fn(), onOpenBrowser: jest.fn(), queues: [queue([])] });
+    const screen = multiTray({ onOpenSettings: jest.fn(), onOpenBrowser: jest.fn(), queues: [queue([])] });
     screen.agents[0].agent.agent_status = 'blocked';
     act(() => { renderer = create(<HerdScreen {...screen} />); });
     act(() => { button('herd.spaceOnHost').props.onPress(); });
@@ -696,43 +755,42 @@ describe('Herd feed and new sessions', () => {
     expect(screen.onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  test('only the first visible space is tucked against each machine, including offline and filtered rows', () => {
-    const tray = agentTray();
-    const second = { ...tray.agents[0], hostId: 'other', hostLabel: 'Orchard' };
+  test('multi-pane headers stay tucked against each machine when offline or filtered', () => {
+    const tray = multiTray();
+    const second = tray.agents.map(item => ({ ...item, hostId: 'other', hostLabel: 'Orchard' }));
     const spaces = [workspace('empty'), workspace('space-a')];
     const screen = props({
-      queues: [queue(spaces), { ...queue(spaces), id: second.hostId, label: second.hostLabel, connected: false }],
-      agents: [...tray.agents, second],
+      queues: [queue(spaces), { ...queue(spaces), id: 'other', label: 'Orchard', connected: false }],
+      agents: [...tray.agents, ...second],
     });
     act(() => { renderer = create(<HerdScreen {...screen} />); });
     const titles = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' });
     const margins = () => titles().map(title => title.parent!.props.className.match(/mt-\d+/)?.[0]);
-    expect(margins()).toEqual(['mt-0', 'mt-2', 'mt-0', 'mt-2']);
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })).toHaveLength(2);
-    expect(titles()[0].props.onPress).toBeUndefined();
-    act(() => { titles()[1].props.onPress(); });
-    expect(margins()).toEqual(['mt-0', 'mt-2', 'mt-0', 'mt-2']);
+    expect(margins()).toEqual(['mt-0', 'mt-0']);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })).toHaveLength(1);
+    act(() => { titles()[0].props.onPress(); });
+    expect(margins()).toEqual(['mt-0', 'mt-0']);
     act(() => { button('herd.searchAgents').props.onChangeText('tab-1'); });
     expect(margins()).toEqual(['mt-0', 'mt-0']);
   });
 
   test('all server bars stick after folding and filtering', () => {
-    const tray = agentTray();
+    const tray = multiTray();
     const first = tray.agents[0];
     const second = { ...first, hostId: 'host-2', hostLabel: 'Orchard', tabLabel: 'Second task' };
     const screen = props({
       queues: [queue([]), { ...queue([]), id: second.hostId, label: second.hostLabel, connected: false }],
       savedHosts: [{ id: 'other', name: 'Other' }],
-      agents: [first, second],
+      agents: [...tray.agents, second],
     });
     act(() => { renderer = create(<HerdScreen {...screen} />); });
     const sticky = () => findHost(renderer.root, 'FlatList').props.stickyHeaderIndices;
-    // Search occupies index zero. Each server has a directory and a pane.
+    // Search occupies index zero. The first server has two panes, the second one.
     const machineInsets = () => ['hosts.edit', 'Other'].map(label => button(label).parent!.parent!.props.style.paddingTop);
     expect(machineInsets()).toEqual([8, 8]);
-    expect(sticky()).toEqual([1, 4, 7]);
+    expect(sticky()).toEqual([1, 5, 7]);
     act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.onPress(); });
-    expect(sticky()).toEqual([1, 3, 6]);
+    expect(sticky()).toEqual([1, 3, 5]);
     expect(machineInsets()).toEqual([8, 8]);
     act(() => { button('herd.searchAgents').props.onChangeText('Second task'); });
     expect(feedAgents(renderer.root)).toEqual([second]);
@@ -769,13 +827,13 @@ describe('Herd feed and new sessions', () => {
     act(() => { renderer = create(<HerdScreen {...tray} queues={[disconnected]} />); });
     expect(row().props.onLongPress).toBeUndefined();
     expect(row().props.accessibilityActions).toBeUndefined();
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.accessibilityActions).toBeUndefined();
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })).toHaveLength(0);
     act(() => { row().props.onPress(); });
     expect(tray.onOpenTerminal).toHaveBeenCalledWith('host-1', tray.agents[0].agent);
     act(() => renderer.update(<HerdScreen {...tray} />));
     expect(row().props.onLongPress).toEqual(expect.any(Function));
     expect(row().props.accessibilityActions.map(({ name }: { name: string }) => name))
-      .toEqual(['agent-actions', 'open-files', 'close-tab']);
+      .toEqual(['agent-actions', 'open-files', 'add-pane', 'edit-space', 'close-space', 'close-tab']);
   });
 
   test('both Codex approval phases keep a focused row steady while the host still reports working', () => {
@@ -940,7 +998,7 @@ describe('Herd feed and new sessions', () => {
   );
 
   function swipeRow() {
-    return renderer.root.find(node => String(node.type) === 'AnimatedView' && node.props.onPanResponderGrant);
+    return renderer.root.findAll(node => String(node.type) === 'AnimatedView' && node.props.onPanResponderGrant)[0];
   }
 
   function swipe(dx: number, vx = 0) {
@@ -960,6 +1018,58 @@ describe('Herd feed and new sessions', () => {
     return renderer.root.findAllByProps({ confirmLabel: 'common.close' })[0];
   }
 
+  test.each(['swipe', 'accessibility'])('single-pane %s adds to the named space and keeps Close guarded', async mode => {
+    const remote = remoteHost();
+    const tray = agentTray({ getLauncherRemote: () => remote });
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
+    const row = renderer.root.findByProps({ testID: 'herd-single-space-a' });
+    if (mode === 'swipe') {
+      swipe(-150);
+      expect(closeButton()).toBeDefined();
+      await act(async () => button('herd.addPaneTo').props.onPress());
+      expect(closeButton()).toBeUndefined();
+    } else {
+      await act(async () => row.props.onAccessibilityAction({ nativeEvent: { actionName: 'add-pane' } }));
+    }
+    expect(remote.listDirectory).not.toHaveBeenCalled();
+    await act(async () => button('launcher.startHere').props.onPress());
+    expect(tray.onAddPane).toHaveBeenCalledWith('host-1', 'space-a', 'codex');
+    expect(tray.onCloseTab).not.toHaveBeenCalled();
+  });
+
+  test('long pressing a single pane exposes space editing and guarded space closing', () => {
+    const tray = agentTray();
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
+    openAgentMenu();
+    act(() => { renderer.root.findByType(AgentActionsPopup).props.onEditSpace(); });
+    expect(button('herd.spaceName').props.value).toBe('space-a');
+    act(() => { button('herd.closeSpace').props.onPress(); });
+    expect(renderer.root.findByProps({ title: 'herd.closeWorkspaceTitle' }).props.destructive).toBe(true);
+    expect(tray.onCloseSpace).not.toHaveBeenCalled();
+  });
+
+  test('iOS dismisses shell actions before editing a single-pane space with a different working directory', () => {
+    const original = Platform.OS;
+    Platform.OS = 'ios';
+    try {
+      const tray = agentTray();
+      const item = tray.agents[0];
+      const shell = { ...item, control: undefined, agent: { ...item.agent, agent: undefined, cwd: '/srv/project' } };
+      act(() => { renderer = create(<HerdScreen {...tray} agents={[shell]} />); });
+      const row = renderer.root.findByProps({ testID: 'herd-single-space-a' });
+      expect(row.findByProps({ children: 'space-a' })).toBeDefined();
+      act(() => { row.props.onLongPress(); });
+      const sheet = renderer.root.find(node => String(node.type) === 'Modal' && node.props.visible);
+      act(() => { button('herd.editSpace').props.onPress(); });
+      expect(sheet.props.visible).toBe(false);
+      expect(renderer.root.findAllByProps({ title: 'herd.editSpace' })).toHaveLength(0);
+      act(() => { sheet.props.onDismiss(); });
+      expect(button('herd.spaceName').props.value).toBe('space-a');
+    } finally {
+      Platform.OS = original;
+    }
+  });
+
   test('the red backing fills the curved edge only during a swipe without enlarging Close', () => {
     act(() => { renderer = create(<HerdScreen {...agentTray()} />); });
     swipe(-100);
@@ -968,7 +1078,8 @@ describe('Herd feed and new sessions', () => {
     const radius: number = swipeRow().props.style[0].borderTopRightRadius;
     const actionWidth: number = action.props.style.width;
     expect(radius).toBeGreaterThan(0);
-    expect(backing.props.style.width).toBe(actionWidth + radius);
+    const addWidth: number = button('herd.addPaneTo').parent!.props.style.width;
+    expect(backing.props.style.width).toBe(actionWidth + addWidth + radius);
     swipe(90);
     expect(backing.props.style.width).toBe(0);
   });
@@ -1235,7 +1346,8 @@ describe('Herd feed and new sessions', () => {
     expect(menu.findAll(node => ['herd.restart', 'herd.copyAgent', 'herd.reverseControl', 'herd.copySession']
       .includes(node.props.accessibilityLabel))).toHaveLength(0);
     expect(menu.findAll(node => String(node.type) === 'Text' &&
-      node.props.children === 'herd.noAgentActions')).toHaveLength(1);
+      node.props.children === 'herd.noAgentActions')).toHaveLength(0);
+    expect(menu.props.onEditSpace).toEqual(expect.any(Function));
   });
 
   test('a busy agent requires confirmation before restarting', async () => {

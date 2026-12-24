@@ -2,7 +2,8 @@ import type { AgentControlView } from 'react-native-saddle-ssh';
 import Copy from 'lucide-react-native/icons/copy';
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
 import X from 'lucide-react-native/icons/x';
-import { Modal, Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Modal, Platform, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { APP_FROSTED_GLASS_SURFACE_PROPS } from '../lib/appGlass';
@@ -30,6 +31,7 @@ interface Props {
   onClose: () => void;
   onCopy?: () => void;
   onRestart?: () => void;
+  onEditSpace?: () => void;
 }
 
 export function AgentActionsPopup({
@@ -45,8 +47,10 @@ export function AgentActionsPopup({
   onClose,
   onCopy,
   onRestart,
+  onEditSpace,
 }: Props) {
   const { t } = useTranslation();
+  const [pendingEdit, setPendingEdit] = useState(false);
   const supported = SUPPORTED_AGENTS.has(kind || '');
   const sessionId = preference?.sessionId?.trim();
   const showRestart = supported && !!sessionId && !!onRestart;
@@ -67,7 +71,13 @@ export function AgentActionsPopup({
       onRequestClose={close}
       statusBarTranslucent
       transparent
-      visible={visible}
+      visible={visible && !pendingEdit}
+      onDismiss={() => {
+        if (!pendingEdit) return;
+        setPendingEdit(false);
+        if (visible && onEditSpace) onEditSpace();
+        else onClose();
+      }}
     >
       <View className="flex-1 items-center justify-center px-5">
         <Pressable
@@ -159,7 +169,13 @@ export function AgentActionsPopup({
               ) : null}
             </View>
           ) : null}
-          {!sessionValue && !showRestart && !showCopy ? (
+          {onEditSpace && (
+            <Button accessibilityLabel={t('herd.editSpace')} variant="ghost" disabled={busy}
+              onPress={hapticPress(() => Platform.OS === 'ios' ? setPendingEdit(true) : onEditSpace())}>
+              <Text>{t('herd.editSpace')}</Text>
+            </Button>
+          )}
+          {!sessionValue && !showRestart && !showCopy && !onEditSpace ? (
             <Text className="mt-5 text-sm text-muted-foreground">
               {t('herd.noAgentActions')}
             </Text>
