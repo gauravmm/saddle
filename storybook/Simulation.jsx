@@ -1,5 +1,5 @@
 /* eslint-env browser */
-import { createContext, useContext, useRef } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import { expect, within } from 'storybook/test';
 import { Input } from '@/src/components/ui/input';
 import { Button } from '@/src/components/ui/button';
@@ -10,6 +10,10 @@ import {
   demoFolders,
   agents as installed,
 } from '@/src/stories/journeySeed';
+import ArrowUp from 'lucide-react-native/icons/arrow-up';
+import ArrowDownToLine from 'lucide-react-native/icons/arrow-down-to-line';
+import Globe from 'lucide-react-native/icons/globe';
+import SettingsIcon from 'lucide-react-native/icons/settings';
 import Monitor from 'lucide-react-native/icons/monitor';
 import MonitorOff from 'lucide-react-native/icons/monitor-off';
 import Search from 'lucide-react-native/icons/search';
@@ -127,6 +131,16 @@ const spaces = initialHosts.flatMap(host => {
   ]);
 });
 
+function Jump({ label, top, blocked }) {
+  const Arrow = top ? ArrowUp : ArrowDownToLine;
+  return (
+    <Action name={'Jump to ' + label} kind={blocked ? 'jump danger' : 'jump'}>
+      <Arrow size={14} color="currentColor" />
+      {label}
+    </Action>
+  );
+}
+
 function Feed({ single, added }) {
   const { history, current } = useContext(Replay);
   const query = history.find(s => s.field)?.text;
@@ -139,23 +153,33 @@ function Feed({ single, added }) {
       else folded.add(key);
     }
   }
+  const hosts = single || query ? ['Cherusci'] : ['Cherusci', 'Orchard'];
+  const nav = useRef();
+  useLayoutEffect(() => {
+    if (current.tap === 'Close browser')
+      nav.current.scrollLeft = nav.current.scrollWidth;
+  }, [current]);
   return (
     <>
-      <div className="sim-row sim-nav">
-        <span>All · {query ? 1 : single ? 3 : 6}</span>
-        <Action name="Jump to Needs you · 1" kind="danger">
-          Needs you · 1
+      <div className="sim-row sim-nav" ref={nav}>
+        <Jump label={'All · ' + (query ? 1 : single ? 3 : 6)} top />
+        <Jump label="Needs you · 1" blocked />
+        {hosts.map(host => (
+          <Jump key={host} label={host} />
+        ))}
+        {!query && <Jump label={'Offline · ' + (added ? 4 : 3)} />}
+        <Action name="Open browser" kind="browser">
+          <Globe size={18} color="currentColor" />
         </Action>
-        <span>Cherusci</span>
-        {!single && !query && <span>Orchard</span>}
-        <Action name="Open browser">◎</Action>
-        <Action name="Settings">⚙</Action>
+        <Action name="Settings">
+          <SettingsIcon size={18} color="currentColor" />
+        </Action>
       </div>
       <div className="sim-search">
         <Search size={18} color="#686c70" />
         <Field name="Search spaces, hosts and paths" value={query} />
       </div>
-      {(single || query ? ['Cherusci'] : ['Cherusci', 'Orchard']).map(host => {
+      {hosts.map(host => {
         const offline = host === 'Orchard';
         return (
           <section key={host} className={offline ? 'offline' : ''}>
@@ -672,6 +696,22 @@ export async function playJourney(
           ui.queryByLabelText(action.expect) || ui.getByText(action.expect),
         ).toBeVisible();
       if (args.frames[platform].id === 'main' && index < 4) {
+        if (index === 0) {
+          // A clipped final down arrow belongs to Offline, even when its
+          // label is beyond the initial horizontal viewport.
+          const jumps = ui.getAllByLabelText(/^Jump to /);
+          await expect(
+            jumps.map(node => node.getAttribute('aria-label')),
+          ).toEqual([
+            'Jump to All · 6',
+            'Jump to Needs you · 1',
+            'Jump to Cherusci',
+            'Jump to Orchard',
+            'Jump to Offline · 3',
+          ]);
+          for (const jump of jumps)
+            await expect(jump.querySelectorAll('svg')).toHaveLength(1);
+        }
         const title = ui.getByLabelText(steps[1].tap);
         const panes = ui.queryAllByLabelText(
           /^Open (Check keyboard|Compare XR)/,

@@ -1,0 +1,66 @@
+/* Mirrors guiFontAssets. RN Text uses the named aliases, while the
+   simulation also needs ordinary CSS weight matching for HTML elements. */
+@font-face {
+  font-family: Inter-Regular;
+
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Regular.ttf');
+}
+@font-face {
+  font-family: Saddle;
+  font-weight: 400;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Regular.ttf');
+}
+@font-face {
+  font-family: Inter-Medium;
+
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Medium.ttf');
+}
+@font-face {
+  font-family: Saddle;
+  font-weight: 500;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Medium.ttf');
+}
+@font-face {
+  font-family: Inter-SemiBold;
+
+  src: url('../apps/saddle/assets/gui-fonts/Inter-SemiBold.ttf');
+}
+@font-face {
+  font-family: Saddle;
+  font-weight: 600;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-SemiBold.ttf');
+}
+@font-face {
+  font-family: Inter-Bold;
+
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Bold.ttf');
+}
+@font-face {
+  font-family: Saddle;
+  font-weight: 700;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Bold.ttf');
+}
+@font-face {
+  font-family: Inter-ExtraBold;
+
+  src: url('../apps/saddle/assets/gui-fonts/Inter-ExtraBold.ttf');
+}
+@font-face {
+  font-family: Saddle;
+  font-weight: 800;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-ExtraBold.ttf');
+}
+@font-face {
+  font-family: Inter-Black;
+
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Black.ttf');
+}
+@font-face {
+  font-family: Saddle;
+  font-weight: 900;
+  src: url('../apps/saddle/assets/gui-fonts/Inter-Black.ttf');
+}
+@font-face {
+  font-family: HerdrTerminalMono;
+  src: url('../apps/saddle/assets/terminal-fonts/JetBrainsMono-Regular.ttf');
+}

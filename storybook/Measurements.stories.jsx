@@ -12,6 +12,9 @@ import { Input } from '@/src/components/ui/input';
 import { Switch } from '@/src/components/ui/switch';
 import { Text } from '@/src/components/ui/text';
 import '@/global.css';
+import './fonts.css';
+import interLicense from '@/assets/gui-fonts/OFL.txt?url';
+import monoLicense from '@/assets/terminal-fonts/OFL.txt?url';
 
 function measure(node) {
   const rect = node.getBoundingClientRect();
@@ -84,6 +87,18 @@ function MeasurementFrame({ children, width, minWidth, minHeight, dark }) {
             Use Controls to adjust the available width, theme, component props
             and size limits. The dashed line marks the available space.
           </p>
+          <details>
+            <summary>Fonts and native rendering</summary>
+            <p>
+              Android and the measurement examples use bundled{' '}
+              <a href={interLicense}>Inter</a>. Native iOS uses the UIKit system
+              font. The iOS preview requests the Apple system font and falls
+              back to the browser’s system font on other platforms. Terminal and
+              pane subtitles use <a href={monoLicense}>JetBrains Mono</a>. Font
+              metrics and rasterization can differ. Use native captures to
+              verify device output.
+            </p>
+          </details>
         </>
       )}
     </article>
