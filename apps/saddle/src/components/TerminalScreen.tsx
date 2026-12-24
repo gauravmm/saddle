@@ -176,6 +176,7 @@ interface Props {
   historyEntries: readonly string[];
   compact?: boolean;
   sessionControls?: ReactNode;
+  sidebarControl?: ReactNode;
   sidebarWidth?: number;
   sessionChromeInset?: number;
   onControlBarHeightChange?: (height: number) => void;
@@ -376,6 +377,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       historyEntries,
       compact = false,
       sessionControls,
+      sidebarControl,
       sidebarWidth = 0,
       sessionChromeInset = 0,
       onControlBarHeightChange,
@@ -1762,6 +1764,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         }
         pointerEvents={visible && session ? 'auto' : 'none'}
         shouldRasterizeIOS={Platform.OS === 'ios'}
+        // AppShell drops the Android top inset in full screen. Keep the first
+        // row clear of the cutout and rounded corners, outside the moving canvas.
+        style={Platform.OS === 'android' && preferences.fullscreen && !xr
+          ? { marginTop: Math.max(8, topSafeAreaInset) } : undefined}
         className={cn(
           'flex-1',
           terminalThemeClass(scheme),
@@ -2127,6 +2133,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               className="flex-1"
               contentContainerClassName="items-center gap-[5px] px-[5px]"
             >
+              {sidebarControl}
               {activeTarget && (
                 <View className="flex-row items-center">
                   {modeButton('hidden', KeyboardOff, t('terminal.modeHidden'))}

@@ -275,7 +275,6 @@ export function MainJourneys({
           sidebar={toggleSidebar ? {
             width: sidebarWidth,
             toggle: toggleSidebar,
-            hostLabel: queues.find(queue => queue.id === terminalTab.hostId)?.label ?? terminalTab.hostId,
             needsAttention: !sidebarWidth && queues.some(queue =>
               queue.connected && queue.agents.some(agent => agent.agent_status === 'blocked')),
           } : undefined}

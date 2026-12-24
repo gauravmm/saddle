@@ -28,7 +28,8 @@ const presentation = new Set([
   'View.onLayout', 'WarmScreenReveal.active', 'WarmScreenReveal.contentKey',
   'ScreenUpdates.active', 'AgentStatusAnimationProvider.enabled',
   'HerdScreen.sidebarWidth', 'HerdScreen.selectedHostId', 'HerdScreen.selectedPaneId',
-  'AgentRow.selected', 'LastSeen.compact', 'LiveSessionView.sidebar', 'SessionScreen.sidebar', 'TerminalScreen.sidebarWidth',
+  'AgentRow.selected', 'LastSeen.compact', 'LiveSessionView.sidebar', 'SessionScreen.sidebar',
+  'TerminalScreen.sidebarWidth', 'TerminalScreen.sidebarControl',
 ]);
 const chrome = new Set([
   'View', 'Text', 'Button', 'SidebarIcon', 'Icon',
@@ -143,7 +144,7 @@ function check(program, base = root) {
         const decl = symbol?.declarations?.[0];
         const key = decl && (ts.isBindingElement(decl) || ts.isImportSpecifier(decl))
           ? decl.propertyName?.text ?? node.text : node.text;
-        return aliases.has(symbol) || /^(sidebar|sidebarWidth|toggleSidebar|useSpacesSidebar|isUnfolded|isFolded|isTablet|isWide)$/.test(key) ||
+        return aliases.has(symbol) || /^(sidebar|sidebarWidth|sidebarControl|toggleSidebar|useSpacesSidebar|isUnfolded|isFolded|isTablet|isWide)$/.test(key) ||
           ((source === 'App.tsx' || source.startsWith(components)) && ['Dimensions', 'useWindowDimensions'].includes(key)) ||
           (source === components + 'HerdScreen.tsx' && decl && ts.isBindingElement(decl) &&
             ['selectedHostId', 'selectedPaneId', 'selected'].includes(key));

@@ -496,7 +496,6 @@ export function AppShell({
                       sidebar={toggleSidebar ? {
                         width: sidebarWidth,
                         toggle: toggleSidebar,
-                        hostLabel: hostDisplayName(viewportSession.host),
                         needsAttention: !sidebarWidth && presentationSessions.some(session =>
                           session.connectionStatus === 'ready' &&
                           session.snapshot.panes.some(pane => paneDisplayStatus(pane) === 'blocked'),

@@ -41,6 +41,20 @@ test('shared actions allow layout, accessibility, sidebar controls and selection
   `), '');
 });
 
+test('the terminal sidebar control can toggle Spaces but cannot change input behavior', () => {
+  const session = 'src/components/SessionScreen.tsx';
+  const terminal = 'src/components/TerminalScreen.tsx';
+  const control = handler => `<TerminalScreen sidebarControl={sidebar && <Button onPress={${handler}}/>}/>`;
+  assert.equal(violations('', {
+    [session]: control('hapticPress(sidebar.toggle)'),
+    [terminal]: '<>{sidebarControl}<TerminalRendererHost/><MessageComposer/></>',
+  }), '');
+  assert.match(violations('', {[session]: control('sendInput')}), /Keep behavior shared/);
+  assert.match(violations('', {
+    [terminal]: '<><TerminalRendererHost/><MessageComposer onSend={sidebarControl ? a : b}/></>',
+  }), /Keep behavior shared/);
+});
+
 test('requires exactly one production mount of each screen, even through aliases', () => {
   assert.match(violations('<HerdScreen/>'), /one shared <HerdScreen>/);
   assert.match(violations("import {LiveSessionView as Extra} from './deferredScreens'; <Extra/>"), /one shared <LiveSessionView>/);

@@ -65,9 +65,11 @@ import {
   resolveTerminalVolumeKeyAction,
   type TerminalVolumeKey,
 } from '@/src/lib/volumeKeys';
-import type {
-  TerminalControlId,
-  TerminalControlUsage,
+import {
+  TERMINAL_CONTROL_HIT_SLOP,
+  TERMINAL_ICON_CONTROL_CLASS,
+  type TerminalControlId,
+  type TerminalControlUsage,
 } from '../lib/terminalControls';
 import {
   activePaneForTerminal,
@@ -407,11 +409,6 @@ function SessionContent({
     terminalState.activeTerminalId,
   );
   const activePaneId = activePane?.pane_id;
-  const sidebarTab = sidebar && activePane
-    ? selectableResources.tabs.find(tab => tab.tab_id === activePane.tab_id) : undefined;
-  const sidebarSpace = sidebar && activePane
-    ? snapshot.workspaces.find(space => space.workspace_id === activePane.workspace_id) : undefined;
-  const SidebarIcon = sidebar?.width ? PanelLeftClose : PanelLeft;
   const activePaneWorkspaceId = activePane?.workspace_id;
   const activePaneTabId = activePane?.tab_id;
   const shellDirectory = useSshShellDirectory(client, activePane ? undefined : activeTerminalSession?.terminalId);
@@ -941,6 +938,25 @@ function SessionContent({
     };
   };
 
+  const SidebarIcon = sidebar?.width ? PanelLeftClose : PanelLeft;
+  const sidebarControl = sidebar && (
+    <Button
+      accessibilityLabel={t(sidebar.width ? 'session.hideSpaces' : 'session.showSpaces')}
+      accessibilityState={{ expanded: sidebar.width > 0 }}
+      accessibilityHint={sidebar.needsAttention ? t('session.paneNeedsYou') : undefined}
+      className={TERMINAL_ICON_CONTROL_CLASS}
+      hitSlop={TERMINAL_CONTROL_HIT_SLOP}
+      size="icon"
+      variant="secondary"
+      onPress={hapticPress(sidebar.toggle)}
+    >
+      <SidebarIcon size={18} color={colors.text} />
+      {sidebar.needsAttention && (
+        <View className="absolute right-1.5 top-1 size-2 rounded-full" style={{ backgroundColor: colors.error }} />
+      )}
+    </Button>
+  );
+
   return (
     <SessionExitGesture
       enabled={visible && attentionVisible && appActive && !browserUrl &&
@@ -1100,29 +1116,6 @@ function SessionContent({
         </ResourceEditorField>
       </ResourceEditorSheet>
 
-      {sidebar && (
-        <View className="min-h-12 flex-row items-center gap-2 border-b border-terminal-divider bg-terminal-panel px-2">
-          <Button
-            accessibilityLabel={t(sidebar.width ? 'session.hideSpaces' : 'session.showSpaces')}
-            accessibilityState={{ expanded: sidebar.width > 0 }}
-            accessibilityHint={sidebar.needsAttention ? t('session.paneNeedsYou') : undefined}
-            className="size-12 rounded-full p-0 active:bg-terminal-raised"
-            variant="ghost"
-            onPress={hapticPress(sidebar.toggle)}
-          >
-            <SidebarIcon size={20} color={terminalColors.text} />
-            {sidebar.needsAttention && (
-              <View className="absolute right-2.5 top-2.5 size-2 rounded-full" style={{ backgroundColor: terminalColors.error }} />
-            )}
-          </Button>
-          <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-terminal-text">
-            {sidebarTab?.label || activeTerminalSession?.title || t('nav.terminal')}
-          </Text>
-          <Text numberOfLines={1} className="max-w-[45%] pr-2 text-xs text-terminal-muted">
-            {[sidebar.hostLabel, sidebarSpace?.label].filter(Boolean).join(' · ')}
-          </Text>
-        </View>
-      )}
       <View
         className="relative flex-1 overflow-hidden bg-transparent"
         onTouchStart={() => registerInteraction()}
@@ -1130,6 +1123,7 @@ function SessionContent({
         <View pointerEvents="box-none" className="absolute inset-0">
           <TerminalScreen
             sidebarWidth={sidebar?.width}
+            sidebarControl={activeTarget && sidebarControl}
             activeTarget={activeTarget}
             targets={terminalTargets}
             compact
@@ -1262,6 +1256,12 @@ function SessionContent({
               </Text>
             </View>
           )}
+        {/* Without a terminal the control strip is hidden, but Spaces must still be reachable. */}
+        {!activeTarget && sidebarControl && (
+          <View className="absolute left-[5px]" style={{ bottom: safeAreaInsets.bottom + 7 }}>
+            {sidebarControl}
+          </View>
+        )}
         {clientRuntime && attachmentTarget && <AttachmentPasteSheet
           key={JSON.stringify([hostSessionId, clientRuntime.runtimeId, clientRuntime.runtimeIncarnation])}
           runtime={clientRuntime}

@@ -10,6 +10,7 @@ import {
 
 import { terminalPalettes } from '../src/lib/terminalPalette';
 import { TerminalScreen } from '../src/components/TerminalScreen';
+import { Button } from '../src/components/ui/button';
 import { SCROLL_IDLE_MS } from '../src/hooks/useScrollActivity';
 import {
   TERMINAL_CURSOR_CLEARANCE,
@@ -125,8 +126,9 @@ jest.mock('lucide-react-native/icons/undo-2', () => ('Undo2'));
 jest.mock('lucide-react-native/icons/volume-2', () => ('Volume2'));
 jest.mock('lucide-react-native/icons/volume-x', () => ('VolumeX'));
 jest.mock('lucide-react-native/icons/x', () => ('X'));
+let mockSafeAreaTop = 0;
 jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: mockSafeAreaTop, bottom: 34, left: 0, right: 0 }),
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -1103,6 +1105,40 @@ test('XR Back dismisses the IME and exits to Herd without closing the terminal',
   }
 });
 
+test('a fresh full-screen shell clears the Android cutout and the unfolded screen edge without lifting the prompt', () => {
+  const top = () => renderer.root.findByType('View' as never).props.style?.marginTop ?? 0;
+  const canvas = () => ui('TerminalRendererHost').parent!.props.style.transform[0].translateY;
+  try {
+    mockSafeAreaTop = 32;
+    mount({}, 'keys');
+    emitKeyboard(true);
+    expect(top()).toBe(32);
+    expect(canvas()).toBe(0);
+    act(() => { ui('TerminalRendererHost').props.onCursorGeometry(target, 18, screenHeight - top()); });
+    expect(canvas()).toBe(0);
+
+    mockSafeAreaTop = 0;
+    act(() => renderer.update(<TerminalScreen {...props} sidebarWidth={280} />));
+    expect(top()).toBeGreaterThan(0);
+    expect(canvas()).toBe(0);
+
+    mockSafeAreaTop = 32;
+    mockXrSize = { width: 640, height: 360 };
+    act(() => renderer.update(<TerminalScreen {...props} />));
+    expect(top()).toBe(0);
+    mockXrSize = null;
+    act(() => renderer.update(<TerminalScreen {...props} preferences={{ ...props.preferences, fullscreen: false }} />));
+    expect(top()).toBe(0);
+    Platform.OS = 'ios';
+    act(() => renderer.update(<TerminalScreen {...props} />));
+    expect(top()).toBe(0);
+  } finally {
+    mockSafeAreaTop = 0;
+    mockXrSize = null;
+    Platform.OS = 'android';
+  }
+});
+
 test('XR fits the actual display, refocuses after IME dismissal and restores phone controls', () => {
   mockXrSize = { width: 640, height: 360 };
   try {
@@ -1618,6 +1654,21 @@ describe('input modes', () => {
         const contents = control.findAll(node => glyphs.includes(String(node.type)) || String(node.type) === 'Text');
         expect(contents.map(node => node.type)).toEqual([glyph]);
       }
+    }
+  });
+
+  test('Spaces sits immediately before the three keyboard modes in the scrolling strip', async () => {
+    const sidebarControl = <Button testID="spaces-toggle" />;
+    mount({ sidebarControl });
+    for (const mode of ['hidden', 'keys', 'compose'] as const) {
+      await enter(mode);
+      const rail = byTestID(`terminal-input-${mode}`)[0].find(node => String(node.type) === 'ScrollView' && node.props.horizontal);
+      expect(rail.props.keyboardShouldPersistTaps).toBe('always');
+      const controls = rail.findAll(node => String(node.type) === 'Button');
+      expect(controls.slice(0, 4).map(node => node.props.testID)).toEqual([
+        'spaces-toggle', 'terminal-mode-hidden', 'terminal-mode-keys', 'terminal-mode-compose',
+      ]);
+      expectTouchEnabled(controls[0]);
     }
   });
 

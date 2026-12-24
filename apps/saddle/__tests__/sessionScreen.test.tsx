@@ -92,6 +92,7 @@ jest.mock('../src/components/TerminalScreen', () => {
   return {
     TerminalScreen: (props: ComponentProps<typeof import('../src/components/TerminalScreen').TerminalScreen>) => {
       return element('TerminalScreen', props,
+        props.sidebarControl,
         props.sessionControls,
         element(TerminalRendererHost, {
           activeTarget: props.activeTarget, targets: props.targets,
@@ -759,18 +760,37 @@ test('the neighboring browser control keeps its toolbar slot while disconnected'
 
 test('the Spaces toggle leaves Back and the active renderer intact', () => {
   const { props } = setup('codex');
-  const sidebar = { width: 280, toggle: jest.fn(), hostLabel: 'Studio', needsAttention: false };
+  const sidebar = { width: 280, toggle: jest.fn(), needsAttention: false };
   act(() => { renderer = create(<SessionScreen {...props} sidebar={sidebar} />); });
   const terminal = ui('TerminalScreen');
-  const hide = renderer.root.findByProps({ accessibilityLabel: 'session.hideSpaces' });
+  const hide = terminal.findByProps({ accessibilityLabel: 'session.hideSpaces' });
+  const title = props.terminalState.sessions[0].title;
+  expect(renderer.root.findAll(node => String(node.type) === 'Text' && node.props.children === title)).toHaveLength(0);
   expect(hide.props.accessibilityState.expanded).toBe(true);
   act(() => { hide.props.onPress(); });
   expect(sidebar.toggle).toHaveBeenCalledTimes(1);
   expect(props.onExit).not.toHaveBeenCalled();
-  act(() => renderer.update(<SessionScreen {...props} sidebar={{ ...sidebar, width: 0 }} />));
+  act(() => renderer.update(<SessionScreen {...props} sidebar={{ ...sidebar, width: 0, needsAttention: true }} />));
   expect(ui('TerminalScreen')).toBe(terminal);
   expect(terminal.props.sidebarWidth).toBe(0);
-  expect(renderer.root.findByProps({ accessibilityLabel: 'session.showSpaces' }).props.accessibilityState.expanded).toBe(false);
+  const show = terminal.findByProps({ accessibilityLabel: 'session.showSpaces' });
+  expect(show.props.accessibilityState.expanded).toBe(false);
+  expect(show.props.accessibilityHint).toBe('session.paneNeedsYou');
+  act(() => { show.props.onPress(); });
+  expect(sidebar.toggle).toHaveBeenCalledTimes(2);
   act(() => { renderer.root.findByProps({ accessibilityLabel: 'session.backToHerd' }).props.onPress(); });
   expect(props.onExit).toHaveBeenCalledTimes(1);
+  act(() => renderer.update(<SessionScreen {...props} />));
+  expect(ui('TerminalScreen')).toBe(terminal);
+  expect(terminal.props.sidebarControl).toBeUndefined();
+});
+
+test('Spaces stays reachable while the terminal strip is hidden without an active target', () => {
+  const { props } = setup('codex');
+  const sidebar = { width: 0, toggle: jest.fn(), needsAttention: false };
+  act(() => { renderer = create(<SessionScreen {...props} terminalTargets={[]} sidebar={sidebar} />); });
+  expect(ui('TerminalScreen').findAllByProps({ accessibilityLabel: 'session.showSpaces' })).toHaveLength(0);
+  const show = renderer.root.findByProps({ accessibilityLabel: 'session.showSpaces' });
+  act(() => { show.props.onPress(); });
+  expect(sidebar.toggle).toHaveBeenCalledTimes(1);
 });

@@ -7,7 +7,6 @@ import { keyboardViewportOverlap } from '../lib/keyboardGeometry';
 export interface SpacesSidebar {
   width: number;
   toggle: () => void;
-  hostLabel: string;
   needsAttention: boolean;
 }
 
