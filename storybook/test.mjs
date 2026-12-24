@@ -128,6 +128,10 @@ try {
       const steps = page.getByRole('combobox', { name: 'Step' });
       const count = await steps.locator('option').count();
       assert(count > 0);
+      if (story.id === 'journeys--flow-1') {
+        await page.locator('img[data-digest]').evaluate(img => img.decode());
+        await checkPair(page);
+      }
       if (strict)
         await cdp.send('Emulation.setDeviceMetricsOverride', {
           width: 1280,
@@ -145,9 +149,6 @@ try {
           await img.decode();
           return { src: img.src, digest: img.dataset.digest };
         });
-        if (i === 0 && story.id === 'journeys--flow-1') {
-          await checkPair(page);
-        }
         const name = new URL(src).pathname.split('/').pop();
         assert(src.endsWith('/captures/' + platform + '/' + name));
         assert(name.endsWith('-' + String(i + 1).padStart(2, '0') + '.png'));
