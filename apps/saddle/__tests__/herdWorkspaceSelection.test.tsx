@@ -759,23 +759,35 @@ describe('Herd feed and new sessions', () => {
     expect(screen.onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  test('multi-pane headers stay tucked against each machine when offline or filtered', () => {
+  test('multi-pane headers add no gap after machines, panes or collapsed spaces', () => {
     const tray = multiTray();
     const second = tray.agents.map(item => ({ ...item, hostId: 'other', hostLabel: 'Orchard' }));
-    const spaces = [workspace('empty'), workspace('space-a')];
+    const nextSpace = tray.agents.map(item => ({
+      ...item, workspaceLabel: 'space-b',
+      agent: { ...item.agent, workspace_id: 'space-b', pane_id: 'b-' + item.agent.pane_id },
+    }));
+    const spaces = [workspace('empty'), workspace('space-a'), workspace('space-b')];
     const screen = props({
       queues: [queue(spaces), { ...queue(spaces), id: 'other', label: 'Orchard', connected: false }],
-      agents: [...tray.agents, ...second],
+      agents: [...tray.agents, ...nextSpace, ...second],
     });
     act(() => { renderer = create(<HerdScreen {...screen} />); });
     const titles = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' });
-    const margins = () => titles().map(title => title.parent!.props.className.match(/mt-\d+/)?.[0]);
-    expect(margins()).toEqual(['mt-0', 'mt-0']);
-    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })).toHaveLength(1);
+    const checkMargins = () => {
+      expect(titles()).toHaveLength(3);
+      for (const title of titles()) {
+        expect(title.parent!.props.className).not.toMatch(/mt-/);
+        const row = title.find(node => node.props.style?.minHeight !== undefined);
+        expect(row.props.className).toContain('pb-2');
+        expect(row.props.style.minHeight).toBeGreaterThanOrEqual(48);
+      }
+    };
+    checkMargins();
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })).toHaveLength(2);
     act(() => { titles()[0].props.onPress(); });
-    expect(margins()).toEqual(['mt-0', 'mt-0']);
+    checkMargins();
     act(() => { button('herd.searchAgents').props.onChangeText('tab-1'); });
-    expect(margins()).toEqual(['mt-0', 'mt-0']);
+    checkMargins();
   });
 
   test('all server bars stick after folding and filtering', () => {
@@ -983,7 +995,7 @@ describe('Herd feed and new sessions', () => {
   }
 
   test.each([0, 24, 34])(
-    'the last card is accessible without a floating Add host button with a %i-pixel safe area',
+    'the last card leaves an 8-unit minimum gap respecting a %i-pixel safe area',
     bottom => {
       const insets = { top: 0, right: 0, bottom, left: 0 };
       jest.mocked(useSafeAreaInsets).mockReturnValueOnce(insets);
@@ -994,7 +1006,7 @@ describe('Herd feed and new sessions', () => {
 
       const list = findHost(renderer.root, 'FlatList');
       expect(renderer.root.findAllByProps({ accessibilityLabel: 'hosts.add' })).toHaveLength(0);
-      expect(list.props.contentContainerStyle?.paddingBottom).toBe(Math.max(bottom, 16) + 32);
+      expect(list.props.contentContainerStyle?.paddingBottom).toBe(Math.max(bottom, 8));
       const lastCard = renderer.root.findAll(
         node => String(node.type) === 'Pressable' && node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'),
       ).at(-1)!;

@@ -15,7 +15,7 @@ class MachineSpacingTest(unittest.TestCase):
             height = 44 if ios else 48
             border = 0 if ios else 1
             scale = 1 if ios else 2.625
-            for shifted in ("", "main-01", "main-02", "empty-01", "empty-02", "launcher-02"):
+            for shifted in ("", "main-01 after Open", "main-01", "main-02", "empty-01", "empty-02", "launcher-02"):
                 with self.subTest(ios=ios, shifted=shifted):
 
                     def frame(
@@ -29,7 +29,7 @@ class MachineSpacingTest(unittest.TestCase):
 
                     host = 52
                     single = host + height + 8 + border
-                    group = single + height + 8 + border
+                    group = single + height + border + (8 if shifted == "main-01 after Open" else 0)
                     frame(
                         "main-01",
                         {

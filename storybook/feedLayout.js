@@ -56,7 +56,7 @@ function inspect(surface, width, scale) {
       'Singles must be first',
     );
     check(
-      box(list).top - box(list.previousElementSibling).bottom === 0,
+      box(list).top - box(list.previousElementSibling).bottom === 8,
       'Gap before singles',
     );
     for (const row of all(list, '.task')) {
@@ -70,9 +70,8 @@ function inspect(surface, width, scale) {
   const spaces = all(surface, '.sim-space');
   for (const space of spaces) {
     const previous = space.parentElement.previousElementSibling;
-    const gap = previous.matches('.machine') ? 0 : 8;
     check(
-      box(space).top - box(previous).bottom === gap,
+      box(space).top === box(previous).bottom,
       'Space gap before ' + space.textContent,
     );
     const title = space.querySelector('.sim-space-name');

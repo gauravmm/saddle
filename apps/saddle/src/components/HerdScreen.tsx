@@ -600,7 +600,7 @@ const HerdScreenContent = memo(function HerdContent({
           kind: 'edit', hostId, spaceId, draft: item.title, closing,
         });
         return (
-          <View className={`flex-row items-stretch ${feedItems[index - 1]?.kind === 'host-header' ? 'mt-0' : 'mt-2'}`}>
+          <View className="flex-row items-stretch">
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: canCollapse ? item.expanded : undefined, disabled }}
@@ -750,7 +750,6 @@ const HerdScreenContent = memo(function HerdContent({
       headerHeight,
       lineHeight,
       stackHeader,
-      feedItems,
       requestClose,
       singleAction,
       hasActions,
@@ -823,7 +822,7 @@ const HerdScreenContent = memo(function HerdContent({
         className="flex-1"
         contentContainerClassName="px-4"
         contentContainerStyle={{
-          paddingBottom: Math.max(bottom, 16) + 32,
+          paddingBottom: Math.max(bottom, MACHINE_GAP),
           minHeight:
             listViewportHeight > 0
               ? listViewportHeight + SEARCH_BAR_SLOT_HEIGHT

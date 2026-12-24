@@ -147,9 +147,6 @@
 .xp-pane .xp-blocked {
   color: #b42318;
 }
-.xp-feed section > div + div {
-  margin-top: 8px;
-}
 .xp-feed .xp-row.xp-heading {
   padding-left: 4px;
   align-items: flex-end;

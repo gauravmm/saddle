@@ -334,7 +334,7 @@
   font-family: inherit !important;
 }
 .simulation section + section,
-.simulation .sim-row.sim-space {
+.simulation .sim-singles {
   margin-top: 8px;
 }
 .simulation :is(.sim-toolbar, .sim-space, .machine) button {
@@ -402,9 +402,6 @@
   font-size: 30px !important;
 }
 
-.simulation .machine + div > .sim-space {
-  margin-top: 0;
-}
 .simulation .task {
   padding: 10px 14px;
   line-height: 1.45;

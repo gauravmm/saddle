@@ -417,7 +417,7 @@ export const SinglePane = {
       await expect(
         heading.getBoundingClientRect().top -
           row.closest('.xp-list').getBoundingClientRect().bottom,
-      ).toBe(8);
+      ).toBe(0);
       await expect(
         getComputedStyle(heading.querySelector('button')).paddingBottom,
       ).toBe('8px');

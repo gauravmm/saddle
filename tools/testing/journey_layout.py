@@ -55,15 +55,15 @@ def check_machine_spacing(output: Path, ios: bool) -> None:
     # Android puts the accessibility rectangle just inside the 1 dp card border.
     border = 0 if ios else 1
     single = "Open Update quick start guide terminal on Cherusci"
-    for frame, previous, following, inset in (
-        ("main-01", "New session or add pane on Cherusci", single, border),
-        ("main-01", single, "whip-xr on Cherusci", border),
-        ("main-01", "Open Compare XR pitch dead-zone terminal on Cherusci", "Edit Orchard", border),
-        ("main-02", "whip-xr on Cherusci", "Edit Orchard", 0),
-        ("empty-01", "Connect to Build", "Connect to Workshop", 0),
+    for frame, previous, following, inset, expected in (
+        ("main-01", "New session or add pane on Cherusci", single, border, 8),
+        ("main-01", single, "whip-xr on Cherusci", border, 0),
+        ("main-01", "Open Compare XR pitch dead-zone terminal on Cherusci", "Edit Orchard", border, 8),
+        ("main-02", "whip-xr on Cherusci", "Edit Orchard", 0, 8),
+        ("empty-01", "Connect to Build", "Connect to Workshop", 0, 8),
     ):
         gap = box(frame, following)[0] - box(frame, previous)[1] - inset
-        check(f"{frame} after {previous}", gap, 8)
+        check(f"{frame} after {previous}", gap, expected)
 
     # Compare the trailing edges in two sheets on the same device. The normal
     # launcher has no empty spaces at all, but must keep the delete column.
