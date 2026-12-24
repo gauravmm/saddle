@@ -5,6 +5,7 @@ import unittest
 from unittest import mock
 
 from ios_driver import IOSDriver
+from keyboard_e2e.screen import Node
 from support import load_script
 
 ios = load_script("run-ios-e2e.py")
@@ -61,6 +62,35 @@ class IOSKeyboardTests(unittest.TestCase):
         observed = [cases(call.args[0]) for call in perform.call_args_list]
         self.assertEqual(set[str]().union(*observed), cases(ios.suite([])))
         self.assertEqual(sum(len(group) for group in observed), ios.suite([]).countTestCases())
+
+    def test_composer_portal_uses_measured_button_only_with_complete_unambiguous_controls(self) -> None:
+        def node(name: str, top: int) -> Node:
+            return Node(name, "", "", (6, top, 50, top + 36), False, False, False)
+
+        driver = mock.Mock()
+        driver.sim.return_value = "/unused"
+        phone = ios.IPhone(driver)
+        app = ios.IOSApp(phone, mock.Mock())
+        hidden = node("terminal-mode-hidden", 797)
+        driver.nodes.return_value = [hidden]
+        phone.nodes()
+        phone.begin_trace()
+        portal = [node("terminal-compose-" + name, 476) for name in ("input", "expand", "send")]
+        keyboard = node("ios-keyboard", 574)
+        for invalid in [portal[:-1], [*portal, hidden], [*portal, node("terminal-key-row", 520)]]:
+            driver.nodes.return_value = [*invalid, keyboard]
+            self.assertIsNone(app.mode())
+        driver.nodes.return_value = [*portal, keyboard]
+        self.assertEqual(app.mode(), "compose")
+        with (
+            mock.patch.object(ios.time, "sleep"),
+            mock.patch.object(app, "expect_mode") as expect_mode,
+            mock.patch.object(phone, "expect_keyboard") as expect_keyboard,
+        ):
+            app.enter("hidden")
+        driver.call.assert_called_once_with("tap", 28, 543)
+        expect_mode.assert_called_once_with("hidden")
+        expect_keyboard.assert_called_once_with(False)
 
     def test_early_keyboard_flicker_fails_even_when_final_visibility_is_correct(self) -> None:
         driver = mock.Mock()

@@ -15,7 +15,7 @@ import unittest
 from ios_driver import APP, BUNDLE, IOSDriver
 from keyboard_e2e import scenarios
 from keyboard_e2e.journeys import export
-from keyboard_e2e.app import CONNECT_TIMEOUT, MODE_BUTTON, App
+from keyboard_e2e.app import CONNECT_TIMEOUT, CONTAINER, MODE_BUTTON, App, Mode
 from keyboard_e2e.backend import USERNAME, Backend, build_image
 from keyboard_e2e.phone import KEYBOARD_TIMEOUT, UI_TIMEOUT, Keyboard, Phone
 from keyboard_e2e.screen import Node
@@ -30,6 +30,7 @@ class IPhone(Phone):
         self.visible_controls = set()
         self.tapped_controls = set()
         self.trace = []
+        self.hidden_button: Node | None = None
         self.background = False
         self.log = Path(driver.sim("get_app_container", BUNDLE, "data")) / "Documents/keyboard.log"
         self.seeded = False
@@ -58,6 +59,9 @@ class IPhone(Phone):
                     self.tap(action)
                     items = self.driver.nodes()
         self.visible_controls.update((item.id, item.label) for item in items if item.id or item.label)
+        for item in items:
+            if item.id == MODE_BUTTON + "hidden" and item.visible:
+                self.hidden_button = item
         return items
 
     def fill(self, label: str, text: str, clear: int = 0) -> None:
@@ -193,8 +197,52 @@ class IPhone(Phone):
 class IOSApp(App):
     phone: IPhone
 
+    @staticmethod
+    def _composer_portal(nodes: list[Node]) -> bool:
+        if any(node.id.startswith((CONTAINER, MODE_BUTTON)) or node.id == "terminal-key-row" for node in nodes):
+            return False
+        visible = {node.id for node in nodes if node.visible}
+        return {"terminal-compose-input", "terminal-compose-expand", "terminal-compose-send"} <= visible
+
+    def mode(self) -> Mode | None:
+        mode = super().mode()
+        if mode is not None:
+            return mode
+        # After returning to a terminal, XCUI can expose only the composer
+        # portal. Accept its complete control set only when the toolbar is absent.
+        return "compose" if self._composer_portal(self.phone.nodes()) else None
+
+    def _hidden_point(self, button: Node) -> tuple[int, int] | None:
+        nodes = self.phone.nodes()
+        if not self._composer_portal(nodes):
+            return None
+        actions = {"terminal-compose-expand", "terminal-compose-send"}
+        bottom = max(n.bounds[3] for n in nodes if n.visible and n.id in actions)
+        top = min((n.bounds[1] for n in nodes if n.visible and n.id == "ios-keyboard"), default=0)
+        # XCUI sometimes excludes the suggestions strip from the keyboard frame.
+        # Keep the tap inside the single toolbar row using its measured button height.
+        height = button.bounds[3] - button.bounds[1]
+        if top - bottom < height or top - bottom > 4 * height:
+            return None
+        return button.center[0], bottom + min((top - bottom) // 2, height)
+
+    def enter(self, mode: Mode) -> None:
+        button = self.phone.hidden_button
+        if mode == "hidden" and button:
+            point = self._hidden_point(button)
+            if point:
+                time.sleep(0.35)
+                if self._hidden_point(button) == point:
+                    self.phone.tap_at(*point)
+                    self.expect_mode(mode)
+                    self.phone.expect_keyboard(False)
+                    self.phone.trace.append("tap:hide-at-measured-position")
+                    return
+        super().enter(mode)
+
     def seed(self) -> None:
         phone = self.phone
+        phone.hidden_button = None
         if phone.seeded:
             phone.driver.sim("uninstall", BUNDLE)
             phone.driver.install()
