@@ -70,12 +70,7 @@ function Action({ name, children, kind = '' }) {
   }
   return (
     <div className={kind}>
-      <Button
-        accessibilityLabel={name}
-        disabled={!active}
-        onPress={advance}
-        style={{ minHeight: 36, justifyContent: 'center' }}
-      >
+      <Button accessibilityLabel={name} disabled={!active} onPress={advance}>
         <Text
           style={{
             color: 'inherit',
@@ -230,9 +225,11 @@ function Feed({ single, added, empty }) {
                       name={[key, count, badge].filter(Boolean).join(', ')}
                       kind="grow"
                     >
-                      {space}　{entries.length}
-                      <span className="fold">
-                        {closed ? badge + ' ›' : '⌄'}
+                      <span className="sim-title">
+                        {space}　{entries.length}
+                        <span className="fold">
+                          {closed ? badge + ' ›' : '⌄'}
+                        </span>
                       </span>
                     </Action>
                     {!offline && (
@@ -675,6 +672,35 @@ export function Simulation({ flow, platform, step, onStep }) {
   );
 }
 
+// Measure the actual last row, including a standalone strip with no cached
+// spaces. A gap on the section itself must not hide extra bottom padding.
+async function checkFeedSpacing(surface) {
+  const bounds = node => node.getBoundingClientRect();
+  const machines = surface.querySelectorAll('section > .machine');
+  await expect(machines).toHaveLength(4);
+  const heights = [
+    ...surface.querySelectorAll(
+      '.sim-toolbar button, .machine, .machine button, .sim-space button',
+    ),
+  ].map(node => bounds(node).height);
+  await expect([...new Set(heights)]).toEqual([32]);
+  const spaceGaps = [...surface.querySelectorAll('.sim-space')].map(row => {
+    const previous = row.parentElement.previousElementSibling;
+    return bounds(row).top - bounds(previous).bottom;
+  });
+  await expect(spaceGaps).toEqual([0, 8, 0, 8, 8]);
+  const gaps = [...machines].slice(1).map(machine => {
+    const previous = machine.parentElement.previousElementSibling;
+    const last = [
+      ...previous.querySelectorAll(
+        '.machine, .sim-space, .sim-group, .sim-empty',
+      ),
+    ].at(-1);
+    return bounds(machine).top - bounds(last).bottom;
+  });
+  await expect(gaps).toEqual([8, 8, 8]);
+}
+
 export async function playJourney(
   { canvasElement, args, userEvent, step: test },
   platform,
@@ -683,9 +709,17 @@ export async function playJourney(
     '[data-simulation="' + platform + '"]',
   );
   const { steps } = args.frames[platform];
+  const titleTop = control =>
+    control.querySelector('.sim-title').getBoundingClientRect().top -
+    surface.getBoundingClientRect().top +
+    surface.scrollTop;
   for (const [index, action] of steps.entries()) {
     await test(platform + ' · ' + action.action, async () => {
       const ui = within(surface);
+      const folding = action.tap?.includes(' window');
+      const previousTop = folding
+        ? titleTop(ui.getByLabelText(action.tap))
+        : null;
       if (index > 0) {
         const control = ui.getByLabelText(target(action));
         if (action.longPress) {
@@ -707,6 +741,13 @@ export async function playJourney(
         else throw new Error('Unsupported interaction: ' + action.action);
       }
       await expect(surface).toHaveAttribute('data-step', String(index));
+      if (folding)
+        await expect(titleTop(ui.getByLabelText(action.tap))).toBeCloseTo(
+          previousTop,
+          0,
+        );
+      if (args.frames[platform].id === 'main' && (index === 0 || folding))
+        await checkFeedSpacing(surface);
       if (action.expect)
         await expect(
           ui.queryByLabelText(action.expect) || ui.getByText(action.expect),

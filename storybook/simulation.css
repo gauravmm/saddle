@@ -1,5 +1,6 @@
 @import './fonts.css';
 .simulation {
+  --feed-target: 32px;
   --ink: #202123;
   --paper: #faf9f5;
   --panel: #f4f2ec;
@@ -55,7 +56,7 @@
   min-width: 0;
   gap: 4px;
   justify-content: flex-start;
-  min-height: 48px;
+  min-height: var(--feed-target);
   font:
     500 12px Saddle,
     system-ui;
@@ -75,7 +76,7 @@
   align-items: center;
   justify-content: center;
   min-width: 48px;
-  min-height: 48px;
+  min-height: var(--feed-target);
   box-sizing: border-box;
   padding-inline: 8px;
   white-space: nowrap;
@@ -87,7 +88,6 @@
     system-ui;
 }
 .simulation[data-simulation='ios'] .jump [role='button'] > [dir] {
-  min-height: 44px;
   padding-inline: 12px;
   border-radius: 24px;
   background: white;
@@ -112,21 +112,18 @@
   background: var(--chip);
 }
 .simulation .machine {
-  margin: 8px -14px;
+  margin: 0 -14px;
   padding: 0 15px;
-  --strip: #eae8e2;
-  background: linear-gradient(var(--strip), var(--strip)) center / 100% 28px
-    no-repeat;
-  min-height: 48px;
+  background: #eae8e2;
+  min-height: var(--feed-target);
 }
 .simulation .machine b {
   margin-right: auto;
 }
 .simulation .offline .machine {
-  --strip: #ece1cd;
+  background: #ece1cd;
 }
 .simulation .sim-space {
-  margin: 14px 0 3px;
   font-size: 13px;
   color: var(--muted);
 }
@@ -171,6 +168,7 @@
   color: var(--muted);
 }
 .simulation button {
+  justify-content: center;
   color: inherit;
   font: inherit;
   text-align: left;
@@ -302,10 +300,24 @@
 .simulation :is([dir], input) {
   font-family: inherit !important;
 }
+.simulation section + section,
 .simulation .sim-row.sim-space {
-  margin: 8px 0 0;
-  min-height: 48px;
-  align-items: end;
+  margin-top: 8px;
+}
+.simulation :is(.sim-toolbar, .sim-space, .machine) button {
+  min-height: var(--feed-target);
+  box-sizing: border-box;
+}
+.simulation .sim-space button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  padding-bottom: 4px;
+}
+.simulation .sim-title {
+  display: block;
+  line-height: 18px;
 }
 .simulation .machine + div > .sim-space {
   margin-top: 0;
@@ -328,12 +340,6 @@
 }
 .simulation .offline .task strong {
   color: var(--muted);
-}
-.simulation .machine {
-  margin: 0 -14px;
-}
-.simulation[data-simulation='ios'] .machine {
-  background-size: 100% 40px;
 }
 .simulation .sim-empty {
   padding: 8px 16px;
