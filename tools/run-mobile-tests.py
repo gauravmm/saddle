@@ -68,6 +68,7 @@ def main() -> int:
         os.environ["SADDLE_ANDROID_ABI"] = "arm64-v8a"
     build = not args.no_build
     results: dict[str, bool] = {}
+    captures = {}
     with ThreadPoolExecutor(max_workers=2) as workers:
         if args.suite != "e2e":
             captures = {p: workers.submit(journeys, build, p == "ios") for p in platforms}
@@ -77,11 +78,16 @@ def main() -> int:
                 if results[f"{label} capture"]:
                     flags = ["--ios"] if platform == "ios" else []
                     results[f"{label} comparison"] = run(*RECORDER, *flags, "--report-only", "--compare")
-            # Show differences, but never mix an incomplete capture with an old recording.
-            if args.platform == "both" and all(job.result() for job in captures.values()):
-                results["Gallery"] = run(*RECORDER, "--combined")
         if args.suite != "journeys":
             results.update(run_e2e(workers, build, args.platform))
+    if "Android E2E" in results:
+        results["Android E2E coverage"] = run("npm", "run", "check:e2e-coverage")
+    # Show differences, but never mix an incomplete capture with an old recording.
+    if captures and all(job.result() for job in captures.values()):
+        flags = ["--include-coverage"] if results.get("Android E2E") else []
+        results["Storybook"] = run("npm", "run", "build:storybook", "--", "--platform", args.platform, *flags)
+        if results["Storybook"]:
+            results["Storybook checks"] = run("npm", "run", "test:storybook")
     for name, passed in results.items():
         print(name, "passed" if passed else "FAILED")
     return 0 if all(results.values()) else 1

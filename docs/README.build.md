@@ -73,6 +73,8 @@ Replace `fervir` with another SSH alias or export `SADDLE_IOS_HOST`. Simulator b
 Run from the repository root on `gewisse`. Android requires [the emulator setup](e2e-remote-host.md) on the remote Mac. iOS requires Xcode there. Set `SADDLE_E2E_HOST` and `SADDLE_IOS_HOST` separately to override the shared host. GitHub Actions does not run these suites.
 
 ```bash
+npm ci --prefix storybook
+npm --prefix storybook exec -- playwright install chromium --only-shell
 python3 tools/run-mobile-tests.py --host fervir
 python3 tools/run-mobile-tests.py --host fervir --platform android
 python3 tools/run-mobile-tests.py --host fervir --platform ios
@@ -80,7 +82,21 @@ python3 tools/run-mobile-tests.py --host fervir --suite journeys
 python3 tools/run-mobile-tests.py --host fervir --suite e2e --no-build
 ```
 
-By default the runner captures journeys and then runs the SSH tests. With `--platform both` (the default), Android and iOS run in parallel within each stage. A single-platform run uses only the selected host and writes a platform-specific gallery. Only use `--no-build` with current binaries. The journey stage compares both sets of screenshots, then writes a single portable `artifacts/journeys/index.html` with a platform selector. Differences fail the run and leave the gallery available for inspection. An incomplete capture fails before combining the recordings. Only the Android E2E run supplies evidence to `npm run check:dead-code`.
+By default the runner captures journeys and then runs the SSH tests. With `--platform both` (the default), Android and iOS run in parallel within each stage. A single-platform run uses only the selected host and writes a platform-specific gallery. Only use `--no-build` with current binaries. After comparing the captures, the runner builds Storybook in `artifacts/storybook/` and checks its stories in Chromium. Differences fail the run and leave the gallery available for inspection. An incomplete capture skips the gallery build. The Android SSH suite independently runs `npm run check:e2e-coverage`. Only its native observations supply evidence for dead-code checks. Storybook, unit tests and iOS runs cannot raise those counts.
+
+### Storybook
+
+Install the isolated dependencies and Chromium with the two npm commands above once per checkout. Use `npm run check:components` for the shared React Native controls without any mobile captures. These checks exercise editing, disabled state, submission and scaled text through React Native Web. Use the simulator journeys for native styling and behavior.
+
+To rebuild from existing captures, run the following commands. Choose `android`, `ios` or `both`. Append `--include-coverage` only after refreshing the Android E2E report with `npm run check:e2e-coverage`. The gallery includes aggregate counts even if the check identified missing flows.
+
+```bash
+npm run build:storybook -- --platform both
+npm run test:storybook
+python3 -m http.server 6006 --bind 127.0.0.1 --directory artifacts/storybook
+```
+
+Open [the local gallery](http://127.0.0.1:6006/). Shared journeys offer Android, iOS and side-by-side controls. Select a frame to inspect the full image or expand its visible controls. Design review appears only when the Android capture digest matches its reviewed frames. Publish the complete static directory.
 
 For deterministic regeneration, archive the PNGs and matching `.ui.json` files in `artifacts/journeys/` and `artifacts/journeys-ios/` with the source revision. Restore both directories and run this from the repository root.
 
@@ -98,10 +114,10 @@ To run just iOS after building the two test apps, use the following commands.
 export SADDLE_IOS_HOST=fervir
 python3 tools/run-ios-e2e.py
 python3 tools/record-android-journeys.py --ios --compare
-python3 tools/record-android-journeys.py --combined
+npm run build:storybook -- --platform ios
 ```
 
-The recorder follows [the shared journey definitions](../tools/xr-journeys.json). iOS omits the Android notification shade and the glasses head-tilt simulator. Inspect the iOS viewport captures in `artifacts/journeys-ios/index.html` and any comparison in `artifacts/journeys-ios-diff/index.html`. For the first baseline or after reviewing intentional changes, run `python3 tools/record-android-journeys.py --ios --accept`. Accepting one platform leaves the other baseline intact. Use `--combined` after either standalone capture to refresh the shared page.
+The recorder follows [the shared journey definitions](../tools/xr-journeys.json). iOS omits the Android notification shade and the glasses head-tilt simulator. Inspect the iOS viewport captures in `artifacts/journeys-ios/index.html` and any comparison in `artifacts/journeys-ios-diff/index.html`. For the first baseline or after reviewing intentional changes, run `python3 tools/record-android-journeys.py --ios --accept`. Accepting one platform leaves the other baseline intact. Use `npm run build:storybook -- --platform both` to compare complete recordings.
 
 ### App versions
 

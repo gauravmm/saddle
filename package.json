@@ -8,6 +8,9 @@
     "packages/*"
   ],
   "scripts": {
+    "build:storybook": "npm --prefix storybook run build --",
+    "test:storybook": "npm --prefix storybook test",
+    "check:components": "npm --prefix storybook run check:components",
     "android": "npm --workspace apps/saddle run android",
     "build:android-xr": "bash tools/build-android-xr.sh",
     "build:ios": "bash tools/build-ios.sh",

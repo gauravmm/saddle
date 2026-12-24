@@ -30,7 +30,8 @@ class MobileRunnerTest(unittest.TestCase):
             self.assertEqual(os.environ["SADDLE_IOS_HOST"], "other")
             self.assertEqual(os.environ["SADDLE_E2E_HOST"], "mac")
             command.assert_any_call(*runner.RECORDER, "--ios", "--report-only", "--compare")
-            command.assert_called_with(*runner.RECORDER, "--combined")
+            command.assert_any_call("npm", "run", "build:storybook", "--", "--platform", "both")
+            command.assert_called_with("npm", "run", "test:storybook")
 
     def test_failed_capture_never_combines_stale_frames(self) -> None:
         with (
@@ -63,7 +64,8 @@ class MobileRunnerTest(unittest.TestCase):
             for args in [
                 runner.RECORDER,
                 (*runner.RECORDER, "--ios"),
-                (*runner.RECORDER, "--combined"),
+                ("npm", "run", "check:e2e-coverage"),
+                ("npm", "run", "build:storybook", "--", "--platform", "both", "--include-coverage"),
                 ("python3", "tools/run-keyboard-e2e.py"),
                 ("python3", "tools/run-ios-e2e.py"),
             ]:
@@ -81,10 +83,20 @@ class MobileRunnerTest(unittest.TestCase):
                 flags = ["--ios"] if platform == "ios" else []
                 command.assert_any_call(*runner.RECORDER, *flags)
                 command.assert_any_call(*runner.RECORDER, *flags, "--report-only", "--compare")
-                self.assertNotIn(mock.call(*runner.RECORDER, "--combined"), command.call_args_list)
+                extra = ["--include-coverage"] if platform == "android" else []
+                command.assert_any_call("npm", "run", "build:storybook", "--", "--platform", platform, *extra)
+                command.assert_called_with("npm", "run", "test:storybook")
                 if platform == "ios":
                     command.assert_any_call("python3", "tools/run-ios-e2e.py")
-                    self.assertEqual(command.call_count, 5)
+                    self.assertEqual(command.call_count, 7)
                 else:
                     command.assert_any_call("python3", "tools/run-keyboard-e2e.py")
-                    self.assertEqual(command.call_count, 7)
+                    self.assertEqual(command.call_count, 10)
+
+    def test_coverage_gaps_fail_without_suppressing_storybook(self) -> None:
+        with (
+            mock.patch.object(sys, "argv", ["test", "--host", "mac", "--platform", "android"]),
+            mock.patch.object(runner, "run", side_effect=lambda *args: "check:e2e-coverage" not in args) as command,
+        ):
+            self.assertEqual(runner.main(), 1)
+            command.assert_called_with("npm", "run", "test:storybook")
