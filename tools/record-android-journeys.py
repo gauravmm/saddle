@@ -25,6 +25,7 @@ from typing import Any
 import ios_journeys
 import xr_journey_report
 from android_emulator import Device, EmulatorError, require_single_pass
+from journey_layout import check_collapse
 from xr_journey_report import confined, output_root, read_confined, validate_flows, write_confined, write_report
 
 PACKAGE = "io.github.gauravmm.saddle.journeys"
@@ -209,6 +210,8 @@ def accept(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> None
     names = frame_names(flows)
     if missing := [name for name in names if not (output / name).is_file()]:
         raise ValueError(f"Not accepted: missing {', '.join(missing)}")
+    confined(output, REVIEWED, ".json").unlink(missing_ok=True)
+    check_collapse(output)
     baseline = output_root(baseline_dir().with_name("baseline-ios")) if ios else baseline_dir()
     copy_frames(output, baseline, names)
     stamp(output, inputs)
@@ -217,6 +220,8 @@ def accept(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> None
 
 def compare(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> bool:
     """Compare every current frame with the baseline, and stamp the UI state if they all match."""
+    confined(output, REVIEWED, ".json").unlink(missing_ok=True)
+    check_collapse(output)
     baseline = output_root(baseline_dir().with_name("baseline-ios")) if ios else baseline_dir()
     accept_command = ACCEPT + (" --ios" if ios else "")
     accepted = sorted(path.name for path in baseline.glob("*.png"))

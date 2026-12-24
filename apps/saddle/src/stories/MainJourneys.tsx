@@ -12,10 +12,10 @@ import {
 import { initialLatencyWarningState } from '../lib/latencyWarning';
 import { LATENCY_HISTORY_WINDOW_MS, type LatencySample } from '../hooks/useLiveHostTelemetry';
 import type {
-  AgentStatus,
   ConnectionProfile,
   HostProfile,
 } from '../types';
+import { agents, demoFolders, initialHosts, tasksByHost } from './journeySeed';
 import SettingsJourney from './SettingsJourney';
 import { Terminal } from './TerminalJourney';
 
@@ -41,15 +41,8 @@ function profile(name: string): HostProfile {
   };
 }
 
-const demoFolders: Record<string, string[]> = {
-  '/': ['home', 'opt', 'var'],
-  '/home': ['dev'],
-  '/home/dev': ['Downloads', 'projects', 'scratch'],
-  '/home/dev/projects': ['api-server', 'docs', 'whip-xr'],
-  '/home/dev/projects/whip-xr': ['apps', 'packages', 'rust', 'tools'],
-};
 const demoRemote: LauncherRemote = {
-  execute: () => Promise.resolve('saddle-agent:codex\nsaddle-agent:claude\nsaddle-agent:pi\nsaddle-probe-complete'),
+  execute: () => Promise.resolve([...agents.map(agent => 'saddle-agent:' + agent), 'saddle-probe-complete'].join('\n')),
   listDirectory: (path = '/home/dev') => Promise.resolve({
     path,
     entries: (demoFolders[path] ?? []).map(name => ({
@@ -58,39 +51,11 @@ const demoRemote: LauncherRemote = {
   }),
 };
 
-const initialHosts = [
-  'Cherusci',
-  'Orchard',
-  'Build',
-  'Workshop',
-].map(profile);
-
 const draft: ConnectionProfile = {
   ...profile('Studio'),
   authMode: 'password',
   secret: '',
   passphrase: '',
-};
-
-type DemoTask = readonly [
-  workspace: string,
-  label: string,
-  status: AgentStatus,
-  agent: string,
-  activity?: string,
-];
-
-const tasksByHost: Record<string, readonly DemoTask[]> = {
-  cherusci: [
-    ['whip-xr', 'Check keyboard & XR viewport', 'blocked', 'codex', 'Approve npm test -- viewport?'],
-    ['whip-xr', 'Compare XR pitch dead-zone', 'working', 'pi'],
-    ['docs', 'Update quick start guide', 'idle', 'codex'],
-  ],
-  orchard: [
-    ['herdr-core', 'Regenerate OpenRPC client', 'working', 'claude'],
-    ['docs', 'Publish release notes', 'done', 'claude'],
-    ['api-server', 'Review database migration', 'idle', ''],
-  ],
 };
 
 function queueFor(host: HostProfile): HerdHostQueue {
@@ -164,7 +129,7 @@ const demoTelemetry = new Map(Object.entries({
 
 // Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
 export function MainJourneys({ singleHost = false, initialSettings = false, onOpenBrowser = ignore }: { singleHost?: boolean; initialSettings?: boolean; onOpenBrowser?: () => void }) {
-  const [hosts, setHosts] = useState(() => initialHosts.map(host =>
+  const [hosts, setHosts] = useState(() => initialHosts.map(profile).map(host =>
     host.id === 'build' ? { ...host, lastConnectedAt: new Date(Date.now() - 83 * 60_000).toISOString() } : host,
   ));
   const [connectedIds, setConnectedIds] = useState<string[]>(singleHost ? ['cherusci'] : ['cherusci', 'orchard']);

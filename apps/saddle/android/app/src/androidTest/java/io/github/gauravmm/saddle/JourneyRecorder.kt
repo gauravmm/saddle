@@ -38,7 +38,7 @@ class JourneyRecorder {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val context = instrumentation.targetContext
 
-  private val controls = linkedSetOf<Pair<String, String>>()
+  private val controls = linkedMapOf<Pair<String, String>, Rect>()
 
   @Test fun record() {
     val args = InstrumentationRegistry.getArguments()
@@ -147,7 +147,10 @@ class JourneyRecorder {
         }
         image.recycle()
         val visible = JSONArray()
-        for ((id, label) in controls) visible.put(JSONObject().put("id", id).put("label", label))
+        for ((key, rect) in controls) {
+          val bounds = JSONArray().put(rect.left).put(rect.top).put(rect.right).put(rect.bottom)
+          visible.put(JSONObject().put("id", key.first).put("label", key.second).put("bounds", bounds))
+        }
         File(directory, "frame-$i.ui.json").writeText(JSONObject().put("visible", visible).toString())
       }
       if (startedNotificationService && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -220,7 +223,10 @@ class JourneyRecorder {
       if (node.isVisibleToUser && node.packageName == context.packageName) {
         val id = node.viewIdResourceName.orEmpty()
         val label = (node.contentDescription ?: node.text?.takeIf { node.isClickable })?.toString().orEmpty()
-        if (id.isNotBlank() || label.isNotBlank()) controls.add(id to label)
+        if (id.isNotBlank() || label.isNotBlank()) {
+          // Keep the first viewport measurement when a stitched page scrolls past this control.
+          controls.getOrPut(id to label) { Rect().also { node.getBoundsInScreen(it) } }
+        }
       }
     }
     return image

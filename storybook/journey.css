@@ -1,73 +1,80 @@
 .journey {
-  font: 16px/1.55 system-ui;
+  font: 16px/1.5 system-ui;
   color: #1f2d43;
-  max-width: 1200px;
+  max-width: 920px;
   margin: auto;
 }
-.journey header {
+.journey > header,
+.journey > nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+.journey > header {
   position: sticky;
+  z-index: 5;
   top: 0;
   background: white;
-  padding: 12px 0;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
+  border-bottom: 1px solid #dee3ea;
 }
-.journey button {
+.journey > :is(header, nav) > :is(button, select) {
   font: inherit;
+  font-size: 14px;
+  padding: 10px 14px;
   border: none;
-  padding: 8px 16px;
-  border-radius: 24px;
+  border-radius: 20px;
   cursor: pointer;
+  background: #edf1f6;
 }
-.journey button[aria-pressed='true'] {
+.journey > nav select {
+  flex: 1;
+  min-width: 120px;
+}
+.journey > header button[aria-pressed='true'] {
   background: #25457c;
   color: white;
 }
-.journey header a {
-  margin-left: auto;
-}
-.journey h1 {
-  margin-bottom: 0;
+.journey > h1 {
+  font-size: 24px;
   line-height: 1.2;
+  margin-bottom: 0;
 }
-.journey h2 {
-  font-size: 18px;
-}
-.journey ol {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  list-style: none;
-  padding: 0;
-  gap: 24px;
-}
-.journey ol.compare {
-  grid-template-columns: 1fr;
-  max-width: 880px;
+.journey > p {
+  margin: 8px 0;
 }
 .journey .frames {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(325px, 100%), 420px));
+  justify-content: center;
   gap: 16px;
 }
-.journey figure {
+.journey .frames > figure {
   margin: 0;
-  flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 .journey figcaption {
-  min-height: 5em;
   color: #4b586d;
+  padding: 12px 0;
+  font-weight: 600;
 }
-.journey img {
+.journey figure > a img {
   width: 100%;
-  max-width: 420px;
   border-radius: 12px;
   cursor: zoom-in;
 }
 .journey details {
   font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.journey details div {
+  padding: 5px;
+  border-bottom: 1px solid #dee3ea;
+}
+.journey details small {
+  display: block;
+  font-variant-numeric: tabular-nums;
 }
 .journey summary {
   cursor: pointer;

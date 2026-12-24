@@ -8,34 +8,27 @@ import shutil
 from typing import Any
 
 from ios_journeys import FLOWS, ios_flows
-from xr_journey_report import REVIEW_CAPTURE, output_root, read_confined, validate_flows, write_report
+from xr_journey_report import output_root, read_confined, validate_flows
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / "artifacts"
 GENERATED = ROOT / "storybook" / "generated"
 
 
-def capture(platform: str, flows: list[dict[str, Any]]) -> bool:
+def capture(platform: str, flows: list[dict[str, Any]]) -> None:
     source = output_root(ARTIFACTS / ("journeys" if platform == "android" else "journeys-ios"))
     target = GENERATED / "public" / platform
     target.mkdir(parents=True)
-    digest = sha256()
     for flow in flows:
         for index, step in enumerate(flow["steps"], 1):
             stem = f"{flow['id']}-{index:02}"
             name = f"{stem}.png"
             data = read_confined(source, name, ".png")
-            digest.update(name.encode())
-            digest.update(data)
+            step["sha256"] = sha256(data).hexdigest()
             (target / name).write_bytes(data)
             step["image"] = name
             controls = json.loads(read_confined(source, f"{stem}.ui.json", ".json"))["visible"]
-            step["controls"] = [{"id": c["id"], "label": c["label"]} for c in controls]
-    if platform == "android" and digest.hexdigest() == REVIEW_CAPTURE:
-        # Regenerate the review with its own evidence links. Never copy arbitrary artifact HTML.
-        write_report(target, flows)
-        return True
-    return False
+            step["controls"] = [{"id": c["id"], "label": c["label"], "bounds": c.get("bounds")} for c in controls]
 
 
 def main() -> None:
@@ -51,9 +44,8 @@ def main() -> None:
     if args.platform != "android":
         platforms["ios"] = ios_flows()
     stories: dict[str, dict[str, Any]] = {}
-    review = False
     for platform, flows in platforms.items():
-        review |= capture(platform, flows)
+        capture(platform, flows)
         for flow in flows:
             stories.setdefault(flow["id"], {})[platform] = flow
     coverage = ARTIFACTS / "coverage/e2e/report.json"
@@ -74,7 +66,7 @@ def main() -> None:
     for index, frames in enumerate(stories.values(), 1):
         first = next(iter(frames.values()))
         label = first.get("nav", first["title"])
-        story = {"name": f"{index:02}  {label}", "args": {"frames": frames, "review": review, "coverage": summary}}
+        story = {"name": f"{index:02}  {label}", "args": {"frames": frames, "coverage": summary}}
         lines.append(f"export const Flow{index} = {json.dumps(story)};")
     (GENERATED / "Native.stories.jsx").write_text("\n".join(lines), encoding="utf-8")
 

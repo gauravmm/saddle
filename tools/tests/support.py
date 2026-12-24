@@ -1,6 +1,7 @@
 """Shared fakes for the Android QA tool tests. Nothing here may reach a real adb."""
 
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -73,3 +74,15 @@ class FakeAdb:
 
     def commands(self, *prefix: str) -> list[list[str]]:
         return [call for call in self.calls if call[call.index("-s") + 2 :][: len(prefix)] == list(prefix)]
+
+
+def collapse_frames(output: Path, shift: int = 0) -> None:
+    for step in (1, 2):
+        y = 50 if step == 1 else 50 + shift
+        controls = [
+            {"id": "", "label": "New session on Cherusci", "bounds": [0, 0, 300, 48]},
+            {"id": "", "label": "whip-xr on Cherusci, 2 windows", "bounds": [0, y, 240, y + 48]},
+        ]
+        if step == 1:
+            controls.append({"id": "", "label": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked"})
+        (output / f"main-0{step}.ui.json").write_text(json.dumps({"visible": controls}))

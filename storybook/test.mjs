@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { compareSurface } from './parity.mjs';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 
 // Exercise a nested publication path, serving files directly without opening a port.
@@ -23,7 +25,12 @@ try {
     !componentsOnly,
   );
 
-  const page = await browser.newPage();
+  const results = [];
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 1600 },
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const strict = process.argv.includes('--exact');
   await page.route('**/*', route => {
     const url = route.request().url();
     if (!url.startsWith(base)) return route.abort();
@@ -50,26 +57,81 @@ try {
     await page.goto(base + 'iframe.html?viewMode=story&id=' + story.id);
     await page
       .locator('#storybook-root[data-checked="true"]')
-      .waitFor({ timeout: 6000 });
+      .waitFor({ timeout: 20000 });
     if (story.title !== 'Journeys') continue;
-    const compare = page.getByRole('button', { name: 'Side by side' });
-    if (await compare.count()) await compare.click();
-    const images = page.locator('#storybook-root img');
-    assert(await images.count(), 'Missing native capture');
-    await images.evaluateAll(nodes =>
-      Promise.all(nodes.map(image => image.decode())),
-    );
-    if (await compare.count()) {
-      assert.equal(
-        await images.count(),
-        2 * (await page.locator('#storybook-root li').count()),
-      );
-      await page.getByRole('button', { name: 'iOS' }).click();
-      assert.equal(
-        await images.count(),
-        await page.locator('#storybook-root li').count(),
-      );
+    const button = name => page.getByRole('button', { name, exact: true });
+    const platforms = [];
+    for (const [platform, label] of [
+      ['android', 'Android'],
+      ['ios', 'iOS'],
+    ]) {
+      if (!(await button(label).count())) continue;
+      platforms.push(platform);
+      await button(label + ' + Screenshots').click();
+      const surface = page.locator('[data-simulation="' + platform + '"]');
+      const steps = page.getByRole('combobox', { name: 'Step' });
+      const count = await steps.locator('option').count();
+      assert(count > 0);
+      if (strict)
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+          width: 1280,
+          height: 1600,
+          deviceScaleFactor: platform === 'ios' ? 3 : 2.625,
+          mobile: false,
+        });
+      for (let i = 0; i < count; i++) {
+        await steps.selectOption(String(i));
+        await page
+          .locator('[data-simulation][data-step="' + i + '"]')
+          .waitFor();
+        const image = page.locator('img[data-digest]');
+        const { src, digest } = await image.evaluate(async img => {
+          await img.decode();
+          return { src: img.src, digest: img.dataset.digest };
+        });
+        const name = new URL(src).pathname.split('/').pop();
+        assert(src.endsWith('/captures/' + platform + '/' + name));
+        assert(name.endsWith('-' + String(i + 1).padStart(2, '0') + '.png'));
+        const native = await readFile(
+          resolve(
+            root,
+            '..',
+            platform === 'ios' ? 'journeys-ios' : 'journeys',
+            name,
+          ),
+        );
+        const published = await readFile(
+          resolve(root, 'captures', platform, name),
+        );
+        assert(native.equals(published), 'Changed screenshot ' + name);
+        assert.equal(createHash('sha256').update(native).digest('hex'), digest);
+        const measurement = strict
+          ? await compareSurface(surface, image, platform, name)
+          : {};
+        results.push({ platform, name, ...measurement });
+      }
+      if (strict) await cdp.send('Emulation.clearDeviceMetricsOverride');
+      await button(label).click();
+      assert.equal(await page.locator('img[data-digest]').count(), 0);
     }
+    assert(platforms.length);
+    if (platforms.length === 2) {
+      await button('Android + iOS').click();
+      assert.equal(await page.locator('[data-simulation]').count(), 2);
+    }
+  }
+  if (!componentsOnly) console.log(results.length, 'native images verified');
+  if (strict) {
+    await writeFile(
+      resolve(root, '../storybook-parity.json'),
+      JSON.stringify(results, null, 2),
+    );
+    const mismatches = results.filter(x => !x.exact);
+    assert.equal(
+      mismatches.length,
+      0,
+      'Non-identical live renders. See artifacts/storybook-parity.json',
+    );
   }
   assert.deepEqual(failed, []);
   console.log(stories.length, 'Storybook checks passed');

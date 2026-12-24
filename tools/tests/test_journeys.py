@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from support import PNG, FakeAdb, instrumentation, load_script
+from support import PNG, collapse_frames, FakeAdb, instrumentation, load_script
 
 import android_emulator
 
@@ -108,6 +108,7 @@ class BaselineTest(unittest.TestCase):
         self.enterContext(mock.patch.object(journeys, "baseline_dir", lambda: self.baseline))
         self.enterContext(mock.patch.object(journeys, "ui_hashes", return_value=self.hashes))
         self.output.mkdir()
+        collapse_frames(self.output)
         self.frame("main", b"1")
         self.frame("chat", b"1")
         self.recorded(main="now", chat="now")
@@ -136,6 +137,14 @@ class BaselineTest(unittest.TestCase):
 
     def compare(self) -> tuple[int, str]:
         return self.main("--report-only", "--compare")
+
+    def test_one_pixel_shift_blocks_comparison_and_acceptance(self) -> None:
+        self.assertEqual(self.main("--accept")[0], 0)
+        collapse_frames(self.output, shift=1)
+        for code, printed in (self.compare(), self.main("--accept")):
+            self.assertEqual(code, 1)
+            self.assertIn("shifted on collapse", printed)
+            self.assertFalse(self.stamp.exists())
 
     def test_compare_without_a_baseline_fails_with_the_accept_command(self) -> None:
         code, printed = self.compare()

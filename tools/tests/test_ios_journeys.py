@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from support import PNG, load_script
+from support import PNG, collapse_frames, load_script
 import ios_journeys
 from ios_driver import IOSDriver
 from keyboard_e2e.screen import Node
@@ -73,6 +73,7 @@ class IOSJourneysTest(unittest.TestCase):
     def test_accept_ios_cannot_replace_android_baseline(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            collapse_frames(root)
             android = root / "baseline"
             android.mkdir()
             (android / "main-01.png").write_bytes(b"android")

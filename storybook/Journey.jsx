@@ -1,82 +1,138 @@
 import { useState } from 'react';
 import { expect } from 'storybook/test';
+import { Simulation, playJourney } from './Simulation.jsx';
 import './journey.css';
 
-const labels = { android: 'Android', ios: 'iOS', compare: 'Side by side' };
+const labels = { android: 'Android', ios: 'iOS' };
 
-export function Journey({ frames, review, coverage }) {
+function Capture({ platform, frame }) {
+  const src = './captures/' + platform + '/' + frame.image;
+  return (
+    <figure>
+      <figcaption>{labels[platform]} · Native screenshot</figcaption>
+      <a href={src} target="_blank" rel="noreferrer">
+        <img data-digest={frame.sha256} alt={frame.description} src={src} />
+      </a>
+      <details>
+        <summary>Visible controls ({frame.controls.length})</summary>
+        <p>
+          First visible viewport ·{' '}
+          {platform === 'android' ? 'pixels' : 'points'}
+        </p>
+        {frame.controls.map(({ label, id, bounds }, i) => (
+          <div key={i}>
+            {label} <code>{id}</code>
+            {bounds && (
+              <small>
+                {' '}
+                {bounds[2] - bounds[0]} × {bounds[3] - bounds[1]} at (
+                {bounds[0]}, {bounds[1]})
+              </small>
+            )}
+          </div>
+        ))}
+      </details>
+    </figure>
+  );
+}
+
+function hint(next) {
+  if (!next) return 'Journey complete';
+  if (next.type) return 'Type ' + next.type.trim() + ' and press Enter';
+  if (next.field) return 'Enter “' + next.text + '” in ' + next.field;
+  if (next.longPress) return 'Hold for 0.8 seconds · ' + next.longPress;
+  return next.action;
+}
+
+export function Journey({ frames, coverage }) {
   const platforms = Object.keys(frames);
   const [mode, select] = useState(platforms[0]);
-  const visible = mode === 'compare' ? platforms : [mode];
+  const [step, change] = useState(0);
+  const modes = platforms.flatMap(p => [
+    [p, labels[p]],
+    [p + '-capture', labels[p] + ' + Screenshots'],
+  ]);
+  if (platforms.length > 1) modes.push(['compare', 'Android + iOS']);
+  const visible = mode === 'compare' ? platforms : [mode.split('-')[0]];
   const flow = frames[visible[0]];
   return (
     <main className="journey">
       <header>
-        {[...platforms, ...(platforms.length > 1 ? ['compare'] : [])].map(
-          key => (
-            <button
-              key={key}
-              aria-pressed={mode === key}
-              onClick={() => select(key)}
-            >
-              {labels[key]}
-            </button>
-          ),
-        )}
-        {review && (
-          <a
-            href="./captures/android/index.html#review"
-            target="_blank"
-            rel="noreferrer"
+        {modes.map(([id, label]) => (
+          <button
+            key={id}
+            aria-pressed={mode === id}
+            onClick={() => select(id)}
           >
-            Design review ↗
-          </a>
-        )}
+            {label}
+          </button>
+        ))}
       </header>
       <h1>{flow.title}</h1>
       <p>{flow.goal}</p>
       {coverage && <small>{coverage}</small>}
-      <ol className={mode}>
-        {flow.steps.map(({ action }, index) => (
-          <li key={index}>
-            <h2>
-              {index + 1}. {action}
-            </h2>
-            <div className="frames">
-              {visible.map(key => {
-                const { image, description, controls } =
-                  frames[key].steps[index];
-                const src = './captures/' + key + '/' + image;
-                return (
-                  <figure key={key}>
-                    <figcaption>
-                      <b>{labels[key]}</b> · {description}
-                    </figcaption>
-                    <a href={src} target="_blank" rel="noreferrer">
-                      <img alt={description} src={src} />
-                    </a>
-                    <details>
-                      <summary>Visible controls ({controls.length})</summary>
-                      {controls.map(({ label, id }, i) => (
-                        <div key={i}>
-                          {label} <code>{id}</code>
-                        </div>
-                      ))}
-                    </details>
-                  </figure>
-                );
-              })}
-            </div>
-          </li>
+      <nav aria-label="Journey steps">
+        <button disabled={!step} onClick={() => change(step - 1)}>
+          Previous
+        </button>
+        <select
+          aria-label="Step"
+          value={step}
+          onChange={e => change(Number(e.target.value))}
+        >
+          {flow.steps.map(({ action }, i) => (
+            <option key={i} value={i}>
+              {i + 1} / {flow.steps.length} · {action}
+            </option>
+          ))}
+        </select>
+        <button
+          disabled={step === flow.steps.length - 1}
+          onClick={() => change(step + 1)}
+        >
+          Next
+        </button>
+      </nav>
+      <p>{flow.steps[step].description}</p>
+      <div className="frames">
+        {visible.map(platform => (
+          <figure key={platform}>
+            <figcaption>{labels[platform]} · Interactive</figcaption>
+            <Simulation
+              flow={frames[platform]}
+              platform={platform}
+              step={step}
+              onStep={change}
+            />
+            <small>{hint(flow.steps[step + 1])}</small>
+          </figure>
         ))}
-      </ol>
+        {mode.endsWith('-capture') && (
+          <Capture platform={visible[0]} frame={flow.steps[step]} />
+        )}
+      </div>
     </main>
   );
 }
 
-export async function checkJourney({ canvas, canvasElement, args }) {
+export async function checkJourney(context) {
+  const { canvas, canvasElement, args, userEvent } = context;
+  const platforms = Object.keys(args.frames);
   await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
-    Object.values(args.frames)[0].title,
+    args.frames[platforms[0]].title,
   );
+  const show = p =>
+    userEvent.click(
+      canvas.getByRole('button', { name: labels[p], exact: true }),
+    );
+  for (const p of platforms) {
+    await show(p);
+    await playJourney(context, p);
+    await userEvent.selectOptions(
+      canvas.getByRole('combobox', { name: 'Step' }),
+      '0',
+    );
+  }
+  await show(platforms[0]);
   canvasElement.dataset.checked = 'true';
 }
