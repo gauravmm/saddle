@@ -15,6 +15,7 @@ import type { PaneInfo } from '../types';
 import { loadPersistedTerminals } from '../services/persistedTerminals';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
 import { TerminalComposerStore } from '../lib/terminalComposerStore';
+import { terminalRendererKey } from '../lib/terminalRenderer';
 import { TerminalComposerPersistence } from '../services/terminalComposerPersistence';
 
 type CoreBinding = {
@@ -86,6 +87,12 @@ export function useTerminalSessions() {
     [requireCore],
   );
 
+  const prepareHandoff = useCallback(
+    (sessionId: string, terminalId: string, logicalId: string) =>
+      composerStore.prepareHandoff(terminalRendererKey(sessionId, terminalId), logicalId),
+    [composerStore],
+  );
+
   const persistProjection = useCallback(
     (view: AppCoreProjection) => {
       composerPersistence.retainSessions(
@@ -118,8 +125,9 @@ export function useTerminalSessions() {
           'terminal-sessions-persist',
         );
       }
+      composerStore.restoreHandoffs(view);
     },
-    [composerPersistence, requireCore],
+    [composerPersistence, composerStore, requireCore],
   );
 
   const restore = useCallback(
@@ -298,6 +306,7 @@ export function useTerminalSessions() {
     () => ({
       fontSizes,
       bindAppCore,
+      prepareHandoff,
       persistProjection,
       get,
       restore,
@@ -321,6 +330,7 @@ export function useTerminalSessions() {
       openSshShell,
       selectSshShell,
       renameSshShell,
+      prepareHandoff,
       persistProjection,
       remove,
       restore,

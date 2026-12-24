@@ -905,6 +905,21 @@ describe('TerminalRendererHost lifecycle', () => {
     expect(eventCallbacks.onInput).not.toHaveBeenCalled();
   });
 
+  test('a disconnected downstream terminal rejects IME input even when its gateway is connected', async () => {
+    const client = createClient({ 'term-1': latestScroll });
+    const target = {
+      ...createTarget('term-1', client, latestScroll),
+      route: { logicalId: 'B/t1/created', ticket: 'proxy', attached: true, eligible: false, selected: false, forwarded: true },
+    };
+    const { handle, eventCallbacks } = await mountReadyHost(target);
+    act(() => handle.current!.setKeyboardEnabled(true));
+    const input = renderer.root.findByType('WhipTerminalInput' as never);
+    await act(async () => { input.props.onTerminalInput({ nativeEvent: { binding: input.props.binding, data: 'x' } }); });
+    expect(client.terminal.reserveInput).not.toHaveBeenCalled();
+    expect(eventCallbacks.onInput).not.toHaveBeenCalled();
+    expect(eventCallbacks.onError).toHaveBeenCalledWith(target, expect.stringContaining('paused'));
+  });
+
   test('native reservation failure rejects input through the renderer error handler', async () => {
     const client = createClient({ 'term-1': latestScroll });
     const target = createTarget('term-1', client, latestScroll);

@@ -401,6 +401,7 @@ fn validate_entry(entry: &AppStorageEntry, importing: bool) -> Result<(), AppSto
                     | "whip.sftp-downloads.v1"
                     | "whip.downloads.expanded.v1"
                     | "whip.terminal.input.v1"
+                    | "whip.alert-history.v1"
             ));
     if !allowed || importing && entry.value.is_none() {
         return Err(AppStorageError::InvalidEntry(entry.key.clone()));

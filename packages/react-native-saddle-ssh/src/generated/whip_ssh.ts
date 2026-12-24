@@ -4021,6 +4021,67 @@ const FfiConverterTypeAppPaneRoute = (() => {
   return new FFIConverter();
 })();
 
+export type AppTerminalRoute = {
+  logicalId: string;
+  forwarded: boolean;
+  eligible: boolean;
+  selected: boolean;
+  attached: boolean;
+  ticket: string;
+};
+
+/**
+ * Generated factory for {@link AppTerminalRoute} record objects.
+ */
+export const AppTerminalRoute = (() => {
+  const defaults = () => ({});
+  const create = (() => {
+    return uniffiCreateRecord<AppTerminalRoute, ReturnType<typeof defaults>>(
+      defaults,
+    );
+  })();
+  return Object.freeze({
+    create,
+    new: create,
+    defaults: () => Object.freeze(defaults()) as Partial<AppTerminalRoute>,
+  });
+})();
+
+const FfiConverterTypeAppTerminalRoute = (() => {
+  type TypeName = AppTerminalRoute;
+  class FFIConverter extends AbstractFfiConverterByteArray<TypeName> {
+    readFromCursor(c: UniffiCursor): TypeName {
+      return {
+        logicalId: FfiConverterString.readFromCursor(c),
+        forwarded: FfiConverterBool.readFromCursor(c),
+        eligible: FfiConverterBool.readFromCursor(c),
+        selected: FfiConverterBool.readFromCursor(c),
+        attached: FfiConverterBool.readFromCursor(c),
+        ticket: FfiConverterString.readFromCursor(c),
+      };
+    }
+    writeIntoCursor(value: TypeName, c: UniffiCursor): void {
+      FfiConverterString.writeIntoCursor(value.logicalId, c);
+      FfiConverterBool.writeIntoCursor(value.forwarded, c);
+      FfiConverterBool.writeIntoCursor(value.eligible, c);
+      FfiConverterBool.writeIntoCursor(value.selected, c);
+      FfiConverterBool.writeIntoCursor(value.attached, c);
+      FfiConverterString.writeIntoCursor(value.ticket, c);
+    }
+    allocationSize(value: TypeName): number {
+      return (
+        FfiConverterString.allocationSize(value.logicalId) +
+        FfiConverterBool.allocationSize(value.forwarded) +
+        FfiConverterBool.allocationSize(value.eligible) +
+        FfiConverterBool.allocationSize(value.selected) +
+        FfiConverterBool.allocationSize(value.attached) +
+        FfiConverterString.allocationSize(value.ticket)
+      );
+    }
+  }
+  return new FFIConverter();
+})();
+
 export type AppSessionView = {
   id: string;
   hostId: string;
@@ -4032,6 +4093,7 @@ export type AppSessionView = {
   terminalRail: TerminalRailView;
   agentControls: Array<AgentControlView>;
   paneRoutes: Map<string, AppPaneRoute>;
+  terminalRoutes: Map<string, AppTerminalRoute>;
 };
 
 /**
@@ -4067,6 +4129,8 @@ const FfiConverterTypeAppSessionView = (() => {
         agentControls:
           FfiConverterSequenceTypeAgentControlView.readFromCursor(c),
         paneRoutes: FfiConverterMapStringTypeAppPaneRoute.readFromCursor(c),
+        terminalRoutes:
+          FfiConverterMapStringTypeAppTerminalRoute.readFromCursor(c),
       };
     }
     writeIntoCursor(value: TypeName, c: UniffiCursor): void {
@@ -4092,6 +4156,10 @@ const FfiConverterTypeAppSessionView = (() => {
         value.paneRoutes,
         c,
       );
+      FfiConverterMapStringTypeAppTerminalRoute.writeIntoCursor(
+        value.terminalRoutes,
+        c,
+      );
     }
     allocationSize(value: TypeName): number {
       return (
@@ -4110,7 +4178,10 @@ const FfiConverterTypeAppSessionView = (() => {
         FfiConverterSequenceTypeAgentControlView.allocationSize(
           value.agentControls,
         ) +
-        FfiConverterMapStringTypeAppPaneRoute.allocationSize(value.paneRoutes)
+        FfiConverterMapStringTypeAppPaneRoute.allocationSize(value.paneRoutes) +
+        FfiConverterMapStringTypeAppTerminalRoute.allocationSize(
+          value.terminalRoutes,
+        )
       );
     }
   }
@@ -32925,6 +32996,11 @@ export interface AppCoreLike {
   cancelConnection(hostId: string): void;
   cancelConnections(): void;
   cancelSessionRestore(): void;
+  claimTerminalRoute(
+    sessionId: string,
+    paneId: string,
+    ticket: string,
+  ): boolean;
   closeSession(sessionId: string): AppCoreView;
   closeTerminal(sessionId: string, terminalId: string): AppCoreView;
   connectingHosts(): Array<string>;
@@ -33119,6 +33195,30 @@ export class AppCore extends UniffiAbstractObject implements AppCoreLike {
         );
       },
       /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+    );
+  }
+
+  claimTerminalRoute(
+    sessionId: string,
+    paneId: string,
+    ticket: string,
+  ): boolean {
+    return FfiConverterBool.lift(
+      uniffiCaller.rustCall(
+        /*caller:*/ callStatus => {
+          return nativeModule().ubrn_uniffi_whip_ssh_fn_method_appcore_claim_terminal_route(
+            uniffiTypeAppCoreObjectFactory.clonePointer(this),
+            FfiConverterString.lower(
+              sessionId,
+              nativeModule().rustbuffer_alloc,
+            ),
+            FfiConverterString.lower(paneId, nativeModule().rustbuffer_alloc),
+            FfiConverterString.lower(ticket, nativeModule().rustbuffer_alloc),
+            callStatus,
+          );
+        },
+        /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+      ),
     );
   }
 
@@ -38065,6 +38165,12 @@ const FfiConverterMapStringTypeAppPaneRoute = new FfiConverterMap(
   FfiConverterTypeAppPaneRoute,
 );
 
+// FfiConverter for Map<string, AppTerminalRoute>
+const FfiConverterMapStringTypeAppTerminalRoute = new FfiConverterMap(
+  FfiConverterString,
+  FfiConverterTypeAppTerminalRoute,
+);
+
 // FfiConverter for Array<AppSessionView>
 const FfiConverterSequenceTypeAppSessionView = new FfiConverterArray(
   FfiConverterTypeAppSessionView,
@@ -39042,6 +39148,14 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_appcore_cancel_session_restore',
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_whip_ssh_checksum_method_appcore_claim_terminal_route() !==
+    38828
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_whip_ssh_checksum_method_appcore_claim_terminal_route',
     );
   }
   if (
@@ -40948,6 +41062,7 @@ export default Object.freeze({
     FfiConverterTypeAppSessionView,
     FfiConverterTypeAppStorageEntry,
     FfiConverterTypeAppStorageError,
+    FfiConverterTypeAppTerminalRoute,
     FfiConverterTypeCoreAgentHierarchy,
     FfiConverterTypeCredentialCommand,
     FfiConverterTypeCredentialCoordinator,

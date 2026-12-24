@@ -336,7 +336,7 @@ fn aggregate_status(statuses: impl Iterator<Item = HerdrAgentStatus>) -> HerdrAg
 mod tests {
     use super::*;
 
-    use super::super::routing::Routes;
+    use super::super::{routing::Routes, terminal_routes::TerminalSlots};
     use herdr_protocol::hc::client::CoreRoutes;
 
     fn workspace(id: &str) -> HerdrWorkspaceInfo {
@@ -424,11 +424,13 @@ mod tests {
         source.pinned_terminals = vec!["lab/t1".into(), "labs/t1".into()];
         let routes = CoreRoutes {
             direct: "gateway-id".into(),
+            documents: [(String::new(), 1), ("lab".into(), 2), ("labs".into(), 3)].into(),
             machines: [
                 ("lab".into(), "permanent-id".into()),
                 ("labs".into(), "other".into()),
             ]
             .into(),
+            ..Default::default()
         };
         let pane = serde_json::from_value(serde_json::json!({
             "pane_id":"split","terminal_id":"lab/t2","workspace_id":local,"tab_id":"tab",
@@ -438,15 +440,17 @@ mod tests {
         let project = |online: &[&str]| {
             let mut visible = source.clone();
             let mut routes_now = Routes::default();
-            routes_now.record("gateway", &routes, true);
+            routes_now.record("gateway", &routes, true, &TerminalSlots::default());
             for id in online {
                 routes_now.record(
                     id,
                     &CoreRoutes {
                         direct: (*id).to_owned(),
+                        documents: [(String::new(), 1)].into(),
                         ..Default::default()
                     },
                     true,
+                    &TerminalSlots::default(),
                 );
             }
             filter_routes(
@@ -479,10 +483,13 @@ mod tests {
     fn stale_direct_copy_yields_only_to_a_live_gateway() {
         let gateway = CoreRoutes {
             direct: "a".into(),
+            documents: [(String::new(), 1), ("lab".into(), 2), ("labs".into(), 3)].into(),
             machines: [("lab".into(), "b".into())].into(),
+            ..Default::default()
         };
         let direct = CoreRoutes {
             direct: "b".into(),
+            documents: [(String::new(), 1)].into(),
             ..Default::default()
         };
         let project = |online: &Routes| {
@@ -492,12 +499,12 @@ mod tests {
             b
         };
         let mut online = Routes::default();
-        online.record("b", &direct, false);
+        online.record("b", &direct, false, &TerminalSlots::default());
         assert_eq!(project(&online).agents.len(), 1);
-        online.record("gateway", &gateway, true);
+        online.record("gateway", &gateway, true, &TerminalSlots::default());
         let stale = project(&online);
         assert!(stale.agents.is_empty() && stale.workspaces.is_empty() && stale.tabs.is_empty());
-        online.record("b", &direct, true);
+        online.record("b", &direct, true, &TerminalSlots::default());
         assert_eq!(project(&online).agents.len(), 1);
     }
 

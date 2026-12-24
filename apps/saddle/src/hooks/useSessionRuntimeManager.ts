@@ -98,8 +98,8 @@ export interface SessionRuntimeController {
     sessionId: string,
     pane: PaneInfo,
     focusAgent?: boolean,
-  ) => void;
-  openAgentTerminal: (sessionId: string, agent: AgentInfo) => void;
+  ) => boolean;
+  openAgentTerminal: (sessionId: string, agent: AgentInfo, logicalTerminalId?: string) => void;
   openSshShell: (sessionId: string, title?: string) => void;
   closeTerminal: (sessionId: string, terminalId: string) => void;
   addPane: (sessionId: string, workspaceId: string, choice: LauncherChoice) => Promise<void>;
@@ -247,6 +247,7 @@ export function useSessionRuntimeManager({
   });
   useAgentNotificationNavigation({
     notifications,
+    revision: state.revision,
     navigationReady: preferencesLoaded && hosts.profilesLoaded && hosts.knownHostsLoaded,
     appCore,
     navigation,

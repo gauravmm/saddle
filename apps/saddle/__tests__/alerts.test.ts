@@ -78,6 +78,7 @@ import {
   alertAgent,
   transitionAgentAlert,
   updateAgentAlertRoutes,
+  dismissAgentNotification,
   dismissAgentAlerts,
   dismissAgentAlertsForPane,
   dismissAgentAlertsForTab,
@@ -1040,4 +1041,64 @@ test('a previously delivered test cannot confirm a fresh test notification', asy
     .mockResolvedValueOnce([notification('fresh')]);
   expect(await testNotificationPresented('fresh')).toBe(true);
   expect(Notifications.getPresentedNotificationsAsync).toHaveBeenCalledTimes(2);
+});
+
+test('one OS slot follows the lifetime and rejects a late schedule and stale dismissal across routes', async () => {
+  const via = { hostId: 'a', paneId: 'lab/p1' };
+  const logicalId = 'core:lab/t1#3';
+  const project = (direct: boolean) => updateAgentAlertRoutes([via, target].map(({ hostId, paneId }) => {
+    const forwarded = hostId === via.hostId;
+    return {
+      id: hostId, hostId, connectionStatus: 'ready',
+      hostState: { freshness: 'fresh', snapshot: { agents: [{ ...agent, pane_id: paneId }] } },
+      terminalRoutes: {
+        [paneId]: { logicalId, eligible: true, forwarded, selected: forwarded, attached: forwarded, ticket: hostId },
+      },
+      paneRoutes: { [paneId]: { ownerSessionId: target.hostId, ownerPaneId: target.paneId, selected: forwarded !== direct } },
+    } as AppSessionProjection;
+  }));
+  let sequence = 0;
+  mockNative.alert.mockImplementation((request: LocalAlertRequest) => [
+    effect(`token-${++sequence}`, new LocalAlertAction.Schedule({ request })),
+  ]);
+  const schedule = jest.mocked(Notifications.scheduleNotificationAsync);
+  const delayed = deferred<string>();
+  schedule.mockImplementationOnce(() => delayed.promise).mockImplementationOnce(async options => options.identifier!);
+  project(false);
+  try {
+    const late = alertAgent(agent, false, via);
+    await Promise.resolve();
+    project(true);
+    await alertAgent(agent, false, target);
+    const [old, fresh] = schedule.mock.calls.map(([request]) => request);
+    expect(old.identifier).toBeTruthy();
+    expect(old.identifier).toEqual(fresh.identifier);
+    expect(fresh.content.data).toMatchObject({ ...target, logicalId, alertToken: 'token-2' });
+    const present = (content: typeof fresh.content) => notificationHandler.handleNotification({
+      request: { content },
+    } as unknown as Notifications.Notification);
+    delayed.resolve(old.identifier!);
+    await late;
+    await dismissAgentNotification(old.identifier!, { logicalId, token: 'token-1' });
+    expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith(fresh.identifier);
+    expect((await present(old.content)).shouldShowList).toBe(false);
+    expect((await present(fresh.content)).shouldShowBanner).toBe(true);
+    jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([
+      { request: { identifier: fresh.identifier, content: fresh.content } },
+    ] as Notifications.Notification[]);
+    project(false);
+    await reconcilePresentedAgentAlerts(target.hostId, []);
+    expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalledWith(fresh.identifier);
+    const release = suppressAgentAlertsForPane('viewed-remote', via.hostId, via.paneId);
+    try {
+      expect((await present(fresh.content)).shouldShowList).toBe(false);
+      expect(Notifications.dismissNotificationAsync).toHaveBeenCalledWith(fresh.identifier);
+      project(true);
+      expect((await present(fresh.content)).shouldShowList).toBe(false);
+    } finally {
+      release();
+    }
+  } finally {
+    updateAgentAlertRoutes([]);
+  }
 });

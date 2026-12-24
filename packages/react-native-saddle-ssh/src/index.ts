@@ -823,6 +823,15 @@ export type AppPaneRoute = {
   selected: boolean;
 };
 
+export type AppTerminalRoute = {
+  logicalId: string;
+  forwarded: boolean;
+  eligible: boolean;
+  selected: boolean;
+  attached: boolean;
+  ticket: string;
+};
+
 export type AppSessionProjection = {
   id: string;
   hostId: string;
@@ -844,6 +853,7 @@ export type AppSessionProjection = {
   terminalRail: AppTerminalRailProjection;
   agentControls: AgentControlView[];
   paneRoutes?: Record<string, AppPaneRoute>;
+  terminalRoutes?: Record<string, AppTerminalRoute>;
 };
 
 export type AppTerminalEntryProjection = {
@@ -1845,6 +1855,7 @@ function appCoreProjection(value: NativeAppCoreView): AppCoreProjection {
         ? runtimeHostState(session.hostState)
         : undefined,
       agentControls: session.agentControls,
+      terminalRoutes: session.terminalRoutes?.size ? Object.fromEntries(session.terminalRoutes) : undefined,
       paneRoutes: session.paneRoutes?.size ? Object.fromEntries(session.paneRoutes) : undefined,
       terminalRail: {
         resumeBlob: session.terminalRail.resumeBlob,
@@ -3059,6 +3070,10 @@ export class NativeAppCore {
     return appCoreProjection(
       this.core.restoreTerminals(sessionId, resumeBlob),
     );
+  }
+
+  claimTerminalRoute(sessionId: string, paneId: string, ticket: string): boolean {
+    return this.core.claimTerminalRoute(sessionId, paneId, ticket);
   }
 
   openPaneTerminal(sessionId: string, paneId: string): AppCoreProjection {

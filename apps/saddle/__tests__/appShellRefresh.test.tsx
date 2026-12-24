@@ -177,6 +177,41 @@ test.each([undefined, 'Host unavailable'])('notification transition keeps the cu
 });
 
 
+test('offers only the verified alternate for the failed terminal and ignores a retired reopen action', () => {
+  const { props } = setup();
+  const source = props.sessions.activeSession!;
+  const failed = { logicalId: 'B/t1/created', attached: true, forwarded: false, eligible: false, selected: false, ticket: 'old' };
+  const direct = { ...source, terminalRoutes: { 'pane-1': failed } };
+  const gateway = {
+    ...source, id: 'host-2', host: { ...source.host, name: 'Gateway' },
+    terminalRoutes: { 'pane-1': { ...failed, attached: false, forwarded: true, eligible: true, selected: true, ticket: 'new' } },
+  };
+  const openPaneTerminal = jest.fn();
+  const current = { ...props.sessions.state, sessions: [direct, gateway] };
+  props.sessions = {
+    ...props.sessions, state: current, getState: () => current, openPaneTerminal,
+    activeSession: direct, presentationSessions: current.sessions,
+  };
+  props.terminals.get = () => ({
+    activeTerminalId: 'terminal-1',
+    sessions: [{ paneId: 'pane-1', terminalId: 'terminal-1', title: 'Agent', status: 'disconnected', reconnectAttempt: 1 }],
+  });
+  let renderer!: ReactTestRenderer;
+  try {
+    act(() => { renderer = create(<AppShell {...props} />); });
+    const reopen = renderer.root.findByType(LiveSessionView).props.reopen;
+    expect(reopen?.via).toBe('Gateway');
+    reopen!.open();
+    expect(openPaneTerminal).toHaveBeenCalledWith(gateway.id, gateway.snapshot.panes[0]);
+    gateway.terminalRoutes['pane-1'] = { ...gateway.terminalRoutes['pane-1'], ticket: 'another generation' };
+    reopen!.open();
+    expect(openPaneTerminal).toHaveBeenCalledTimes(1);
+    gateway.terminalRoutes['pane-1'] = { ...gateway.terminalRoutes['pane-1'], logicalId: 'B/t1/recreated' };
+    act(() => renderer.update(<AppShell {...props} />));
+    expect(renderer.root.findByType(LiveSessionView).props.reopen).toBeUndefined();
+  } finally { act(() => renderer?.unmount()); }
+});
+
 test('tab switches reuse Herd presentation until native session data changes', () => {
   const { props: initial } = setup();
   const session = {

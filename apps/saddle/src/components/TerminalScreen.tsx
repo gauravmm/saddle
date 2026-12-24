@@ -98,7 +98,9 @@ import { presentedTerminalInputMode, type TerminalInputEvent, type TerminalInput
 import { OfflineTerminalBackend } from '../lib/offlineTerminalBackend';
 import {
   terminalLatestButtonVisible,
+  terminalInputPaused,
   terminalScrollbackMode,
+  type TerminalReopen,
   type TerminalRenderTarget,
 } from '../lib/terminalRenderer';
 import type { TerminalProtocolState } from '../lib/terminalBridge';
@@ -167,6 +169,7 @@ const DEFAULT_TERMINAL_PROTOCOL: TerminalProtocolState = { kittyKeyboardReportAl
 
 interface Props {
   activeTarget: TerminalRenderTarget | null;
+  reopen?: TerminalReopen;
   targets: readonly TerminalRenderTarget[];
   visible: boolean;
   retainCanvas?: boolean;
@@ -370,6 +373,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
   function TerminalScreenComponent(
     {
       activeTarget,
+      reopen,
       targets,
       visible: screenVisible,
       retainCanvas,
@@ -432,6 +436,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const terminalId = session?.terminalId || '';
     const sessionTitle = session?.title || '';
     const status = session?.status || 'connecting';
+    const inputPaused = terminalInputPaused(activeTarget);
+    const reopenLabel = reopen?.via ? t('terminal.reopenVia', { host: reopen.via }) : t('terminal.reopenDirectly');
     const renderer = useRef<TerminalRendererHandle | null>(null);
     const expandedComposerBlurTarget = useRef<ViewInstance | null>(null);
     const activeTargetRef = useRef(activeTarget);
@@ -567,6 +573,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     // Wait for the renderer to report scrollback before covering live output.
     const atVisualBottom = !activeTarget || visualBottomByTarget[activeTarget.key] !== false;
     const title = reportedTitle || sessionTitle;
+    // The keyboard belongs to the chosen mode. Keep focus while route admission pauses writes.
     const keysActive = terminalViewVisible && inputMode === 'keys';
     // Discrete visibility is only for content spacing; visual chrome uses native frames.
     const sessionChromeVisible = !keyboardVisible;
@@ -716,7 +723,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       terminalId,
     ]);
 
-    const cacheTargetKey = activeTarget?.key || '';
+    // A snapshot can follow a verified terminal lifetime. Input and renderer keys stay path-specific.
+    const cacheTargetKey = activeTarget?.route?.logicalId ?? activeTarget?.key ?? '';
     const offlineSnapshot = useSyncExternalStore(
       offlineBackend.subscribe,
       () => offlineBackend.snapshot(cacheTargetKey),
@@ -724,7 +732,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
 
     useEffect(() => {
       offlineBackend.retain(
-        new Set(targets.map(target => target.key)),
+        new Set(targets.map(target => target.route?.logicalId ?? target.key)),
       );
     }, [offlineBackend, targets]);
 
@@ -738,7 +746,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     useEffect(() => {
       const nextScroll =
         activeUsesOfflineScroll && activeTargetKey
-          ? offlineBackend.snapshot(activeTargetKey).scroll
+          ? offlineBackend.snapshot(cacheTargetKey).scroll
           : activeRemoteScroll;
       if (terminalScrollbarDragRef.current?.target.key === activeTargetKey) {
         pendingTerminalScrollRef.current = {
@@ -749,7 +757,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       }
       pendingTerminalScrollRef.current = null;
       setScrollPosition(nextScroll);
-    }, [activeRemoteScroll, activeTargetKey, activeUsesOfflineScroll, offlineBackend, setScrollPosition]);
+    }, [activeRemoteScroll, activeTargetKey, activeUsesOfflineScroll, cacheTargetKey, offlineBackend, setScrollPosition]);
 
     useEffect(() => {
       terminalScrollbarDragRef.current = null;
@@ -863,7 +871,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       target: TerminalRenderTarget | null = activeTargetRef.current,
       permit?: TerminalInputPermitLike,
     ): Promise<boolean> => {
-      if (!target) return false;
+      if (!target || terminalInputPaused(target)) return false;
       if (target.session.status !== 'connected') {
         return target.key === activeTargetRef.current?.key
           ? Boolean(renderer.current?.input(data))
@@ -904,7 +912,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       fromRenderer = false,
       permit?: TerminalInputPermitLike,
     ) => {
-      if (!target) return false;
+      if (!target || terminalInputPaused(target)) return false;
       if (
         !fromRenderer &&
         target.key === activeTargetRef.current?.key &&
@@ -1061,10 +1069,13 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       )
         return;
       handledPasteRequest.current = pasteRequest.id;
-      renderer.current?.paste(pasteRequest.text);
-      onHistoryEntry(pasteRequest.text);
+      if (!inputPaused) {
+        renderer.current?.paste(pasteRequest.text);
+        onHistoryEntry(pasteRequest.text);
+      }
       onPasteConsumed?.(pasteRequest.id);
     }, [
+      inputPaused,
       onHistoryEntry,
       onPasteConsumed,
       pasteRequest,
@@ -1112,7 +1123,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     useEffect(() => composerStore.attachSubmissions(async (permit, key, parts, firstAttempt) => {
       const target = targetsRef.current.find(item => item.key === key);
       const terminalRenderer = renderer.current;
-      if (!target || !terminalRenderer) throw new Error('Terminal renderer is unavailable');
+      if (!target || !terminalRenderer || terminalInputPaused(target)) throw new Error('Terminal renderer is unavailable');
       await terminalRenderer.submitPastes(target, parts, firstAttempt, permit);
     }, entry => onHistoryEntryRef.current(entry)), [composerStore]);
 
@@ -1168,7 +1179,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
         const start = Math.min(selection?.context === composerContext ? selection.start : draft.text.length, draft.text.length);
         const end = Math.min(selection?.context === composerContext ? selection.end : draft.text.length, draft.text.length);
         replaceComposeText(targetKey, draft.text.slice(0, start) + text + draft.text.slice(end), start + text.length);
-      } else {
+      } else if (!terminalInputPaused(activeTargetRef.current)) {
         renderer.current?.paste(text);
         onHistoryEntry(text);
       }
@@ -1228,7 +1239,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       targetKey = activeTargetRef.current?.key,
     ): boolean => {
       const target = targetsRef.current.find(item => item.key === targetKey);
-      if (!target) return false;
+      if (!target || terminalInputPaused(target)) return false;
       if (target.key === activeTargetRef.current?.key) onInteraction?.(target);
       if (!composerStore.enqueue(target.key, text, attachments)) return false;
       publishQueuedMessages(target.key);
@@ -1249,7 +1260,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
 
     const submitCompose = (): boolean => {
       const target = activeTargetRef.current;
-      if (!target) return false;
+      if (!target || terminalInputPaused(target) || !isComposerCurrent()) return false;
       const draft = composerStore.snapshot(target.key);
       if (draft.imagePastes.size) return false;
       onInteraction?.(target);
@@ -1733,7 +1744,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             testID="terminal-compose-send"
             accessibilityLabel={sendLabel}
             className="h-10 flex-row gap-2 rounded-full bg-terminal-accent px-4 active:bg-terminal-accent/90"
-            disabled={imagePastePending}
+            disabled={imagePastePending || inputPaused}
             onPress={hapticSend(submitCompose)}
           >
             <SendIcon size={16} color={colors.ink} />
@@ -1883,7 +1894,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               }}
               onOfflineScroll={(target, scroll) => {
                 const mutation = offlineBackend.updateScroll(
-                  target.key,
+                  target.route?.logicalId ?? target.key,
                   scroll,
                 );
                 if (mutation.changed && target.key === activeTarget?.key) {
@@ -1891,8 +1902,10 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                 }
               }}
               onOfflineSnapshot={(targetKey, serialized) => {
+                const target = targetsRef.current.find(item => item.key === targetKey);
+                if (!target) return;
                 offlineBackend.updateTranscript(
-                  targetKey,
+                  target.route?.logicalId ?? target.key,
                   terminalSerializedTranscript(serialized),
                 );
               }}
@@ -1985,7 +1998,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           top={0}
           visible={latencyWarningVisible}
         />
-        {terminalViewVisible && session && status !== 'connected' && (
+        {terminalViewVisible && session && (status !== 'connected' || inputPaused) && (
           <View
             pointerEvents="box-none"
             className="absolute inset-x-2 z-20"
@@ -2003,17 +2016,20 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                   numberOfLines={1}
                   className="text-[12px] font-semibold text-terminal-text"
                 >
-                  {status === 'connecting'
+                  {inputPaused && status !== 'connecting'
+                    ? t('terminal.inputPaused')
+                    : status === 'connecting'
                     ? t('terminal.connecting')
                     : status === 'disconnected'
                     ? t('terminal.reconnecting')
                     : t('terminal.failed')}
                 </Text>
                 <Text
-                  numberOfLines={1}
-                  className="text-[9px] text-terminal-muted"
+                  className="text-[11px] text-terminal-muted"
                 >
-                  {status === 'disconnected' && session.reconnectAttempt > 0
+                  {inputPaused && status !== 'connecting'
+                    ? t('terminal.checkInput')
+                    : status === 'disconnected' && session.reconnectAttempt > 0
                     ? t('terminal.attempt', {
                         attempt: session.reconnectAttempt,
                         total: 5,
@@ -2024,11 +2040,13 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                 </Text>
               </View>
               <Button
+                testID={reopen ? 'terminal-reopen' : undefined}
+                accessibilityLabel={reopen ? reopenLabel : t('terminal.retry')}
                 className="h-8 rounded-full bg-terminal-accent px-3"
-                onPress={retryNow}
+                onPress={reopen?.open ?? retryNow}
               >
                 <Text className="text-[10px] font-semibold text-terminal-ink">
-                  {t('terminal.retry')}
+                  {reopen ? reopenLabel : t('terminal.retry')}
                 </Text>
               </Button>
               <Button
@@ -2097,7 +2115,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                     onAttach: () => onRequestAttachment?.(),
                     onExpand: () => setComposeExpanded(true),
                     onSend: submitCompose,
-                    sendDisabled: imagePastePending,
+                    sendDisabled: imagePastePending || inputPaused,
                     sendColor: appColors.onPrimary,
                     sendIcon: SendIcon,
                     sendLabel,

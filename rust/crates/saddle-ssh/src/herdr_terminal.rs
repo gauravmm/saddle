@@ -288,6 +288,7 @@ pub(crate) async fn start_bridge_on_runtime<F>(
     cell_width_px: u32,
     cell_height_px: u32,
     colors: Option<hc::terminal::Colors>,
+    admit: impl FnOnce() -> bool,
     claim_active_bridge: F,
 ) -> Result<HerdrBridgeId, HerdrBridgeError>
 where
@@ -300,6 +301,11 @@ where
         .core()
         .await
         .map_err(|e| HerdrBridgeError::BridgeUnavailable(e.to_string()))?;
+    if !admit() {
+        return Err(HerdrBridgeError::BridgeUnavailable(
+            "Terminal route changed before attach".into(),
+        ));
+    }
     let Response::TerminalAttach(attached) = core
         .rpc(geometry.attach(terminal_id.clone(), false))
         .await

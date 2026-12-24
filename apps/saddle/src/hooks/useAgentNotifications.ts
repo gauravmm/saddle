@@ -40,10 +40,14 @@ export function useAgentNotifications() {
       const target = parseAgentNotificationTarget(value, Notifications.DEFAULT_ACTION_IDENTIFIER);
       if (target) {
         reportBackgroundFailure(
-          Promise.all([
-            dismissAgentAlertsForPane(target.hostId, target.paneId),
-            dismissAgentNotification(target.notificationId),
-          ]).then(() => undefined),
+          target.logicalId
+            ? dismissAgentNotification(value.notification.request.identifier, {
+                logicalId: target.logicalId, token: target.notificationId,
+              })
+            : Promise.all([
+                dismissAgentAlertsForPane(target.hostId, target.paneId),
+                dismissAgentNotification(target.notificationId),
+              ]),
           'agent-alert-tap-dismiss',
         );
       }

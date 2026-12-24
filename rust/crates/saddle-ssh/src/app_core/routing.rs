@@ -11,6 +11,7 @@ use herdr_protocol::hc::{
 use super::sessions::{
     AppConnectionStatus, AppCoreState, AppPaneRoute, AppSession, AppSessionView,
 };
+use super::terminal_routes::TerminalSlots;
 use crate::herdr_api::HerdrPaneInfo;
 use crate::host_state::HostFreshness;
 
@@ -35,17 +36,24 @@ pub(super) fn hidden_pane(terminal: &str, workspace: &str, hidden: &HashSet<Stri
 }
 
 impl Routes {
-    pub(super) fn record(&mut self, session: &str, routes: &CoreRoutes, live: bool) {
+    pub(super) fn record(
+        &mut self,
+        session: &str,
+        routes: &CoreRoutes,
+        live: bool,
+        slots: &TerminalSlots,
+    ) {
+        let usable = |alias: &str, core: &str| {
+            live && routes.documents.contains_key(alias) && slots.trusted(session, alias, core)
+        };
         prefer_first(
             &mut self.owners,
             &routes.direct,
-            (!live, session.to_owned()),
+            (!usable("", &routes.direct), session.to_owned()),
         );
-        if live {
-            for (alias, id) in &routes.machines {
-                if !alias.is_empty() && !id.is_empty() {
-                    prefer_first(&mut self.gateways, id, (session.to_owned(), alias.clone()));
-                }
+        for (alias, id) in &routes.machines {
+            if !alias.is_empty() && !id.is_empty() && usable(alias, id) {
+                prefer_first(&mut self.gateways, id, (session.to_owned(), alias.clone()));
             }
         }
     }
@@ -58,16 +66,22 @@ impl Routes {
             hidden.insert(String::new());
         }
         for (alias, id) in &routes.machines {
-            let Some((offline, _)) = self.owners.get(id) else {
-                continue;
-            };
-            let selected = *offline
+            let selected = self.owners.get(id).is_none_or(|(offline, _)| *offline)
                 && self
                     .gateways
                     .get(id)
                     .is_some_and(|(gateway, name)| gateway == session && name == alias);
             if !alias.is_empty() && !selected {
                 hidden.insert(alias.clone());
+            }
+        }
+        // Machine loss can precede removal of its terminal records. Core
+        // projects those as synthetic tabs while subscription events drain.
+        for address in routes.terminals.keys() {
+            if let Some((alias, _)) = address.rsplit_once('/')
+                && !routes.machines.contains_key(alias)
+            {
+                hidden.insert(alias.to_owned());
             }
         }
         hidden
@@ -118,29 +132,34 @@ impl Routes {
     }
 }
 
-fn observe(session: &mut AppSession, view: &AppSessionView, routes: &mut Routes) -> bool {
+fn observe(session: &mut AppSession, view: &AppSessionView, slots: &mut TerminalSlots) -> bool {
     let mut changed = false;
     let mut live = false;
     if view.connection_status == AppConnectionStatus::Ready
-        && view
-            .host_state
-            .as_ref()
-            .is_some_and(|host| host.freshness == HostFreshness::Fresh && host.snapshot.is_some())
+        && view.host_state.as_ref().is_some_and(|host| {
+            host.freshness == HostFreshness::Fresh
+                && !host.needs_resync
+                && host.sync_status == crate::host_state::HostSyncStatus::Synced
+                && host.snapshot.is_some()
+        })
         && let Some(route) = session
             .runtime
             .as_ref()
             .and_then(|runtime| runtime.core_routes())
         && !route.direct.is_empty()
+        && slots.observe(session, &route)
     {
         // Remember the verified identity while cached panes survive a disconnect.
-        changed = session.last_routes.as_ref().is_none_or(|previous| {
-            previous.direct != route.direct || previous.machines != route.machines
-        });
+        changed = session.last_routes.as_ref() != Some(&route);
         session.last_routes = Some(route);
         live = true;
     }
-    if let Some(known) = &session.last_routes {
-        routes.record(&session.id, known, live);
+    if session
+        .runtime
+        .as_ref()
+        .is_some_and(|runtime| runtime.route_trust_failed())
+    {
+        slots.block_host(session);
     }
     let next = (view.connection_status, live);
     let previous = session.observed_route_state.replace(next);
@@ -157,12 +176,12 @@ fn panes(view: &AppSessionView) -> &[HerdrPaneInfo] {
 pub(super) fn sessions(state: &mut AppCoreState) -> Vec<(AppSessionView, HashSet<String>)> {
     let mut routes = Routes::default();
     let mut changed = false;
-    let views: Vec<_> = state
+    let mut views: Vec<_> = state
         .sessions
         .iter_mut()
         .map(|session| {
             let view = session.view();
-            changed |= observe(session, &view, &mut routes);
+            changed |= observe(session, &view, &mut state.terminal_slots);
             view
         })
         .collect();
@@ -170,6 +189,14 @@ pub(super) fn sessions(state: &mut AppCoreState) -> Vec<(AppSessionView, HashSet
     if changed {
         state.bump_revision();
     }
+    // Evaluate trust only after observing every host, including direct key failures.
+    for session in &state.sessions {
+        if let Some(known) = &session.last_routes {
+            let live = session.observed_route_state.is_some_and(|(_, live)| live);
+            routes.record(&session.id, known, live, &state.terminal_slots);
+        }
+    }
+    state.terminal_slots.project(&state.sessions, &mut views);
     let local: HashMap<_, _> = views.iter().map(|v| (v.id.as_str(), panes(v))).collect();
     let decisions: Vec<_> = state
         .sessions
@@ -179,7 +206,14 @@ pub(super) fn sessions(state: &mut AppCoreState) -> Vec<(AppSessionView, HashSet
             let Some(known) = &session.last_routes else {
                 return Default::default();
             };
-            let hidden = routes.hidden(&session.id, known);
+            let mut hidden = routes.hidden(&session.id, known);
+            for pane in panes(view) {
+                if let Some((alias, _)) = pane.terminal_id.rsplit_once('/')
+                    && !known.machines.contains_key(alias)
+                {
+                    hidden.insert(alias.to_owned());
+                }
+            }
             if hidden.is_empty() && known.machines.is_empty() {
                 return Default::default();
             }
@@ -188,6 +222,15 @@ pub(super) fn sessions(state: &mut AppCoreState) -> Vec<(AppSessionView, HashSet
                 .filter_map(|p| {
                     routes
                         .pane(known, &hidden, p, &local)
+                        .or_else(|| {
+                            hidden_pane(&p.terminal_id, &p.workspace_id, &hidden).then(|| {
+                                AppPaneRoute {
+                                    owner_session_id: session.id.clone(),
+                                    owner_pane_id: p.pane_id.clone(),
+                                    selected: false,
+                                }
+                            })
+                        })
                         .map(|entry| (p.pane_id.clone(), entry))
                 })
                 .collect();
@@ -217,13 +260,46 @@ mod tests {
     }
 
     #[test]
+    fn dirty_then_removed_alias_cannot_hide_cached_owner_or_show_stale_gateway_rows() {
+        let mut gateway = CoreRoutes {
+            direct: "a".into(),
+            machines: [("lab".into(), "b".into())].into(),
+            documents: [(String::new(), 1)].into(),
+            terminals: [("lab/t1".into(), 42)].into(),
+            ..Default::default()
+        };
+        let owner = CoreRoutes {
+            direct: "b".into(),
+            documents: [(String::new(), 2)].into(),
+            ..Default::default()
+        };
+        let visible = |gateway: &CoreRoutes| {
+            let mut routes = Routes::default();
+            routes.record("A", gateway, true, &TerminalSlots::default());
+            routes.record("B", &owner, false, &TerminalSlots::default());
+            (
+                !routes.hidden("A", gateway).contains("lab"),
+                !routes.hidden("B", &owner).contains(""),
+            )
+        };
+        assert_eq!(visible(&gateway), (false, true));
+        gateway.documents.insert("lab".into(), 3);
+        assert_eq!(visible(&gateway), (true, false));
+        gateway.machines.clear();
+        assert_eq!(visible(&gateway), (false, true));
+    }
+
+    #[test]
     fn direct_loss_and_recovery_keep_one_owner_across_aliases_and_gateways() {
         let gateway = CoreRoutes {
             direct: "a".into(),
+            documents: [(String::new(), 1), ("lab".into(), 2), ("labs".into(), 3)].into(),
             machines: [("lab".into(), "b".into()), ("labs".into(), "other".into())].into(),
+            ..Default::default()
         };
         let direct = CoreRoutes {
             direct: "b".into(),
+            documents: [(String::new(), 1)].into(),
             ..Default::default()
         };
         let owner = pane("hc:p:0:1:w1:t1:n", "t1", "hc:w:0:1:w");
@@ -232,9 +308,9 @@ mod tests {
         let other = pane("hc:p:4:labs1:w1:t1:n", "labs/t1", "hc:w:4:labs1:w");
         for online in [true, false, true] {
             let mut routes = Routes::default();
-            routes.record("Z", &gateway, true);
-            routes.record("B", &direct, online);
-            routes.record("A", &gateway, true);
+            routes.record("Z", &gateway, true, &TerminalSlots::default());
+            routes.record("B", &direct, online, &TerminalSlots::default());
+            routes.record("A", &gateway, true, &TerminalSlots::default());
             let resolve = |session, route, p| {
                 routes.pane(route, &routes.hidden(session, route), p, &HashMap::new())
             };
@@ -260,16 +336,19 @@ mod tests {
     fn fallback_addresses_and_embedded_panes_resolve_to_the_winning_direct_session() {
         let gateway = CoreRoutes {
             direct: "a".into(),
+            documents: [(String::new(), 1), ("lab".into(), 2), ("labs".into(), 3)].into(),
             machines: [("lab".into(), "b".into())].into(),
+            ..Default::default()
         };
         let direct = CoreRoutes {
             direct: "b".into(),
+            documents: [(String::new(), 1)].into(),
             ..Default::default()
         };
         let mut routes = Routes::default();
-        routes.record("A", &gateway, true);
-        routes.record("B", &direct, false);
-        routes.record("C", &direct, true);
+        routes.record("A", &gateway, true, &TerminalSlots::default());
+        routes.record("B", &direct, false, &TerminalSlots::default());
+        routes.record("C", &direct, true, &TerminalSlots::default());
         let remote = pane(
             "hc:p:3:lab14:whip-terminals15:terminal:lab/t115:terminal:lab/t1",
             "lab/t1",

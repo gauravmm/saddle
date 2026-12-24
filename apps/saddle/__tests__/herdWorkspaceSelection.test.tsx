@@ -1310,18 +1310,41 @@ describe('Herd feed and new sessions', () => {
 
   test('two panes sharing a terminal have distinct rows and open exactly the tapped pane', () => {
     const tray = agentTray();
-    const first = { ...tray.agents[0], paneLabel: '1/2' };
+    const first = {
+      ...tray.agents[0], paneLabel: '1/2',
+      agent: { ...tray.agents[0].agent, agent_status: 'blocked' as const },
+    };
     const second = { ...first, paneLabel: '2/2', agent: { ...first.agent, pane_id: 'second' } };
     act(() => { renderer = create(<HerdScreen {...tray} agents={[first, second]}
       selectedHostId="host-1" selectedPaneId="second" />); });
     const list = findHost(renderer.root, 'FlatList').props.data as { kind: string; key: string }[];
     expect(new Set(list.filter(row => row.kind === 'agent').map(row => row.key)).size).toBe(2);
+    expect(button('Jump to Needs you · 1')).toBeDefined();
     const target = renderer.root.findByProps({ children: 'tab-1 · 2/2' });
     const row = renderer.root.find(node => String(node.type) === 'Pressable' &&
       node.props.accessibilityRole === 'button' && node.findAll(child => child === target).length > 0);
     expect(renderer.root.findAll(node => !!node.props.accessibilityState?.selected)).toEqual([row]);
     act(() => { row.props.onPress(); });
     expect(tray.onOpenTerminal).toHaveBeenCalledWith('host-1', second.agent);
+  });
+
+  test('Needs you counts one verified lifetime across aliases and keeps other machines distinct', () => {
+    const tray = multiTray();
+    const [first, second] = tray.agents.map(item => ({
+      ...item, logicalTerminalId: 'core:one',
+      agent: { ...item.agent, agent_status: 'blocked' as const },
+    }));
+    const view = (logicalTerminalId: string) =>
+      <HerdScreen {...tray} agents={[first, { ...second, logicalTerminalId }]} />;
+    act(() => { renderer = create(view('core:one')); });
+    expect(button('Jump to Needs you · 1')).toBeDefined();
+    act(() => renderer.update(view('core:two')));
+    expect(button('Jump to Needs you · 2')).toBeDefined();
+    const tab = renderer.root.findByProps({ children: 'tab-2' });
+    const row = renderer.root.find(node => String(node.type) === 'Pressable' &&
+      node.props.accessibilityRole === 'button' && node.findAll(child => child === tab).length > 0);
+    act(() => { row.props.onPress(); });
+    expect(tray.onOpenTerminal).toHaveBeenCalledWith('host-1', second.agent, 'core:two');
   });
 
   test('delegates are individually visible, searchable and counted with their own pane status', () => {

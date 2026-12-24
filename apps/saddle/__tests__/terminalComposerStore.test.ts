@@ -9,6 +9,34 @@ const attachment = (id: number): ComposeAttachment => ({
   id, remotePath: `/remote/file-${id}`, previewUri: null, dispose: jest.fn(),
 });
 
+test('only unsent edits follow a verified terminal handoff, including after source rail pruning', () => {
+  const store = new TerminalComposerStore();
+  const file = attachment(1);
+  const queued = store.enqueue(first, 'uncertain submit', [file]);
+  const draft = { text: 'unsent', composeExpanded: true };
+  store.restore(first, draft);
+  const project = (logicalId: string) => store.restoreHandoffs({
+    sessions: [{
+      id: 'host-2',
+      terminalRail: { terminals: [{ terminalId: 'terminal-1', paneId: 'pane' }] },
+      terminalRoutes: { pane: { attached: true, logicalId } },
+    }],
+  } as unknown as Parameters<typeof store.restoreHandoffs>[0]);
+  const rollback = store.prepareHandoff(first, 'same lifetime');
+  rollback();
+  project('same lifetime');
+  expect(store.snapshot(second).text).toBe('');
+  expect(store.snapshot(first)).toMatchObject({ ...draft, queue: [queued] });
+  expect(file.dispose).not.toHaveBeenCalled();
+  store.prepareHandoff(first, 'same lifetime');
+  store.retainTerminals(new Set(), 'host-1');
+  project('reused address');
+  expect(store.snapshot(second).text).toBe('');
+  project('same lifetime');
+  expect(store.snapshot(second)).toMatchObject({ ...draft, queue: [], attachments: [] });
+  expect(file.dispose).toHaveBeenCalledTimes(1);
+});
+
 test('Herdr messages wait for the host connection and can send with a released viewport', async () => {
   const store = new TerminalComposerStore();
   let connected = false;

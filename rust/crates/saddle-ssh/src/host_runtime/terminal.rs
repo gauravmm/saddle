@@ -232,6 +232,24 @@ async fn wait_for_terminal_admission(
     Ok(())
 }
 
+// Check after async setup, immediately before terminal.attach. Never
+// enter AppCore while holding a runtime lock.
+fn admit_route(inner: &RuntimeInner, terminal_id: &str, operation_epoch: u64) -> bool {
+    let gate = inner.route_gate.lock().clone();
+    let current = || {
+        let state = inner.state.lock();
+        state.connection == HostConnectionState::Connected
+            && state.terminals.get(terminal_id).is_some_and(|terminal| {
+                terminal.operation_epoch == operation_epoch
+                    && matches!(
+                        terminal.state,
+                        HostTerminalState::Opening | HostTerminalState::Restoring
+                    )
+            })
+    };
+    current() && gate.is_none_or(|gate| gate.admit(inner.incarnation, terminal_id)) && current()
+}
+
 pub(super) async fn open_terminal_inner(
     inner: Arc<RuntimeInner>,
     terminal_id: String,
@@ -265,8 +283,6 @@ pub(super) async fn open_terminal_inner(
         drop(state);
         (terminal, colors)
     };
-    let claim_inner = inner.clone();
-    let claim_terminal_id = terminal_id.clone();
     let mut result = start_bridge_on_runtime(
         inner.herdr.clone(),
         terminal_id.clone(),
@@ -275,14 +291,8 @@ pub(super) async fn open_terminal_inner(
         terminal.cell_width_px,
         terminal.cell_height_px,
         colors,
-        move |bridge_id| {
-            claim_terminal_bridge(
-                claim_inner.as_ref(),
-                &claim_terminal_id,
-                operation_epoch,
-                bridge_id,
-            )
-        },
+        || admit_route(&inner, &terminal_id, operation_epoch),
+        |bridge_id| claim_terminal_bridge(&inner, &terminal_id, operation_epoch, bridge_id),
     )
     .await;
     let opened_bridge_id = result.as_ref().ok().copied();

@@ -7,7 +7,7 @@ import type {
   TerminalControlId,
   TerminalControlUsage,
 } from '../lib/terminalControls';
-import type { TerminalRenderTarget } from '../lib/terminalRenderer';
+import type { TerminalRenderTarget, TerminalReopen } from '../lib/terminalRenderer';
 import type { SessionPresentation } from '../liveHostSessions';
 import type { TerminalPreferences } from '../services/devicePreferences';
 import type { HerdrClient } from '../services/HerdrClient';
@@ -23,6 +23,7 @@ interface Props {
   composerDraftRequest?: ComposerDraftRequest;
   onComposerDraftConsumed?: (id: number) => void;
   session: SessionPresentation;
+  reopen?: TerminalReopen;
   client: HerdrClient | null;
   visible: boolean;
   retainCanvas?: boolean;
@@ -70,6 +71,7 @@ export function LiveSessionView({
   composerDraftRequest,
   onComposerDraftConsumed,
   session,
+  reopen,
   client,
   visible,
   retainCanvas,
@@ -135,6 +137,7 @@ export function LiveSessionView({
       hostId={session.hostId}
       hostSessionId={sessionId}
       paneRoutes={session.paneRoutes}
+      reopen={reopen}
       visible={visible}
       retainCanvas={retainCanvas}
       attentionVisible={attentionVisible}

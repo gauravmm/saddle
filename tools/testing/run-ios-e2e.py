@@ -61,6 +61,12 @@ class IPhone(Phone):
         return items
 
     def fill(self, label: str, text: str, clear: int = 0) -> None:
+        if clear and label == "terminal-compose-input":
+            # Reopening the draft restores the caret at the end. A tap in the
+            # middle of the field would leave the trailing text untouched.
+            self.expect_keyboard(True)
+            self.driver.type("\b" * clear + text)
+            return
         self.driver.fill(label, "\b" * clear + text)
 
     def tap(self, node: Node) -> None:

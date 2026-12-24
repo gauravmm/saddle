@@ -45,6 +45,7 @@ pub struct AppSessionView {
     pub terminal_rail: TerminalRailView,
     pub agent_controls: Vec<AgentControlView>,
     pub pane_routes: HashMap<String, AppPaneRoute>,
+    pub terminal_routes: HashMap<String, super::AppTerminalRoute>,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -67,10 +68,21 @@ pub(super) struct AppSession {
     selection: SessionSelection,
     observed_host_revision: u64,
     observed_agent_controls: Vec<AgentControlView>,
-    terminal_rail: TerminalRail,
+    pub(super) terminal_rail: TerminalRail,
 }
 
 impl AppSession {
+    pub(super) fn select_terminal_pane(&mut self, pane: &HerdrPaneInfo) -> bool {
+        let selection = SessionSelection {
+            workspace_id: Some(pane.workspace_id.clone()),
+            tab_id: Some(pane.tab_id.clone()),
+            pane_id: Some(pane.pane_id.clone()),
+        };
+        let changed = self.terminal_rail.open_pane(pane) || self.selection != selection;
+        self.selection = selection;
+        changed
+    }
+
     fn host_state(&self) -> Option<HostStateSnapshot> {
         let live = self.runtime.as_ref().map(|runtime| runtime.host_state());
         self.host_state_with_cache(live)
@@ -145,6 +157,7 @@ impl AppSession {
             terminal_rail: self.terminal_rail.view(),
             agent_controls: self.agent_controls(),
             pane_routes: HashMap::new(),
+            terminal_routes: HashMap::new(),
         }
     }
 
@@ -154,7 +167,7 @@ impl AppSession {
             .map_or_else(Vec::new, |runtime| runtime.agent_control_views())
     }
 
-    fn reconcile_selection(&mut self) -> bool {
+    fn reconcile_selection(&mut self, slots: &super::terminal_routes::TerminalSlots) -> bool {
         let controls = self.agent_controls();
         let controls_changed = controls != self.observed_agent_controls;
         self.observed_agent_controls = controls;
@@ -167,10 +180,14 @@ impl AppSession {
             .terminal_rail
             .reconcile_attached(|id| runtime.has_terminal(id.to_owned()));
         let host_state = runtime.host_state();
-        self.reconcile_host_state(&host_state) || controls_changed || terminals_changed
+        self.reconcile_host_state(&host_state, slots) || controls_changed || terminals_changed
     }
 
-    fn reconcile_host_state(&mut self, host_state: &HostStateSnapshot) -> bool {
+    fn reconcile_host_state(
+        &mut self,
+        host_state: &HostStateSnapshot,
+        slots: &super::terminal_routes::TerminalSlots,
+    ) -> bool {
         if host_state.revision <= self.observed_host_revision {
             return false;
         }
@@ -179,7 +196,8 @@ impl AppSession {
             return true;
         };
         self.cached_host_state = None;
-        self.terminal_rail.reconcile(snapshot);
+        self.terminal_rail
+            .reconcile_slots(snapshot, |id| slots.owns(&self.id, id));
         if !valid_selection(snapshot, &self.selection) {
             let selection = server_focus_selection(snapshot);
             if self.selection != selection {
@@ -194,6 +212,7 @@ impl AppSession {
 
 #[derive(Default)]
 pub(super) struct AppCoreState {
+    pub(super) terminal_slots: super::terminal_routes::TerminalSlots,
     pub(super) presentation_generation: u64,
     pub(super) revision: u64,
     pub(super) sessions: Vec<AppSession>,
@@ -282,6 +301,7 @@ impl AppCoreState {
         else {
             return;
         };
+        self.terminal_slots.forget(session_id, None);
         self.sessions.remove(index);
         self.restored_terminals.remove(session_id);
         self.terminal_storage_loaded.remove(session_id);
@@ -308,7 +328,7 @@ impl AppCoreState {
         for session in &mut self.sessions {
             // Reconcile every host; Iterator::any would skip later hosts once
             // the first changed host returned true.
-            changed |= session.reconcile_selection();
+            changed |= session.reconcile_selection(&self.terminal_slots);
         }
         if changed {
             self.bump_revision();
@@ -401,6 +421,7 @@ impl AppCore {
                 session.selection = SessionSelection::default();
                 session.terminal_rail.retain_ssh_shells();
             }
+            runtime.bind_route_gate(super::TerminalRouteGate::new(&self.state, &session.id));
             session.runtime = Some(runtime);
             session.observed_host_revision = 0;
             state.bump_revision();
@@ -422,6 +443,25 @@ impl AppCore {
             }
             state.view()
         })
+    }
+
+    pub(super) fn reject_route_identity(
+        &self,
+        attempt: &super::SessionConnectionAttempt,
+        id: &str,
+    ) {
+        let mut state = self.state.lock();
+        attempt.while_current(|| {
+            let AppCoreState {
+                sessions,
+                terminal_slots,
+                ..
+            } = &mut *state;
+            if let Some(session) = sessions.iter().find(|session| session.id == id) {
+                terminal_slots.block_host(session);
+                state.bump_revision();
+            }
+        });
     }
 
     pub(super) fn fail_connection(
@@ -499,6 +539,7 @@ impl AppCore {
                 session.selection = SessionSelection::default();
                 session.terminal_rail.retain_ssh_shells();
             }
+            runtime.bind_route_gate(super::TerminalRouteGate::new(&self.state, &session.id));
             session.runtime = Some(runtime);
             session.observed_host_revision = 0;
             state.bump_revision();
@@ -736,6 +777,9 @@ impl AppCore {
 
     pub fn open_pane_terminal(&self, session_id: String, pane_id: String) -> AppCoreView {
         let mut state = self.state.lock();
+        if !state.admit(&session_id, Some(&pane_id), None) {
+            return state.view();
+        }
         let Some(session) = state
             .sessions
             .iter_mut()
@@ -748,19 +792,13 @@ impl AppCore {
             .as_ref()
             .and_then(|snapshot| snapshot.panes.iter().find(|pane| pane.pane_id == pane_id));
         if let Some(pane) = pane {
-            let selection = SessionSelection {
-                workspace_id: Some(pane.workspace_id.clone()),
-                tab_id: Some(pane.tab_id.clone()),
-                pane_id: Some(pane.pane_id.clone()),
-            };
-            let opened = session.terminal_rail.open_pane(pane);
+            let opened = session.select_terminal_pane(pane);
             let prepared = snapshot.as_ref().is_some_and(|snapshot| {
                 session
                     .terminal_rail
                     .prepare_workspace(snapshot, &pane.workspace_id)
             });
-            let changed = opened || session.selection != selection || prepared;
-            session.selection = selection;
+            let changed = opened || prepared;
             if session.cached_host_state.is_some() {
                 session.terminal_rail.mark_cached();
             }
@@ -817,6 +855,9 @@ impl AppCore {
 
     pub fn close_terminal(&self, session_id: String, terminal_id: String) -> AppCoreView {
         let mut state = self.state.lock();
+        if state.terminal_slots.forget(&session_id, Some(&terminal_id)) {
+            state.bump_revision();
+        }
         if state
             .sessions
             .iter_mut()
@@ -1203,7 +1244,10 @@ mod tests {
         live.revision = 1;
         live.freshness = HostFreshness::Fresh;
         live.snapshot.as_mut().unwrap().panes[1].label = Some("Renamed".to_owned());
-        assert!(session.reconcile_host_state(&live));
+        assert!(session.reconcile_host_state(
+            &live,
+            &super::super::terminal_routes::TerminalSlots::default()
+        ));
         assert!(session.cached_host_state.is_none());
         assert_eq!(session.selection.pane_id.as_deref(), Some("two"));
         let terminal_rail = session.terminal_rail.view();
@@ -1220,7 +1264,10 @@ mod tests {
         let mut live = session.host_state().unwrap();
         live.revision = 1;
         live.snapshot.as_mut().unwrap().panes.pop();
-        session.reconcile_host_state(&live);
+        session.reconcile_host_state(
+            &live,
+            &super::super::terminal_routes::TerminalSlots::default(),
+        );
         assert_eq!(session.selection.pane_id.as_deref(), Some("one"));
         let terminal_rail = session.terminal_rail.view();
         drop(state);

@@ -158,6 +158,7 @@ fn real_core_socket_multiplex_documents_reconnect_and_exec_fallback() {
             8,
             16,
             None,
+            || true,
             |_| Ok(()),
         )
         .await
@@ -458,7 +459,8 @@ fn real_core_shared_labels_and_non_agent_children() {
             record.parent.as_deref(),
             Some(root_pane.terminal_id.as_str())
         );
-        assert_eq!(record.labels[SEEN_LABEL], "0");
+        // A non-agent child has no completed turn to acknowledge.
+        assert!(!record.labels.contains_key(SEEN_LABEL));
         assert_eq!(record.labels[PINNED_LABEL], "1");
         // A new subscription must reconstruct labels and hierarchy without
         // adopting the child into the desktop document.

@@ -387,6 +387,31 @@ describe('Escape availability', () => {
   });
 });
 
+test('a failed path retains its frame and draft, pauses input and offers explicit handoff', async () => {
+  const route = { logicalId: 'B/t1/created', ticket: 'direct', attached: true, eligible: true, selected: true, forwarded: false };
+  const live = { ...target, route };
+  props.composerStore.setText(target.key, 'unsent draft');
+  mount({ activeTarget: live, targets: [live] }, 'compose');
+  const send = ui('MessageComposer').props.actions.onSend;
+  const rendererHost = ui('TerminalRendererHost');
+  const lost = { ...live, route: { ...route, eligible: false, selected: false } };
+  const reopen = { via: 'Gateway', open: jest.fn() };
+  act(() => renderer.update(<TerminalScreen {...props} activeTarget={lost} targets={[lost]} reopen={reopen} />));
+  act(() => { rendererHost.props.onOfflineSnapshot(target.key, 'last frame'); });
+  expect(ui('TerminalRendererHost')).toBe(rendererHost);
+  expect(ui('MessageComposer').props.actions.sendDisabled).toBe(true);
+  expect(send()).toBe(false);
+  await press('escapeKey');
+  expect(terminalHandle.input).not.toHaveBeenCalled();
+  expect(props.composerStore.snapshot(target.key)).toMatchObject({ text: 'unsent draft', queue: [] });
+  await press('reopenVia');
+  expect(reopen.open).toHaveBeenCalledTimes(1);
+  const next = { ...live, key: 'other target', route: { ...route, ticket: 'gateway', forwarded: true } };
+  act(() => renderer.update(<TerminalScreen {...props} activeTarget={next} targets={[next]} />));
+  expect(ui('TerminalRendererHost').props.offlineTranscript).toBe('last frame');
+  expect(byTestID('terminal-reopen')).toHaveLength(0);
+});
+
 test('shows the reconnecting banner only while viewing the terminal', () => {
   const disconnected = { ...target, session: { ...target.session, status: 'disconnected' as const } };
   const screen = { ...props, activeTarget: disconnected, targets: [disconnected] };
@@ -1574,6 +1599,22 @@ test('terminal selections append to an existing draft and open the composer for 
 });
 
 
+test('a cached Keys terminal keeps focus while its first Core attachment pauses input', async () => {
+  mount({}, 'keys');
+  emitKeyboard(true);
+  const route = { logicalId: 'B/t1/created', ticket: 'B', attached: false, eligible: true, selected: true, forwarded: false };
+  const opening = { ...target, route, session: { ...target.session, status: 'connecting' as const } };
+  act(() => renderer.update(<TerminalScreen {...props} activeTarget={opening} targets={[opening]} />));
+  expect(terminalHandle.setKeyboardEnabled).toHaveBeenLastCalledWith(true);
+  await press('escapeKey');
+  expect(terminalHandle.input).not.toHaveBeenCalled();
+  const attached = { ...target, route: { ...route, attached: true } };
+  act(() => renderer.update(<TerminalScreen {...props} activeTarget={attached} targets={[attached]} />));
+  await press('escapeKey');
+  expect(terminalHandle.input).toHaveBeenCalledTimes(1);
+  expect(terminalHandle.setKeyboardEnabled).not.toHaveBeenCalledWith(false);
+});
+
 test('reconnection preserves the visible keyboard without dismissing or refitting', async () => {
   mount();
   await enter('keys');
@@ -1626,7 +1667,7 @@ describe('input modes', () => {
     const bar = () => byTestID(`terminal-input-${shownMode()}`)[0];
     const buttons = () => bar().findAll(node => String(node.type) === 'Button');
     expect(buttons().map(node => node.props.testID)).toEqual(['terminal-mode-hidden', 'terminal-mode-keys', 'terminal-mode-compose']);
-    act(() => buttons()[0].props.onLongPress());
+    act(() => { buttons()[0].props.onLongPress(); });
     expect(onOpenShells).toHaveBeenCalledTimes(1);
     expect(byTestID('terminal-key-row')).toHaveLength(0);
     expect(byTestID('terminal-surface')).toHaveLength(1);

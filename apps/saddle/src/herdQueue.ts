@@ -36,6 +36,7 @@ export interface HerdQueueAgent {
   corePinned?: boolean;
   coreHierarchy?: CoreAgentHierarchy;
   terminalStatus?: TerminalSessionStatus;
+  logicalTerminalId?: string;
 }
 
 export function herdMachineId(row: HerdQueueAgent) {

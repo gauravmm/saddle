@@ -103,9 +103,23 @@ class App:
 
     def mode(self) -> Mode | None:
         """The one mode container on screen, or None while there is none or more than one."""
-        present = {node.id for node in self.phone.nodes()}  # covered ones count too
+        nodes = self.phone.nodes()
+        present = {node.id for node in nodes}  # covered ones count too
         modes: list[Mode] = [mode for mode in MODES if CONTAINER + mode in present]
+        # XCUITest can omit the transformed, non-accessible wrapper. Require
+        # both visible editor controls and the matching selection in its place.
+        if not modes and {"terminal-compose-input", "terminal-compose-send"} <= {n.id for n in nodes if n.visible}:
+            selected = [n.id for n in nodes if n.id.startswith(MODE_BUTTON) and n.selected]
+            if selected == [MODE_BUTTON + "compose"]:
+                return "compose"
         return modes[0] if len(modes) == 1 else None
+
+    def mode_controls(self) -> list[tuple[str, bool]]:
+        return [
+            (n.id, n.selected)
+            for n in self.phone.nodes()
+            if n.id.startswith((CONTAINER, MODE_BUTTON, "terminal-compose-"))
+        ]
 
     def expect_mode(self, mode: Mode) -> None:
         seen: list[Mode | None] = []
@@ -114,7 +128,12 @@ class App:
             seen[:] = [self.mode()]
             return seen[0] == mode
 
-        wait_until(f"the input mode is {mode}", reached, UI_TIMEOUT, lambda: f"it is {seen[0]}")
+        wait_until(
+            f"the input mode is {mode}",
+            reached,
+            UI_TIMEOUT,
+            lambda: f"it is {seen[0]}, controls: {self.mode_controls()}",
+        )
         self.phone.trace.append(f"mode:{mode}")
 
     def expect_modes_above_keyboard(self, hold: float = 0) -> None:

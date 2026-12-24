@@ -193,6 +193,10 @@ For branch-level detail, `npm run coverage:ui` writes Jest coverage to `artifact
 
 ### Terminal keyboard end-to-end tests
 
+The standard Android suite includes `MachineRoutes.test_direct_failure_and_recovery`. It starts two disposable SSH containers running Herdr Core. The emulator connects to both, and A reaches B independently over the Docker bridge. The test cuts the direct phone link to B and restores it, then repeats the outage on A. Finally it breaks A’s link to B while A remains reachable. It checks that only B goes offline and that both routes recover. The forwarding switches affect only these test containers. It checks the visible owner, the blocked count, Android's posted notifications, the unsent draft and the exact bytes received on each terminal. A visible notification count cannot establish how many sounds played.
+
+For a focused rerun with the Android E2E APK already built on Gewisse, start the emulators as below and pass `-k MachineRoutes` to the SSH runner. Set `SADDLE_E2E_HOST=fervir` and `SADDLE_ANDROID_ABI=arm64-v8a` for all three emulator commands on that host. Only a complete suite can refresh release evidence.
+
 These drive the real app with Android's on-screen keyboard against an SSH server in a container, and compare the bytes the shell receives. They need Linux with KVM, Docker, Python 3.12, and the tools listed under [Development](#development).
 
 ```bash

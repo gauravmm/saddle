@@ -655,9 +655,12 @@ class MachineRoutes(Scenario):
         self.addCleanup(self.phone.device.run, "reverse", "--remove", port)
         self.client.add_host("localhost", self.gateway.port, self.gateway.password)
 
-    def expect_rows(self, via: bool, status: str) -> str:
+    def expect_rows(self, via: bool, status: str, *, offline: bool = False) -> str:
         """Both machines have t1 and t2. Only B's t2 is an agent."""
         owner = "127.0.0.1, via localhost" if via else "127.0.0.1"
+        if offline:
+            owner += ", Offline"
+            status = "last known " + status
         target = f"Open t1 terminal on {owner}"
         expected = sorted(
             [
@@ -717,14 +720,70 @@ class MachineRoutes(Scenario):
         self.expect_rows(via, "Blocked")
         self.phone.by_label("Jump to Needs you · 1")
 
+    def reopen_with_draft(self, lost: Backend, label: str, word: str) -> None:
+        # Reopening an active terminal is explicit. A healthy existing stream
+        # survives a change in which link is preferred for new opens.
+        self.phone.tap(self.phone.by_label(self.expect_rows(False, "Blocked")))
+        self.phone.by_id("terminal-surface")
+        self.client.enter("compose")
+        before, other = self.branch.mark(), self.gateway.mark()
+        self.phone.type(word)
+        draft = self.client.typed_draft(word)
+        self.client.enter("hidden")
+        lost.set_direct(False)
+        self.phone.trace.append("direct:down" if lost is self.branch else "gateway:down")
+        reopen = self.phone.by_id("terminal-reopen", CONNECT_TIMEOUT)
+        self.assertEqual(reopen.label, label)
+        self.phone.tap(reopen)
+        wait_until(
+            "the original terminal is attached",
+            lambda: (
+                not any(
+                    node.visible and (node.id == "terminal-reopen" or node.label == "Retry now")
+                    for node in self.phone.nodes()
+                )
+            ),
+            CONNECT_TIMEOUT,
+        )
+        self.phone.by_id("terminal-surface")
+        self.assertFalse(any(n.label == "Jump to latest terminal output" for n in self.phone.nodes() if n.visible))
+        self.client.enter("compose")
+        self.client.expect_draft(draft)
+        self.assertEqual(self.branch.received("t1", before), b"")
+        self.phone.tap(self.phone.by_id("terminal-compose-send"))
+        self.branch.expect("t1", before, submitted(draft), settle=True)
+        self.assertEqual(self.branch.received("t2", before), b"")
+        for terminal in ("t1", "t2"):
+            self.assertEqual(self.gateway.received(terminal, other), b"")
+        self.client.enter("hidden")
+        self.client.to_herd()
+
     def test_direct_failure_and_recovery(self) -> None:
         self.probe("direct")
-        self.branch.set_direct(False)
-        self.phone.trace.append("direct:down")
+        self.reopen_with_draft(self.branch, "Reopen via localhost", "forward")
         self.probe("via")
         self.branch.set_direct(True)
         self.phone.trace.append("direct:up")
         self.probe("restored")
+        self.reopen_with_draft(self.gateway, "Reopen directly", "return")
+        self.gateway.set_direct(True)
+        self.phone.trace.append("gateway:up")
+        self.expect_rows(False, "Blocked")
+        self.phone.trace.append("verified:routes-restored")
+
+        # A healthy SSH connection to A is not proof that A still reaches B.
+        self.branch.set_direct(False)
+        self.expect_rows(True, "Blocked")
+        self.gateway.set_downstream(False)
+        self.phone.trace.append("downstream:down")
+        self.expect_rows(False, "Blocked", offline=True)
+        self.phone.by_label("Jump to Offline · 1")
+        self.gateway.set_downstream(True)
+        self.phone.trace.append("downstream:up")
+        self.expect_rows(True, "Blocked")
+        self.branch.set_direct(True)
+        self.expect_rows(False, "Blocked")
+        self.phone.trace.append("verified:downstream-recovery")
 
 
 class WorkspaceLauncher(Scenario):

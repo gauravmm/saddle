@@ -1,3 +1,4 @@
+import type { AppTerminalRoute } from 'react-native-saddle-ssh';
 import type { HerdrClient } from '../services/HerdrClient';
 import type { TerminalSession } from '../terminalSessions';
 import type { AgentStatus, PaneScrollInfo } from '../types';
@@ -46,6 +47,7 @@ export function terminalLatestButtonVisible(
 
 export interface TerminalRenderTarget {
   key: string;
+  route?: AppTerminalRoute;
   hostSessionId: string;
   client: TerminalRuntimeClient;
   session: TerminalSession;
@@ -54,6 +56,16 @@ export interface TerminalRenderTarget {
   /** Matches the tab's status, falling back to the pane if tab metadata is absent. */
   agentStatus?: AgentStatus;
   scroll?: PaneScrollInfo;
+}
+
+/** A lost path can leave a warm renderer and even a connected gateway behind. */
+export function terminalInputPaused(target: TerminalRenderTarget | null): boolean {
+  return !!target?.route && (!target.route.eligible || !target.route.attached || target.session.status !== 'connected');
+}
+
+export interface TerminalReopen {
+  via?: string;
+  open: () => void;
 }
 
 export type TerminalRuntimeClient = Pick<

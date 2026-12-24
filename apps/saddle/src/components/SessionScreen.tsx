@@ -57,7 +57,7 @@ import {
   type CreatedTabFocusResult,
 } from '@/src/lib/terminalFocus';
 import { terminalWebLinkTarget } from '@/src/lib/terminalLinks';
-import type { TerminalRenderTarget } from '@/src/lib/terminalRenderer';
+import { terminalInputPaused, type TerminalRenderTarget, type TerminalReopen } from '@/src/lib/terminalRenderer';
 import type { ComposerDraftRequest } from '../lib/composerDraftRequest';
 import type { TerminalComposerStore } from '../lib/terminalComposerStore';
 import {
@@ -110,6 +110,7 @@ interface Props {
   hostId: string;
   hostSessionId: string;
   paneRoutes?: NonNullable<AppSessionProjection['paneRoutes']>;
+  reopen?: TerminalReopen;
   visible: boolean;
   retainCanvas?: boolean;
   snapshot: HerdrSnapshot;
@@ -201,6 +202,7 @@ function SessionContent({
   hostId,
   hostSessionId,
   paneRoutes,
+  reopen,
   visible,
   retainCanvas,
   attentionVisible = true,
@@ -411,7 +413,13 @@ function SessionContent({
   const activePaneId = activePane?.pane_id;
   // Herdr forwards terminal traffic. SFTP and repository discovery use the SSH machine itself.
   const route = activePaneId ? paneRoutes?.[activePaneId] : undefined;
-  const viaGateway = !!route && route.ownerSessionId !== hostSessionId;
+  const activeTarget =
+    terminalTargets.find(
+      target =>
+        target.hostSessionId === hostSessionId &&
+        target.session.terminalId === activeTerminalSession?.terminalId,
+    ) || null;
+  const viaGateway = activeTarget?.route?.forwarded ?? (!!route && route.ownerSessionId !== hostSessionId);
   const requireDirectFiles = useCallback(() => {
     showAppAlert(t('terminal.directFilesTitle'), t('terminal.directFilesCopy'));
   }, [showAppAlert, t]);
@@ -428,16 +436,10 @@ function SessionContent({
     setWorkspaceId(activePaneWorkspaceId || '');
     setTabId(activePaneTabId || '');
   }, [activePaneId, activePaneTabId, activePaneWorkspaceId, client]);
-  const activeTarget =
-    terminalTargets.find(
-      target =>
-        target.hostSessionId === hostSessionId &&
-        target.session.terminalId === activeTerminalSession?.terminalId,
-    ) || null;
   const viewedNative = activeTarget?.client.activeNative ?? undefined;
   const shellForeground = attentionVisible && visible && appActive && !browserUrl && !attachmentsOpen &&
     !linksOpen && editorMode === null && !appAlert;
-  const viewedTerminal = shellForeground &&
+  const viewedTerminal = shellForeground && !terminalInputPaused(activeTarget) &&
     activeTarget?.session.kind === 'herdr' && activeTarget.session.status === 'connected'
     ? activeTarget.session.terminalId : undefined;
   const viewedPaneId = viewedTerminal ? activeTarget?.session.paneId : undefined;
@@ -451,7 +453,7 @@ function SessionContent({
   const registerInteraction = (
     target: TerminalRenderTarget | null = activeTarget,
   ) => {
-    if (!target || target.session.kind === 'ssh') return;
+    if (!target || target.session.kind === 'ssh' || terminalInputPaused(target)) return;
     const pane = selectableResources.panes.find(
       item => item.pane_id === target.session.paneId,
     );
@@ -1135,6 +1137,7 @@ function SessionContent({
             sidebarWidth={sidebar?.width}
             sidebarControl={activeTarget && sidebarControl}
             activeTarget={activeTarget}
+            reopen={reopen}
             targets={terminalTargets}
             compact
             onOpenShells={() => setShellMenuOpen(true)}

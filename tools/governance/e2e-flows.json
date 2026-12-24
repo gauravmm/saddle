@@ -1,6 +1,7 @@
 {
   "Connect and trust a host": ["tap:Settings", "tap:Add host", "tap:Connect", "tap:Trust host", "hold:terminal-mode-hidden", "tap:Back to Spaces", "see:herd-new-session", "see:terminal-surface"],
   "Lose and restore the direct route to a forwarded machine": ["verified:route:direct", "type:keys", "verified:bytes:t1", "verified:single-alert:direct", "see:Jump to Needs you · 1", "direct:down", "verified:route:via", "type:keys", "verified:bytes:t1", "verified:single-alert:via", "see:Jump to Needs you · 1", "direct:up", "verified:route:restored", "type:keys", "verified:bytes:t1", "verified:single-alert:restored", "see:Jump to Needs you · 1"],
+  "Reopen a live draft in both directions": ["direct:down", "tap:terminal-reopen", "verified:draft", "tap:terminal-compose-send", "verified:bytes:t1", "direct:up", "gateway:down", "tap:terminal-reopen", "verified:draft", "tap:terminal-compose-send", "verified:bytes:t1", "gateway:up", "verified:routes-restored", "downstream:down", "see:Jump to Offline · 1", "downstream:up", "verified:downstream-recovery"],
   "Launch Pi in a remote folder": ["tap:herd-new-session", "tap:launcher-new-session", "tap:launcher-agent", "tap:Pi", "tap:test projects", "tap:docs", "tap:Start Pi here", "verified:process-directory", "verified:bytes:pi"],
   "Rename a space": ["hold:space", "tap:save-space", "verified:space-renamed"],
   "Add a pane to a space": ["tap:add-pane", "tap:Shell", "tap:Start Shell here", "verified:bytes:added"],

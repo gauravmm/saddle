@@ -111,6 +111,19 @@ test('notification counts follow connection and fresh blocked terminals without 
   expect(updateMonitoringCounts).toHaveBeenLastCalledWith(2, 0, 2);
   await act(async () => renderer.update(<Harness sessions={[gateway(true), session('reconnecting')]} />));
   expect(updateMonitoringCounts).toHaveBeenLastCalledWith(1, 1, 1);
+  const source = gateway(true);
+  const duplicate = gateway(true);
+  const evidence = {
+    logicalId: 'core:lab/t1', forwarded: true, selected: false, attached: false, eligible: true, ticket: 'via',
+  };
+  source.terminalRoutes = { remote: evidence };
+  duplicate.terminalRoutes = { remote: { ...evidence, ticket: 'direct', forwarded: false } };
+  duplicate.hostState!.snapshot!.agents[0].terminal_id = 't1';
+  await act(async () => renderer.update(<Harness sessions={[source, duplicate]} />));
+  expect(updateMonitoringCounts).toHaveBeenLastCalledWith(2, 0, 1);
+  source.terminalRoutes = { remote: { ...evidence, eligible: false } };
+  await act(async () => renderer.update(<Harness sessions={[source]} />));
+  expect(updateMonitoringCounts).toHaveBeenLastCalledWith(1, 0, 0);
   await act(async () => renderer.update(<Harness sessions={[session('disconnected'), session('error')]} />));
   expect(updateMonitoringCounts).toHaveBeenLastCalledWith(0, 2, 0);
   await act(async () => renderer.update(<Harness sessions={[session('connected', false)]} />));

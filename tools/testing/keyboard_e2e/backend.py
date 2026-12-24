@@ -61,6 +61,7 @@ class Backend:
         self.password = secrets.token_hex(12)
         self.switchable = switchable
         self.container = ""
+        self.downstream = ""
         self.port = 0
         self.sessions: dict[str, int] = {}
         self.trace: list[str] = []
@@ -108,12 +109,12 @@ class Backend:
     def _allow_ssh(self, source: "Backend", address: str) -> None:
         """Install disposable client and host public keys. Private keys stay in their containers."""
         source._run("mkdir", "-p", "-m700", ".ssh")
-        source._run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", ".ssh/id_ed25519")
+        source._run("sh", "-c", "test -e .ssh/id_ed25519 || ssh-keygen -q -t ed25519 -N '' -f .ssh/id_ed25519")
         client = source._run("cat", ".ssh/id_ed25519.pub")
         self._run("mkdir", "-p", "-m700", ".ssh")
         self._run("sh", "-c", 'printf %s "$1" >> .ssh/authorized_keys', "sh", client)
         host = self._run("cat", "/etc/ssh/ssh_host_ed25519_key.pub")
-        source._run("sh", "-c", 'printf %s "$1" > .ssh/known_hosts', "sh", f"[{address}]:2222 {host}")
+        source._run("sh", "-c", 'printf %s "$1" >> .ssh/known_hosts', "sh", f"[{address}]:2222 {host}")
 
     def set_direct(self, enabled: bool) -> None:
         """Cut all phone connections and retries together, leaving the Core and gateway SSH untouched."""
@@ -126,13 +127,28 @@ class Backend:
         else:
             self._run(*ssh, "-O", "exit", "127.0.0.1")
 
+    def set_downstream(self, enabled: bool) -> None:
+        """Drop only gateway → branch. The phone can still reach the gateway."""
+        if not self.downstream:
+            raise BackendError("No downstream machine configured")
+        ssh = ("ssh", "-S", "/home/saddle/.ssh/branch", "-p", "2222", "-o", "BatchMode=yes")
+        if enabled:
+            self._run(*ssh, "-MfN", self.downstream)
+        else:
+            self._run(*ssh, "-O", "exit", self.downstream)
+
     @contextmanager
     def gateway(self) -> Iterator["Backend"]:
         """A second, directly reachable Core with this same backend configured as a remote machine."""
-        with Backend() as gateway:
+        with Backend(switchable=True) as gateway:
             address = docker("inspect", "-f", "{{.NetworkSettings.Networks.bridge.IPAddress}}", self.container).strip()
             self._allow_ssh(gateway, address)
-            gateway._run("hc", "machine", "add", "--name", "branch", "--via", f"ssh -o BatchMode=yes -p 2222 {address}")
+            gateway.downstream = address
+            gateway.set_downstream(True)
+            # Permit only the managed multiplexed connection. With its socket
+            # unavailable retries cannot bypass the simulated outage.
+            via = f"ssh -S /home/saddle/.ssh/branch -o ProxyCommand=false -p 2222 {address}"
+            gateway._run("hc", "machine", "add", "--name", "branch", "--via", via)
             core = json.loads(self._run("hc", "server", "status"))["core"]["id"]
 
             def connected() -> bool:

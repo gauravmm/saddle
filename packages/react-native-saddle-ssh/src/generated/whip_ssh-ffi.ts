@@ -802,6 +802,13 @@ interface NativeModuleInterface {
     uniffiSelf: bigint,
     uniffi_out_err: UniffiRustCallStatus,
   ): void;
+  ubrn_uniffi_whip_ssh_fn_method_appcore_claim_terminal_route(
+    uniffiSelf: bigint,
+    sessionId: Uint8Array,
+    paneId: Uint8Array,
+    ticket: Uint8Array,
+    uniffi_out_err: UniffiRustCallStatus,
+  ): number;
   ubrn_uniffi_whip_ssh_fn_method_appcore_close_session(
     uniffiSelf: bigint,
     sessionId: Uint8Array,
@@ -2084,6 +2091,7 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_checksum_method_appcore_cancel_connection(): number;
   ubrn_uniffi_whip_ssh_checksum_method_appcore_cancel_connections(): number;
   ubrn_uniffi_whip_ssh_checksum_method_appcore_cancel_session_restore(): number;
+  ubrn_uniffi_whip_ssh_checksum_method_appcore_claim_terminal_route(): number;
   ubrn_uniffi_whip_ssh_checksum_method_appcore_close_session(): number;
   ubrn_uniffi_whip_ssh_checksum_method_appcore_close_terminal(): number;
   ubrn_uniffi_whip_ssh_checksum_method_appcore_connecting_hosts(): number;

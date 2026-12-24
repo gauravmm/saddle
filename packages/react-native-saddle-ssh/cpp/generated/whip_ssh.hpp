@@ -129,6 +129,7 @@ class NativeWhipSsh : public jsi::HostObject {
     jsi::Value cpp_uniffi_whip_ssh_fn_method_appcore_set_placeholder_connection(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_method_appcore_update_terminal_lifecycle(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_method_appcore_view(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
+    jsi::Value cpp_uniffi_whip_ssh_fn_method_appcore_claim_terminal_route(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_clone_knownhostoperation(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_free_knownhostoperation(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_fn_method_knownhostoperation_cancel(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
@@ -612,6 +613,7 @@ class NativeWhipSsh : public jsi::HostObject {
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_appcore_set_placeholder_connection(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_appcore_update_terminal_lifecycle(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_appcore_view(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
+    jsi::Value cpp_uniffi_whip_ssh_checksum_method_appcore_claim_terminal_route(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_knownhostoperation_cancel(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_knownhostoperation_result(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);
     jsi::Value cpp_uniffi_whip_ssh_checksum_method_knownhostrepository_begin(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count);

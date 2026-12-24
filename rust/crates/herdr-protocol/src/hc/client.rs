@@ -83,10 +83,16 @@ pub trait Transport: Sync {
 }
 
 /// Identities from the negotiated core and its connected machine registry.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CoreRoutes {
     pub direct: String,
     pub machines: BTreeMap<String, String>,
+    /// Clean herdr-app document versions. The empty key denotes this Core.
+    pub documents: BTreeMap<String, u64>,
+    pub machine_epoch: u64,
+    /// Subscription addresses with their reported creation time. Never infer
+    /// identity from a layout node, which can outlive its terminal.
+    pub terminals: BTreeMap<String, u64>,
 }
 
 pub struct Client {
@@ -130,7 +136,29 @@ impl Client {
     }
     pub fn routes(&self) -> CoreRoutes {
         let state = self.state();
+        let mut documents = BTreeMap::new();
+        for (key, document) in state.documents.values() {
+            if key.name != APP_DOCUMENT || state.documents.dirty().any(|dirty| dirty == key) {
+                continue;
+            }
+            if let Some(alias) = &key.machine
+                && (alias.is_empty()
+                    || state.machine_epoch != state.machine_refreshed
+                    || !state.machines.contains_key(alias))
+            {
+                continue;
+            }
+            documents.insert(key.machine.clone().unwrap_or_default(), document.version);
+        }
         CoreRoutes {
+            machine_epoch: state.machine_epoch,
+            documents,
+            terminals: state
+                .snapshot
+                .terminals()
+                .iter()
+                .map(|terminal| (terminal.address.clone(), terminal.created_ms))
+                .collect(),
             direct: state.hello.core.id.clone(),
             machines: state.machines.clone(),
         }
@@ -222,9 +250,13 @@ impl Client {
                 return Err(Error::InvalidMessage("expected terminal.list result".into()).into());
             };
             let mut state = self.state();
+            if epoch != state.machine_epoch {
+                return Err(Error::DocumentConflict.into());
+            }
             let mut machines = BTreeMap::new();
             for machine in list.machines {
-                if machine.state != "connected" {
+                if machine.state != "connected" || machine.name.is_empty() || machine.id.is_empty()
+                {
                     continue;
                 }
                 if state
@@ -239,7 +271,9 @@ impl Client {
                     name: APP_DOCUMENT.into(),
                 };
                 state.documents.invalidate(key, 0)?;
-                machines.insert(machine.name, machine.id);
+                if machines.insert(machine.name, machine.id).is_some() {
+                    return Err(Error::InvalidMessage("duplicate machine alias".into()).into());
+                }
             }
             let removed: Vec<_> = state
                 .machines
@@ -273,6 +307,7 @@ impl Client {
         io: &T,
         key: DocumentKey,
     ) -> Result<Document, CallError<T::Failure>> {
+        let epoch = self.state().machine_epoch;
         let response = io
             .rpc(Request::doc_get(super::generated::DocGetParams {
                 name: key.name.clone(),
@@ -283,7 +318,12 @@ impl Client {
             return Err(Error::InvalidMessage("expected doc.get result".into()).into());
         };
         let document = Document::from_reply(*reply)?;
-        self.state().documents.apply(key, document.clone())?;
+        let mut state = self.state();
+        if key.machine.is_some() && state.machine_epoch != epoch {
+            return Err(Error::DocumentConflict.into());
+        }
+        state.documents.apply(key, document.clone())?;
+        drop(state);
         Ok(document)
     }
 

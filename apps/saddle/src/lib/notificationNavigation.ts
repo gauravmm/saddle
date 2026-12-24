@@ -1,4 +1,5 @@
 import type { AppCoreProjection } from 'react-native-saddle-ssh';
+import { terminalRoute } from './terminalAdmission';
 import { sessionSnapshot } from '../liveHostSessions';
 import type { PaneInfo } from '../types';
 
@@ -16,6 +17,7 @@ interface NotificationResponseLike {
 
 export interface AgentNotificationTarget {
   notificationId: string;
+  logicalId?: string;
   hostId: string;
   paneId: string;
   ownerHostId?: string;
@@ -33,11 +35,17 @@ export function parseAgentNotificationTarget(
 ): AgentNotificationTarget | null {
   if (response.actionIdentifier !== defaultActionIdentifier) return null;
   const { identifier, content } = response.notification.request;
-  const { hostId, paneId, ownerHostId, ownerPaneId } = content.data || {};
+  const { hostId, paneId, ownerHostId, ownerPaneId, logicalId, alertToken } = content.data || {};
   if (typeof identifier !== 'string' || !identifier) return null;
   if (typeof hostId !== 'string' || !hostId) return null;
   if (typeof paneId !== 'string' || !paneId) return null;
-  const target = { notificationId: identifier, hostId, paneId };
+  // The OS replaces alerts for one terminal in place. A later prompt must
+  // still be tappable after a previous response was consumed.
+  const target = {
+    notificationId: typeof alertToken === 'string' && alertToken ? alertToken : identifier,
+    hostId, paneId,
+    ...(typeof logicalId === 'string' && logicalId ? { logicalId } : {}),
+  };
   return typeof ownerHostId === 'string' && ownerHostId && typeof ownerPaneId === 'string' && ownerPaneId
     ? { ...target, ownerHostId, ownerPaneId } : target;
 }
@@ -51,6 +59,11 @@ export function routeAgentNotification(
   const hostId = target.ownerHostId ?? target.hostId;
   const paneId = target.ownerPaneId ?? target.paneId;
   const source = sessions.find(s => s.hostId === hostId);
+  const logicalId = target.logicalId;
+  if (logicalId) {
+    const selected = terminalRoute({ sessions }, logicalId, paneId);
+    return { ...target, logicalId, hostId: selected?.session.hostId ?? hostId, paneId: selected?.paneId ?? paneId };
+  }
   const route = source?.paneRoutes?.[paneId];
   const owner = route ? sessions.find(s => s.id === route.ownerSessionId) : source;
   if (!owner) return { ...target, hostId, paneId };
@@ -68,9 +81,12 @@ export function routeAgentNotification(
 
 export function resolveAgentNotificationTarget(
   state: AppCoreProjection,
-  target: Pick<AgentNotificationTarget, 'hostId' | 'paneId'>,
+  target: Pick<AgentNotificationTarget, 'hostId' | 'paneId' | 'logicalId'>,
 ): { sessionId: string; pane: PaneInfo } | null {
   const session = state.sessions.find(item => item.hostId === target.hostId);
+  const proof = session?.terminalRoutes?.[target.paneId];
+  if (proof && !target.logicalId) return null;
+  if (target.logicalId && (proof?.logicalId !== target.logicalId || !proof.selected || !proof.eligible)) return null;
   const pane = session && sessionSnapshot(session).panes.find(item => item.pane_id === target.paneId);
   return session && pane ? { sessionId: session.id, pane } : null;
 }
@@ -79,7 +95,7 @@ export function resolveAgentNotificationTarget(
 export async function restoreAgentNotificationTarget({
   target, getState, ensureReady, refresh, checkCurrent,
 }: {
-  target: Pick<AgentNotificationTarget, 'hostId' | 'paneId'>;
+  target: Pick<AgentNotificationTarget, 'hostId' | 'paneId' | 'logicalId'>;
   getState: () => AppCoreProjection;
   ensureReady: () => Promise<void>;
   refresh: (sessionId: string) => Promise<void>;
@@ -96,7 +112,7 @@ export async function restoreAgentNotificationTarget({
     return current?.connectionStatus === 'ready' && hostState?.freshness === 'fresh'
       && hostState.syncStatus === 'synced' && !hostState.needsResync && Boolean(hostState.snapshot);
   };
-  if (!synchronized()) {
+  if (!synchronized() || !resolveAgentNotificationTarget(state, target)) {
     await refresh(session.id);
     checkCurrent();
     state = getState();

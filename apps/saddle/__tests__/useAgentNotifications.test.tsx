@@ -61,6 +61,19 @@ test('swiping a Done alert never navigates to its terminal or consumes the visib
     expect(controller.response).toBeNull();
     expect(controller.wasHandled('done-1')).toBe(true);
     expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
+    const request = notification.request;
+    const next = {
+      ...notification,
+      request: {
+        ...request, content: {
+          ...request.content, data: { ...request.content.data, logicalId: 'core:one', alertToken: 'new-prompt' },
+        },
+      },
+    };
+    await act(async () => receive({ ...tap, notification: next }));
+    expect(controller.wasHandled('new-prompt')).toBe(false);
+    expect(dismissAgentNotification).toHaveBeenLastCalledWith('done-1', { logicalId: 'core:one', token: 'new-prompt' });
+    expect(dismissAgentAlertsForPane).toHaveBeenCalledTimes(1);
   } finally {
     act(() => renderer.unmount());
   }

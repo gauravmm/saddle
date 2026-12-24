@@ -5,6 +5,8 @@ pub(crate) mod offline;
 mod routing;
 mod sessions;
 mod terminal_rail;
+mod terminal_routes;
+pub use terminal_routes::*;
 
 pub use herd::*;
 pub use sessions::*;

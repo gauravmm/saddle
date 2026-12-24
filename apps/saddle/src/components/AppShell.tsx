@@ -18,6 +18,8 @@ import type { useTerminalSessions } from '../hooks/useTerminalSessions';
 import { paneRows, type HerdHostQueue, type HerdQueueAgent } from '../herdQueue';
 import { shouldEnableAppGlass } from '../lib/appGlass';
 import { hostDisplayName } from '../lib/hostProfiles';
+import type { TerminalReopen } from '../lib/terminalRenderer';
+import { terminalRoute } from '../lib/terminalAdmission';
 import { isLiveHostSshConnected, visibleLiveHostLatency } from '../lib/liveHostLatency';
 import { dismissAgentAlertsForTab, alertAgent, testNotificationPresented } from '../services/alerts';
 import {
@@ -99,6 +101,26 @@ export function AppShell({
     () => viewportSessionId ? terminals.get(viewportSessionId, sessionState) : null,
     [sessionState, terminals, viewportSessionId],
   );
+  const selectedPane = viewportTerminalState?.sessions.find(
+    terminal => terminal.terminalId === viewportTerminalState.activeTerminalId,
+  )?.paneId;
+  const activeRoute = selectedPane ? viewportSession?.terminalRoutes?.[selectedPane] : undefined;
+  let reopen: TerminalReopen | undefined;
+  if (selectedPane && activeRoute?.attached && !activeRoute.eligible) {
+    // Only offer the replacement selected by Core for this exact terminal lifetime.
+    const replacement = terminalRoute(sessionState, activeRoute.logicalId, selectedPane);
+    const session = presentationSessions.find(item => item.id === replacement?.session.id);
+    const pane = session?.snapshot.panes.find(item => item.pane_id === replacement?.paneId);
+    if (replacement && session && pane) {
+      reopen = {
+        via: replacement.evidence.forwarded ? hostDisplayName(session.host) : undefined,
+        open: () => {
+          const current = terminalRoute(sessions.getState(), activeRoute.logicalId, selectedPane);
+          if (current?.evidence.ticket === replacement.evidence.ticket) sessions.openPaneTerminal(session.id, pane);
+        },
+      };
+    }
+  }
   const liveClient = sessions.activeClient?.activeNative
     ? sessions.activeClient
     : null;
@@ -177,8 +199,10 @@ export function AppShell({
           }];
         });
       });
+      const routesByHost = new Map(presentationSessions.map(session => [session.id, session.terminalRoutes]));
       const agents = rows.map(item => ({
         ...item,
+        logicalTerminalId: routesByHost.get(item.hostId)?.[item.agent.pane_id]?.logicalId,
         terminalStatus: terminalStatuses.get(item.hostId)?.get(item.agent.terminal_id),
       }));
       return { herdQueues, agents };
@@ -193,9 +217,6 @@ export function AppShell({
 
   const renderHerd = () => {
     const { herdQueues, agents } = getHerdPresentation();
-    const selectedPane = viewportTerminalState?.sessions.find(
-      terminal => terminal.terminalId === viewportTerminalState.activeTerminalId,
-    )?.paneId;
     const route = selectedPane ? viewportSession?.paneRoutes?.[selectedPane] : undefined;
     return (
       <HerdScreen
@@ -519,6 +540,7 @@ export function AppShell({
                         ),
                       } : undefined}
                       session={viewportSession}
+                      reopen={reopen}
                       client={activeSession ? liveClient : sessions.getClient(viewportSession.id) ?? null}
                       visible={terminalVisible && Boolean(activeSession)}
                       retainCanvas={navigation.state.tab === 'herd' && !!activeSession && !overlaysVisible}

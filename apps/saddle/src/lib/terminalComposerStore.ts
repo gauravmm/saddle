@@ -1,4 +1,5 @@
-import { terminalRendererKey } from './terminalRenderer';
+import { terminalInputPaused, terminalRendererKey } from './terminalRenderer';
+import type { AppCoreProjection } from 'react-native-saddle-ssh';
 import { localVoicePromptText } from './localVoicePrompt';
 import { TerminalInputModeStore } from './terminalInputMode';
 import type { TerminalRenderTarget } from './terminalRenderer';
@@ -68,6 +69,7 @@ export class TerminalComposerStore {
   private readonly listeners = new Set<(targetKey: string) => void>();
   private readonly submissions = new TerminalSubmissionQueue();
   private readonly queuedAttachments = new Map<string, readonly ComposeAttachment[]>();
+  private readonly handoffs = new Map<string, { key: string; draft: PersistedComposerState }>();
   private attachmentSequence = 0;
 
   attachSubmissions(
@@ -107,9 +109,9 @@ export class TerminalComposerStore {
           ssh: target.session.kind === 'ssh',
           // Herdr control writes use the host connection. Its terminal viewport
           // is intentionally released while the activity is in the background.
-          online: target.session.kind === 'ssh'
+          online: !terminalInputPaused(target) && (target.session.kind === 'ssh'
             ? target.session.status === 'connected'
-            : runtime.status().state === 'connected',
+            : runtime.status().state === 'connected'),
         }];
       } catch { return []; }
     }));
@@ -117,6 +119,33 @@ export class TerminalComposerStore {
   }
 
   startSubmissions(): void { this.submissions.start(); }
+
+  /** Keep only local edits across a handoff. Queued writes and uploads belong to the old path. */
+  prepareHandoff(key: string, logicalId: string): () => void {
+    const { text, composeExpanded } = this.snapshot(key);
+    const pending = { key, draft: { text, composeExpanded } };
+    this.handoffs.set(logicalId, pending);
+    return () => {
+      if (this.handoffs.get(logicalId) === pending) this.handoffs.delete(logicalId);
+    };
+  }
+
+  /** Run after persistence has bound and retained the new rails, even if the source was pruned. */
+  restoreHandoffs(view: AppCoreProjection): void {
+    if (!this.handoffs.size) return;
+    for (const session of view.sessions) {
+      for (const terminal of session.terminalRail.terminals) {
+        const route = session.terminalRoutes?.[terminal.paneId];
+        if (!route?.attached) continue;
+        const pending = this.handoffs.get(route.logicalId);
+        const key = terminalRendererKey(session.id, terminal.terminalId);
+        if (!pending || pending.key === key) continue;
+        this.handoffs.delete(route.logicalId);
+        this.remove(pending.key);
+        this.restore(key, pending.draft);
+      }
+    }
+  }
 
   /** Share the existing native queue with a call; the call owns its receipts. */
   get voiceSubmissions(): TerminalSubmissionQueue { return this.submissions; }

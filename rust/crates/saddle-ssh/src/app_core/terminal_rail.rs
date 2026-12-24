@@ -399,7 +399,16 @@ impl TerminalRail {
         true
     }
 
+    #[cfg(test)]
     pub(super) fn reconcile(&mut self, snapshot: &HerdrSessionSnapshot) -> bool {
+        self.reconcile_slots(snapshot, |_| false)
+    }
+
+    pub(super) fn reconcile_slots(
+        &mut self,
+        snapshot: &HerdrSessionSnapshot,
+        retained: impl Fn(&str) -> bool,
+    ) -> bool {
         if let Some(resume) = self.pending_resume.take() {
             self.restore_resume(resume, snapshot);
             return true;
@@ -422,6 +431,9 @@ impl TerminalRail {
                 return true;
             }
             let Some(pane) = panes_by_terminal.get(terminal.terminal_id.as_str()) else {
+                if retained(&terminal.terminal_id) {
+                    return true;
+                }
                 changed = true;
                 return false;
             };

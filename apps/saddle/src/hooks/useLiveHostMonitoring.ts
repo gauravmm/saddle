@@ -24,20 +24,21 @@ interface LiveHostMonitoringOptions {
 
 function monitoringCounts(sessions: readonly AppSessionProjection[]) {
   let connected = 0;
-  let blocked = 0;
+  const waiting = new Set<string>();
   for (const session of sessions) {
     if (!isLiveHostSshConnected(session.connectionStatus)) continue;
     connected++;
     // A terminal can be displayed in multiple panes. Ignore stale snapshots.
     if (session.hostState?.freshness !== 'fresh') continue;
-    const waiting = new Set<string>();
     for (const agent of session.hostState.snapshot?.agents ?? []) {
-      if (session.paneRoutes?.[agent.pane_id]?.selected === false) continue;
-      if (paneDisplayStatus(agent) === 'blocked') waiting.add(agent.terminal_id);
+      const route = session.terminalRoutes?.[agent.pane_id];
+      if (session.paneRoutes?.[agent.pane_id]?.selected === false || (session.terminalRoutes && !route?.eligible)) continue;
+      if (paneDisplayStatus(agent) === 'blocked') {
+        waiting.add(route?.logicalId || JSON.stringify([session.id, agent.terminal_id]));
+      }
     }
-    blocked += waiting.size;
   }
-  return { connected, blocked };
+  return { connected, blocked: waiting.size };
 }
 
 /** UI visibility only. Android service lifecycle supplies background health policy directly. */

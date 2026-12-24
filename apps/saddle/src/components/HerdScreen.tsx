@@ -159,7 +159,7 @@ interface Props {
   onCreateWorkspace: (hostId: string, cwd: string, choice: LauncherChoice) => Promise<void>;
   onCloseTab: (hostId: string, tabId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
-  onOpenTerminal: (hostId: string, agent: AgentInfo) => void;
+  onOpenTerminal: (hostId: string, agent: AgentInfo, logicalTerminalId?: string) => void;
   onOpenFiles: (hostId: string, agent: AgentInfo) => void;
   onStartServer: (hostId: string) => Promise<void>;
   onCheckHerdr: (hostId: string) => Promise<RuntimeHerdrSetup>;
@@ -453,10 +453,14 @@ const HerdScreenContent = memo(function HerdContent({
     [closingTabKey, normalizedSearch, agents],
   );
 
-  const blockedCount = useMemo(
-    () => visibleRows.filter(item => onlineIds.has(item.hostId) && herdStatus(item) === 'blocked').length,
-    [onlineIds, visibleRows],
-  );
+  const blockedCount = useMemo(() => {
+    const waiting = new Set<string>();
+    for (const row of visibleRows) {
+      if (!onlineIds.has(row.hostId) || herdStatus(row) !== 'blocked') continue;
+      waiting.add(row.logicalTerminalId || JSON.stringify([row.hostId, row.agent.terminal_id]));
+    }
+    return waiting.size;
+  }, [onlineIds, visibleRows]);
 
   const feedItems = useMemo<FeedItem[]>(() => {
     const items: FeedItem[] = [];
@@ -1501,7 +1505,7 @@ const AgentRow = memo(
     onSpaceAction?: (item: HerdQueueAgent, action: 'add' | 'edit' | 'close') => void;
     readOnly: boolean;
     onCloseTab: (item: HerdQueueAgent) => void;
-    onOpenTerminal: (hostId: string, agent: AgentInfo) => void;
+    onOpenTerminal: (hostId: string, agent: AgentInfo, logicalTerminalId?: string) => void;
     onOpenFiles: (hostId: string, agent: AgentInfo) => void;
     onActions?: (item: HerdQueueAgent) => void;
     busy: boolean;
@@ -1715,7 +1719,11 @@ const AgentRow = memo(
                   requestClose();
                 }
               }}
-              onPress={hapticPress(() => revealed ? settle(false) : onOpenTerminal(item.hostId, agent))}
+              onPress={hapticPress(() => {
+                if (revealed) settle(false);
+                else if (item.logicalTerminalId) onOpenTerminal(item.hostId, agent, item.logicalTerminalId);
+                else onOpenTerminal(item.hostId, agent);
+              })}
               onLongPress={
                 readOnly || actionPending || !onActions
                   ? undefined
@@ -1783,6 +1791,7 @@ const AgentRow = memo(
     previous.item.hostId === next.item.hostId &&
     previous.item.hostLabel === next.item.hostLabel &&
     previous.item.route === next.item.route &&
+    previous.item.logicalTerminalId === next.item.logicalTerminalId &&
     previous.item.workspaceLabel === next.item.workspaceLabel &&
     previous.item.tabLabel === next.item.tabLabel &&
     previous.item.paneLabel === next.item.paneLabel &&

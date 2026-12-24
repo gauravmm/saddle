@@ -146,27 +146,57 @@ subscribeNotificationRuntimeChanges(hostId => {
 
 // Expo can present a previously scheduled alert after Rust has dismissed it
 // and the OS notification list has already been reconciled.
-const suppressedPanes = new Map<string, AlertTarget>();
+const suppressedPanes = new Map<string, AlertTarget & { logicalId?: string }>();
 const paneKey = (hostId: string, paneId: string) => JSON.stringify([hostId, paneId]);
 const paneRoutes = new Map<string, Record<string, AppPaneRoute>>();
 const profileIds = new Map<string, string>();
 let suppressedRoutes = new Set<string>();
 
-// Keep the physical target for runtime fencing and taps. A viewed pane also
-// suppresses its other paths, including when the direct connection recovers.
+const logicalPanes = new Map<string, AlertTarget & { logicalId: string; selected: boolean }>();
+const activeAlerts = new Map<string, AgentStatus>();
+const focusedTerminals = new Set<string>();
+// Rust tracks each asynchronous effect separately. The platform replaces
+// alerts in place, so late completion of an old effect cannot cancel its successor.
+const latestToken = new Map<string, string>();
+const deliveries = new Map<string, { logicalId: string; identifier: string }>();
+
+function stillActionable(data: Record<string, unknown>) {
+  const key = data.logicalId;
+  return typeof key === 'string' && !focusedTerminals.has(key) &&
+    activeAlerts.has(key) && activeAlerts.get(key) === data.status;
+}
+
 export function updateAgentAlertRoutes(sessions: readonly AppSessionProjection[]): void {
   paneRoutes.clear();
   profileIds.clear();
+  logicalPanes.clear();
+  activeAlerts.clear();
   for (const session of sessions) {
     profileIds.set(session.id, session.hostId);
     if (session.paneRoutes) paneRoutes.set(session.id, session.paneRoutes);
+    for (const [paneId, route] of Object.entries(session.terminalRoutes ?? {})) {
+      const selected = route.eligible && session.connectionStatus === 'ready' && session.hostState?.freshness === 'fresh' &&
+        session.paneRoutes?.[paneId]?.selected !== false;
+      logicalPanes.set(paneKey(session.id, paneId), { hostId: session.id, paneId, logicalId: route.logicalId, selected });
+    }
+    for (const agent of session.hostState?.snapshot?.agents ?? []) {
+      const pane = logicalPanes.get(paneKey(session.id, agent.pane_id));
+      if (pane?.selected && !isCoreAgentSeen(agent) &&
+          (agent.agent_status === 'blocked' || agent.agent_status === 'done' || agent.agent_status === 'idle')) {
+        activeAlerts.set(pane.logicalId, agent.agent_status);
+      }
+    }
   }
   reconcileSuppressedRoutes();
 }
 
 function reconcileSuppressedRoutes(): void {
   const viewed = new Set<string>();
-  for (const { hostId, paneId } of suppressedPanes.values()) {
+  focusedTerminals.clear();
+  for (const pane of suppressedPanes.values()) {
+    const { hostId, paneId } = pane;
+    pane.logicalId ??= logicalPanes.get(paneKey(hostId, paneId))?.logicalId;
+    if (pane.logicalId) focusedTerminals.add(pane.logicalId);
     const route = paneRoutes.get(hostId)?.[paneId];
     viewed.add(paneKey(route?.ownerSessionId ?? hostId, route?.ownerPaneId ?? paneId));
   }
@@ -184,6 +214,12 @@ function reconcileSuppressedRoutes(): void {
       if (focused) suppress(route.ownerSessionId, route.ownerPaneId);
     }
   }
+  for (const pane of logicalPanes.values()) {
+    if (!pane.selected || focusedTerminals.has(pane.logicalId)) suppress(pane.hostId, pane.paneId);
+  }
+  for (const key of latestToken.keys()) {
+    if (!activeAlerts.has(key) || focusedTerminals.has(key)) latestToken.delete(key);
+  }
   suppressedRoutes = next;
   if (!dismiss.length) return;
   const owner = native();
@@ -192,8 +228,9 @@ function reconcileSuppressedRoutes(): void {
   reportBackgroundFailure(Promise.all([
     ...dismiss.map(target => runEffects(owner, owner.dismiss(new LocalAlertScope.Pane(target)))),
     dismissPresentedNotificationsMatching(data =>
-      typeof data.hostId === 'string' && typeof data.paneId === 'string' &&
-      suppressedRoutes.has(paneKey(data.hostId, data.paneId))),
+      (typeof data.logicalId === 'string' && focusedTerminals.has(data.logicalId)) ||
+      (typeof data.hostId === 'string' && typeof data.paneId === 'string' &&
+        suppressedRoutes.has(paneKey(data.hostId, data.paneId)) && !stillActionable(data))),
   ]), 'agent-alert-route-change');
 }
 
@@ -209,7 +246,11 @@ function paneSuppressed(hostId: unknown, paneId: unknown): boolean {
 Notifications.setNotificationHandler({
   handleNotification: notification => {
     const data = notification.request.content.data;
-    if (paneSuppressed(data?.hostId, data?.paneId)) {
+    const logical = data?.logicalId;
+    const blocked = data && typeof logical === 'string'
+      ? !stillActionable(data) || latestToken.get(logical) !== data.alertToken
+      : paneSuppressed(data?.hostId, data?.paneId);
+    if (blocked) {
       return Promise.resolve({
         shouldPlaySound: false,
         shouldSetBadge: false,
@@ -460,6 +501,10 @@ async function dismissPresentedNotificationsMatching(
     const ids = presented
       .filter(notification => {
         const data = notification.request.content.data;
+        if (typeof data?.logicalId === 'string') {
+          const current = latestToken.get(data.logicalId);
+          if (current && current !== data.alertToken) return false;
+        }
         return Boolean(data && typeof data === 'object' && matches(data));
       })
       .map(notification => notification.request.identifier);
@@ -478,6 +523,7 @@ async function dismissPresentedNotificationsMatching(
 }
 
 export async function dismissAgentAlerts(): Promise<void> {
+  latestToken.clear();
   const owner = native();
   await Promise.all([
     runEffects(owner, owner.dismiss(new LocalAlertScope.All())),
@@ -487,7 +533,15 @@ export async function dismissAgentAlerts(): Promise<void> {
   ]);
 }
 
-export async function dismissAgentNotification(notificationId: string): Promise<void> {
+export async function dismissAgentNotification(
+  notificationId: string,
+  tap?: { logicalId: string; token: string },
+): Promise<void> {
+  if (tap) {
+    const current = latestToken.get(tap.logicalId);
+    if (current && tap.token !== current) return;
+    latestToken.delete(tap.logicalId);
+  }
   await Promise.all([
     dismissPersistentAgentAlert(notificationId),
     Notifications.dismissNotificationAsync(notificationId),
@@ -598,6 +652,16 @@ export async function reconcilePresentedAgentAlerts(
     runEffects(owner, owner.dismiss(new LocalAlertScope.Pane({ hostId, paneId }))),
   );
   const dismissOrphans = dismissPresentedNotificationsMatching(data => {
+    if (typeof data.logicalId === 'string') {
+      // A different transport may now own this same alert. A stale OS scan
+      // cannot dismiss a replacement already scheduled for the terminal.
+      if (stillActionable(data)) return false;
+      if (data.hostId === hostId && typeof data.paneId === 'string' &&
+          logicalPanes.get(paneKey(hostId, data.paneId))?.logicalId !== data.logicalId) return true;
+      if (agents.some(agent => logicalPanes.get(paneKey(hostId, agent.pane_id))?.logicalId === data.logicalId)) {
+        return true;
+      }
+    }
     if (data.hostId !== hostId || typeof data.paneId !== 'string') return false;
     const agent = byPane.get(data.paneId);
     if (!agent) return true;
@@ -691,6 +755,13 @@ async function performEffect(
       break;
     case LocalAlertAction_Tags.Schedule: {
       const request = action.inner.request;
+      const key = paneKey(request.hostId, request.paneId);
+      const logical = logicalPanes.get(key)?.logicalId;
+      const status = STATUS_NAME[request.status];
+      if (logical) latestToken.set(logical, id);
+      const current = () => logical
+        ? latestToken.get(logical) === id && stillActionable({ logicalId: logical, status })
+        : !suppressedRoutes.has(key);
       const route = paneRoutes.get(request.hostId)?.[request.paneId];
       const ownerHostId = route && profileIds.get(route.ownerSessionId);
       const regular = request.delivery === LocalAlertDelivery.Regular;
@@ -713,7 +784,7 @@ async function performEffect(
         if (channel?.importance === Notifications.AndroidImportance.NONE)
           return new LocalAlertOutcome.Skipped();
       }
-      if (suppressedRoutes.has(paneKey(request.hostId, request.paneId))) return new LocalAlertOutcome.Skipped();
+      if (!current()) return new LocalAlertOutcome.Skipped();
       if (Platform.OS !== 'android' && !regular && !quietReplacement) {
         Vibration.vibrate();
       }
@@ -734,9 +805,10 @@ async function performEffect(
         data: {
           hostId: request.hostId,
           paneId: request.paneId,
+          ...(logical && { logicalId: logical, alertToken: id }),
           ...(ownerHostId && { ownerHostId, ownerPaneId: route.ownerPaneId }),
           tabId: request.tabId,
-          status: STATUS_NAME[request.status],
+          status,
           [ALERT_LEVEL_DATA_KEY]: delivery,
           ...(quietReplacement ? { [QUIET_REPLACEMENT_DATA_KEY]: true } : {}),
         },
@@ -753,6 +825,7 @@ async function performEffect(
         content.vibrate = NO_VIBRATION_PATTERN;
       }
       const notificationId = await Notifications.scheduleNotificationAsync({
+        ...(logical && { identifier: `saddle-agent:${logical}` }),
         content,
         trigger: {
           channelId:
@@ -761,6 +834,10 @@ async function performEffect(
               : channelId,
         },
       });
+      if (logical && !current()) {
+        if (!latestToken.has(logical) || latestToken.get(logical) === id) await dismissAgentNotification(notificationId);
+        return new LocalAlertOutcome.Skipped();
+      }
       if (!quietReplacement && !paneSuppressed(request.hostId, request.paneId) &&
           (Platform.OS === 'android' || Platform.OS === 'ios')) {
         await prepareSpokenAgentAlert(
@@ -769,23 +846,45 @@ async function performEffect(
           persistent,
           silent || regular ? [] : persistent ? ALERT_VIBRATION_PATTERN : BRIEF_VIBRATION_PATTERN,
           id,
-        );
+        ).catch(error => {
+          if (!logical) throw error;
+          // Expo already accepted this notification. Playback failure must
+          // not roll back its delivery and ring again on the next route.
+          recordNotificationFailure('warn', 'agent-alert-playback-failed', error, { stage: 'playback' });
+        });
       }
       setNotificationDeliveryAvailable(true);
+      if (logical) {
+        deliveries.set(id, { logicalId: logical, identifier: notificationId });
+        return new LocalAlertOutcome.Scheduled({ notificationId: id });
+      }
       return new LocalAlertOutcome.Scheduled({ notificationId });
     }
-    case LocalAlertAction_Tags.DismissNotification:
-      await dismissAgentNotification(action.inner.notificationId);
+    case LocalAlertAction_Tags.DismissNotification: {
+      const token = action.inner.notificationId;
+      const slot = deliveries.get(token);
+      if (slot) {
+        deliveries.delete(token);
+        if (latestToken.has(slot.logicalId) && latestToken.get(slot.logicalId) !== token) break;
+        // Runtime replacement retires a physical effect. A still-actionable
+        // logical alert survives that change without another banner.
+        if (activeAlerts.has(slot.logicalId) && !focusedTerminals.has(slot.logicalId)) break;
+        latestToken.delete(slot.logicalId);
+      }
+      await dismissAgentNotification(slot?.identifier ?? token);
       break;
+    }
     case LocalAlertAction_Tags.ArmPersistent:
       await armPersistentAgentAlert(
-        action.inner.notificationId,
+        deliveries.get(action.inner.notificationId)?.identifier ?? action.inner.notificationId,
         PERSISTENT_CHANNEL_ID,
         action.inner.timeoutMs,
       );
       break;
     case LocalAlertAction_Tags.DismissPersistent:
-      await dismissPersistentAgentAlert(action.inner.notificationId);
+      await dismissPersistentAgentAlert(
+        action.inner.notificationId ? deliveries.get(action.inner.notificationId)?.identifier ?? action.inner.notificationId : undefined,
+      );
       break;
   }
   return new LocalAlertOutcome.Done();

@@ -27,6 +27,7 @@ import { arrayBufferToBase64 } from '../lib/base64';
 import { agentStatusPriority } from '../lib/agentStatusPriority';
 import {
   isOfflineTerminalNavigationInput,
+  terminalInputPaused,
   nativeTerminalInputWrites,
   TerminalRendererContentState,
   terminalScrollbackMode,
@@ -324,7 +325,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
   const currentWebViewGeneration = useRef(0);
   const nativeInput = useRef<NativeTerminalInputHandle | null>(null);
   const [rendererEpoch, setRendererEpoch] = useState(0);
-  const nativeBinding = useMemo(createRendererIdentity, [activeTarget?.key, activeTarget?.client, activeTarget?.session.status, rendererEpoch]);
+  const nativeBinding = useMemo(createRendererIdentity, [activeTarget?.key, activeTarget?.client, activeTarget?.session.status, activeTarget?.route?.ticket, activeTarget?.route?.eligible, rendererEpoch]);
   const nativeBindingRef = useRef(nativeBinding);
   const nativeCommands = useRef(new Map<number, {
     binding: string;
@@ -925,6 +926,8 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     newUserInput = true,
   ): Promise<void> => {
     if (entries.current.get(entry.target.key) !== entry) return Promise.reject(new Error('Terminal renderer was disposed'));
+    if (terminalInputPaused(entry.target)) throw new Error('Terminal input is paused');
+    const ticket = entry.target.route?.ticket;
     if (newUserInput) cancelResumeScroll(entry);
     updateInputFacts(entry);
     const identity = entry.identity;
@@ -935,6 +938,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       await permit.prepare();
       endAppPerformanceTrace(coldWaitTrace);
       if (entries.current.get(entry.target.key) !== entry || entry.identity !== identity) throw new Error('Terminal renderer was replaced');
+      if (terminalInputPaused(entry.target) || ticket !== entry.target.route?.ticket) throw new Error('Terminal route changed');
       permit.checkActive();
       await operation(permit);
     } finally {
@@ -1254,6 +1258,9 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         }
         const previousScrollbackMode = terminalScrollbackMode(entry.target.session, entry.target.client.terminal.localScrollback);
         const nextScrollbackMode = terminalScrollbackMode(target.session, target.client.terminal.localScrollback);
+        if (hostReady.current && entry.target.route?.eligible && !target.route?.eligible && entry.contentState.hasRenderedState) {
+          inject(`window.herdrSnapshot(${JSON.stringify(key)}, "disconnect");`);
+        }
         entry.target = target;
         if (target.session.status !== 'connected') {
           resumeScrolls.current.delete(key);
@@ -1294,7 +1301,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       }
     }
     pruneEntries(protectedKeys);
-  }, [activeTarget, configureEntry, deferPrewarm, disposeEntry, ensureEntry, preferences.xtermCacheCapacity, pruneEntries, targets, visible]);
+  }, [activeTarget, configureEntry, deferPrewarm, disposeEntry, ensureEntry, inject, preferences.xtermCacheCapacity, pruneEntries, targets, visible]);
 
   const syncPresentation = useCallback(() => {
     if (!hostReady.current) return;

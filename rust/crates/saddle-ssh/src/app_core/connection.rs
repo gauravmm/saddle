@@ -671,6 +671,13 @@ impl Workflow {
                     || !self.transaction.credentials.is_active()
                     || self.transaction.settlement.load(Ordering::Acquire)
                         == Settlement::Cancelled as u8;
+                if !canceled
+                    && matches!(error, SessionConnectionPlatformError::ChangedHostKey { .. })
+                {
+                    self.transaction
+                        .core
+                        .reject_route_identity(&self.transaction.attempt, &self.request.host.id);
+                }
                 let failure = self.failure(&error);
                 let message = (!canceled).then(|| self.platform.failure_message(failure.clone()));
                 if self.transaction.prepared.load(Ordering::Acquire) {

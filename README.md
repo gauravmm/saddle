@@ -22,7 +22,9 @@ On Herdr Core, press and hold a pane and turn on **Pin pane** or **Pin agent**. 
 
 Connected machines show a latency graph. When a machine disconnects, its header changes color and shows when Saddle last heard from it. With Herdr Core, a completed session stays **Done** until you view its terminal. It then becomes **Idle**. Dismissing a completion alert leaves the result unread.
 
-If you connect to B directly and A also lists B, Saddle uses the direct connection for B’s panes and notifications. If that link drops, B’s available panes stay under B with a **via A** label. Tap a pane or its notification to open it through A. File transfers require a direct SSH connection to B.
+If you connect to B directly and A also lists B, Saddle uses the direct connection for B’s panes and notifications. If that link drops, B’s available panes stay under B with a **via A** label. Tap a pane or its notification to open it through A. A vouches for the forwarded machine. File transfers require a direct SSH connection to B.
+
+If a connection drops while you are typing, Saddle pauses input. Choose **Reopen via A** or **Reopen directly** to move your unsent draft to the available connection. Check the terminal before resending a command that may already have arrived. Restoring the direct link leaves a working terminal on its current connection.
 
 Tap **+** beside a host to choose a remote folder and launch an agent or shell. Tap an existing pane to return to it.
 
@@ -32,6 +34,7 @@ Saddle reads activity and completion from Herdr. The agent’s output stays in i
 
 The terminal follows your device’s light or dark mode by default. Choose **Settings → Appearance → Color theme** to set a fixed theme. Open terminals switch in place. Some remote programs choose their own colors or check the background only at startup. The XR terminal stays dark.
 
+- **Switch shells** by holding the keyboard-off button. The menu also has **Back to Spaces**.
 - **Type directly** for commands, tab completion and interactive programs. Keystrokes go straight to the terminal. Hold Backspace on the key row to delete through a command recalled from shell history.
 - **Compose a draft** when you want to edit a longer command or prompt. The full-width editor keeps the draft local until you tap Send. Expand it for multiline messages.
 - **Inspect the result** with the SFTP file browser, Git diff viewer and in-app browser. Open a link from terminal output or preview a service running on the remote machine through SSH.

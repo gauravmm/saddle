@@ -428,6 +428,7 @@ struct RuntimeState {
     herdr_recovery_revision: u64,
     herdr_recovery_error: Option<String>,
     explicit_disconnect: bool,
+    route_trust_failed: bool,
     last_error: Option<String>,
     protocol: Option<u32>,
     event: Option<EventSubscriptionRuntime>,
@@ -450,6 +451,7 @@ impl RuntimeState {
             herdr_recovery_revision: 0,
             herdr_recovery_error: None,
             explicit_disconnect: false,
+            route_trust_failed: false,
             last_error: None,
             protocol: None,
             event: None,
@@ -499,6 +501,7 @@ impl RuntimeState {
         }
         self.generation = self.generation.wrapping_add(1);
         self.connection = HostConnectionState::Connected;
+        self.route_trust_failed = false;
         self.reconnect_attempt = 0;
         self.reconnect_running = false;
         self.last_error = None;
@@ -574,6 +577,7 @@ impl RuntimeState {
 }
 
 struct RuntimeInner {
+    route_gate: Mutex<Option<crate::app_core::TerminalRouteGate>>,
     id: String,
     incarnation: u64,
     config: zeroize::Zeroizing<HostRuntimeConfig>,
@@ -746,6 +750,7 @@ pub fn create_host_runtime(
     );
     herdr.configure_command(config.herdr_command.clone());
     let inner = Arc::new(RuntimeInner {
+        route_gate: Mutex::new(None),
         id: id.clone(),
         incarnation,
         state: Mutex::new(state),
@@ -813,6 +818,14 @@ impl HostRuntime {
             state.host_state.projection(),
             state.host_state.is_connection_ready(),
         )
+    }
+
+    pub(crate) fn route_trust_failed(&self) -> bool {
+        self.inner.state.lock().route_trust_failed
+    }
+
+    pub(crate) fn bind_route_gate(&self, gate: crate::app_core::TerminalRouteGate) {
+        *self.inner.route_gate.lock() = Some(gate);
     }
 
     pub(crate) fn core_routes(&self) -> Option<herdr_protocol::hc::client::CoreRoutes> {

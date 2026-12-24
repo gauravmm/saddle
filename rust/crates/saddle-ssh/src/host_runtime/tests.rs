@@ -210,6 +210,7 @@ pub(super) fn runtime_inner_with_state(
         runtime_config.herdr_enabled,
     );
     Arc::new(RuntimeInner {
+        route_gate: Mutex::new(None),
         id: id.to_owned(),
         incarnation: 1,
         config: zeroize::Zeroizing::new(runtime_config),

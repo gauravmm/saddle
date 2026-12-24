@@ -167,9 +167,44 @@ test('cached terminals can be selected before SSH attaches without creating rend
   ]);
   const pane = { pane_id: 'pane', terminal_id: 'terminal' } as PaneInfo;
   expect(lifecycle.terminalTargets).toEqual([]);
-  act(() => lifecycle.openPaneTerminal(profile.id, pane, true));
+  act(() => { lifecycle.openPaneTerminal(profile.id, pane, true); });
   expect(openPane).toHaveBeenCalledWith(profile.id, pane);
   expect(client.activeNative).toBeNull();
+});
+
+test('a stale feed row cannot open a replacement terminal even if its pane and terminal IDs are reused', () => {
+  const openPane = jest.fn();
+  const { options } = setup(new HerdrClient(), openPane);
+  const session = options.state.sessions[0];
+  const pane = {
+    pane_id: 'pane', terminal_id: 't1', workspace_id: 'space', tab_id: 'tab',
+    focused: false, agent_status: 'idle' as const, revision: 1,
+  };
+  session.hostState = {
+    revision: 1, connectionGeneration: 1, syncGeneration: 1, syncStatus: 'synced',
+    freshness: 'fresh', needsResync: false, focus: {},
+    snapshot: { version: 'test', protocol: 1, agents: [], workspaces: [], panes: [pane], layouts: [], tabs: [] },
+  };
+  lifecycle.openAgentTerminal(profile.id, { ...pane, terminal_id: 'old' });
+  const claim = jest.fn(() => {
+    session.terminalRail.activeTerminalId = pane.terminal_id;
+    session.terminalRail.terminals = [{
+      terminalId: pane.terminal_id, paneId: pane.pane_id, kind: 'herdr',
+      status: 'connecting', title: 'New', reconnectAttempt: 0,
+    }];
+    return true;
+  });
+  options.appCore.claimTerminalRoute = claim;
+  session.terminalRoutes = { pane: {
+    logicalId: 'new', ticket: 'proof', eligible: true, selected: true, attached: false, forwarded: false,
+  } };
+  lifecycle.openAgentTerminal(profile.id, pane, 'old');
+  expect(claim).not.toHaveBeenCalled();
+  expect(openPane).not.toHaveBeenCalled();
+  lifecycle.openAgentTerminal(profile.id, pane, 'new');
+  expect(claim).toHaveBeenCalledWith(profile.id, 'pane', 'proof');
+  expect(openPane).not.toHaveBeenCalled();
+  expect(options.select).toHaveBeenCalledWith(profile.id);
 });
 
 test('renderer targets follow the displayed tab status and fall back to the pane when tab metadata is absent', async () => {
@@ -211,16 +246,112 @@ test('renderer targets follow the displayed tab status and fall back to the pane
   })]);
 });
 
+function setupLaunch(client: HerdrClient, pane: Pick<PaneInfo, 'pane_id' | 'terminal_id'>) {
+  const openPane = jest.fn();
+  const { options } = setup(client, openPane);
+  const session = options.state.sessions[0];
+  const project = (terminalId: string) => {
+    session.connectionStatus = 'ready';
+    session.hostState = {
+      revision: 1, connectionGeneration: 1, syncGeneration: 1, syncStatus: 'synced',
+      freshness: 'fresh', needsResync: false, focus: {},
+      snapshot: {
+        version: 'test', protocol: 1, agents: [], workspaces: [], layouts: [], tabs: [],
+        panes: [{
+          pane_id: pane.pane_id, terminal_id: terminalId, workspace_id: 'space', tab_id: 'tab',
+          focused: false, agent_status: 'idle', revision: 1,
+        }],
+      },
+    };
+    return session.hostState;
+  };
+  const fresh = project(pane.terminal_id);
+  const refresh = jest.spyOn(client, 'refreshHostState').mockResolvedValue(fresh);
+  const accept = jest.fn(state => { session.hostState = state; });
+  options.runtimesRef.current.get(profile.id)!.acceptHostState = accept;
+  const selectCreated = () => {
+    session.terminalRail.activeTerminalId = pane.terminal_id;
+    session.terminalRail.terminals = [{
+      terminalId: pane.terminal_id, paneId: pane.pane_id, kind: 'herdr',
+      status: 'connecting', title: 'New', reconnectAttempt: 0,
+    }];
+    return true;
+  };
+  openPane.mockImplementation(selectCreated);
+  const claim = jest.fn(selectCreated);
+  options.appCore.claimTerminalRoute = claim;
+  return { options, session, openPane, refresh, accept, project, claim };
+}
+
 test('starting a shell opens the newly created pane on the selected host', async () => {
   const client = new HerdrClient();
   const runtime = nativeRuntime();
   await client.connect(profile);
   const pane = { pane_id: 'native-pane', terminal_id: 'native-terminal' };
   runtime.requestHerdrApi.mockResolvedValue({ type: 'workspace_created', root_pane: pane });
-  const openPane = jest.fn();
-  setup(client, openPane);
+  const { openPane, refresh } = setupLaunch(client, pane);
   await act(async () => { await lifecycle.createWorkspace(profile.id, '/docs', 'shell'); });
+  expect(refresh).not.toHaveBeenCalled();
   expect(openPane).toHaveBeenCalledWith(profile.id, pane);
+});
+
+test('folder launch refreshes a lagging shell once before selecting the replacement agent', async () => {
+  const client = new HerdrClient();
+  const runtime = nativeRuntime();
+  await client.connect(profile);
+  const pane = { pane_id: 'created', terminal_id: 'pi' };
+  runtime.requestHerdrApi
+    .mockResolvedValueOnce({ type: 'workspace_created', root_pane: { ...pane, terminal_id: 'shell' } })
+    .mockResolvedValueOnce({ type: 'agent_started' })
+    .mockResolvedValueOnce({ type: 'pane_info', pane });
+  const { project, openPane, refresh, accept, options, session, claim } = setupLaunch(client, pane);
+  project('shell');
+  session.terminalRoutes = { created: {
+    logicalId: 'new', ticket: 'proof', eligible: true, selected: true, attached: false, forwarded: false,
+  } };
+  await act(async () => { await lifecycle.createWorkspace(profile.id, '/docs', 'pi'); });
+  expect(runtime.requestHerdrApi.mock.calls.map(([request]) => request.method))
+    .toEqual(['workspace.create', 'agent.start', 'pane.get']);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(accept).toHaveBeenCalledTimes(1);
+  expect(claim).toHaveBeenCalledWith(profile.id, 'created', 'proof');
+  expect(openPane).not.toHaveBeenCalled();
+  expect(options.select).toHaveBeenCalledWith(profile.id);
+});
+
+test('denied admission cannot navigate to the previously active terminal', async () => {
+  const client = new HerdrClient();
+  const runtime = nativeRuntime();
+  await client.connect(profile);
+  const pane = { pane_id: 'created', terminal_id: 'new' };
+  runtime.requestHerdrApi.mockResolvedValue({ type: 'workspace_created', root_pane: pane });
+  const { openPane, session, options } = setupLaunch(client, pane);
+  session.terminalRail.activeTerminalId = 't1';
+  openPane.mockImplementation(() => {});
+  await act(async () => {
+    await expect(lifecycle.createWorkspace(profile.id, '/docs', 'shell')).rejects.toThrow('app.hostSessionUnavailable');
+  });
+  expect(openPane).toHaveBeenCalledTimes(1);
+  expect(options.navigation.selectPane).not.toHaveBeenCalled();
+  expect(options.select).not.toHaveBeenCalled();
+});
+
+test('a still stale tab after refresh is never opened or created again', async () => {
+  const client = new HerdrClient();
+  const runtime = nativeRuntime();
+  const root = { pane_id: 'created', terminal_id: 'new' };
+  const createTabWithLaunch = jest.fn().mockResolvedValue({ root_pane: root });
+  Object.assign(runtime, { createTabWithLaunch });
+  await client.connect(profile);
+  const { openPane, project, refresh, options } = setupLaunch(client, root);
+  refresh.mockResolvedValue(project('shell'));
+  await act(async () => {
+    await expect(lifecycle.addPane(profile.id, 'ws', 'pi')).rejects.toThrow('app.hostSessionUnavailable');
+  });
+  expect(createTabWithLaunch).toHaveBeenCalledTimes(1);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(openPane).not.toHaveBeenCalled();
+  expect(options.select).not.toHaveBeenCalled();
 });
 
 test('detaching during preference restoration does not publish or save a stale runtime', async () => {
@@ -262,8 +393,7 @@ test('Copy forwards the optional name to the native runtime and opens the create
   });
   Object.assign(runtime, { copyAgent });
   await client.connect(profile);
-  const openPane = jest.fn();
-  setup(client, openPane);
+  const { openPane } = setupLaunch(client, { pane_id: 'copy-pane', terminal_id: 'copy-terminal' });
   await act(async () => {
     await lifecycle.copyAgent(profile.id, 'terminal', 'My copy');
   });
@@ -286,8 +416,7 @@ test('space actions target the Herdr identity and open exactly the new root pane
   const renameWorkspace = jest.fn().mockResolvedValue(undefined);
   Object.assign(runtime, { createTabWithLaunch, renameWorkspace });
   await client.connect(profile);
-  const openPane = jest.fn();
-  const { options } = setup(client, openPane);
+  const { openPane, options } = setupLaunch(client, root);
   await act(async () => {
     await lifecycle.renameSpace(profile.id, 'ws-2', '  Release  ');
     await lifecycle.addPane(profile.id, 'ws-2', 'shell');
@@ -333,8 +462,7 @@ test('partial launch opens the surviving pane and surfaces the failure without r
   const createTabWithLaunch = jest.fn().mockRejectedValue(failure);
   Object.assign(runtime, { createTabWithLaunch });
   await client.connect(profile);
-  const openPane = jest.fn();
-  setup(client, openPane);
+  const { openPane } = setupLaunch(client, root);
   await act(async () => {
     await expect(lifecycle.addPane(profile.id, 'ws-2', 'codex')).rejects.toBe(failure);
   });

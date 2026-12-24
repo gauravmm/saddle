@@ -608,6 +608,12 @@ pub(super) async fn reconnect_loop(
                 }
             }
             Err(error) => {
+                if matches!(error, HostRuntimeError::HostKeyChanged(_)) {
+                    let mut state = inner.state.lock();
+                    if state.epoch == epoch && state.reconnect_running {
+                        state.route_trust_failed = true;
+                    }
+                }
                 last_error = error.to_string();
                 if !record_reconnect_failure(&inner, epoch, attempt.total, &last_error) {
                     return;

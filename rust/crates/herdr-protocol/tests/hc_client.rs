@@ -513,3 +513,68 @@ fn endpoint_replies_are_delimited_and_non_posix_commands_have_explicit_limits() 
             .contains("connect --session 'work'")
     );
 }
+
+#[test]
+fn forwarded_routes_require_connected_membership_and_clean_alias_document() {
+    use hc::events::{Event, Notification};
+    let client = client();
+    let mut remote = terminal();
+    remote["address"] = json!("lab/t1");
+    client
+        .apply_notifications(vec![Notification::Event(Event {
+            seq: 2,
+            kind: "created".into(),
+            terminal: Some("lab/t1".into()),
+            machine: Some("lab".into()),
+            data: remote.clone(),
+        })])
+        .unwrap();
+    let machine = |state: &str| {
+        json!({
+            "name":"lab", "id":"core-b", "state":state, "target":"ssh://b", "host":"b", "version":"1"
+        })
+    };
+    let list = |state| {
+        (
+            "terminal.list",
+            Ok(json!({
+                "terminals":[terminal(), remote], "machines":[machine(state)], "hidden_finished":0
+            })),
+        )
+    };
+    let document = ("doc.get", Ok(json!({"value":null,"version":2})));
+    let io = Fake::new(vec![
+        list("connected"),
+        document.clone(),
+        (
+            "doc.get",
+            Err(CallError::Transport("downstream unavailable".into())),
+        ),
+        document.clone(),
+        list("disconnected"),
+        document,
+    ]);
+    assert!(complete(client.refresh(&io)).is_err());
+    let interrupted = client.routes();
+    assert_eq!(interrupted.documents[""], 2);
+    assert_eq!(interrupted.machines["lab"], "core-b");
+    assert!(!interrupted.documents.contains_key("lab"));
+    complete(client.refresh(&io)).unwrap();
+    let clean = client.routes();
+    assert_eq!(clean.documents["lab"], 2);
+    assert_eq!(clean.terminals["lab/t1"], 1);
+    client
+        .apply_notifications(vec![Notification::Event(Event {
+            seq: 3,
+            kind: "machine".into(),
+            terminal: None,
+            machine: Some("lab".into()),
+            data: Value::Null,
+        })])
+        .unwrap();
+    let invalidated = client.routes();
+    assert_ne!(clean.machine_epoch, invalidated.machine_epoch);
+    assert!(!invalidated.documents.contains_key("lab"));
+    complete(client.refresh(&io)).unwrap();
+    assert!(!client.routes().machines.contains_key("lab"));
+}

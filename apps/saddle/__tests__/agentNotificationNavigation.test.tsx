@@ -48,7 +48,7 @@ function setup(viaGateway = false) {
   const hosts = { getHosts: () => viaGateway ? [host, { id: 'host' }] : [host], closeEditor: jest.fn(), setError: jest.fn() };
   const handled = new Set<string>();
   const consume = jest.fn((id: string) => { handled.add(id); });
-  const openPaneTerminal = jest.fn((id: string, _pane: unknown, _focus?: boolean) => { navigation.showTerminal(id); });
+  const openPaneTerminal = jest.fn((id: string, _pane: unknown, _focus?: boolean) => { navigation.showTerminal(id); return true; });
   const destinations: Array<string | null> = [];
   function Harness({ tap }: { tap: ReturnType<typeof response> | null }) {
     navigation = useAppNavigation({ appReady: true, preferencesLoaded: true, preferredTab: 'herd',
@@ -75,7 +75,7 @@ test('a tap for a disconnected host uses its live gateway without reconnecting t
   expect(f.connect).not.toHaveBeenCalled();
   expect(f.openPaneTerminal).toHaveBeenCalledWith('gateway', expect.objectContaining({
     pane_id: 'lab/pane', terminal_id: 'lab/t1',
-  }), true);
+  }), true, null);
   expect(f.consume).toHaveBeenCalledWith('from-direct');
 });
 
@@ -90,7 +90,7 @@ test('a direct connection recovered during a gateway wait takes over the pending
   await act(async () => { waiting.release(); });
   expect(f.core.waitConnection).toHaveBeenLastCalledWith('host');
   expect(f.openPaneTerminal).toHaveBeenCalledTimes(1);
-  expect(f.openPaneTerminal).toHaveBeenCalledWith('host', expect.objectContaining({ pane_id: 'pane' }), true);
+  expect(f.openPaneTerminal).toHaveBeenCalledWith('host', expect.objectContaining({ pane_id: 'pane' }), true, null);
   expect(f.consume).toHaveBeenCalledTimes(1);
 });
 
@@ -100,7 +100,7 @@ test('a fresh tap selects only its terminal without connection or snapshot work'
   expect(f.connect).not.toHaveBeenCalled();
   expect(f.runtime.client.refreshHostState).not.toHaveBeenCalled();
   expect(f.native.recover).not.toHaveBeenCalled();
-  expect(f.openPaneTerminal).toHaveBeenCalledWith('host', expect.objectContaining({ pane_id: 'pane' }), true);
+  expect(f.openPaneTerminal).toHaveBeenCalledWith('host', expect.objectContaining({ pane_id: 'pane' }), true, null);
   expect(navigation.state.tab).toBe('terminal');
   expect(navigation.notificationDestination).toBeNull();
 });
