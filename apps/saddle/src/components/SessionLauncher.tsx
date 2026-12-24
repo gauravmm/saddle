@@ -6,7 +6,7 @@ import Folder from 'lucide-react-native/icons/folder';
 import SquareTerminal from 'lucide-react-native/icons/square-terminal';
 import X from 'lucide-react-native/icons/x';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RuntimeAgentKind, RuntimeRemoteDirectoryListing } from 'react-native-saddle-ssh';
@@ -91,6 +91,9 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
   const { selected, select, available, checking, failed } = useAgentChoice(host.profileId ?? host.id, remote, preferred);
   const name = (value: LauncherChoice) => value === 'shell' ? t('launcher.shell') : agentNames[value];
   const missing = (value: LauncherChoice) => value !== 'shell' && available && !available.includes(value);
+  // Keep the sheet mounted through UIKit dismissal. Navigating first can
+  // leave an empty modal intercepting all touches on the new terminal.
+  const [pendingPane, setPendingPane] = useState<LauncherChoice>();
   const adding = 'add' in onCreate;
   const back = () => {
     if (busy) return;
@@ -98,7 +101,10 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
     else onClose();
   };
   return (
-    <Modal animationType="fade" onRequestClose={back} transparent statusBarTranslucent visible>
+    <Modal animationType="fade" onRequestClose={back} transparent statusBarTranslucent
+      visible={!pendingPane} onDismiss={() => {
+        if (adding && pendingPane) void onCreate.add(pendingPane);
+      }}>
       <View className="flex-1 justify-end bg-black/50 ios:bg-black/30">
         <Pressable accessibilityLabel={t('herd.closeTabLauncher')} className="flex-1" disabled={busy} onPress={onClose} />
         <View className="w-full max-w-xl self-center rounded-t-3xl ios:rounded-t-[34px] bg-background px-4 pt-3"
@@ -137,7 +143,7 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
           </ScrollView>}
           {adding ? !expanded && (
             <Button className="my-3 h-12 rounded-full" disabled={busy} accessibilityLabel={t('launcher.startHere', { agent: name(selected) })}
-              onPress={() => onCreate.add(selected)}>
+              onPress={() => Platform.OS === 'ios' ? setPendingPane(selected) : onCreate.add(selected)}>
               <Text>{t('launcher.startHere', { agent: name(selected) })}</Text>
             </Button>
           ) : <View className="mt-3 flex-1" style={{ display: expanded ? 'none' : 'flex' }}>

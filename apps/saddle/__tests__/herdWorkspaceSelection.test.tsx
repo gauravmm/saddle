@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { HerdrAgentKind } from 'react-native-saddle-ssh';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {
@@ -344,6 +345,25 @@ describe('Herd feed and new sessions', () => {
     await act(async () => button('launcher.startHere').props.onPress());
     expect(screenProps.onAddPane).toHaveBeenCalledWith('host-1', 'space-b', 'codex');
     expect(screenProps.onCreateWorkspace).not.toHaveBeenCalled();
+  });
+
+  test('iOS finishes dismissing the launcher before navigating to an added pane', async () => {
+    const original = Platform.OS;
+    Platform.OS = 'ios';
+    try {
+      const screenProps = props({ getLauncherRemote: () => remoteHost() });
+      act(() => { renderer = create(<HerdScreen {...screenProps} />); });
+      await act(async () => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })[1].props.onPress(); });
+      const sheet = renderer.root.find(node => String(node.type) === 'Modal' && node.props.visible);
+      await act(async () => button('launcher.startHere').props.onPress());
+      expect(sheet.props.visible).toBe(false);
+      expect(screenProps.onAddPane).not.toHaveBeenCalled();
+      await act(async () => { sheet.props.onDismiss(); });
+      expect(screenProps.onAddPane).toHaveBeenCalledWith('host-1', 'space-b', 'codex');
+      expect(screenProps.onAddPane).toHaveBeenCalledTimes(1);
+    } finally {
+      Platform.OS = original;
+    }
   });
 
   test('long pressing a space renames it by ID', async () => {
