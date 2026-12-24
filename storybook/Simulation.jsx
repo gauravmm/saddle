@@ -182,7 +182,7 @@ function PaneRow({ host, space, task, offline, compact }) {
             </Action>
           )}
           <Action kind="close" name={'Close ' + title + ' tab'}>
-            Close
+            <Trash size={18} color="currentColor" />
           </Action>
         </div>
       )}
@@ -878,10 +878,13 @@ export async function playJourney(
         ).toBeNull();
       }
       if (feed && action.swipeLeft) {
-        await expect(
-          ui.getByLabelText('Add pane to docs on Cherusci'),
-        ).toBeVisible();
-        await expect(ui.getByText('Close')).toBeVisible();
+        const add = ui.getByLabelText('Add pane to docs on Cherusci');
+        const close = ui.getByLabelText(/^Close .+ tab$/);
+        await expect(add).toBeVisible();
+        await expect(close).toBeVisible();
+        await expect(close.getBoundingClientRect().width).toBe(
+          add.getBoundingClientRect().width,
+        );
       }
       if (feed && index < 4) {
         if (index === 0) {

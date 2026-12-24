@@ -121,7 +121,13 @@ function SingleRow({ host, name, pane, open, plus }) {
       {revealed && (
         <div className="xp-actions" onClick={() => reveal(false)}>
           {plus(name)}
-          <button onClick={() => open({ host, close: name })}>Close</button>
+          <button
+            type="button"
+            aria-label={'Close pane in ' + name + ' on ' + host}
+            onClick={() => open({ host, close: name })}
+          >
+            <Trash size={18} color="currentColor" />
+          </button>
         </div>
       )}
     </div>
@@ -141,7 +147,7 @@ function Machine({ machine, open }) {
       }
       onClick={() => open({ host, name })}
     >
-      <Plus size={19} color="currentColor" />
+      <Plus size={18} color="currentColor" />
     </button>
   );
   const singles = spaces.filter(s => s.panes.length === 1);
@@ -423,7 +429,13 @@ export const SinglePane = {
       { target, coords: { x: 40, y: 40 }, keys: '[/MouseLeft]' },
     ]);
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(android.getByText('Close'));
+    const close = android.getByLabelText('Close pane in docs on Cherusci');
+    await expect(close.getBoundingClientRect().width).toBe(
+      android
+        .getByLabelText('Add pane to docs on Cherusci')
+        .getBoundingClientRect().width,
+    );
+    await userEvent.click(close);
     await expect(canvas.getByText('Close pane in “docs”?')).toBeVisible();
     await userEvent.click(canvas.getByText('Cancel'));
     await expect(target).toBeVisible();
@@ -433,7 +445,9 @@ export const SinglePane = {
     await userEvent.keyboard('{Escape}');
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
     await userEvent.keyboard('{Enter}');
-    await userEvent.click(android.getByText('Close'));
+    await userEvent.click(
+      android.getByLabelText('Close pane in docs on Cherusci'),
+    );
     await userEvent.click(
       within(canvas.getByRole('dialog')).getByText('Close'),
     );

@@ -1079,6 +1079,7 @@ describe('Herd feed and new sessions', () => {
     const actionWidth: number = action.props.style.width;
     expect(radius).toBeGreaterThan(0);
     const addWidth: number = button('herd.addPaneTo').parent!.props.style.width;
+    expect(actionWidth).toBe(addWidth);
     expect(backing.props.style.width).toBe(actionWidth + addWidth + radius);
     swipe(90);
     expect(backing.props.style.width).toBe(0);
@@ -1106,7 +1107,7 @@ describe('Herd feed and new sessions', () => {
     swipe(-24, -0.8);
     expect(closeButton()).toBeTruthy();
     expect(closeButton().parent!.parent!.props.accessibilityElementsHidden).toBe(false);
-    expect(closeButton().parent!.findByProps({ children: 'common.close' })).toBeTruthy();
+    expect(closeButton().parent!.findByProps({ as: 'Trash' })).toBeTruthy();
     swipe(80);
     expect(closeButton()).toBeUndefined();
     swipe(-500);

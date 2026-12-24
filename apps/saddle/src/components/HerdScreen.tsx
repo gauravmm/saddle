@@ -3,6 +3,7 @@ import Copy from 'lucide-react-native/icons/copy';
 import Globe2 from 'lucide-react-native/icons/globe';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Plus from 'lucide-react-native/icons/plus';
+import Trash from 'lucide-react-native/icons/trash-2';
 import Pin from 'lucide-react-native/icons/pin';
 import Search from 'lucide-react-native/icons/search';
 import SettingsIcon from 'lucide-react-native/icons/settings';
@@ -54,7 +55,6 @@ import { useCommittedCallbacks } from '@/src/hooks/useCommittedCallbacks';
 import { ANIMATION_VIEWABILITY_CONFIG, useViewableKeys } from '@/src/hooks/useViewableKeys';
 import { AnimationVisibilityProvider } from '@/src/lib/animationVisibility';
 import {
-  HERD_TAB_ACTION_WIDTH,
   herdTabSwipeOffset,
   shouldClaimHerdTabSwipe,
   shouldRevealHerdTabAction,
@@ -1478,7 +1478,7 @@ const AgentRow = memo(
     );
 
     const addWidth = onSpaceAction && !delegated ? TARGET_HEIGHT : 0;
-    const actionWidth = HERD_TAB_ACTION_WIDTH + addWidth;
+    const actionWidth = TARGET_HEIGHT + addWidth;
     const addLabel = t('herd.addPaneTo', { space: spaceName, host: item.hostLabel });
     const contentStyle = useAnimatedStyle(() => ({
       transform: [{ translateX: translateX.value }],
@@ -1535,7 +1535,7 @@ const AgentRow = memo(
             <View className="absolute inset-y-0 right-0 bg-destructive" style={{ left: radii.md }} />
             {addWidth > 0 && (
               <View className="absolute inset-y-0 items-center justify-center bg-primary"
-                style={{ width: addWidth, right: HERD_TAB_ACTION_WIDTH }}>
+                style={{ width: addWidth, right: TARGET_HEIGHT }}>
                 <Icon as={Plus} size={18} color={colors.onPrimary} />
                 {revealed && !gestureDisabled && (
                   <Pressable className="absolute inset-0" accessibilityRole="button"
@@ -1551,11 +1551,9 @@ const AgentRow = memo(
             )}
             <View
               className="absolute inset-y-0 right-0 items-center justify-center"
-              style={{ width: HERD_TAB_ACTION_WIDTH }}
+              style={{ width: TARGET_HEIGHT }}
             >
-              <Text accessible={false} className="text-sm font-semibold text-destructive-foreground">
-                {t('common.close')}
-              </Text>
+              <Icon as={Trash} size={18} className="text-destructive-foreground" />
               {revealed && !gestureDisabled && (
                 <Pressable
                   className="absolute inset-0"

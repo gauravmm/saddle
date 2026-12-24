@@ -88,22 +88,21 @@
   outline-offset: -2px;
 }
 .xp-single:has(.xp-actions) .xp-front {
-  transform: translateX(-124px);
+  transform: translateX(calc(-2 * var(--feed-target)));
 }
 .xp-actions {
   position: absolute;
   inset: 0 0 0 auto;
-  width: 124px;
   display: flex;
 }
 .xp-feed .xp-actions button {
+  width: var(--feed-target);
   background: #115eb9;
   color: white;
   text-align: center;
 }
 .xp-feed .xp-actions button:last-child {
   background: #b42318;
-  flex: 1;
 }
 .xp-feed .xp-actions button:focus-visible {
   outline-color: white;
