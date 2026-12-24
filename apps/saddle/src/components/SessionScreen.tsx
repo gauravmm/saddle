@@ -8,6 +8,9 @@ import {
   useState,
   type RefObject,
 } from 'react';
+import PanelLeft from 'lucide-react-native/icons/panel-left';
+import PanelLeftClose from 'lucide-react-native/icons/panel-left-close';
+import type { SpacesSidebar } from '../hooks/useSpacesSidebar';
 import { useViewedAgent } from '../hooks/useViewedAgent';
 import { suppressAgentAlertsForPane } from '../services/alerts';
 import { useGithubRepository } from '../hooks/useGithubRepository';
@@ -100,6 +103,7 @@ import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { APP_FROSTED_GLASS_SURFACE_PROPS, appGlassBackgroundClassName, appGlassModalPresentation } from '../lib/appGlass';
 
 interface Props {
+  sidebar?: SpacesSidebar;
   attentionVisible?: boolean;
   hostId: string;
   hostSessionId: string;
@@ -189,6 +193,7 @@ export function SessionScreen(props: Props) {
 }
 
 function SessionContent({
+  sidebar,
   deferRefresh,
   hostId,
   hostSessionId,
@@ -399,6 +404,11 @@ function SessionContent({
     terminalState.activeTerminalId,
   );
   const activePaneId = activePane?.pane_id;
+  const sidebarTab = sidebar && activePane
+    ? selectableResources.tabs.find(tab => tab.tab_id === activePane.tab_id) : undefined;
+  const sidebarSpace = sidebar && activePane
+    ? snapshot.workspaces.find(space => space.workspace_id === activePane.workspace_id) : undefined;
+  const SidebarIcon = sidebar?.width ? PanelLeftClose : PanelLeft;
   const activePaneWorkspaceId = activePane?.workspace_id;
   const activePaneTabId = activePane?.tab_id;
   const shellDirectory = useSshShellDirectory(client, activePane ? undefined : activeTerminalSession?.terminalId);
@@ -1086,12 +1096,36 @@ function SessionContent({
         </ResourceEditorField>
       </ResourceEditorSheet>
 
+      {sidebar && (
+        <View className="min-h-12 flex-row items-center gap-2 border-b border-terminal-divider bg-terminal-panel px-2">
+          <Button
+            accessibilityLabel={t(sidebar.width ? 'session.hideSpaces' : 'session.showSpaces')}
+            accessibilityState={{ expanded: sidebar.width > 0 }}
+            accessibilityHint={sidebar.needsAttention ? t('session.paneNeedsYou') : undefined}
+            className="size-12 rounded-full p-0 active:bg-terminal-raised"
+            variant="ghost"
+            onPress={hapticPress(sidebar.toggle)}
+          >
+            <SidebarIcon size={20} color={terminalColors.text} />
+            {sidebar.needsAttention && (
+              <View className="absolute right-2.5 top-2.5 size-2 rounded-full" style={{ backgroundColor: terminalColors.blocked }} />
+            )}
+          </Button>
+          <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-terminal-text">
+            {sidebarTab?.label || activeTerminalSession?.title || t('nav.terminal')}
+          </Text>
+          <Text numberOfLines={1} className="max-w-[45%] pr-2 text-xs text-terminal-muted">
+            {[sidebar.hostLabel, sidebarSpace?.label].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+      )}
       <View
         className="relative flex-1 overflow-hidden bg-transparent"
         onTouchStart={() => registerInteraction()}
       >
         <View pointerEvents="box-none" className="absolute inset-0">
           <TerminalScreen
+            sidebarWidth={sidebar?.width}
             activeTarget={activeTarget}
             targets={terminalTargets}
             compact

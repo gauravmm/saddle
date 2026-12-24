@@ -4,6 +4,8 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type ViewInst
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import { useSpacesSidebar } from '../hooks/useSpacesSidebar';
+import { paneDisplayStatus } from '../lib/paneStatus';
 import type { DevicePreferencesController } from '../hooks/useDevicePreferences';
 import type { HostManagementController } from '../hooks/useHostManagement';
 import type { AppNavigationController } from '../hooks/useAppNavigation';
@@ -111,6 +113,10 @@ export function AppShell({
       activeSession &&
       viewportTerminalState?.activeTerminalId,
   );
+  const { onLayout, sidebarWidth, sidebarStyle, toggleSidebar } = useSpacesSidebar();
+  const split = immersiveTerminal && sidebarWidth > 0;
+  const hideNavigation = immersiveTerminal && !split;
+  const feedVisible = split || navigation.state.tab === 'hosts' || navigation.state.tab === 'herd';
   const fullscreenVisible = immersiveTerminal
     ? activeTerminalVisible && terminalPreferences.fullscreen
     : fullscreenApp;
@@ -175,6 +181,11 @@ export function AppShell({
     const { herdQueues, agents } = getHerdPresentation();
     return (
       <HerdScreen
+        sidebarWidth={split ? sidebarWidth : undefined}
+        selectedHostId={split ? viewportSessionId : undefined}
+        selectedPaneId={split ? viewportTerminalState?.sessions.find(
+          terminal => terminal.terminalId === viewportTerminalState.activeTerminalId,
+        )?.paneId : undefined}
         getClient={getClient}
         getLauncherRemote={id => getClient(id)?.activeNative ?? undefined}
         queues={herdQueues}
@@ -255,7 +266,7 @@ export function AppShell({
           blurTarget={navigationBlurTargetRef}
           enabled={shouldEnableAppGlass(appGlassEnabled, appBackgroundImageUri)}
         >
-          <View className="flex-1 bg-background">
+          <View className="flex-1 bg-background" onLayout={onLayout}>
             {/* Android only captures this target while a surface requests blur. */}
             <BlurTargetView
               ref={navigationBlurTargetRef}
@@ -263,45 +274,28 @@ export function AppShell({
             >
               {/* Populated tabs remain mounted to preserve renderer/native-tree latency. */}
               <View
-                importantForAccessibility={
-                  immersiveTerminal ? 'no-hide-descendants' : 'auto'
-                }
-                pointerEvents={immersiveTerminal ? 'none' : 'auto'}
-                style={
-                  immersiveTerminal
-                    ? styles.hiddenTab
-                    : styles.navigationForeground
-                }
+                accessibilityElementsHidden={hideNavigation}
+                importantForAccessibility={hideNavigation ? 'no-hide-descendants' : 'auto'}
+                pointerEvents={hideNavigation ? 'none' : 'auto'}
+                style={hideNavigation ? styles.hiddenTab : split ? sidebarStyle : styles.navigationForeground}
               >
                 <AppBackground
                   uri={appBackgroundImageUri}
                   dimming={appBackgroundDimming}
                 />
 
-                {navigation.mountedTabs.has('hosts') || navigation.mountedTabs.has('herd') ? (
+                {navigation.mountedTabs.has('hosts') || navigation.mountedTabs.has('herd') || split ? (
                   <View
-                    importantForAccessibility={
-                      navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'
-                        ? 'auto'
-                        : 'no-hide-descendants'
-                    }
-                    pointerEvents={
-                      navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'
-                        ? 'auto'
-                        : 'none'
-                    }
-                    style={
-                      navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'
-                        ? styles.tabScreen
-                        : styles.hiddenTab
-                    }
+                    accessibilityElementsHidden={!feedVisible}
+                    importantForAccessibility={feedVisible ? 'auto' : 'no-hide-descendants'}
+                    pointerEvents={feedVisible ? 'auto' : 'none'}
+                    style={feedVisible ? styles.tabScreen : styles.hiddenTab}
                   >
-                    <WarmScreenReveal active={navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'}
-                      contentKey={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd' || immersiveTerminal) && !overlaysVisible
-                        ? 'herd' : null}>
+                    <WarmScreenReveal active={feedVisible}
+                      contentKey={(feedVisible || immersiveTerminal) && !overlaysVisible ? 'herd' : null}>
                       {deferRefresh => (
-                        <AgentStatusAnimationProvider enabled={(navigation.state.tab === 'hosts' || navigation.state.tab === 'herd') && !overlaysVisible && !deferRefresh}>
-                          <ScreenUpdates active={navigation.state.tab === 'hosts' || navigation.state.tab === 'herd'} holdContent={deferRefresh}>
+                        <AgentStatusAnimationProvider enabled={feedVisible && !overlaysVisible && !deferRefresh}>
+                          <ScreenUpdates active={feedVisible} holdContent={deferRefresh}>
                             {renderHerd}
                           </ScreenUpdates>
                         </AgentStatusAnimationProvider>
@@ -499,6 +493,15 @@ export function AppShell({
                 viewportSession && viewportTerminalState && (
                   <AgentStatusAnimationProvider enabled={terminalVisible && !overlaysVisible}>
                     <LiveSessionView
+                      sidebar={toggleSidebar ? {
+                        width: sidebarWidth,
+                        toggle: toggleSidebar,
+                        hostLabel: hostDisplayName(viewportSession.host),
+                        needsAttention: !sidebarWidth && presentationSessions.some(session =>
+                          session.connectionStatus === 'ready' &&
+                          session.snapshot.panes.some(pane => paneDisplayStatus(pane) === 'blocked'),
+                        ),
+                      } : undefined}
                       session={viewportSession}
                       client={activeSession ? liveClient : sessions.getClient(viewportSession.id) ?? null}
                       visible={terminalVisible && Boolean(activeSession)}
@@ -603,7 +606,7 @@ export function AppShell({
 }
 
 const styles = StyleSheet.create({
-  navigationBlurTarget: { flex: 1 },
+  navigationBlurTarget: { flex: 1, flexDirection: 'row' },
   notificationDestination: { zIndex: 2 },
   tabScreen: { flex: 1 },
   navigationForeground: { flex: 1, zIndex: 1 },

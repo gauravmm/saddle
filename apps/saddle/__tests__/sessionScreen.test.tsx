@@ -42,6 +42,8 @@ jest.mock('react-native-saddle-ssh', () => ({
   ...require('./mockSaddleSsh').createMockWhipSshModule(),
 }));
 jest.mock('../src/services/alerts', () => ({ suppressAgentAlertsForPane: jest.fn() }));
+jest.mock('lucide-react-native/icons/panel-left', () => 'PanelLeft');
+jest.mock('lucide-react-native/icons/panel-left-close', () => 'PanelLeftClose');
 jest.mock('lucide-react-native/icons/panels-top-left', () => 'PanelsTopLeft');
 jest.mock('lucide-react-native/icons/chevron-left', () => ('ChevronLeft'));
 jest.mock('lucide-react-native/icons/earth', () => ('Globe2'));
@@ -753,4 +755,22 @@ test('the neighboring browser control keeps its toolbar slot while disconnected'
   await act(async () => { await browserRegistry.close(identity.sessionId); });
   expect(renderer.root.findByProps({ accessibilityLabel: 'terminal.openBrowser' })).toBe(browser);
   expect(browser.props.disabled).toBe(true);
+});
+
+test('the Spaces toggle leaves Back and the active renderer intact', () => {
+  const { props } = setup('codex');
+  const sidebar = { width: 280, toggle: jest.fn(), hostLabel: 'Studio', needsAttention: false };
+  act(() => { renderer = create(<SessionScreen {...props} sidebar={sidebar} />); });
+  const terminal = ui('TerminalScreen');
+  const hide = renderer.root.findByProps({ accessibilityLabel: 'session.hideSpaces' });
+  expect(hide.props.accessibilityState.expanded).toBe(true);
+  act(() => { hide.props.onPress(); });
+  expect(sidebar.toggle).toHaveBeenCalledTimes(1);
+  expect(props.onExit).not.toHaveBeenCalled();
+  act(() => renderer.update(<SessionScreen {...props} sidebar={{ ...sidebar, width: 0 }} />));
+  expect(ui('TerminalScreen')).toBe(terminal);
+  expect(terminal.props.sidebarWidth).toBe(0);
+  expect(renderer.root.findByProps({ accessibilityLabel: 'session.showSpaces' }).props.accessibilityState.expanded).toBe(false);
+  act(() => { renderer.root.findByProps({ accessibilityLabel: 'session.backToHerd' }).props.onPress(); });
+  expect(props.onExit).toHaveBeenCalledTimes(1);
 });

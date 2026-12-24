@@ -617,6 +617,16 @@ describe('Herd feed and new sessions', () => {
     expect(offlineBar().props.style.height).toBe(height);
   });
 
+  test('a narrow machine header makes room for the host name next to Connect', () => {
+    const host = { id: 'other', name: 'Build', lastConnectedAt: new Date(Date.now() - 83 * 60_000).toISOString() };
+    const screen = props({ queues: [], savedHosts: [host], onConnectSavedHost: jest.fn() });
+    act(() => { renderer = create(<HerdScreen {...screen} sidebarWidth={280} />); });
+    const bar = button('hosts.connectTo').parent!.parent!;
+    expect(bar.findByProps({ children: 'Build' })).toBeDefined();
+    expect(bar.findByProps({ children: '1h 23m' }).props.accessibilityLabel).toBe('Last seen 1h 23m ago');
+    expect(bar.props.style.height).toBe(48);
+  });
+
   test('an offline host without a snapshot offers reconnect and keeps saved hosts accessible', () => {
     const onConnectSavedHost = jest.fn();
     const cached = { ...queue([]), connected: false, running: false };
@@ -1058,6 +1068,67 @@ describe('Herd feed and new sessions', () => {
     expect(tray.onCloseTab).not.toHaveBeenCalled();
   });
 
+  test.each(['codex', undefined])('direct Close space confirms before closing a single %s pane', async agent => {
+    const tray = agentTray();
+    const item = tray.agents[0];
+    const row = { ...item, control: undefined, agent: { ...item.agent, agent } };
+    act(() => { renderer = create(<HerdScreen {...tray} agents={[row]} />); });
+    openAgentMenu();
+    expect(menuRow('herd.closeSpace').findByProps({ as: 'Trash' })).toBeDefined();
+    act(() => { menuRow('herd.closeSpace').props.onPress(); });
+    expect(tray.onCloseSpace).not.toHaveBeenCalled();
+    expect(renderer.root.findByType(AgentActionsPopup).props.visible).toBe(false);
+    const confirmation = renderer.root.findByProps({ title: 'herd.closeWorkspaceTitle' });
+    expect(confirmation.props.destructive).toBe(true);
+    expect(confirmation.findByProps({ children: 'herd.closeSpaceCopy' })).toBeDefined();
+    await act(async () => { await confirmation.props.onSave(); });
+    expect(tray.onCloseSpace).toHaveBeenCalledTimes(1);
+    expect(tray.onCloseSpace).toHaveBeenCalledWith('host-1', 'space-a');
+    expect(tray.onCloseTab).not.toHaveBeenCalled();
+  });
+
+  test('a moved pane cannot redirect Close space to a different workspace', () => {
+    const tray = agentTray();
+    const item = tray.agents[0];
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
+    openAgentMenu();
+    const moved = { ...item, agent: { ...item.agent, workspace_id: 'elsewhere' } };
+    act(() => renderer.update(<HerdScreen {...tray} agents={[moved]} queues={[queue([workspace('elsewhere')])]} />));
+    expect(renderer.root.findByType(AgentActionsPopup).props.visible).toBe(false);
+    expect(tray.onCloseSpace).not.toHaveBeenCalled();
+  });
+
+  test('disconnecting the selected machine cancels a direct space closure', () => {
+    const tray = agentTray();
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
+    openAgentMenu();
+    act(() => { menuRow('herd.closeSpace').props.onPress(); });
+    const disconnected = { ...tray.queues[0], connected: false };
+    act(() => renderer.update(<HerdScreen {...tray} queues={[disconnected]} />));
+    expect(renderer.root.findAllByProps({ title: 'herd.closeWorkspaceTitle' })).toHaveLength(0);
+    expect(renderer.root.findByProps({ testID: 'herd-single-space-a' }).props.onLongPress).toBeUndefined();
+    act(() => renderer.update(<HerdScreen {...tray} />));
+    expect(renderer.root.findAllByProps({ title: 'herd.closeWorkspaceTitle' })).toHaveLength(0);
+    expect(tray.onCloseSpace).not.toHaveBeenCalled();
+  });
+
+  test('grouped panes keep Close space on the shared header only', () => {
+    const tray = multiTray();
+    act(() => { renderer = create(<HerdScreen {...tray} />); });
+    const row = renderer.root.findAll(node => String(node.type) === 'Pressable' &&
+      node.props.accessibilityLabel?.startsWith('herd.openAgentTerminal'))[0];
+    act(() => { row.props.onLongPress(); });
+    const popup = renderer.root.findByType(AgentActionsPopup);
+    expect(popup.props.visible).toBe(true);
+    expect(popup.props.onCloseSpace).toBeUndefined();
+    act(() => { popup.props.onClose(); });
+    act(() => { button('herd.spaceOnHost').props.onLongPress(); });
+    expect(button('herd.closeSpace').findByProps({ as: 'Trash' })).toBeDefined();
+    act(() => { button('herd.closeSpace').props.onPress(); });
+    expect(renderer.root.findByProps({ title: 'herd.closeWorkspaceTitle' }).props.destructive).toBe(true);
+    expect(tray.onCloseSpace).not.toHaveBeenCalled();
+  });
+
   test('long pressing a single pane exposes space editing and guarded space closing', () => {
     const tray = agentTray();
     act(() => { renderer = create(<HerdScreen {...tray} />); });
@@ -1190,16 +1261,32 @@ describe('Herd feed and new sessions', () => {
     expect(tray.onCloseTab).not.toHaveBeenCalled();
   });
 
+  test('sidebar highlights only the selected host and pane as selection changes', () => {
+    const tray = agentTray();
+    const view = (selectedHostId: string, selectedPaneId: string) => (
+      <HerdScreen {...tray} sidebarWidth={280} selectedHostId={selectedHostId} selectedPaneId={selectedPaneId} />
+    );
+    act(() => { renderer = create(view('other', 'pane-1')); });
+    const row = renderer.root.findByProps({ testID: 'herd-single-space-a' });
+    expect(row.props.accessibilityState?.selected).toBeFalsy();
+    act(() => renderer.update(view('host-1', 'pane-1')));
+    expect(row.props.accessibilityState.selected).toBe(true);
+    act(() => renderer.update(view('host-1', 'pane-2')));
+    expect(row.props.accessibilityState?.selected).toBeFalsy();
+  });
+
   test('two panes sharing a terminal have distinct rows and open exactly the tapped pane', () => {
     const tray = agentTray();
     const first = { ...tray.agents[0], paneLabel: '1/2' };
     const second = { ...first, paneLabel: '2/2', agent: { ...first.agent, pane_id: 'second' } };
-    act(() => { renderer = create(<HerdScreen {...tray} agents={[first, second]} />); });
+    act(() => { renderer = create(<HerdScreen {...tray} agents={[first, second]}
+      selectedHostId="host-1" selectedPaneId="second" />); });
     const list = findHost(renderer.root, 'FlatList').props.data as { kind: string; key: string }[];
     expect(new Set(list.filter(row => row.kind === 'agent').map(row => row.key)).size).toBe(2);
     const target = renderer.root.findByProps({ children: 'tab-1 · 2/2' });
     const row = renderer.root.find(node => String(node.type) === 'Pressable' &&
       node.props.accessibilityRole === 'button' && node.findAll(child => child === target).length > 0);
+    expect(renderer.root.findAll(node => !!node.props.accessibilityState?.selected)).toEqual([row]);
     act(() => { row.props.onPress(); });
     expect(tray.onOpenTerminal).toHaveBeenCalledWith('host-1', second.agent);
   });
@@ -1379,7 +1466,7 @@ describe('Herd feed and new sessions', () => {
     const menu = renderer.root.findByType(AgentActionsPopup);
     const actions = menu.findAll(node => ['Switch', 'Pressable'].includes(String(node.type))
       && node.props.accessibilityLabel !== 'common.close');
-    expect(actions.map(node => node.props.accessibilityLabel)).toEqual(['herd.editSpace']);
+    expect(actions.map(node => node.props.accessibilityLabel)).toEqual(['herd.editSpace', 'herd.closeSpace']);
   });
 
   test('a shell in a multi-pane space offers no empty actions sheet', () => {

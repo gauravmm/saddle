@@ -941,6 +941,9 @@ export const en = {
   'rail.rename': 'Rename',
 
   'session.backToHerd': 'Back to Spaces',
+  'session.hideSpaces': 'Hide Spaces',
+  'session.showSpaces': 'Show Spaces',
+  'session.paneNeedsYou': 'A pane needs you',
   'session.shells': 'Shells',
   'session.openTab': 'Open {{tab}} tab',
   'session.closeTab': 'Close {{tab}} tab',

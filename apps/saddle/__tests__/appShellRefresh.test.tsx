@@ -11,6 +11,7 @@ jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('react-native', () => ({
   View: 'View',
+  useWindowDimensions: () => mockWindow,
   ActivityIndicator: 'ActivityIndicator',
   Pressable: 'Pressable',
   NativeModules: {},
@@ -24,6 +25,7 @@ jest.mock('react-native-saddle-ssh', () =>
 jest.mock('expo-blur', () => ({ BlurTargetView: 'BlurTargetView' }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: 'SafeAreaView',
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0 }),
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -79,6 +81,9 @@ jest.mock('../src/components/LiveSessionView', () => ({
     return null;
   },
 }));
+
+jest.mock('react-native-keyboard-controller', () => ({ useKeyboardState: () => 0 }));
+const mockWindow = { width: 351, height: 805 };
 
 type Props = ComponentProps<typeof AppShell>;
 
@@ -385,5 +390,60 @@ test('Herd uses the latest host event or sync and refreshes each machine accordi
     expect(connectSavedHost.mock.calls).toEqual([[presentationSessions[1].host]]);
   } finally {
     act(() => renderer.unmount());
+  }
+});
+
+test('unfolding and toggling reuse the selected terminal and the full Spaces feed', () => {
+  const { props } = setup();
+  const session = props.sessions.activeSession!;
+  session.host = { name: 'Studio', host: 'studio' } as typeof session.host;
+  props.sessions.herdView = jest.fn(() => ({ revision: 1, hosts: [], agents: [] }));
+  props.terminals.get = () => ({
+    activeTerminalId: 'terminal-1',
+    sessions: [{ terminalId: 'terminal-1', paneId: 'pane-1', title: 'Shell', status: 'connected', reconnectAttempt: 0 }],
+  });
+  props.sessions.openAgentTerminal = jest.fn();
+  props.navigation.mountedTabs = new Set(['herd', 'terminal']);
+  props.navigation.state.tab = 'herd';
+  let renderer!: ReactTestRenderer;
+  const resize = (width: number, height: number, viewportHeight = height) => {
+    Object.assign(mockWindow, { width, height });
+    act(() => {
+      renderer.update(<AppShell {...props} />);
+      renderer.root.find(node => !!node.props.onLayout).props.onLayout({
+        nativeEvent: { layout: { width, height: viewportHeight, y: 0 } },
+      });
+    });
+  };
+  try {
+    act(() => { renderer = create(<AppShell {...props} />); });
+    const feed = renderer.root.findByType('HerdScreen' as never);
+    const terminal = renderer.root.findByType(LiveSessionView);
+    resize(692, 763);
+    expect(feed.props.sidebarWidth).toBeUndefined();
+    expect(terminal.props.visible).toBe(false);
+    props.navigation.state.tab = 'terminal';
+    act(() => renderer.update(<AppShell {...props} />));
+    expect(feed.props).toMatchObject({
+      selectedHostId: session.id, selectedPaneId: 'pane-1', sidebarWidth: 280,
+    });
+    resize(692, 763, 402);
+    expect(terminal.props.sidebar.width).toBe(280);
+    act(() => { terminal.props.sidebar.toggle(); });
+    expect(terminal.props.sidebar.width).toBe(0);
+    resize(351, 805);
+    expect(terminal.props.sidebar).toBeUndefined();
+    resize(960, 640);
+    expect(terminal.props.sidebar.width).toBe(0);
+    act(() => { terminal.props.sidebar.toggle(); });
+    expect(terminal.props.sidebar.width).toBe(328);
+    resize(844, 390);
+    expect(terminal.props.sidebar).toBeUndefined();
+    expect(renderer.root.findByType(LiveSessionView)).toBe(terminal);
+    expect(renderer.root.findByType('HerdScreen' as never)).toBe(feed);
+    expect(props.sessions.openAgentTerminal).not.toHaveBeenCalled();
+  } finally {
+    Object.assign(mockWindow, { width: 351, height: 805 });
+    act(() => renderer?.unmount());
   }
 });

@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import type { SpacesSidebar } from '../hooks/useSpacesSidebar';
 import type { ComposerDraftRequest } from '../lib/composerDraftRequest';
 import type { TerminalComposerStore } from '../lib/terminalComposerStore';
 
@@ -18,6 +19,7 @@ import type { PaneInfo } from '../types';
 import { SessionScreen } from './SessionScreen';
 
 interface Props {
+  sidebar?: SpacesSidebar;
   composerDraftRequest?: ComposerDraftRequest;
   onComposerDraftConsumed?: (id: number) => void;
   session: SessionPresentation;
@@ -64,6 +66,7 @@ interface Props {
 
 /** Adapts one application-level live host into SessionScreen's local contract. */
 export function LiveSessionView({
+  sidebar,
   composerDraftRequest,
   onComposerDraftConsumed,
   session,
@@ -126,6 +129,7 @@ export function LiveSessionView({
   );
   return (
     <SessionScreen
+      sidebar={sidebar}
       composerDraftRequest={composerDraftRequest}
       onComposerDraftConsumed={onComposerDraftConsumed}
       hostId={session.hostId}

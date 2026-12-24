@@ -1867,6 +1867,22 @@ describe('input modes', () => {
     expect(props.composerStore.snapshot(target.key).text).toBe('kept');
   });
 
+  test('changing sidebar width keeps the focused composer and draft', async () => {
+    mount();
+    await enter('compose');
+    emitKeyboard(true);
+    const field = ui('MessageComposer');
+    act(() => { field.props.onChangeText('keep across folds'); });
+    clearCommands();
+    for (const sidebarWidth of [280, 0, 328]) {
+      act(() => renderer.update(<TerminalScreen {...props} sidebarWidth={sidebarWidth} />));
+      expect(ui('MessageComposer')).toBe(field);
+      expect(props.composerStore.snapshot(target.key).text).toBe('keep across folds');
+    }
+    expect(mockComposerHandle.blur).not.toHaveBeenCalled();
+    expect(Keyboard.dismiss).not.toHaveBeenCalled();
+  });
+
   test.each([false, true])('expanding and collapsing keep one text field and leave its keyboard alone', async useBack => {
     mount();
     await enter('compose');

@@ -8,6 +8,7 @@ import Pencil from 'lucide-react-native/icons/pencil';
 import Pin from 'lucide-react-native/icons/pin';
 import Plus from 'lucide-react-native/icons/plus';
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
+import Trash from 'lucide-react-native/icons/trash-2';
 import X from 'lucide-react-native/icons/x';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
@@ -45,9 +46,10 @@ interface Props {
   onCopy?: () => void;
   onRestart?: () => void;
   onEditSpace?: () => void;
+  onCloseSpace?: () => void;
 }
 
-type Destination = 'onCopy' | 'onRestart' | 'onEditSpace';
+type Destination = 'onCopy' | 'onRestart' | 'onEditSpace' | 'onCloseSpace';
 
 export function AgentActionsPopup(props: Props) {
   const { t } = useTranslation();
@@ -98,6 +100,7 @@ export function AgentActionsPopup(props: Props) {
                 onCopy={route('onCopy')}
                 onRestart={route('onRestart')}
                 onEditSpace={route('onEditSpace')}
+                onCloseSpace={route('onCloseSpace')}
               />
             </ScrollView>
           )}
@@ -107,13 +110,14 @@ export function AgentActionsPopup(props: Props) {
   );
 }
 
-function ActionRow({ icon, label, onPress, disabled, expanded, next }: {
+function ActionRow({ icon, label, onPress, disabled, expanded, next, destructive }: {
   icon: LucideIcon;
   label: string;
   onPress: () => void;
   disabled: boolean;
   expanded?: boolean;
   next?: boolean;
+  destructive?: boolean;
 }) {
   return (
     <Pressable
@@ -125,8 +129,8 @@ function ActionRow({ icon, label, onPress, disabled, expanded, next }: {
       style={rowStyle}
       className="flex-row items-center gap-3 py-2 active:opacity-60 disabled:opacity-50"
     >
-      <Icon as={icon} size={20} />
-      <Text className="flex-1">{label}</Text>
+      <Icon as={icon} size={20} className={destructive ? 'text-destructive' : undefined} />
+      <Text className={destructive ? 'flex-1 text-destructive' : 'flex-1'}>{label}</Text>
       {(next || expanded !== undefined) && (
         <Icon as={expanded ? ChevronDown : ChevronRight} size={18} className="text-muted-foreground" />
       )}
@@ -148,7 +152,7 @@ export function agentActionState({ kind, corePinned, preference, session }: Pick
 
 export function AgentActionsContent({
   corePinned, onPinChange, onMarkUnread, label, context, agentName, kind, session,
-  preference, busy, onClose, onCopy, onRestart, onEditSpace,
+  preference, busy, onClose, onCopy, onRestart, onEditSpace, onCloseSpace,
 }: Props) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -189,9 +193,10 @@ export function AgentActionsContent({
           {restart && <ActionRow icon={RotateCcw} label={t('herd.restartAgent')} disabled={busy} onPress={restart} />}
         </View>
       )}
-      {(onEditSpace || sessionValue) && (
+      {(onEditSpace || onCloseSpace || sessionValue) && (
         <View className="border-t border-border py-1">
           {onEditSpace && <ActionRow icon={Pencil} label={t('herd.editSpace')} disabled={busy} onPress={onEditSpace} next />}
+          {onCloseSpace && <ActionRow icon={Trash} label={t('herd.closeSpace')} disabled={busy} onPress={onCloseSpace} destructive />}
           {sessionValue && (
             <ActionRow icon={Info} label={t('herd.sessionDetails')} disabled={busy}
               onPress={() => setExpanded(value => !value)} expanded={expanded} />

@@ -116,6 +116,9 @@ type FeedItem =
     };
 
 interface Props {
+  sidebarWidth?: number;
+  selectedHostId?: string;
+  selectedPaneId?: string;
   getClient?: (hostId: string) => HerdrClient | undefined;
   onSetAgentPinned?: (hostId: string, terminalId: string, pinned: boolean) => Promise<void>;
   onMarkAgentUnread?: (hostId: string, terminalId: string) => Promise<void>;
@@ -157,6 +160,9 @@ export function HerdScreen(props: Props) {
 }
 
 const HerdScreenContent = memo(function HerdContent({
+  sidebarWidth,
+  selectedHostId,
+  selectedPaneId,
   getClient,
   onSetAgentPinned,
   onMarkAgentUnread,
@@ -193,7 +199,8 @@ const HerdScreenContent = memo(function HerdContent({
   const { bottom } = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const scale = fontScale * useAppFontScale();
-  const stackHeader = scale > 1.25 && width < 360 * scale;
+  const stackHeader = sidebarWidth ? sidebarWidth < 260 * scale : scale > 1.25 && width < 360 * scale;
+  const compactTimer = !stackHeader && (sidebarWidth ?? width) < 360 * scale;
   const lineHeight = Math.max(TARGET_HEIGHT, Math.ceil(24 * scale + 4));
   const headerHeight = stackHeader ? lineHeight * 2 : lineHeight;
   const singleQueue = queues.length === 1 ? queues[0] : undefined;
@@ -536,7 +543,9 @@ const HerdScreenContent = memo(function HerdContent({
   const offlineIndex = feedItems.findIndex(item => item.kind === 'offline-host' ||
     (item.kind === 'host-header' && !item.queue.connected));
   const menuItem = agentMenuTarget
-    ? agents.find(item => herdPaneKey(item) === herdPaneKey(agentMenuTarget))
+    ? agents.find(item => herdPaneKey(item) === herdPaneKey(agentMenuTarget) &&
+        item.agent.workspace_id === agentMenuTarget.agent.workspace_id &&
+        item.agent.terminal_id === agentMenuTarget.agent.terminal_id)
     : undefined;
   const agentName = (item?: HerdQueueAgent | null) => {
     const kind = item?.agent.agent?.trim() || item?.agent.agent_session?.agent.trim();
@@ -700,6 +709,7 @@ const HerdScreenContent = memo(function HerdContent({
               {!queue?.connected && (
                 <View className="flex-row items-center gap-2 pr-5" style={stackHeader ? { height: lineHeight, paddingLeft: 20 } : undefined}>
                   <LastSeen
+                    compact={compactTimer && !!connect}
                     status={pending ?? (queue ? 'disconnected' : undefined)}
                     timestamp={Math.max(queue?.lastActivityMs ?? 0, samples?.lastSuccessMs ?? 0, Date.parse(host?.lastConnectedAt ?? '') || 0)}
                   />
@@ -730,6 +740,7 @@ const HerdScreenContent = memo(function HerdContent({
           <AgentRow
             key={item.single ? 'single' : 'grouped'}
             client={getClient?.(item.item.hostId)}
+            selected={item.item.hostId === selectedHostId && item.item.agent.pane_id === selectedPaneId}
             item={item.item}
             position={item.position}
             single={!!item.single}
@@ -750,6 +761,9 @@ const HerdScreenContent = memo(function HerdContent({
       headerHeight,
       lineHeight,
       stackHeader,
+      compactTimer,
+      selectedHostId,
+      selectedPaneId,
       requestClose,
       singleAction,
       hasActions,
@@ -1002,7 +1016,7 @@ const HerdScreenContent = memo(function HerdContent({
       {targetQueue && targetSpace && spaceAction?.kind === 'edit' && (
         <ResourceEditorSheet
           visible
-          icon={TerminalIcon}
+          icon={spaceAction.closing ? Trash : TerminalIcon}
           title={spaceAction.closing ? t('herd.closeWorkspaceTitle') : t('herd.editSpace')}
           context={targetQueue.label}
           destructive={spaceAction.closing}
@@ -1028,6 +1042,7 @@ const HerdScreenContent = memo(function HerdContent({
               </ResourceEditorField>
               <Button variant="ghost" disabled={workspaceBusy} accessibilityLabel={t('herd.closeSpace')}
                 onPress={() => setSpaceAction({ ...spaceAction, closing: true })}>
+                <Icon as={Trash} size={18} color={colors.error} />
                 <Text style={{ color: colors.error }}>{t('herd.closeSpace')}</Text>
               </Button>
             </>
@@ -1042,6 +1057,7 @@ const HerdScreenContent = memo(function HerdContent({
       />
       <AgentActionsPopup
         onEditSpace={editableSingle && menuItem ? () => singleAction(menuItem, 'edit') : undefined}
+        onCloseSpace={editableSingle && menuItem ? () => singleAction(menuItem, 'close') : undefined}
         corePinned={menuItem?.corePinned}
         onPinChange={menuItem && onSetAgentPinned
           ? pinned => { void runAgentAction(menuItem, () =>
@@ -1146,7 +1162,8 @@ const HerdScreenContent = memo(function HerdContent({
   );
 });
 
-function LastSeen({ timestamp, status }: {
+function LastSeen({ timestamp, status, compact }: {
+  compact: boolean;
   timestamp: number;
   status?: 'connecting' | 'reconnecting' | 'disconnected';
 }) {
@@ -1185,9 +1202,9 @@ function LastSeen({ timestamp, status }: {
   return (
     <Text
       className="text-[11px] text-muted-foreground"
-      accessibilityLabel={status ? `${t(`status.${status}`)}, ${lastSeen}` : undefined}
+      accessibilityLabel={status ? `${t(`status.${status}`)}, ${lastSeen}` : lastSeen}
     >
-      {lastSeen}
+      {compact ? duration : lastSeen}
     </Text>
   );
 }
@@ -1430,6 +1447,7 @@ function JumpButton({ color, label, onPress }: {
 
 const AgentRow = memo(
   function AgentRowComponent({
+    selected,
     client,
     item,
     position,
@@ -1443,6 +1461,7 @@ const AgentRow = memo(
     busy,
     actionPending,
   }: {
+    selected: boolean;
     client?: HerdrClient;
     item: HerdQueueAgent;
     position: GroupPos;
@@ -1593,13 +1612,16 @@ const AgentRow = memo(
                 ? { ...borderStyle, borderTopWidth: 0 } : borderStyle,
               contentStyle,
               {
-                backgroundColor: readOnly ? colors.surfaceRaised : isBlocked
+                backgroundColor: selected ? colors.primaryContainer : readOnly ? colors.surfaceRaised : isBlocked
                   ? colors.blockedContainer
                   : colors.surface,
               },
             ]}
             {...panResponder.panHandlers}
           >
+            {selected && (
+              <View pointerEvents="none" className="absolute inset-y-0 left-0 w-[3px]" style={{ backgroundColor: colors.link }} />
+            )}
             {isBlocked ? (
               <View
                 pointerEvents="none"
@@ -1615,6 +1637,7 @@ const AgentRow = memo(
               />
             ) : null}
             <Pressable
+              accessibilityState={selected ? { selected: true } : undefined}
               testID={single ? `herd-single-${spaceName}` : undefined}
               accessibilityActions={
                 readOnly || actionPending
@@ -1742,6 +1765,7 @@ const AgentRow = memo(
     previous.item.paneLabel === next.item.paneLabel &&
     previous.item.corePinned === next.item.corePinned &&
     previous.item.coreHierarchy === next.item.coreHierarchy &&
+    previous.selected === next.selected &&
     previous.single === next.single &&
     previous.onSpaceAction === next.onSpaceAction &&
     previous.position === next.position &&

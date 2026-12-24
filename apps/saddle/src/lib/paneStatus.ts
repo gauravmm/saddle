@@ -20,5 +20,7 @@ export function activePaneForTerminal(
   const active = sessions.find(
     session => session.terminalId === activeTerminalId,
   );
-  return panes.find(pane => pane.terminal_id === active?.terminalId);
+  if (!active) return undefined;
+  return panes.find(pane => pane.pane_id === active.paneId && pane.terminal_id === active.terminalId)
+    ?? panes.find(pane => pane.terminal_id === active.terminalId);
 }

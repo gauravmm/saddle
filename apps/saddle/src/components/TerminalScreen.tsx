@@ -174,6 +174,7 @@ interface Props {
   historyEntries: readonly string[];
   compact?: boolean;
   sessionControls?: ReactNode;
+  sidebarWidth?: number;
   sessionChromeInset?: number;
   onControlBarHeightChange?: (height: number) => void;
   latencyMs?: number | null;
@@ -406,6 +407,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       historyEntries,
       compact = false,
       sessionControls,
+      sidebarWidth = 0,
       sessionChromeInset = 0,
       onControlBarHeightChange,
       latencyMs = null,
@@ -449,7 +451,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const appGlassEnabled = useAppGlassEnabled();
     useClipboardCopyFeedback(visible);
     const { t } = useTranslation();
-    const { bottom: bottomSafeAreaInset, top: topSafeAreaInset } =
+    const { bottom: bottomSafeAreaInset, top: topSafeAreaInset, left, right } =
       useSafeAreaInsets();
     const session = activeTarget?.session || null;
     const terminalId = session?.terminalId || '';
@@ -2059,7 +2061,12 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               accessibilityViewIsModal={composeExpanded}
               importantForAccessibility={bubbleHandingOver ? 'no-hide-descendants' : 'auto'}
               pointerEvents={bubbleHandingOver ? 'none' : 'box-none'}
-              style={[StyleSheet.absoluteFill, bubbleHandingOver && { opacity: 0 }]}
+              style={[
+                StyleSheet.absoluteFill,
+                // The portal lives outside the safe-area and terminal containers.
+                !composeExpanded && sidebarWidth > 0 && { left: left + sidebarWidth, right },
+                bubbleHandingOver && { opacity: 0 },
+              ]}
             >
               <Animated.View
                 collapsable={false}
