@@ -14,6 +14,10 @@ export async function compareSurface(surface, image, platform, filename, cdp) {
       : !ios && width === 1080 && height >= 2400
         ? 63
         : 0;
+  // Expand the shared scroller for capture so tall frames include their lower controls.
+  const expanded = await surface.page().addStyleTag({
+    content: '.journey .frames.paired { max-height: none; }',
+  });
   const original = await surface.getAttribute('style');
   await surface.evaluate(
     (node, [w, h]) => {
@@ -49,6 +53,7 @@ export async function compareSurface(surface, image, platform, filename, cdp) {
         : node.setAttribute('style', style),
     original,
   );
+  await expanded.evaluate(node => node.remove());
   return image.evaluate(
     async (native, { png, top }) => {
       const web = new Image();
