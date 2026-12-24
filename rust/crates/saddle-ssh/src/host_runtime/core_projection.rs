@@ -8,11 +8,13 @@ use std::sync::Arc;
 pub(super) struct State {
     running: bool,
     dirty: bool,
+    machines_changed: bool,
 }
 
-pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
+pub(super) fn schedule(inner: &Arc<RuntimeInner>, machines_changed: bool) {
     let mut pending = inner.core_projection.lock();
     pending.dirty = true;
+    pending.machines_changed |= machines_changed;
     if pending.running {
         return;
     }
@@ -23,6 +25,7 @@ pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
     drop(pending);
     let inner = inner.clone();
     runtime.spawn(async move {
+        let mut notify_routes = false;
         loop {
             {
                 let mut pending = inner.core_projection.lock();
@@ -31,6 +34,7 @@ pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
                     return;
                 }
                 pending.dirty = false;
+                notify_routes |= std::mem::take(&mut pending.machines_changed);
             }
             // Let an in-flight recovery snapshot commit before reading the
             // model again. Publishing while its older RPC result is pending
@@ -68,6 +72,9 @@ pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
                             state
                                 .host_state
                                 .apply_core_projection(generation, snapshot, now_ms());
+                        // A lost gateway can leave identical synthetic panes.
+                        // Surface membership changes even when no geometry moved.
+                        let machines_changed = std::mem::take(&mut notify_routes);
                         // Subscription bookkeeping only: Core already observes all
                         // terminals on the same channel, including new terminals.
                         let pane_ids = state.host_state.pane_ids();
@@ -75,16 +82,16 @@ pub(super) fn schedule(inner: &Arc<RuntimeInner>) {
                             event.pane_ids = pane_ids;
                         }
                         drop(state);
-                        outcome
+                        (outcome, machines_changed)
                     };
                     match outcome {
-                        ApplyResult::Applied => {
+                        (ApplyResult::Applied, _) | (ApplyResult::IgnoredStale, true) => {
                             emit_host_state(&inner);
                         }
-                        ApplyResult::NeedsResync(reason) => {
+                        (ApplyResult::NeedsResync(reason), _) => {
                             super::events::schedule_state_resync(inner.clone(), reason);
                         }
-                        ApplyResult::IgnoredStale => {}
+                        (ApplyResult::IgnoredStale, false) => {}
                     }
                 })
                 .await

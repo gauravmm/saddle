@@ -118,6 +118,13 @@ impl HerdrConnection {
         core.routes()
     }
 
+    pub(crate) async fn check_downstreams(&self) -> bool {
+        let Some(core) = self.core.read().clone() else {
+            return false;
+        };
+        core.check_downstreams().await
+    }
+
     pub(crate) async fn core(
         self: &Arc<Self>,
     ) -> Result<Arc<crate::hc_transport::Core>, HerdrControlError> {

@@ -304,6 +304,16 @@ impl Core {
         }
         Some(self.model.get()?.routes())
     }
+    pub(crate) async fn check_downstreams(&self) -> bool {
+        let Some(model) = self.model.get() else {
+            return false;
+        };
+        if self.is_alive() && matches!(model.check_downstreams(self).await, Ok(true)) {
+            return self.is_alive();
+        }
+        false
+    }
+
     pub(crate) fn socket_path(&self) -> Option<String> {
         self.socket_path.lock().clone()
     }
@@ -523,6 +533,7 @@ impl Core {
                         crate::host_runtime::core_state_changed(
                             connection.client_key(),
                             self.revision,
+                            changes.machines,
                         );
                     }
                 }

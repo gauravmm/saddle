@@ -1,7 +1,7 @@
 {
   "supported": [
     "hello", "terminal.run", "terminal.list", "terminal.get", "terminal.kill", "terminal.label",
-    "terminal.read", "terminal.attach", "terminal.send", "terminal.keys", "doc.get", "doc.set", "events.subscribe"
+    "terminal.read", "terminal.attach", "terminal.send", "terminal.keys", "machine.list", "doc.get", "doc.set", "events.subscribe"
   ],
   "exempt": {
     "server.status": "Server health comes from the active SSH transport and handshake.",
@@ -18,7 +18,6 @@
     "file.write": "Remote file operations use SFTP.",
     "file.edit": "Remote file operations use SFTP.",
     "machine.add": "Saddle manages SSH profiles independently of the core machine registry.",
-    "machine.list": "Saddle manages SSH profiles independently of the core machine registry.",
     "machine.connect": "Connections go directly to each host over SSH.",
     "machine.rename": "Saddle manages SSH profiles independently of the core machine registry.",
     "machine.rm": "Saddle manages SSH profiles independently of the core machine registry.",
@@ -26,6 +25,7 @@
   },
   "operations": {
     "connect": ["Connect and trust a host", "see:terminal-surface"],
+    "machine.list": ["Reopen a live draft in both directions", "verified:downstream-recovery"],
     "workspace.create": ["Launch Pi in a remote folder", "verified:process-directory"],
     "agent.start": ["Launch Pi in a remote folder", "verified:bytes:pi"],
     "workspace.rename": ["Rename a space", "verified:space-renamed"],

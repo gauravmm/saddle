@@ -578,3 +578,58 @@ fn forwarded_routes_require_connected_membership_and_clean_alias_document() {
     complete(client.refresh(&io)).unwrap();
     assert!(!client.routes().machines.contains_key("lab"));
 }
+
+#[test]
+fn silent_downstream_loss_and_return_require_new_membership_and_document_proof() {
+    let direct = client();
+    let io = Fake::new(prime(Value::Null, 1));
+    complete(direct.refresh(&io)).unwrap();
+    assert!(!complete(direct.check_downstreams(&io)).unwrap());
+
+    let gateway = client();
+    let registry = |state: &str| {
+        json!([{
+            "name":"branch","id":"core-b","state":state,"target":"ssh://b","host":"b","version":"1"
+        }])
+    };
+    let poll = |state| ("machine.list", Ok(json!({"machines":registry(state)})));
+    let list = |state| {
+        (
+            "terminal.list",
+            Ok(json!({
+                "machines":registry(state), "terminals":[terminal()], "hidden_finished":0
+            })),
+        )
+    };
+    let document = ("doc.get", Ok(json!({"value":null,"version":2})));
+    let io = Fake::new(vec![
+        list("connected"),
+        document.clone(),
+        document.clone(),
+        poll("connected"),
+        poll("unreachable"),
+        list("unreachable"),
+        poll("unreachable"),
+        poll("connected"),
+        list("connected"),
+        document,
+    ]);
+    complete(gateway.refresh(&io)).unwrap();
+    let live = gateway.routes();
+    assert_eq!(live.documents["branch"], 2);
+    assert!(!complete(gateway.check_downstreams(&io)).unwrap());
+    assert_eq!(gateway.routes(), live);
+    assert!(complete(gateway.check_downstreams(&io)).unwrap());
+    assert!(!gateway.routes().documents.contains_key("branch"));
+    complete(gateway.refresh(&io)).unwrap();
+    assert!(gateway.routes().machines.is_empty());
+    assert!(!complete(gateway.check_downstreams(&io)).unwrap());
+    assert!(complete(gateway.check_downstreams(&io)).unwrap());
+    assert!(!gateway.routes().documents.contains_key("branch"));
+    complete(gateway.refresh(&io)).unwrap();
+    let restored = gateway.routes();
+    assert_eq!(restored.machines["branch"], "core-b");
+    assert_eq!(restored.documents["branch"], 2);
+    assert!(restored.machine_epoch > live.machine_epoch);
+    assert!(io.replies.lock().unwrap().is_empty());
+}

@@ -4,7 +4,7 @@ use super::{
     Error,
     documents::{APP_DOCUMENT, Document, Documents},
     events::{Changes, DocumentKey, Notification, Snapshot},
-    generated::{HelloResult, Request, Response, SubscribeResult},
+    generated::{HelloResult, MachineView, Request, Response, SubscribeResult},
     projection::{self, Projection, View},
     wire::Kind,
 };
@@ -105,6 +105,21 @@ pub(crate) struct State {
     pub machines: BTreeMap<String, String>,
     pub machine_epoch: u64,
     pub machine_refreshed: u64,
+    has_downstreams: bool,
+}
+
+fn connected_machines(list: Vec<MachineView>) -> Result<BTreeMap<String, String>, Error> {
+    let mut machines = BTreeMap::new();
+    for machine in list {
+        if machine.state == "connected"
+            && !machine.name.is_empty()
+            && !machine.id.is_empty()
+            && machines.insert(machine.name, machine.id).is_some()
+        {
+            return Err(Error::InvalidMessage("duplicate machine alias".into()));
+        }
+    }
+    Ok(machines)
 }
 
 impl Client {
@@ -126,6 +141,7 @@ impl Client {
                 machines: BTreeMap::new(),
                 machine_epoch: 1,
                 machine_refreshed: 0,
+                has_downstreams: false,
             }),
         })
     }
@@ -235,6 +251,52 @@ impl Client {
         Ok(all)
     }
 
+    /// Core 0.1.16 can stop forwarding without sending a machine event.
+    /// Poll only configured gateways. A change revokes forwarding evidence
+    /// until the usual terminal.list and per-alias document reads complete.
+    pub async fn check_downstreams<T: Transport>(
+        &self,
+        io: &T,
+    ) -> Result<bool, CallError<T::Failure>> {
+        let (epoch, supports_machine_list) = {
+            let state = self.state();
+            if !state.has_downstreams || state.machine_epoch != state.machine_refreshed {
+                return Ok(false);
+            }
+            (
+                state.machine_epoch,
+                state.hello.methods.iter().any(|m| m == "machine.list"),
+            )
+        };
+        let response = if supports_machine_list {
+            io.rpc(Request::machine_list(
+                super::generated::MachineListParams::default(),
+            ))
+            .await
+        } else {
+            io.rpc(Request::terminal_list(
+                super::generated::TerminalListParams::default(),
+            ))
+            .await
+        };
+        // Failed liveness reads also require fresh membership proof. They
+        // cannot establish deletion or authorize a new downstream.
+        let machines = match response {
+            Ok(Response::MachineList(list)) => connected_machines(list.machines).ok(),
+            Ok(Response::TerminalList(list)) => connected_machines(list.machines).ok(),
+            _ => None,
+        };
+        let mut state = self.state();
+        if state.machine_epoch != epoch || machines.as_ref() == Some(&state.machines) {
+            return Ok(false);
+        }
+        state.machine_epoch = epoch
+            .checked_add(1)
+            .ok_or(Error::Limit("machine revisions"))?;
+        drop(state);
+        Ok(true)
+    }
+
     pub async fn refresh<T: Transport>(&self, io: &T) -> Result<(), CallError<T::Failure>> {
         let epoch = {
             let state = self.state();
@@ -253,27 +315,17 @@ impl Client {
             if epoch != state.machine_epoch {
                 return Err(Error::DocumentConflict.into());
             }
-            let mut machines = BTreeMap::new();
-            for machine in list.machines {
-                if machine.state != "connected" || machine.name.is_empty() || machine.id.is_empty()
-                {
-                    continue;
-                }
-                if state
-                    .machines
-                    .get(&machine.name)
-                    .is_some_and(|id| id != &machine.id)
-                {
-                    state.documents.forget_machine(&machine.name);
+            state.has_downstreams = !list.machines.is_empty();
+            let machines = connected_machines(list.machines)?;
+            for (alias, id) in &machines {
+                if state.machines.get(alias).is_some_and(|prior| prior != id) {
+                    state.documents.forget_machine(alias);
                 }
                 let key = DocumentKey {
-                    machine: Some(machine.name.clone()),
+                    machine: Some(alias.clone()),
                     name: APP_DOCUMENT.into(),
                 };
                 state.documents.invalidate(key, 0)?;
-                if machines.insert(machine.name, machine.id).is_some() {
-                    return Err(Error::InvalidMessage("duplicate machine alias".into()).into());
-                }
             }
             let removed: Vec<_> = state
                 .machines

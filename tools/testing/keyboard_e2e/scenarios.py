@@ -63,6 +63,7 @@ class Scenario(unittest.TestCase):
     app: ClassVar[App]
     output: ClassVar[Path]
     seeded: ClassVar[bool] = False
+    captured_before_cleanup = False
 
     def setUp(self) -> None:
         if not Scenario.seeded:
@@ -89,7 +90,8 @@ class Scenario(unittest.TestCase):
             # A failed scenario leaves an unknown state, so the next one starts from a fresh install.
             Scenario.seeded = False
             print("".join(trace for _, trace in (*result.failures, *result.errors)[before:]), file=sys.stderr)
-            self.capture()
+            if not self.captured_before_cleanup:
+                self.capture()
         return outcome
 
     def checkpoint(self, step_id: str) -> None:
@@ -725,6 +727,8 @@ class MachineRoutes(Scenario):
         # survives a change in which link is preferred for new opens.
         self.phone.tap(self.phone.by_label(self.expect_rows(False, "Blocked")))
         self.phone.by_id("terminal-surface")
+        self.client.expect_mode("hidden")
+        self.phone.expect_keyboard(False)
         self.client.enter("compose")
         before, other = self.branch.mark(), self.gateway.mark()
         self.phone.type(word)
@@ -759,6 +763,16 @@ class MachineRoutes(Scenario):
         self.client.to_herd()
 
     def test_direct_failure_and_recovery(self) -> None:
+        try:
+            self.exercise_routes()
+        except Exception:
+            # unittest stops both SSH containers before Scenario.run sees the
+            # failure. Capture the actual screen before that changes its state.
+            self.capture()
+            self.captured_before_cleanup = True
+            raise
+
+    def exercise_routes(self) -> None:
         self.probe("direct")
         self.reopen_with_draft(self.branch, "Reopen via localhost", "forward")
         self.probe("via")

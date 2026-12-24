@@ -139,6 +139,9 @@ pub(super) fn set_monitoring_state(
                         tokio::spawn(measure_application_latency_inner(inner.clone()));
                     }
                     probe(inner.clone()).await;
+                    if inner.config.herdr_enabled && inner.herdr.check_downstreams().await {
+                        super::core_projection::schedule(&inner, true);
+                    }
                 }
                 let reconcile_due = last_reconcile.elapsed() >= RECONCILE_INTERVAL;
                 let needs_reconcile = {

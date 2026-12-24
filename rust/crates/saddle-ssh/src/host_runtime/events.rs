@@ -28,7 +28,7 @@ pub(super) fn reconcile_control_result(
         // Core's create adapter has already inserted the terminal and acknowledged
         // the desktop document. Project that model, including its exact layout,
         // after the control's view lock is released. UI activation need not wait.
-        super::core_projection::schedule(inner);
+        super::core_projection::schedule(inner, false);
         return;
     }
     let outcome = {
@@ -273,7 +273,7 @@ pub(crate) fn event_subscription_closed(client_key: &str, reason: String) -> boo
     true
 }
 
-pub(crate) fn core_state_changed(client_key: &str, revision: u64) {
+pub(crate) fn core_state_changed(client_key: &str, revision: u64, machines_changed: bool) {
     let runtime = runtimes().read().get(client_key).cloned();
     let Some(runtime) = runtime else {
         return;
@@ -284,7 +284,7 @@ pub(crate) fn core_state_changed(client_key: &str, revision: u64) {
         return;
     }
     super::core_attention::schedule(&runtime);
-    super::core_projection::schedule(&runtime);
+    super::core_projection::schedule(&runtime, machines_changed);
 }
 
 pub(crate) fn terminal_bridge_closed(
