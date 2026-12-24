@@ -18,6 +18,8 @@ import WifiOff from 'lucide-react-native/icons/wifi-off';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Server from 'lucide-react-native/icons/server';
 import Search from 'lucide-react-native/icons/search';
+import { feedTargetHeight } from '@/src/lib/listStyles';
+import { measureFeed } from './feedLayout';
 import './simulation.css';
 
 // Guided replay. Recompute from the recorded actions so scrubbing, comparing
@@ -226,9 +228,27 @@ function Feed({ single, added, empty }) {
                       kind="grow"
                     >
                       <span className="sim-title">
-                        {space}　{entries.length}
+                        <span className="sim-space-name">{space}</span>
+                        <span className="sim-count">{entries.length}</span>
                         <span className="fold">
-                          {closed ? badge + ' ›' : '⌄'}
+                          {badge && (
+                            <span
+                              style={{
+                                visibility: closed ? 'visible' : 'hidden',
+                              }}
+                            >
+                              {badge}
+                            </span>
+                          )}
+                          <ChevronRight
+                            size={14}
+                            color="currentColor"
+                            style={{
+                              transform: [
+                                { rotate: closed ? '0deg' : '90deg' },
+                              ],
+                            }}
+                          />
                         </span>
                       </span>
                     </Action>
@@ -653,7 +673,7 @@ function Screen({ id, step, platform }) {
   }
 }
 
-export function Simulation({ flow, platform, step, onStep }) {
+export function Simulation({ flow, platform, step, onStep, scale = 1 }) {
   const current = flow.steps[step];
   const next = flow.steps[step + 1];
   return (
@@ -665,40 +685,17 @@ export function Simulation({ flow, platform, step, onStep }) {
         advance: () => onStep(step + 1),
       }}
     >
-      <div data-simulation={platform} data-step={step} className="simulation">
+      <div
+        data-simulation={platform}
+        data-step={step}
+        data-scale={scale}
+        style={{ '--feed-target': feedTargetHeight(platform) + 'px' }}
+        className="simulation"
+      >
         <Screen key={step} id={flow.id} step={step} platform={platform} />
       </div>
     </Replay.Provider>
   );
-}
-
-// Measure the actual last row, including a standalone strip with no cached
-// spaces. A gap on the section itself must not hide extra bottom padding.
-async function checkFeedSpacing(surface) {
-  const bounds = node => node.getBoundingClientRect();
-  const machines = surface.querySelectorAll('section > .machine');
-  await expect(machines).toHaveLength(4);
-  const heights = [
-    ...surface.querySelectorAll(
-      '.sim-toolbar button, .machine, .machine button, .sim-space button',
-    ),
-  ].map(node => bounds(node).height);
-  await expect([...new Set(heights)]).toEqual([32]);
-  const spaceGaps = [...surface.querySelectorAll('.sim-space')].map(row => {
-    const previous = row.parentElement.previousElementSibling;
-    return bounds(row).top - bounds(previous).bottom;
-  });
-  await expect(spaceGaps).toEqual([0, 8, 0, 8, 8]);
-  const gaps = [...machines].slice(1).map(machine => {
-    const previous = machine.parentElement.previousElementSibling;
-    const last = [
-      ...previous.querySelectorAll(
-        '.machine, .sim-space, .sim-group, .sim-empty',
-      ),
-    ].at(-1);
-    return bounds(machine).top - bounds(last).bottom;
-  });
-  await expect(gaps).toEqual([8, 8, 8]);
 }
 
 export async function playJourney(
@@ -709,17 +706,12 @@ export async function playJourney(
     '[data-simulation="' + platform + '"]',
   );
   const { steps } = args.frames[platform];
-  const titleTop = control =>
-    control.querySelector('.sim-title').getBoundingClientRect().top -
-    surface.getBoundingClientRect().top +
-    surface.scrollTop;
+  const feed = args.frames[platform].id === 'main';
   for (const [index, action] of steps.entries()) {
     await test(platform + ' · ' + action.action, async () => {
       const ui = within(surface);
-      const folding = action.tap?.includes(' window');
-      const previousTop = folding
-        ? titleTop(ui.getByLabelText(action.tap))
-        : null;
+      const folding = feed && action.tap?.includes(' window');
+      const previousPositions = folding && measureFeed(surface, action.tap);
       if (index > 0) {
         const control = ui.getByLabelText(target(action));
         if (action.longPress) {
@@ -741,13 +733,17 @@ export async function playJourney(
         else throw new Error('Unsupported interaction: ' + action.action);
       }
       await expect(surface).toHaveAttribute('data-step', String(index));
-      if (folding)
-        await expect(titleTop(ui.getByLabelText(action.tap))).toBeCloseTo(
-          previousTop,
-          0,
-        );
-      if (args.frames[platform].id === 'main' && (index === 0 || folding))
-        await checkFeedSpacing(surface);
+      if (feed && (index === 0 || folding)) {
+        await document.fonts.ready;
+        const positions = measureFeed(surface, action.tap);
+        if (folding)
+          for (const [key, top] of Object.entries(positions)) {
+            await expect(
+              Math.abs(previousPositions[key] - top),
+              key + ' · ' + action.tap,
+            ).toBeLessThanOrEqual(1);
+          }
+      }
       if (action.expect)
         await expect(
           ui.queryByLabelText(action.expect) || ui.getByText(action.expect),

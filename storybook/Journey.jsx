@@ -81,6 +81,7 @@ export function Journey({ frames, coverage, outline }) {
   const platforms = Object.keys(frames);
   const [mode, select] = useState(platforms[0]);
   const [step, change] = useState(0);
+  const [large, enlarge] = useState(false);
   const modes = platforms.flatMap(p => [
     [p, labels[p]],
     [p + '-capture', labels[p] + ' + Screenshots'],
@@ -130,6 +131,11 @@ export function Journey({ frames, coverage, outline }) {
         >
           Next
         </button>
+        {['main', 'empty'].includes(flow.id) && (
+          <button aria-pressed={large} onClick={() => enlarge(!large)}>
+            200% text
+          </button>
+        )}
       </nav>
       <p>{flow.steps[step].description}</p>
       <p className="guide">Guided replay · {hint(flow.steps[step + 1])}</p>
@@ -142,6 +148,7 @@ export function Journey({ frames, coverage, outline }) {
               platform={platform}
               step={step}
               onStep={change}
+              scale={large ? 2 : 1}
             />
           </figure>
         ))}
