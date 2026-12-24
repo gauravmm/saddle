@@ -84,7 +84,7 @@ def journeys() -> list[dict[str, Any]]:
                 ),
                 step(
                     "Collapse the last space",
-                    "The last space on the last machine closes directly above Disconnected hosts.",
+                    "The last space on the last machine closes directly above the offline host strips.",
                     tap="api-server on Orchard, 1 window",
                     fullHeight=True,
                 ),
@@ -160,7 +160,6 @@ def journeys() -> list[dict[str, Any]]:
                 step(
                     "Open Settings",
                     "Add host is beside the Settings title.",
-                    scrollNavigationEnd=True,
                     tap="Settings",
                     settle=1800,
                 ),
@@ -172,7 +171,7 @@ def journeys() -> list[dict[str, Any]]:
                 ),
                 step(
                     "Save the host",
-                    "Studio joins the disconnected hosts section at the bottom of the unified feed.",
+                    "Studio appears at the bottom of the feed with a Connect action.",
                     scrollToEnd=True,
                     tap="Save host",
                     fullHeight=True,
@@ -306,6 +305,21 @@ def journeys() -> list[dict[str, Any]]:
                     tap="Notifications, Persistent",
                     fullHeight=True,
                     settle=1000,
+                ),
+            ],
+        },
+        {
+            "id": "empty",
+            "nav": "Empty states",
+            "title": "Find where to start a session",
+            "goal": "Distinguish an empty space, a host without spaces and a disconnected host.",
+            "steps": [
+                step(
+                    "Review empty hosts and spaces",
+                    "Scratch has no panes. Orchard has no spaces. Build and Workshop offer Connect.",
+                    fullHeight=True,
+                    start="Add pane to scratch on Cherusci",
+                    expect="New session on Orchard",
                 ),
             ],
         },

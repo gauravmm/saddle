@@ -80,7 +80,7 @@
         "action": "Collapse the last space",
         "tap": "api-server on Orchard, 1 window",
         "fullHeight": true,
-        "description": "The last space on the last machine closes directly above Disconnected hosts.",
+        "description": "The last space on the last machine closes directly above the offline host strips.",
         "id": "main-11"
       },
       {
@@ -163,7 +163,6 @@
     "steps": [
       {
         "action": "Open Settings",
-        "scrollNavigationEnd": true,
         "tap": "Settings",
         "settle": 1800,
         "description": "Add host is beside the Settings title.",
@@ -181,7 +180,7 @@
         "scrollToEnd": true,
         "tap": "Save host",
         "fullHeight": true,
-        "description": "Studio joins the disconnected hosts section at the bottom of the unified feed.",
+        "description": "Studio appears at the bottom of the feed with a Connect action.",
         "id": "add-03"
       }
     ]
@@ -425,6 +424,22 @@
         "settle": 1000,
         "description": "Expand Notifications to check alert preferences, test a notification or open system settings.",
         "id": "settings-02"
+      }
+    ]
+  },
+  {
+    "id": "empty",
+    "nav": "Empty states",
+    "title": "Find where to start a session",
+    "goal": "Distinguish an empty space, a host without spaces and a disconnected host.",
+    "steps": [
+      {
+        "action": "Review empty hosts and spaces",
+        "fullHeight": true,
+        "start": "Add pane to scratch on Cherusci",
+        "expect": "New session on Orchard",
+        "description": "Scratch has no panes. Orchard has no spaces. Build and Workshop offer Connect.",
+        "id": "empty-01"
       }
     ]
   }
