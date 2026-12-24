@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { expect } from 'storybook/test';
 import { Simulation, playJourney } from './Simulation.jsx';
 import './journey.css';
@@ -14,17 +14,19 @@ function Capture({ platform, frame }) {
   const src = './captures/' + platform + '/' + frame.image;
   return (
     <figure>
-      <figcaption>{labels[platform]} · Native screenshot</figcaption>
-      {canInspect && (
-        <label className="bounds-toggle">
-          <input
-            type="checkbox"
-            checked={show}
-            onChange={e => inspect(e.target.checked)}
-          />{' '}
-          Show native control bounds
-        </label>
-      )}
+      <figcaption>
+        {labels[platform]} · Native screenshot
+        {canInspect && (
+          <label className="bounds-toggle">
+            <input
+              type="checkbox"
+              checked={show}
+              onChange={e => inspect(e.target.checked)}
+            />{' '}
+            Control bounds
+          </label>
+        )}
+      </figcaption>
       <a className="capture" href={src} target="_blank" rel="noreferrer">
         <img
           onLoad={({ currentTarget: img }) =>
@@ -99,6 +101,11 @@ export function Journey({ frames, coverage }) {
   if (platforms.length > 1) modes.push(['compare', 'Android + iOS']);
   const visible = mode === 'compare' ? platforms : [mode.split('-')[0]];
   const flow = frames[visible[0]];
+  const pane = useRef(null);
+  const paired = mode === 'compare' || mode.endsWith('-capture');
+  useLayoutEffect(() => {
+    pane.current.scrollTop = 0;
+  }, [step, mode]);
   return (
     <main className="journey">
       <header>
@@ -139,7 +146,7 @@ export function Journey({ frames, coverage }) {
       </nav>
       <p>{flow.steps[step].description}</p>
       <p className="guide">Guided replay · {hint(flow.steps[step + 1])}</p>
-      <div className="frames">
+      <div ref={pane} className={paired ? 'frames paired' : 'frames'}>
         {visible.map(platform => (
           <figure key={platform}>
             <figcaption>{labels[platform]} · Interactive</figcaption>

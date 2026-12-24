@@ -27,7 +27,7 @@ try {
 
   const results = [];
   const page = await browser.newPage({
-    viewport: { width: 1280, height: 1600 },
+    viewport: { width: 1280, height: 900 },
   });
   const cdp = await page.context().newCDPSession(page);
   const strict = process.argv.includes('--exact');
@@ -75,7 +75,7 @@ try {
       if (strict)
         await cdp.send('Emulation.setDeviceMetricsOverride', {
           width: 1280,
-          height: 1600,
+          height: 900,
           deviceScaleFactor: platform === 'ios' ? 3 : 2.625,
           mobile: false,
         });
@@ -89,6 +89,26 @@ try {
           await img.decode();
           return { src: img.src, digest: img.dataset.digest };
         });
+        if (i === 0 && story.id === 'journeys--flow-1') {
+          await page.locator('.frames.paired').evaluate(pane => {
+            const surface = pane.querySelector('[data-simulation]');
+            const img = pane.querySelector('img[data-digest]');
+            const positions = () =>
+              [surface, img].map(node => node.getBoundingClientRect());
+            const [a, b] = positions();
+            pane.scrollTop = 100;
+            const [c, d] = positions();
+            if (
+              a.right > b.left ||
+              Math.abs(a.top - b.top) > 1 ||
+              pane.scrollTop < 1 ||
+              Math.abs(a.top - c.top - (b.top - d.top)) > 0.1 ||
+              surface.scrollTop !== 0
+            )
+              throw Error('Paired views must scroll together');
+            pane.scrollTop = 0;
+          });
+        }
         const name = new URL(src).pathname.split('/').pop();
         assert(src.endsWith('/captures/' + platform + '/' + name));
         assert(name.endsWith('-' + String(i + 1).padStart(2, '0') + '.png'));

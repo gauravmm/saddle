@@ -106,7 +106,44 @@
   fill: #faab2840;
 }
 .journey .bounds-toggle {
-  display: block;
+  display: inline-flex;
+  align-items: center;
   font-size: 13px;
-  margin-bottom: 6px;
+  margin-left: 8px;
+}
+
+/* One scroll owner. Subgrid keeps both surfaces aligned under wrapping labels. */
+.journey .frames.paired {
+  grid-template-columns: repeat(2, minmax(310px, 1fr));
+  grid-template-rows: auto auto auto;
+  row-gap: 0;
+  justify-content: start;
+  max-height: 75vh;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.journey .paired > figure {
+  display: grid;
+  grid-row: 1 / 4;
+  grid-template-rows: subgrid;
+  align-items: start;
+}
+.journey .paired figcaption {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  align-self: stretch;
+}
+.journey .paired .simulation {
+  overflow: visible;
+  min-height: auto;
+  align-self: stretch;
+  aspect-ratio: auto;
+}
+.journey .paired > figure:first-child {
+  container-type: inline-size;
+}
+.journey .paired > figure:first-child .simulation {
+  min-height: 217cqw;
 }
