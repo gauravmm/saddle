@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
 import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import android.widget.TextView
@@ -53,8 +54,12 @@ class JourneyRecorder {
     var startedNotificationService = false
     try {
       val directory = requireNotNull(context.getExternalFilesDir(null))
+      var splitTerminal: Pair<WebView, Int>? = null
       for (i in 0 until steps.length()) {
         val step = steps.getJSONObject(i)
+        if (step.has("spacesVisible") && splitTerminal == null) {
+          splitTerminal = terminalViewport(activity)
+        }
         if (step.optBoolean("showBackgroundNotification")) {
           instrumentation.runOnMainSync {
             HerdrBackgroundService.updateCounts(2, 0, 0)
@@ -142,6 +147,15 @@ class JourneyRecorder {
         }
         controls.clear()
         val image = if (step.optBoolean("fullHeight")) capturePage(activity) else screenshot(activity)
+        if (step.has("spacesVisible")) {
+          val (original, splitWidth) = checkNotNull(splitTerminal)
+          val (current, width) = terminalViewport(activity)
+          check(current === original) { "Toggling Spaces replaced the terminal" }
+          check(if (step.getBoolean("spacesVisible")) width == splitWidth else width > splitWidth) {
+            "Unexpected terminal width after toggling Spaces: $width (split width $splitWidth)"
+          }
+          check(controls.keys.any { it.second == "Compose, Unsent draft" }) { "Lost the draft after toggling Spaces" }
+        }
         File(directory, "frame-$i.png").outputStream().use {
           image.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
@@ -189,7 +203,8 @@ class JourneyRecorder {
     node.getBoundsInScreen(bounds)
     val width = context.resources.displayMetrics.widthPixels
     val y = bounds.centerY()
-    val swipe = instrumentation.uiAutomation.executeShellCommand("input swipe ${width / 3} $y ${width - 1} $y 170")
+    // On a split notification shade the left side of the display holds quick settings.
+    val swipe = instrumentation.uiAutomation.executeShellCommand("input swipe ${bounds.centerX()} $y ${width - 1} $y 170")
     android.os.ParcelFileDescriptor.AutoCloseInputStream(swipe).use { it.readBytes() }
     repeat(40) {
       SystemClock.sleep(100)
@@ -237,6 +252,15 @@ class JourneyRecorder {
     if (this@descendants is ViewGroup) {
       for (i in 0 until childCount) yieldAll(getChildAt(i).descendants())
     }
+  }
+
+  private fun terminalViewport(activity: Activity): Pair<WebView, Int> {
+    var viewport: Pair<WebView, Int>? = null
+    instrumentation.runOnMainSync {
+      viewport = activity.window.decorView.descendants().filterIsInstance<WebView>()
+        .singleOrNull { it.isShown && it.width > 0 }?.let { it to it.width }
+    }
+    return checkNotNull(viewport) { "Expected one visible terminal WebView" }
   }
 
   private fun scrollContainer(activity: Activity) =

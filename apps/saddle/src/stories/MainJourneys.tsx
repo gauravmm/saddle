@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useSpacesSidebar } from '../hooks/useSpacesSidebar';
 import { ConnectionScreen } from '../components/ConnectionScreen';
 import type { LauncherRemote } from '../services/sessionLauncher';
 import { HerdScreen } from '../components/HerdScreen';
@@ -128,7 +129,16 @@ const demoTelemetry = new Map(Object.entries({
 }]));
 
 // Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
-export function MainJourneys({ empty = false, singleHost = false, initialSettings = false, onOpenBrowser = ignore }: { empty?: boolean; singleHost?: boolean; initialSettings?: boolean; onOpenBrowser?: () => void }) {
+export function MainJourneys({
+  empty = false, singleHost = false, initialSettings = false, initialTerminal = false, onOpenBrowser = ignore,
+}: {
+  empty?: boolean;
+  singleHost?: boolean;
+  initialSettings?: boolean;
+  initialTerminal?: boolean;
+  onOpenBrowser?: () => void;
+}) {
+  const { onLayout, sidebarWidth, sidebarStyle, toggleSidebar } = useSpacesSidebar();
   const [hosts, setHosts] = useState(() => initialHosts.map(profile).map(host =>
     host.id === 'build' ? { ...host, lastConnectedAt: new Date(Date.now() - 83 * 60_000).toISOString() } : host,
   ));
@@ -137,7 +147,9 @@ export function MainJourneys({ empty = false, singleHost = false, initialSetting
   const [names, setNames] = useState<Record<string, string>>({});
   const [lastSeen] = useState(() => Date.now() - 67 * 60_000);
   const [page, setPage] = useState<'feed' | 'settings' | 'add'>(initialSettings ? 'settings' : 'feed');
-  const [terminalTab, setTerminalTab] = useState<{ tab: string; hostId: string; cwd: string } | null>(null);
+  const [terminalTab, setTerminalTab] = useState<{
+    tab: string; hostId: string; cwd?: string; terminalId?: string; paneId?: string;
+  } | null>(initialTerminal ? { tab: 'Shell', hostId: 'orchard' } : null);
 
   const connect = (host: HostProfile) => {
     setConnectedIds(prev => (prev.includes(host.id) ? prev : [...prev, host.id]));
@@ -165,8 +177,6 @@ export function MainJourneys({ empty = false, singleHost = false, initialSetting
       />
     );
   }
-  if (terminalTab)
-    return <Terminal {...terminalTab} onExit={() => setTerminalTab(null)} />;
 
   const queues = hosts
     .filter(host => connectedIds.includes(host.id))
@@ -197,50 +207,75 @@ export function MainJourneys({ empty = false, singleHost = false, initialSetting
       compareAgentStatusPriority(a.agent.agent_status, b.agent.agent_status),
     );
 
+  const feedHidden = !!terminalTab && !sidebarWidth;
   return (
-    <View className="flex-1 bg-background">
-      <HerdScreen
-        queues={queues}
-        agents={agents}
-        savedHosts={hosts}
-        telemetry={demoTelemetry}
-        agentCommand="codex"
-        getLauncherRemote={() => demoRemote}
-        onConnectSavedHost={connect}
-        onOpenBrowser={onOpenBrowser}
-        onOpenSettings={() => setPage('settings')}
-        onCreateWorkspace={(hostId, cwd) => {
-          setTerminalTab({ tab: cwd.split('/').pop() || 'Shell', hostId, cwd });
-          return complete();
-        }}
-        onAddPane={(hostId, spaceId, tab) => {
-          setTerminalTab({ tab, hostId, cwd: '/home/dev/' + spaceId });
-          return complete();
-        }}
-        onCloseSpace={(hostId, spaceId) => {
-          setClosed(previous => [...previous, hostId + '/' + spaceId]);
-          return complete();
-        }}
-        onRenameSpace={(hostId, spaceId, label) => {
-          setNames(previous => ({ ...previous, [hostId + '/' + spaceId]: label }));
-          return complete();
-        }}
-        onCloseTab={complete}
-        onRefresh={complete}
-        onOpenTerminal={(hostId, agent) =>
-          setTerminalTab({
-            hostId, cwd: agent.cwd ?? '/home/dev',
-            tab: queues.find(queue => queue.id === hostId)?.tabs.find(tab => tab.tab_id === agent.tab_id)?.label ?? 'Shell',
-          })
-        }
-        onOpenFiles={ignore}
-        onStartServer={complete}
-        onCheckHerdr={unavailable}
-        onInstallHerdr={complete}
-        onOpenHerdrInstallation={ignore}
-        herdrInstallations={{}}
-        onOpenSshShell={hostId => setTerminalTab({ hostId, cwd: '/home/dev', tab: 'Shell' })}
-      />
+    <View className="flex-1 flex-row bg-background" onLayout={onLayout}>
+      <View
+        className={feedHidden ? 'absolute inset-0 opacity-0' : !terminalTab ? 'flex-1' : undefined}
+        style={terminalTab && sidebarWidth ? sidebarStyle : undefined}
+        pointerEvents={feedHidden ? 'none' : 'auto'}
+        accessibilityElementsHidden={feedHidden}
+        importantForAccessibility={feedHidden ? 'no-hide-descendants' : 'auto'}
+      >
+        <HerdScreen
+          sidebarWidth={terminalTab ? sidebarWidth : undefined}
+          selectedHostId={terminalTab?.hostId}
+          selectedPaneId={terminalTab?.paneId}
+          queues={queues}
+          agents={agents}
+          savedHosts={hosts}
+          telemetry={demoTelemetry}
+          agentCommand="codex"
+          getLauncherRemote={() => demoRemote}
+          onConnectSavedHost={connect}
+          onOpenBrowser={onOpenBrowser}
+          onOpenSettings={() => setPage('settings')}
+          onCreateWorkspace={(hostId, cwd) => {
+            setTerminalTab({ tab: cwd.split('/').pop() || 'Shell', hostId, cwd });
+            return complete();
+          }}
+          onAddPane={(hostId, spaceId, tab) => {
+            setTerminalTab({ tab, hostId, cwd: '/home/dev/' + spaceId });
+            return complete();
+          }}
+          onCloseSpace={(hostId, spaceId) => {
+            setClosed(previous => [...previous, hostId + '/' + spaceId]);
+            return complete();
+          }}
+          onRenameSpace={(hostId, spaceId, label) => {
+            setNames(previous => ({ ...previous, [hostId + '/' + spaceId]: label }));
+            return complete();
+          }}
+          onCloseTab={complete}
+          onRefresh={complete}
+          onOpenTerminal={(hostId, agent) =>
+            setTerminalTab({
+              hostId, terminalId: agent.terminal_id, paneId: agent.pane_id, cwd: agent.cwd ?? '/home/dev',
+              tab: queues.find(queue => queue.id === hostId)?.tabs.find(tab => tab.tab_id === agent.tab_id)?.label ?? 'Shell',
+            })
+          }
+          onOpenFiles={ignore}
+          onStartServer={complete}
+          onCheckHerdr={unavailable}
+          onInstallHerdr={complete}
+          onOpenHerdrInstallation={ignore}
+          herdrInstallations={{}}
+          onOpenSshShell={hostId => setTerminalTab({ hostId, cwd: '/home/dev', tab: 'Shell' })}
+        />
+      </View>
+      {terminalTab && (
+        <Terminal
+          {...terminalTab}
+          sidebar={toggleSidebar ? {
+            width: sidebarWidth,
+            toggle: toggleSidebar,
+            hostLabel: queues.find(queue => queue.id === terminalTab.hostId)?.label ?? terminalTab.hostId,
+            needsAttention: !sidebarWidth && queues.some(queue =>
+              queue.connected && queue.agents.some(agent => agent.agent_status === 'blocked')),
+          } : undefined}
+          onExit={() => setTerminalTab(null)}
+        />
+      )}
     </View>
   );
 }

@@ -5,6 +5,7 @@
 #   tools/testing/e2e-emulator.sh stop    shut down the emulators this script started
 # SADDLE_E2E_SHARDS sets how many, memory permitting. Other running emulators are left alone.
 # SADDLE_E2E_SUITE=journeys boots one for recording the user journeys, without the container VM.
+# SADDLE_E2E_SUITE=journeys-unfolded gives that disposable emulator a flat inner display.
 set -euo pipefail
 
 if [[ -n "${SADDLE_E2E_HOST:-}" ]]; then exec "$(dirname "$0")/e2e-remote.sh" tools/testing/e2e-emulator.sh "$@"; fi
@@ -20,7 +21,7 @@ IMAGE="system-images;android-36;google_apis;$ABI"
 IMAGE_DIR="system-images/android-36/google_apis/$ABI"
 DEVICE=medium_phone
 suite="${SADDLE_E2E_SUITE:-keyboard}"
-if [[ "$suite" == journeys ]]; then
+if [[ "$suite" == journeys || "$suite" == journeys-unfolded ]]; then
   AVD_PREFIX=saddle-journeys-api36 port=5600
 else
   AVD_PREFIX=saddle-e2e-api36 port=5580
@@ -144,17 +145,24 @@ start() {
     exit 1
   fi
   echo no | "$bin/avdmanager" create avd --force --name "$AVD" --package "$IMAGE" --device "$DEVICE" >/dev/null
+  local config="$ANDROID_AVD_HOME/$AVD.avd/config.ini"
+  if [[ "$suite" == journeys-unfolded ]]; then
+    # Match the unfolded Find N5's pixel size and logical density before Android boots.
+    awk '!/^hw\.lcd\.(width|height|density)[[:space:]]*=/' "$config" >"$config.new"
+    printf '%s\n' hw.lcd.width=2248 hw.lcd.height=2480 hw.lcd.density=520 >>"$config.new"
+    mv "$config.new" "$config"
+  fi
   # hw.keyboard=no makes Android use the on-screen keyboard, as a phone does.
   {
     echo "hw.keyboard=no"
     echo "disk.dataPartition.size=6G"
-  } >>"$ANDROID_AVD_HOME/$AVD.avd/config.ini"
+  } >>"$config"
   # -accel on fails instead of falling back to software emulation.
   local command=("$ANDROID_HOME/emulator/emulator" -avd "$AVD" -port "$PORT" -no-window -no-audio
     -no-boot-anim -no-snapshot -wipe-data -no-metrics -gpu "$GPU" -accel on
     -cores "$CORES" -memory "$MEMORY" -camera-back none -camera-front none)
   # Offline from boot: the on-screen keyboard changes its looks when it has downloaded new settings.
-  if [[ "$suite" == journeys ]]; then command+=(-dns-server 127.0.0.1); fi
+  if [[ "$suite" != keyboard ]]; then command+=(-dns-server 127.0.0.1); fi
   if [[ "$system" == Linux && ! -w /dev/kvm ]]; then
     command=(sg kvm -c "exec $(printf '%q ' "${command[@]}")")
   fi

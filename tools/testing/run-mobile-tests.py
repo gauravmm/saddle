@@ -50,7 +50,10 @@ def journeys(build: bool, ios: bool) -> bool:
         )
         if not run(*command):
             return False
-    return run(*RECORDER, *(["--ios"] if ios else []))
+    if ios:
+        return run(*RECORDER, "--ios")
+    # Both Android displays use the same APK and disposable emulator slot.
+    return run(*RECORDER) and run(*RECORDER, "--android-unfolded")
 
 
 def main() -> int:
@@ -83,6 +86,10 @@ def main() -> int:
                 if results[f"{label} capture"]:
                     flags = ["--ios"] if platform == "ios" else []
                     results[f"{label} comparison"] = run(*RECORDER, *flags, "--report-only", "--compare")
+                    if platform == "android":
+                        results["Android unfolded comparison"] = run(
+                            *RECORDER, "--android-unfolded", "--report-only", "--compare"
+                        )
         if args.suite != "journeys":
             results.update(run_e2e(workers, build, args.platform))
     if "Android E2E" in results:

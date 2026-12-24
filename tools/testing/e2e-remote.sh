@@ -18,17 +18,18 @@ case "$suite" in
     apks=(artifacts/saddle-e2e-arm64-v8a.apk artifacts/keyboard-e2e-screen.apk)
     fetch=(--delete)
     ;;
-  journeys)
+  journeys|journeys-unfolded)
     remote=saddle-e2e/journeys
     results=artifacts/journeys
+    if [[ "$suite" == journeys-unfolded ]]; then results=artifacts/journeys-android-unfolded; fi
     apks=(artifacts/saddle-journeys.apk artifacts/saddle-journeys-test.apk)
     fetch=(--include '*.png' --include '*.ui.json' --exclude '*') # keep the frames of flows this run left out
     # The low port limit stops this adb server from adopting the other suite's emulators.
-    command+=" SADDLE_E2E_SUITE=journeys SADDLE_E2E_HOME=\"\$E2E_ROOT/journeys/emulator\""
+    command+=" SADDLE_E2E_SUITE=$suite SADDLE_E2E_HOME=\"\$E2E_ROOT/journeys/emulator\""
     command+=" ANDROID_ADB_SERVER_PORT=5137 ADB_LOCAL_TRANSPORT_MAX_PORT=5553"
     ;;
   *)
-    echo "error: SADDLE_E2E_SUITE must be keyboard or journeys" >&2
+    echo "error: SADDLE_E2E_SUITE must be keyboard, journeys or journeys-unfolded" >&2
     exit 2
     ;;
 esac
@@ -46,7 +47,7 @@ ssh "$host" "mkdir -p $remote/artifacts"
 rsync -a --delete --exclude __pycache__ tools/ "$host:$remote/tools/"
 if [[ "$1" == *.py ]]; then
   rsync -a "${apks[@]}" "$host:$remote/artifacts/"
-  if [[ "$suite" == journeys ]]; then ssh "$host" "rm -rf $remote/$results"; fi
+  if [[ "$suite" != keyboard ]]; then ssh "$host" "rm -rf $remote/$results"; fi
 fi
 status=0
 ssh "$terminal" "$host" ". ~/saddle-e2e/env.sh && cd \"\$E2E_ROOT/${remote#saddle-e2e/}\" && $command" || status=$?

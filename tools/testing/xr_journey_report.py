@@ -95,10 +95,12 @@ def platform_report(output_dir: Path, flows: list[dict[str, Any]], platform: str
     """Write index.html with the ordered steps and their full-resolution PNGs embedded."""
     validate_flows(flows)
     root = output_root(output_dir)
-    if platform not in ("android", "ios", "ios-like"):
+    if platform not in ("android", "android-unfolded", "ios", "ios-like"):
         raise ValueError("Invalid gallery platform")
     prefix = "" if platform == "android" else f"{platform}-"
-    device = "Android emulator" if platform == "android" else "iOS Simulator"
+    device = {"android": "Android emulator", "android-unfolded": "Android emulator · Unfolded"}.get(
+        platform, "iOS Simulator"
+    )
     links: list[str] = []
     sections: list[str] = []
     count = 0

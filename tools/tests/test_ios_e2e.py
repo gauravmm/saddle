@@ -30,6 +30,7 @@ class IOSKeyboardTests(unittest.TestCase):
                 "HardwareKeys.test_typing_reaches_the_shell_and_the_app_shows_nothing",
                 "Dismissal.test_keys_mode_survives_and_a_tap_restores",
                 "RapidToggling.test_switching",
+                "Unfolding.test_spaces_toggle_preserves_terminal_draft",
             },
         )
 

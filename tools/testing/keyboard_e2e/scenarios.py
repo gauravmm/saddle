@@ -7,6 +7,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 import json
 from pathlib import Path
+import re
 import sys
 from typing import ClassVar, Literal
 import unittest
@@ -15,7 +16,7 @@ from .app import CONTAINER, MODE_BUTTON, App, Mode
 from .backend import Backend
 from .journeys import journey
 from .launcher_journey import live_launcher_steps
-from .phone import HardwareKeyboard, Phone
+from .phone import UI_TIMEOUT, HardwareKeyboard, Phone
 from .wait import wait_until
 
 
@@ -28,6 +29,7 @@ ANDROID_ONLY = {
     "HardwareKeys.test_typing_reaches_the_shell_and_the_app_shows_nothing": "USB injection",
     "Dismissal.test_keys_mode_survives_and_a_tap_restores": "IME dismissal",
     "RapidToggling.test_switching": "ADB timing",
+    "Unfolding.test_spaces_toggle_preserves_terminal_draft": "Android display resize",
 }
 
 
@@ -170,6 +172,61 @@ class Harness(Scenario):
             lambda n: n.id == "terminal-compose-input" and n.text in ("", draft["field"]),
         )
         self.app.enter("hidden")
+
+
+class Unfolding(Scenario):
+    """Follow one live shell from the cover screen to the inner display and back."""
+
+    def test_spaces_toggle_preserves_terminal_draft(self) -> None:
+        phone = self.phone
+        phone.device.verify_emulator()
+        size = re.fullmatch(r"Physical size: \d+x\d+(?:\s+Override size: (\d+x\d+))?", phone.shell("wm size").strip())
+        if not size:
+            self.fail("Cannot determine how to restore the emulator display")
+        restore = size[1] or "reset"
+        self.app.enter("compose")
+        phone.type("cat")
+        draft = self.app.typed_draft("cat")
+        self.app.enter("hidden")
+        folded = phone.by_id("terminal-surface").bounds[::2]
+        mark = self.backend.mark()
+
+        def split_visible() -> bool:
+            controls = {n.id: n.bounds for n in phone.nodes() if n.visible}
+            spaces = controls.get("herd-new-session")
+            terminal = controls.get("terminal-surface")
+            return bool(spaces and terminal and spaces[2] <= terminal[0])
+
+        try:
+            # Same logical dimensions as the inner display at the test phone's 420 dpi.
+            phone.shell("wm size 1816x2004")
+            wait_until("Spaces is left of the terminal", split_visible, UI_TIMEOUT)
+            split = phone.by_id("terminal-surface").bounds
+            phone.trace.append("verified:sidebar-split")
+            phone.tap(phone.by_label("Hide Spaces"))
+            phone.by_label("Show Spaces")
+            phone.wait_for(
+                "a wider terminal",
+                lambda n: n.id == "terminal-surface" and n.bounds[2] - n.bounds[0] > split[2] - split[0],
+            )
+            self.assertFalse(any(n.visible and n.id == "herd-new-session" for n in phone.nodes()))
+            phone.trace.append("verified:sidebar-expanded-terminal")
+            phone.tap(phone.by_label("Show Spaces"))
+            wait_until("Spaces returns beside the terminal", split_visible, UI_TIMEOUT)
+            self.assertEqual(phone.by_id("terminal-surface").bounds[::2], split[::2])
+            phone.trace.append("verified:sidebar-restored")
+        finally:
+            phone.shell(f"wm size {restore}")
+
+        phone.wait_for("the original terminal", lambda n: n.id == "terminal-surface" and n.bounds[::2] == folded)
+        self.assertFalse(any(n.visible and n.id == "herd-new-session" for n in phone.nodes()))
+        phone.trace.append("verified:folded-terminal")
+        self.app.enter("compose")
+        self.app.expect_draft(draft)
+        self.assertEqual(self.backend.received("t1", mark), b"")
+        phone.tap(phone.by_id("terminal-compose-send"))
+        self.backend.expect("t1", mark, submitted(draft), settle=True)
+        self.assertEqual(self.backend.received("t2", mark), b"")
 
 
 class ModeButtons(Scenario):

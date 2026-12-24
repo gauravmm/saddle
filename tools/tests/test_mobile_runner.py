@@ -44,6 +44,19 @@ class MobileRunnerTest(unittest.TestCase):
             command.assert_any_call("bash", "tools/builds/build-ios.sh", "--journeys")
             command.assert_any_call("tools/builds/build-android-journeys.sh")
 
+    def test_failed_unfolded_capture_prevents_reusing_stale_frames(self) -> None:
+        def run(*args: str) -> bool:
+            return "--android-unfolded" not in args
+
+        with (
+            mock.patch.object(sys, "argv", ["test", "--host", "mac", "--platform", "android", "--suite", "journeys"]),
+            mock.patch.dict(os.environ, {}, clear=True),
+            mock.patch.object(runner, "run", side_effect=run) as command,
+        ):
+            self.assertEqual(runner.main(), 1)
+            command.assert_called_with(*runner.RECORDER, "--android-unfolded")
+            self.assertFalse(any("build:storybook" in call.args for call in command.call_args_list))
+
     def test_failed_android_suite_stops_emulator_and_propagates_failure(self) -> None:
         def run(*args: str) -> bool:
             return "tools/testing/run-keyboard-e2e.py" not in args
@@ -91,7 +104,9 @@ class MobileRunnerTest(unittest.TestCase):
                     self.assertEqual(command.call_count, 7)
                 else:
                     command.assert_any_call("python3", "tools/testing/run-keyboard-e2e.py")
-                    self.assertEqual(command.call_count, 10)
+                    command.assert_any_call(*runner.RECORDER, "--android-unfolded")
+                    command.assert_any_call(*runner.RECORDER, "--android-unfolded", "--report-only", "--compare")
+                    self.assertEqual(command.call_count, 12)
 
     def test_coverage_gaps_fail_without_suppressing_storybook(self) -> None:
         def run(*args: str) -> bool:

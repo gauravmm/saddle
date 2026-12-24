@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { SpacesSidebar } from '../hooks/useSpacesSidebar';
 import { StableStatusBar } from '../components/AppPlatformBindings';
 import { SessionScreen } from '../components/SessionScreen';
 import type { TerminalOutput } from '../lib/terminalBridge';
@@ -141,7 +142,7 @@ function fixtureClient(host: string, cwd: string, clean: boolean): HerdrClient {
   } as unknown as HerdrClient;
 }
 
-function snapshotFor(labels: readonly string[], cwd: string): HerdrSnapshot {
+function snapshotFor(labels: readonly string[], cwd: string, terminalId: string): HerdrSnapshot {
   return {
     server: { running: true },
     focused_workspace_id: workspaceId,
@@ -172,7 +173,7 @@ function snapshotFor(labels: readonly string[], cwd: string): HerdrSnapshot {
     })),
     panes: labels.map((_label, index) => ({
       pane_id: `pane-${index}`,
-      terminal_id: `terminal-${index}`,
+      terminal_id: index === 0 ? terminalId : `terminal-${index}`,
       workspace_id: workspaceId,
       tab_id: `tab-${index}`,
       focused: index === 0,
@@ -188,11 +189,15 @@ export function Terminal({
   tab = 'Shell',
   hostId = 'orchard',
   cwd,
+  terminalId = 'terminal-0',
+  sidebar,
   onExit = ignore,
 }: {
   tab?: string;
   hostId?: string;
   cwd?: string;
+  terminalId?: string;
+  sidebar?: SpacesSidebar;
   onExit?: () => void;
 }) {
   const { top } = useSafeAreaInsets();
@@ -200,7 +205,7 @@ export function Terminal({
   const [composerStore] = useState(() => new TerminalComposerStore());
   const { client, snapshot, targets, terminalState } = useMemo(() => {
     const session: TerminalSession = {
-      terminalId: 'terminal-0',
+      terminalId,
       paneId: 'pane-0',
       title: tab,
       kind: 'herdr',
@@ -211,7 +216,7 @@ export function Terminal({
     const fixture = fixtureClient(hostId, directory, !!cwd);
     return {
       client: fixture,
-      snapshot: snapshotFor([tab, 'Dev server'], directory),
+      snapshot: snapshotFor([tab, 'Dev server'], directory, terminalId),
       targets: [
         {
           key: terminalRendererKey(hostId, session.terminalId),
@@ -225,7 +230,7 @@ export function Terminal({
         activeTerminalId: session.terminalId,
       },
     };
-  }, [cwd, hostId, tab]);
+  }, [cwd, hostId, tab, terminalId]);
 
   // Full-screen terminal is on by default: AppShell then hides the status bar
   // and drops the top inset, which the recorder root has already applied.
@@ -233,6 +238,7 @@ export function Terminal({
     <View className="flex-1" style={{ marginTop: Platform.OS === 'ios' ? 0 : -top }}>
       <StableStatusBar hidden isDark={isDark} />
       <SessionScreen
+        sidebar={sidebar}
         visible
         hostId={hostId}
         hostSessionId={hostId}

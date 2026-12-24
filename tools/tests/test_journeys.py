@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -54,6 +55,26 @@ class RecordMainTest(unittest.TestCase):
         )
         instrument = self.adb.commands("shell", "am", "instrument")
         self.assertEqual([call[call.index("flow") + 1] for call in instrument], ["main", "add-host"])
+
+    def test_unfolded_requires_a_matching_display_before_changing_emulator_state(self) -> None:
+        self.assertEqual(self.main([flow("main")], "--serial", "emulator-5554", "--android-unfolded"), 1)
+        self.assertTrue(self.adb.commands("shell", "wm", "size"))
+        self.assertFalse(self.adb.commands("shell", journeys.PIN_SYSTEM))
+        self.assertFalse(self.adb.commands("shell", "am", "instrument"))
+
+    def test_remote_unfolded_run_uses_one_profile_until_cleanup_even_on_failure(self) -> None:
+        failed = subprocess.CalledProcessError(1, "record")
+        with mock.patch.object(
+            journeys.subprocess, "run", side_effect=[mock.Mock(stdout="emulator-5600\n"), failed, None]
+        ) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                journeys.record_remotely([flow("terminal")], unfolded=True)
+        start, record, stop = run.call_args_list
+        for call in (start, record, stop):
+            self.assertEqual(call.kwargs["env"]["SADDLE_E2E_SUITE"], "journeys-unfolded")
+        self.assertEqual(start.args[0][-1], "start")
+        self.assertEqual(record.args[0][-3:], ["--android-unfolded", "--flow", "terminal"])
+        self.assertEqual(stop.args[0][-1], "stop")
 
     def test_unsafe_flow_id_is_rejected_before_adb(self) -> None:
         for mode in (["--serial", "emulator-5554"], ["--report-only"]):
@@ -177,6 +198,14 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(self.main("--accept")[0], 0)
         self.assertEqual(sorted(p.name for p in self.baseline.iterdir()), ["chat-01.png", "main-01.png"])
         self.assertTrue(self.stamp.exists())
+
+    def test_unfolded_review_cannot_replace_or_compare_against_the_phone_baseline(self) -> None:
+        self.assertEqual(self.main("--accept")[0], 0)
+        self.frame("main", b"wide")
+        self.assertEqual(self.main("--android-unfolded", "--accept")[0], 0)
+        self.assertEqual((self.baseline / "main-01.png").read_bytes(), PNG + b"1")
+        self.assertEqual(self.main("--android-unfolded", "--report-only", "--compare")[0], 0)
+        self.assertEqual(self.compare()[0], 1)
 
     def test_frames_of_an_older_ui_are_neither_accepted_nor_stamped(self) -> None:
         self.main("--accept")

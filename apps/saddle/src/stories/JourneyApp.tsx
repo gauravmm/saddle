@@ -2,7 +2,6 @@ import { Platform } from 'react-native';
 import { BrowserSurface } from '../browser/BrowserSurface';
 import { browserRegistry } from '../browser/registry';
 import { MainJourneys } from './MainJourneys';
-import { Terminal } from './TerminalJourney';
 import { XrPresentation } from './XrPresentationJourney';
 
 export default function JourneyApp({ flow }: { flow: string }) {
@@ -19,7 +18,7 @@ export default function JourneyApp({ flow }: { flow: string }) {
     case 'launcher':
       return <MainJourneys singleHost />;
     case 'terminal':
-      return <Terminal />;
+      return <MainJourneys initialTerminal />;
     case 'browser':
       return (
         <>

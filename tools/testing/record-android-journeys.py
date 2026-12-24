@@ -5,6 +5,7 @@ Use --ios with SADDLE_IOS_HOST set to run on a Mac after building the iOS journe
 
 With SADDLE_E2E_HOST set, an emulator is booted on that ssh host, the APKs from
 tools/builds/build-android-journeys.sh are recorded there, and the emulator is shut down again.
+Pass --android-unfolded to boot the inner-display profile and record into artifacts/journeys-android-unfolded.
 
 --compare checks the frames against the accepted baseline with reg-cli; --accept replaces the baseline.
 The baseline is shared by every worktree of the repository. Both leave the stamp that the ui-journeys
@@ -22,6 +23,7 @@ import subprocess
 import sys
 from typing import Any
 
+import android_unfolded
 import ios_journeys
 import xr_journey_report
 from android_emulator import Device, EmulatorError, require_single_pass
@@ -109,19 +111,21 @@ def record(device: Device, flow: dict[str, Any], output: Path) -> None:
         write_confined(output, step["image"].removesuffix(".png") + ".ui.json", ".json", controls)
 
 
-def record_remotely(flows: list[dict[str, Any]]) -> None:
-    os.environ["SADDLE_E2E_SUITE"] = "journeys"
+def record_remotely(flows: list[dict[str, Any]], unfolded: bool) -> None:
+    environment = {**os.environ, "SADDLE_E2E_SUITE": "journeys-unfolded" if unfolded else "journeys"}
     emulator = TOOLS / "e2e-emulator.sh"
-    started = subprocess.run([emulator, "start"], stdout=subprocess.PIPE, text=True, check=True)
+    started = subprocess.run([emulator, "start"], stdout=subprocess.PIPE, text=True, check=True, env=environment)
     try:
         command = [TOOLS / "e2e-remote.sh", "tools/testing/record-android-journeys.py"]
         command += ["--serial", started.stdout.split()[0]]
         command += ["--apk", APK, "--test-apk", TEST_APK]
+        if unfolded:
+            command.append("--android-unfolded")
         for flow in flows:
             command += ["--flow", flow["id"]]
-        subprocess.run(command, check=True)
+        subprocess.run(command, check=True, env=environment)
     finally:
-        subprocess.run([emulator, "stop"], check=True)
+        subprocess.run([emulator, "stop"], check=True, env=environment)
 
 
 def check_destinations(output_dir: Path, flows: list[dict[str, Any]]) -> Path:
@@ -203,7 +207,20 @@ def frame_names(flows: list[dict[str, Any]]) -> list[str]:
     return [step["image"] for flow in flows for step in flow["steps"]]
 
 
-def accept(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> None:
+def platform_id(ios: bool, unfolded: bool) -> str:
+    return "ios" if ios else "android-unfolded" if unfolded else "android"
+
+
+def checked_baseline(output: Path, flows: list[dict[str, Any]], platform: str) -> Path:
+    confined(output, REVIEWED, ".json").unlink(missing_ok=True)
+    check_collapse(output)
+    if any(flow["id"] == "empty" for flow in flows):
+        check_machine_spacing(output, platform == "ios", unfolded=platform == "android-unfolded")
+    baseline = baseline_dir()
+    return baseline if platform == "android" else output_root(baseline.with_name(f"baseline-{platform}"))
+
+
+def accept(output: Path, flows: list[dict[str, Any]], ios: bool = False, unfolded: bool = False) -> None:
     inputs = ui_hashes(ios)["inputs"]
     if stale := stale_flows(output, flows, inputs):
         raise ValueError(
@@ -212,24 +229,17 @@ def accept(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> None
     names = frame_names(flows)
     if missing := [name for name in names if not (output / name).is_file()]:
         raise ValueError(f"Not accepted: missing {', '.join(missing)}")
-    confined(output, REVIEWED, ".json").unlink(missing_ok=True)
-    check_collapse(output)
-    if any(flow["id"] == "empty" for flow in flows):
-        check_machine_spacing(output, ios)
-    baseline = output_root(baseline_dir().with_name("baseline-ios")) if ios else baseline_dir()
+    baseline = checked_baseline(output, flows, platform_id(ios, unfolded))
     copy_frames(output, baseline, names)
     stamp(output, inputs)
     print(f"Accepted {len(names)} frames as the baseline in {baseline}")
 
 
-def compare(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> bool:
+def compare(output: Path, flows: list[dict[str, Any]], ios: bool = False, unfolded: bool = False) -> bool:
     """Compare every current frame with the baseline, and stamp the UI state if they all match."""
-    confined(output, REVIEWED, ".json").unlink(missing_ok=True)
-    check_collapse(output)
-    if any(flow["id"] == "empty" for flow in flows):
-        check_machine_spacing(output, ios)
-    baseline = output_root(baseline_dir().with_name("baseline-ios")) if ios else baseline_dir()
-    accept_command = ACCEPT + (" --ios" if ios else "")
+    platform = platform_id(ios, unfolded)
+    baseline = checked_baseline(output, flows, platform)
+    accept_command = ACCEPT + (f" --{platform}" if platform != "android" else "")
     accepted = sorted(path.name for path in baseline.glob("*.png"))
     if not accepted:
         raise ValueError(f"No baseline in {baseline}. To accept the current frames: {accept_command}")
@@ -243,8 +253,8 @@ def compare(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> boo
     copy_frames(baseline, diff / "baseline", accepted)
     report, result = diff / "index.html", diff / "reg.json"
     command = [REG_CLI, diff / "current", diff / "baseline", diff / "diff", "-R", report, "-J", result, "-E"]
-    # Concurrent full-resolution iPhone comparisons can exhaust the WASM heap.
-    if ios:
+    # Concurrent full-resolution comparisons on larger displays can exhaust the WASM heap.
+    if platform != "android":
         command.extend(["-C", "1"])
     # The exit status says only that something differs; reg.json says what.
     run = subprocess.run(command, check=False, capture_output=True, text=True)
@@ -274,6 +284,11 @@ def compare(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> boo
 def record_locally(args: argparse.Namespace, output: Path, flows: list[dict[str, Any]]) -> None:
     device = Device(args.adb, args.serial, args.port)
     device.verify_emulator()
+    if args.android_unfolded:
+        size = device.run("shell", "wm", "size").strip().splitlines()
+        density = device.run("shell", "wm", "density").strip().splitlines()
+        if not size or not size[-1].endswith(": 2248x2480") or not density or not density[-1].endswith(": 520"):
+            raise EmulatorError(f"Expected the unfolded AVD (2248x2480 at 520 dpi), got {size}, {density}")
     device.run("shell", PIN_SYSTEM)
     if args.apk:
         device.install(args.apk)
@@ -291,7 +306,7 @@ def record_flows(args: argparse.Namespace, output: Path, flows: list[dict[str, A
 
     def capture() -> None:
         if remote:
-            record_remotely(flows)
+            record_remotely(flows, args.android_unfolded)
         else:
             record_locally(args, output, flows)
 
@@ -334,9 +349,16 @@ def select_platform(
         if args.flow and set(args.flow) - {flow["id"] for flow in flows}:
             parser.error("The selected journey is Android only")
         return flows
+    if args.android_unfolded:
+        flows = android_unfolded.unfolded_flows(flows)
+        if args.output == OUTPUT:
+            args.output = android_unfolded.OUTPUT
     remote = bool(os.environ.get("SADDLE_E2E_HOST")) and args.recording
-    if remote and (args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != ROOT / OUTPUT):
-        parser.error("With SADDLE_E2E_HOST set, only --flow and --compare apply, from the repository root")
+    destination = android_unfolded.OUTPUT if args.android_unfolded else OUTPUT
+    if remote and (
+        args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != ROOT / destination
+    ):
+        parser.error("With SADDLE_E2E_HOST set, use the default emulator, APKs and output from the repository root")
     if not remote and args.recording and not re.fullmatch(r"emulator-[0-9]+", args.serial or ""):
         parser.error("Select an emulator-NNNN serial")
     if bool(args.apk) != bool(args.test_apk):
@@ -345,16 +367,12 @@ def select_platform(
     return flows
 
 
-def main() -> None:
-    flows = json.loads(FLOWS.read_text(encoding="utf-8"))
-    parser = argparse.ArgumentParser(description=__doc__)
-    try:
-        flows = validate_flows(flows)
-    except ValueError as error:
-        parser.error(f"{FLOWS.name}: {error}")
+def parse_args(parser: argparse.ArgumentParser, flows: list[dict[str, Any]]) -> argparse.Namespace:
     parser.add_argument("--ios-like", type=Path, help="Build a gallery with a third iOS design recording")
     parser.add_argument("--combined", action="store_true", help="Combine Android and iOS captures in a single report")
-    parser.add_argument("--ios", action="store_true", help="Record and compare iOS Simulator frames")
+    device = parser.add_mutually_exclusive_group()
+    device.add_argument("--ios", action="store_true", help="Record and compare iOS Simulator frames")
+    device.add_argument("--android-unfolded", action="store_true", help="Record an unfolded Android display")
     parser.add_argument("--serial")
     parser.add_argument("--report-only", action="store_true", help="Rebuild the storyboard using existing PNGs")
     after = parser.add_mutually_exclusive_group()
@@ -366,7 +384,16 @@ def main() -> None:
     parser.add_argument("--test-apk")
     parser.add_argument("--flow", choices=[item["id"] for item in flows], action="append")
     parser.add_argument("--output", type=Path, default=OUTPUT)
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    try:
+        flows = validate_flows(json.loads(FLOWS.read_text(encoding="utf-8")))
+    except ValueError as error:
+        parser.error(f"{FLOWS.name}: {error}")
+    args = parse_args(parser, flows)
     if args.combined or args.ios_like:
         if len(sys.argv) != (3 if args.ios_like else 2):
             parser.error("Offline gallery regeneration takes no other options")
@@ -384,13 +411,14 @@ def main() -> None:
         return
     args.recording = not (args.report_only or args.accept)
     flows = select_platform(parser, args, flows)
+    platform = platform_id(args.ios, args.android_unfolded)
     every = name_frames(flows)
     if args.flow:
         flows = [item for item in flows if item["id"] in args.flow]
     try:
         output = check_destinations(args.output, flows)
         if args.accept:
-            accept(output, every, args.ios)
+            accept(output, every, args.ios, args.android_unfolded)
             return
         if args.recording and args.ios:
             record_ios(output, flows)
@@ -398,9 +426,9 @@ def main() -> None:
             record_flows(args, output, flows, args.remote)
         # A partial run still reports every flow whose frames are already there.
         shown = [f for f in every if f in flows or all((output / s["image"]).is_file() for s in f["steps"])]
-        write_report(output, shown, platform="ios" if args.ios else "android")
+        write_report(output, shown, platform=platform)
         print(output / "index.html")
-        if args.compare and not compare(output, every, args.ios):
+        if args.compare and not compare(output, every, args.ios, args.android_unfolded):
             parser.exit(1)
     except (EmulatorError, OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")

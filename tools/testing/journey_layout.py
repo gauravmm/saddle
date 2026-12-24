@@ -30,9 +30,9 @@ def check_collapse(output: Path) -> None:
         raise ValueError(f"Machine or space title shifted on collapse: {measurements}")
 
 
-def check_machine_spacing(output: Path, ios: bool) -> None:
-    """Check native tap rectangles on the pinned iPhone and Android emulator."""
-    scale = 1 if ios else 2.625  # iOS reports points, Android reports physical pixels.
+def check_machine_spacing(output: Path, ios: bool, *, unfolded: bool = False) -> None:
+    """iOS reports points, Android reports physical pixels at the configured density."""
+    scale = 1 if ios else (520 if unfolded else 420) / 160
 
     def bounds(frame: str, label: str) -> list[float]:
         controls = json.loads(read_confined(output, f"{frame}.ui.json", ".json"))["visible"]
