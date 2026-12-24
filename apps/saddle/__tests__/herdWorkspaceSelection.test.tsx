@@ -102,6 +102,7 @@ jest.mock('react-native', () => ({
   KeyboardAvoidingView: 'KeyboardAvoidingView',
   Modal: 'Modal',
   PanResponder: { create: (handlers: unknown) => ({ panHandlers: handlers }) },
+  useWindowDimensions: () => ({ width: 400, fontScale: 1 }),
   Platform: { OS: 'android' },
   Pressable: 'Pressable',
   RefreshControl: 'RefreshControl',
@@ -330,6 +331,9 @@ describe('Herd feed and new sessions', () => {
     expect(strip.findByProps({ children: host.name })).toBeDefined();
     act(() => { strip.props.onLongPress(); });
     expect(onEditHost).toHaveBeenCalledWith(host);
+    expect(strip.props.accessibilityActions).toEqual([{ name: 'edit-host', label: 'hosts.edit' }]);
+    act(() => { strip.props.onAccessibilityAction({ nativeEvent: { actionName: 'edit-host' } }); });
+    expect(onEditHost).toHaveBeenCalledTimes(2);
     expect(renderer.root.findAllByProps({ testID: 'launcher-agent' })).toHaveLength(0);
     openLauncher();
     expect(choice()).toBe('launcher.shell');
@@ -372,6 +376,28 @@ describe('Herd feed and new sessions', () => {
     act(() => { button('herd.spaceName').props.onChangeText('  Review  '); });
     await act(async () => renderer.root.findByProps({ title: 'herd.editSpace' }).props.onSave());
     expect(screenProps.onRenameSpace).toHaveBeenCalledWith('host-1', 'space-a', 'Review');
+  });
+
+  test('a collapsed space exposes editing and confirmed closing without a long press', async () => {
+    const screen = props();
+    act(() => { renderer = create(<HerdScreen {...screen} />); });
+    const header = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[1];
+    const invoke = (actionName: string) => {
+      act(() => { header().props.onAccessibilityAction({ nativeEvent: { actionName } }); });
+    };
+    act(() => { header().props.onPress(); });
+    expect(header().props.accessibilityActions).toEqual([
+      { name: 'edit-space', label: 'herd.editSpace' },
+      { name: 'close-space', label: 'herd.closeSpace' },
+    ]);
+    invoke('edit-space');
+    expect(button('herd.spaceName').props.value).toBe('space-b');
+    act(() => { renderer.root.findByProps({ title: 'herd.editSpace' }).props.onClose(); });
+    expect(header().props.accessibilityState.expanded).toBe(false);
+    invoke('close-space');
+    expect(screen.onCloseSpace).not.toHaveBeenCalled();
+    await act(async () => renderer.root.findByProps({ title: 'herd.closeWorkspaceTitle' }).props.onSave());
+    expect(screen.onCloseSpace).toHaveBeenCalledWith('host-1', 'space-b');
   });
 
   test('collapse preserves header spacing and closing requires confirmation on the selected space', async () => {
@@ -488,8 +514,8 @@ describe('Herd feed and new sessions', () => {
     expect(findHost(renderer.root, 'FlatList').props.data).toEqual([]);
   });
 
-  test('no empty machine hint until a snapshot is available', () => {
-    act(() => { renderer = create(<HerdScreen {...props()} queues={[{ ...queue([]), running: false }]} />); });
+  test('no empty machine hint until a snapshot is available', async () => {
+    await act(async () => { renderer = create(<HerdScreen {...props()} queues={[{ ...queue([]), running: false }]} />); });
     expect(renderer.root.findAllByProps({ testID: 'herd-no-spaces' })).toHaveLength(0);
   });
 
@@ -557,7 +583,7 @@ describe('Herd feed and new sessions', () => {
     act(() => { renderer = create(render(host)); });
     const height = renderer.root.findByProps({ testID: 'herd-new-session' }).parent!.props.style.height;
     const offlineBar = () => button('hosts.edit').parent!;
-    expect(height).toBe(32);
+    expect(height).toBe(48);
     act(() => renderer.update(render({ ...host, connected: false, pending: 'reconnecting' })));
     expect(offlineBar().props.style.height).toBe(height);
     act(() => renderer.update(render({ ...host, connected: false })));
@@ -578,7 +604,7 @@ describe('Herd feed and new sessions', () => {
     expect(connect).toHaveLength(2);
     for (const action of connect) {
       expect(action.findByProps({ as: 'ChevronRight' })).toBeDefined();
-      expect(action.parent!.parent!.props.style.height).toBe(32);
+      expect(action.parent!.parent!.props.style.height).toBe(48);
       expect(action.parent!.parent!.findByProps({ as: 'WifiOff' })).toBeDefined();
     }
     expect(renderer.root.findAllByProps({ testID: 'herd-no-spaces' })).toHaveLength(0);
@@ -738,10 +764,14 @@ describe('Herd feed and new sessions', () => {
     const disconnected = { ...tray.queues[0], connected: false };
     act(() => { renderer = create(<HerdScreen {...tray} queues={[disconnected]} />); });
     expect(row().props.onLongPress).toBeUndefined();
+    expect(row().props.accessibilityActions).toBeUndefined();
+    expect(renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.accessibilityActions).toBeUndefined();
     act(() => { row().props.onPress(); });
     expect(tray.onOpenTerminal).toHaveBeenCalledWith('host-1', tray.agents[0].agent);
     act(() => renderer.update(<HerdScreen {...tray} />));
     expect(row().props.onLongPress).toEqual(expect.any(Function));
+    expect(row().props.accessibilityActions.map(({ name }: { name: string }) => name))
+      .toEqual(['agent-actions', 'open-files', 'close-tab']);
   });
 
   test('both Codex approval phases keep a focused row steady while the host still reports working', () => {

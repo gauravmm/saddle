@@ -28,3 +28,34 @@ def check_collapse(output: Path) -> None:
         measurements.append(positions)
     if any(boxes != measurements[0] for boxes in measurements[1:]):
         raise ValueError(f"Machine or space title shifted on collapse: {measurements}")
+
+
+def check_machine_spacing(output: Path, ios: bool) -> None:
+    """Check native tap rectangles on the pinned iPhone and Android emulator."""
+    scale = 1 if ios else 2.625  # iOS reports points, Android reports physical pixels.
+
+    def box(frame: str, label: str) -> tuple[float, float]:
+        controls = json.loads(read_confined(output, f"{frame}.ui.json", ".json"))["visible"]
+        matches = [item.get("bounds") for item in controls if item["label"].split(",")[0] == label]
+        if len(matches) != 1 or not matches[0] or len(matches[0]) != 4:
+            raise ValueError(f"{frame}: missing or ambiguous bounds for {label}")
+        _, top, _, bottom = matches[0]
+        return top / scale, bottom / scale
+
+    def check(name: str, actual: float, expected: float) -> None:
+        if abs(actual - expected) > 1 / scale:
+            raise ValueError(f"{name}: expected {expected}, measured {actual:.2f}")
+
+    for label in ("New session on Cherusci", "whip-xr on Cherusci", "Jump to Needs you · 1", "Settings"):
+        top, bottom = box("main-01", label)
+        check(label, bottom - top, 44 if ios else 48)
+    check("First space", box("main-01", "whip-xr on Cherusci")[0] - box("main-01", "New session on Cherusci")[1], 0)
+
+    # The Android pane's accessibility rectangle ends inside its 1 dp card border.
+    for frame, previous, following, border in (
+        ("main-01", "Open Update quick start guide terminal on Cherusci", "Edit Orchard", 0 if ios else 1),
+        ("main-10", "docs on Cherusci", "Edit Orchard", 0),
+        ("empty-01", "Connect to Build", "Connect to Workshop", 0),
+    ):
+        gap = box(frame, following)[0] - box(frame, previous)[1] - border
+        check(f"{frame} after {previous}", gap, 8)

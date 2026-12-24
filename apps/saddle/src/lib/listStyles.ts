@@ -11,3 +11,7 @@ export const listStyles = {
   actionColor: Platform.OS === 'ios' ? 'link' : 'textSecondary',
   addSize: Platform.OS === 'ios' ? 21 : 15,
 } as const;
+
+export function feedTargetHeight(platform: string): number {
+  return platform === 'ios' ? 44 : 48;
+}

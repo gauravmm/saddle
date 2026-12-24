@@ -25,7 +25,7 @@ from typing import Any
 import ios_journeys
 import xr_journey_report
 from android_emulator import Device, EmulatorError, require_single_pass
-from journey_layout import check_collapse
+from journey_layout import check_collapse, check_machine_spacing
 from keyboard_e2e.journeys import export
 from xr_journey_report import confined, output_root, read_confined, validate_flows, write_confined, write_report
 
@@ -214,6 +214,8 @@ def accept(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> None
         raise ValueError(f"Not accepted: missing {', '.join(missing)}")
     confined(output, REVIEWED, ".json").unlink(missing_ok=True)
     check_collapse(output)
+    if any(flow["id"] == "empty" for flow in flows):
+        check_machine_spacing(output, ios)
     baseline = output_root(baseline_dir().with_name("baseline-ios")) if ios else baseline_dir()
     copy_frames(output, baseline, names)
     stamp(output, inputs)
@@ -224,6 +226,8 @@ def compare(output: Path, flows: list[dict[str, Any]], ios: bool = False) -> boo
     """Compare every current frame with the baseline, and stamp the UI state if they all match."""
     confined(output, REVIEWED, ".json").unlink(missing_ok=True)
     check_collapse(output)
+    if any(flow["id"] == "empty" for flow in flows):
+        check_machine_spacing(output, ios)
     baseline = output_root(baseline_dir().with_name("baseline-ios")) if ios else baseline_dir()
     accept_command = ACCEPT + (" --ios" if ios else "")
     accepted = sorted(path.name for path in baseline.glob("*.png"))
