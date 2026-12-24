@@ -18,6 +18,7 @@ import { Text } from './ui/text';
 
 interface Props {
   busy?: boolean;
+  destructive?: boolean;
   children: ReactNode;
   context?: string;
   icon: LucideIcon;
@@ -30,6 +31,7 @@ interface Props {
 
 export function ResourceEditorSheet({
   busy = false,
+  destructive = false,
   children,
   context,
   icon: EditorIcon,
@@ -93,6 +95,7 @@ export function ResourceEditorSheet({
             <Button
               className="h-12 flex-1 rounded-full"
               disabled={busy}
+              variant={destructive ? 'destructive' : 'default'}
               onPress={hapticPress(onSave)}>
               {busy ? <ActivityIndicator color={colors.onPrimary} size="small" /> : null}
               <Text>{saveLabel || t('common.save')}</Text>

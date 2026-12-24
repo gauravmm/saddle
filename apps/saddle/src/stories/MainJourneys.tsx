@@ -168,6 +168,7 @@ export function MainJourneys({ singleHost = false, initialSettings = false, onOp
     host.id === 'build' ? { ...host, lastConnectedAt: new Date(Date.now() - 83 * 60_000).toISOString() } : host,
   ));
   const [connectedIds, setConnectedIds] = useState<string[]>(singleHost ? ['cherusci'] : ['cherusci', 'orchard']);
+  const [closed, setClosed] = useState<string[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [lastSeen] = useState(() => Date.now() - 67 * 60_000);
   const [page, setPage] = useState<'feed' | 'settings' | 'add'>(initialSettings ? 'settings' : 'feed');
@@ -209,7 +210,9 @@ export function MainJourneys({ singleHost = false, initialSettings = false, onOp
       : queueFor(host))
     .map(queue => ({
       ...queue,
-      workspaces: queue.workspaces.map(space => ({
+      agents: queue.agents.filter(agent => !closed.includes(queue.id + '/' + agent.workspace_id)),
+      tabs: queue.tabs.filter(tab => !closed.includes(queue.id + '/' + tab.workspace_id)),
+      workspaces: queue.workspaces.filter(space => !closed.includes(queue.id + '/' + space.workspace_id)).map(space => ({
         ...space, label: names[queue.id + '/' + space.workspace_id] ?? space.label,
       })),
     }));
@@ -247,6 +250,10 @@ export function MainJourneys({ singleHost = false, initialSettings = false, onOp
         }}
         onAddPane={(hostId, spaceId, tab) => {
           setTerminalTab({ tab, hostId, cwd: '/home/dev/' + spaceId });
+          return complete();
+        }}
+        onCloseSpace={(hostId, spaceId) => {
+          setClosed(previous => [...previous, hostId + '/' + spaceId]);
           return complete();
         }}
         onRenameSpace={(hostId, spaceId, label) => {

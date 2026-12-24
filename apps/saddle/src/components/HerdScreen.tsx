@@ -79,6 +79,7 @@ import {
   ResourceEditorSheet,
 } from './ResourceEditorSheet';
 import { Icon } from './ui/icon';
+import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Text } from './ui/text';
 import type { RuntimeHerdrSetup } from 'react-native-saddle-ssh';
@@ -128,6 +129,7 @@ interface Props {
   agentCommand: string;
   getLauncherRemote?: (id: string) => LauncherRemote | undefined;
   onAddPane: (hostId: string, workspaceId: string, choice: LauncherChoice) => Promise<void>;
+  onCloseSpace: (hostId: string, workspaceId: string) => Promise<void>;
   onRenameSpace: (hostId: string, workspaceId: string, label: string) => Promise<void>;
   onCreateWorkspace: (hostId: string, cwd: string, choice: LauncherChoice) => Promise<void>;
   onCloseTab: (hostId: string, tabId: string) => Promise<void>;
@@ -164,6 +166,7 @@ const HerdScreenContent = memo(function HerdContent({
   agentCommand,
   getLauncherRemote,
   onAddPane,
+  onCloseSpace,
   onRenameSpace,
   onCreateWorkspace,
   onCloseTab,
@@ -225,7 +228,7 @@ const HerdScreenContent = memo(function HerdContent({
   const agentActionInFlight = useRef(false);
   const [spaceAction, setSpaceAction] = useState<
     { hostId: string; spaceId?: string; kind: 'launch' } |
-    { hostId: string; spaceId: string; kind: 'rename'; draft: string }
+    { hostId: string; spaceId: string; kind: 'edit'; draft: string; closing?: boolean }
   >();
   const onlineIds = useMemo(() => new Set(queues.filter(queue => queue.connected).map(queue => queue.id)), [queues]);
   const targetQueue = queues.find(queue => queue.id === spaceAction?.hostId && queue.connected && queue.running);
@@ -558,10 +561,8 @@ const HerdScreenContent = memo(function HerdContent({
       if (item.kind === 'space') {
         const { hostId, spaceId } = item;
         const title = item.title || t('herd.untitledSpace');
-        const expanded = item.expanded && item.count > 0;
-        const placement = expanded ? 'justify-end pb-1' : 'justify-center';
         return (
-          <View className={`flex-row items-stretch ${expanded ? 'mt-2' : ''}`}>
+          <View className="mt-2 flex-row items-stretch">
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: item.expanded, disabled: !!normalizedSearch && !item.editable }}
@@ -574,8 +575,8 @@ const HerdScreenContent = memo(function HerdContent({
               accessibilityHint={item.editable ? t('herd.renameSpaceHint') : undefined}
               disabled={!!normalizedSearch && !item.editable}
               onPress={normalizedSearch ? undefined : hapticPress(() => toggleGroup(item.key))}
-              onLongPress={item.editable ? hapticPress(() => setSpaceAction({ kind: 'rename', hostId, spaceId, draft: item.title })) : undefined}
-              className={`min-h-12 min-w-0 flex-1 px-1 ${placement}`}
+              onLongPress={item.editable ? hapticPress(() => setSpaceAction({ kind: 'edit', hostId, spaceId, draft: item.title })) : undefined}
+              className="min-h-12 min-w-0 flex-1 justify-end px-1 pb-1"
             >
               <View className="flex-row items-center gap-2">
                 <Text className={`shrink ${listStyles.group} text-muted-foreground`} numberOfLines={1} ellipsizeMode="head">{title}</Text>
@@ -592,7 +593,7 @@ const HerdScreenContent = memo(function HerdContent({
             </Pressable>
             {item.editable && (
               <Pressable accessibilityRole="button" accessibilityLabel={t('herd.addPaneTo', { space: title, host: item.host })}
-                className={`min-h-12 w-12 items-center ${placement}`}
+                className="min-h-12 w-12 items-center justify-end pb-1"
                 onPress={hapticPress(() => setSpaceAction({ kind: 'launch', hostId, spaceId }))}>
                 <Icon as={Plus} size={18} color={colors.link} />
               </Pressable>
@@ -980,19 +981,39 @@ const HerdScreenContent = memo(function HerdContent({
             : { folder: (path, choice) => submitSpaceAction(() => onCreateWorkspace(targetQueue.id, path, choice)) }}
         />
       )}
-      {targetQueue && targetSpace && spaceAction?.kind === 'rename' && (
-        <ResourceEditorSheet visible icon={TerminalIcon} title={t('herd.renameSpace')} context={targetQueue.label}
-          busy={workspaceBusy} saveLabel={t('common.save')} onClose={() => setSpaceAction(undefined)}
+      {targetQueue && targetSpace && spaceAction?.kind === 'edit' && (
+        <ResourceEditorSheet
+          visible
+          icon={TerminalIcon}
+          title={spaceAction.closing ? t('herd.closeWorkspaceTitle') : t('herd.editSpace')}
+          context={targetQueue.label}
+          destructive={spaceAction.closing}
+          busy={workspaceBusy}
+          saveLabel={spaceAction.closing ? t('herd.closeSpace') : t('common.save')}
+          onClose={() => setSpaceAction(undefined)}
           onSave={() => {
+            if (spaceAction.closing) {
+              return submitSpaceAction(() => onCloseSpace(targetQueue.id, targetSpace.workspace_id));
+            }
             const label = spaceAction.draft.trim();
             if (!label) return;
             return submitSpaceAction(() => onRenameSpace(targetQueue.id, targetSpace.workspace_id, label));
           }}>
-          <ResourceEditorField label={t('herd.spaceName')}>
-            <Input autoFocus accessibilityLabel={t('herd.spaceName')} autoCapitalize="none" autoCorrect={false}
-              editable={!workspaceBusy} value={spaceAction.draft}
-              onChangeText={draft => setSpaceAction({ ...spaceAction, draft })} />
-          </ResourceEditorField>
+          {spaceAction.closing ? (
+            <Text>{t('herd.closeSpaceCopy', { space: targetSpace.label })}</Text>
+          ) : (
+            <>
+              <ResourceEditorField label={t('herd.spaceName')}>
+                <Input accessibilityLabel={t('herd.spaceName')} autoCapitalize="none" autoCorrect={false}
+                  editable={!workspaceBusy} value={spaceAction.draft}
+                  onChangeText={draft => setSpaceAction({ ...spaceAction, draft })} />
+              </ResourceEditorField>
+              <Button variant="ghost" disabled={workspaceBusy} accessibilityLabel={t('herd.closeSpace')}
+                onPress={() => setSpaceAction({ ...spaceAction, closing: true })}>
+                <Text style={{ color: colors.error }}>{t('herd.closeSpace')}</Text>
+              </Button>
+            </>
+          )}
         </ResourceEditorSheet>
       )}
       <AppAlertPopup

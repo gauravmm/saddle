@@ -253,6 +253,7 @@ function props(overrides: Record<string, unknown> = {}) {
     onCreateWorkspace: jest.fn(),
     onAddPane: jest.fn(),
     onRenameSpace: jest.fn(),
+    onCloseSpace: jest.fn(),
     onCloseTab: jest.fn(),
     onRefresh: jest.fn(),
     onOpenTerminal: jest.fn(),
@@ -350,8 +351,31 @@ describe('Herd feed and new sessions', () => {
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
     act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.onLongPress(); });
     act(() => { button('herd.spaceName').props.onChangeText('  Review  '); });
-    await act(async () => renderer.root.findByProps({ title: 'herd.renameSpace' }).props.onSave());
+    await act(async () => renderer.root.findByProps({ title: 'herd.editSpace' }).props.onSave());
     expect(screenProps.onRenameSpace).toHaveBeenCalledWith('host-1', 'space-a', 'Review');
+  });
+
+  test('collapse preserves header spacing and closing requires confirmation on the selected space', async () => {
+    const screen = agentTray();
+    act(() => { renderer = create(<HerdScreen {...screen} />); });
+    const header = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0];
+    const spacing = () => [header().parent?.props.className, header().props.className, buttonForSpace().props.className];
+    const buttonForSpace = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })[0];
+    const before = spacing();
+    act(() => { header().props.onPress(); });
+    expect(header().props.accessibilityState.expanded).toBe(false);
+    expect(spacing()).toEqual(before);
+    const confirm = () => renderer.root.findByProps({ title: 'herd.closeWorkspaceTitle' });
+    for (const cancel of [true, false]) {
+      act(() => { header().props.onLongPress(); });
+      act(() => { button('herd.closeSpace').props.onPress(); });
+      expect(screen.onCloseSpace).not.toHaveBeenCalled();
+      expect(confirm().props.destructive).toBe(true);
+      await act(async () => cancel ? confirm().props.onClose() : confirm().props.onSave());
+    }
+    expect(screen.onCloseSpace).toHaveBeenCalledTimes(1);
+    expect(screen.onCloseSpace).toHaveBeenCalledWith('host-1', 'space-a');
+    expect(screen.onRenameSpace).not.toHaveBeenCalled();
   });
 
   test('the host opens remote folders directly and changing agents preserves the directory', async () => {
