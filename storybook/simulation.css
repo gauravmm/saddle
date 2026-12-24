@@ -45,12 +45,17 @@
   flex: 1;
   min-width: 0;
 }
-.simulation .sim-nav {
-  gap: 4px;
+.simulation .sim-toolbar {
   margin: -10px 2px 0;
+  gap: 4px;
+  color: #575b60;
+}
+.simulation .sim-nav {
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
   justify-content: flex-start;
   min-height: 48px;
-  color: #575b60;
   font:
     500 12px Saddle,
     system-ui;
@@ -64,7 +69,7 @@
 .simulation .sim-nav .browser {
   margin-left: auto;
 }
-.simulation .sim-nav [role='button'] > [dir] {
+.simulation .sim-toolbar [role='button'] > [dir] {
   display: flex;
   gap: 4px;
   align-items: center;

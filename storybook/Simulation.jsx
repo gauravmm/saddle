@@ -11,8 +11,6 @@ import {
   demoFolders,
   agents as installed,
 } from '@/src/stories/journeySeed';
-import ArrowUp from 'lucide-react-native/icons/arrow-up';
-import ArrowDownToLine from 'lucide-react-native/icons/arrow-down-to-line';
 import Globe from 'lucide-react-native/icons/globe';
 import SettingsIcon from 'lucide-react-native/icons/settings';
 import Monitor from 'lucide-react-native/icons/monitor';
@@ -134,11 +132,9 @@ const spaces = initialHosts.flatMap(host => {
   ]);
 });
 
-function Jump({ label, top, blocked }) {
-  const Arrow = top ? ArrowUp : ArrowDownToLine;
+function Jump({ label, blocked }) {
   return (
     <Action name={'Jump to ' + label} kind={blocked ? 'jump danger' : 'jump'}>
-      <Arrow size={14} color="currentColor" />
       {label}
     </Action>
   );
@@ -169,16 +165,17 @@ function Feed({ single, added, empty }) {
   }, [current]);
   return (
     <>
-      <div className="sim-row sim-nav" ref={nav}>
-        <Jump label={'All · ' + (empty ? 0 : query ? 1 : single ? 3 : 6)} top />
-        {!empty && <Jump label="Needs you · 1" blocked />}
-        {hosts.map(host => (
-          <Jump key={host} label={host} />
-        ))}
-        {offlineCount > 0 && <Jump label={'Offline · ' + offlineCount} />}
-        <Action name="Open browser" kind="browser">
-          <Globe size={18} color="currentColor" />
-        </Action>
+      <div className="sim-row sim-toolbar">
+        <div className="sim-row sim-nav" ref={nav}>
+          {!empty && <Jump label="Needs you · 1" blocked />}
+          {hosts.map(host => (
+            <Jump key={host} label={host} />
+          ))}
+          {offlineCount > 0 && <Jump label={'Offline · ' + offlineCount} />}
+          <Action name="Open browser" kind="browser">
+            <Globe size={18} color="currentColor" />
+          </Action>
+        </div>
         <Action name="Settings">
           <SettingsIcon size={18} color="currentColor" />
         </Action>
@@ -730,20 +727,25 @@ export async function playJourney(
       }
       if (args.frames[platform].id === 'main' && index < 4) {
         if (index === 0) {
-          // A clipped final down arrow belongs to Offline, even when its
-          // label is beyond the initial horizontal viewport.
           const jumps = ui.getAllByLabelText(/^Jump to /);
           await expect(
             jumps.map(node => node.getAttribute('aria-label')),
           ).toEqual([
-            'Jump to All · 6',
             'Jump to Needs you · 1',
             'Jump to Cherusci',
             'Jump to Orchard',
             'Jump to Offline · 3',
           ]);
           for (const jump of jumps)
-            await expect(jump.querySelectorAll('svg')).toHaveLength(1);
+            await expect(jump.querySelectorAll('svg')).toHaveLength(0);
+          const nav = surface.querySelector('.sim-nav');
+          const settings = ui.getByLabelText('Settings');
+          await expect(nav).toContainElement(ui.getByLabelText('Open browser'));
+          await expect(nav).not.toContainElement(settings);
+          const right = settings.getBoundingClientRect().right;
+          nav.scrollLeft = nav.scrollWidth;
+          await expect(settings.getBoundingClientRect().right).toBe(right);
+          nav.scrollLeft = 0;
         }
         const title = ui.getByLabelText(steps[1].tap);
         const panes = ui.queryAllByLabelText(
