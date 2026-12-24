@@ -56,7 +56,7 @@ test('JSX probe fires only on execution, once per runtime, outside the gallery',
   assert.doesNotMatch(compile('__tests__/Example.tsx'), /SaddleE2E/);
 });
 
-test('only complete, current Android evidence counts, independent of Jest and gallery reports', t => {
+test('only complete, current Android evidence counts, independent of Jest, Storybook and gallery reports', t => {
   const root = mkdtempSync(join(tmpdir(), 'saddle-flow-'));
   t.after(() => rmSync(root, {recursive: true, force: true}));
   function put(path, data) {
@@ -68,6 +68,7 @@ test('only complete, current Android evidence counts, independent of Jest and ga
   const evidence = {rendered: ['App.tsx'], trace: flows.connect};
   put('artifacts/coverage/ui/coverage-summary.json', evidence);
   put('artifacts/journeys/chat.ui.json', evidence);
+  put('artifacts/storybook/index.json', evidence);
   assert.throws(() => loadRun(root), /No complete/);
   put('apps/saddle/App.tsx', 'app');
   put('tools/keyboard_e2e/scenarios.py', 'tests');
@@ -80,6 +81,8 @@ test('only complete, current Android evidence counts, independent of Jest and ga
   const path = 'shard-1/Flow.test_one.ui.json';
   const run = {suite: 'saddle-android-e2e-v1', count: 1, apk, sha256, inputs: harnessInputs(root),
     scenarios: {[path]: put(dir + path, evidence)}};
+  put(dir + 'run.json', {...run, suite: 'storybook-play'});
+  assert.throws(() => loadRun(root), /Wrong suite/);
   put(dir + 'run.json', run);
   put(dir + 'shard-2/Other.test_stale.ui.json', evidence);
   assert.deepEqual([...loadRun(root).keys()], ['Flow.test_one']);
