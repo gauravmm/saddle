@@ -54,7 +54,16 @@ try {
     await readFile(resolve(root, 'index.json'), 'utf8'),
   );
   const stories = Object.values(entries).filter(s => s.type === 'story');
-  assert(stories.some(s => s.title.startsWith('Components/')));
+  assert.deepEqual(
+    new Set(
+      stories.filter(s => s.title.startsWith('Components/')).map(s => s.title),
+    ),
+    new Set([
+      'Components/Basic',
+      'Components/Intermediate',
+      'Components/Composite',
+    ]),
+  );
   assert.equal(
     stories.some(s => s.title === 'Journeys'),
     !componentsOnly,
@@ -114,6 +123,24 @@ try {
     await page
       .locator('#storybook-root[data-checked="true"]')
       .waitFor({ timeout: 20000 });
+    if (story.id === 'components-composite--slash-commands') {
+      await page.goto(
+        base + 'iframe.html?viewMode=story&id=' + story.id + '&args=scale:1.5',
+      );
+      await page
+        .locator('#storybook-root[data-checked="true"]')
+        .waitFor({ timeout: 20000 });
+      assert.equal(
+        await page
+          .getByRole('textbox')
+          .evaluate(node => getComputedStyle(node).fontSize),
+        '24px',
+      );
+      await page.getByText(/Nested controls/).click();
+      await page
+        .getByRole('cell', { name: 'Draft' })
+        .waitFor({ timeout: 2000 });
+    }
     if (story.title !== 'Journeys') continue;
     const button = name => page.getByRole('button', { name, exact: true });
     const platforms = [];

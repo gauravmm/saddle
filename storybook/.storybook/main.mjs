@@ -28,7 +28,13 @@ export default {
             corePlugins: { preflight: false },
             important: '#component-lab',
             safelist: ['dark'],
-            content: [resolve('../apps/saddle/src/components/ui/*.tsx')],
+            content: [
+              resolve('../apps/saddle/src/components/ui/*.tsx'),
+              resolve(
+                '../apps/saddle/src/components/{SettingsDetails,CollapsibleSectionCard,GlassControls,GlassSurface,SettingsChoiceRow,TerminalSearchBar,TerminalSlashCommands,ComposerUploadRows,FloatingWarningBanner}.tsx',
+              ),
+              resolve('*.stories.jsx'),
+            ],
           }),
           {
             postcssPlugin: 'scope-saddle-palette',
@@ -45,6 +51,18 @@ export default {
       ...(config.plugins ?? []),
       {
         name: 'saddle-web-primitives',
+        // Production controls use the opaque surface fallback. Never silently
+        // simulate a native blur, portal or vibration in a web preview.
+        resolveId(source, importer) {
+          if (
+            source === 'expo-blur' ||
+            source === '@rn-primitives/portal' ||
+            source === '../services/interactionFeedback' ||
+            (source === './app-ui' &&
+              importer?.endsWith('/CollapsibleSectionCard.tsx'))
+          )
+            return resolve('NativeServices.mjs');
+        },
         // react-native-svg's web mixin still imports an Android touch sound.
         load(id) {
           if (
