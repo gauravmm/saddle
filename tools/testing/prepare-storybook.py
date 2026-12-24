@@ -10,7 +10,7 @@ from typing import Any
 from ios_journeys import FLOWS, ios_flows
 from xr_journey_report import output_root, read_confined, validate_flows
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ROOT / "artifacts"
 GENERATED = ROOT / "storybook" / "generated"
 

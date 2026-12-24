@@ -47,8 +47,8 @@ Evaluate rules in strict precedence order: **`G-engine` > `G-deps` > `N` > `I`**
 - Security-sensitive native/FFI/WebView patches:
   - `patches/react-native-webview+*.patch`, `patches/uniffi-bindgen-react-native+*.patch`, `patches/react-native-keychain+*.patch`, `patches/react-native-enriched-markdown+*.patch`
 - Verification scripts, mandatory runner entrypoints, release harnesses & inventories (derived automatically from the trusted gate catalog where possible to prevent drift):
-  - `tools/builds/**`, `tools/licenses/**`, `tools/governance-gate.*`, `tools/governance/**`
-  - `tools/tests/run.py`, `tools/test-android-xr-ui.py`, `tools/record-android-journeys.py`, `rust/crates/saddle-ssh/tests/live-ssh.sh`
+  - `tools/check-*`, `tools/sync-*`, `tools/builds/app-version.cjs`, `tools/builds/verify-android-version.sh`, `tools/builds/native-app-source-snapshot.cjs`, `tools/builds/instrument-terminal-bindings.ts`, `tools/governance-gate.*`, `tools/governance/**`
+  - `tools/tests/run.py`, `tools/testing/test-android-xr-ui.py`, `tools/testing/record-android-journeys.py`, `rust/crates/saddle-ssh/tests/live-ssh.sh`
 - Promoted governance test files (from the reviewed inventories) and shared test harnesses: `apps/saddle/__tests__/mockSaddleSsh.js`, `apps/saddle/test-support/**`, `apps/saddle/__mocks__/**`
 
 ### 2. `G-deps` (Dependencies, lockfiles, non-security patches, and license metadata)
@@ -70,7 +70,7 @@ Evaluate rules in strict precedence order: **`G-engine` > `G-deps` > `N` > `I`**
 - `packages/webview-assets/**` (excluding `tsconfig.json`)
 - `apps/saddle/android/app/src/**` and `apps/saddle/ios/HerdR/**` (excluding the security/manifest/resource-overlay files in `G-engine`)
 - `rust/crates/*/src/**`, `rust/crates/*/tests/**`, and compiled crate READMEs (excluding promoted governance witnesses)
-- Non-gate QA tooling: `tools/android_emulator.py`, `tools/xr_journey_report.py`, `tools/xr-journeys.json`, `tools/tests/**` (excluding `tools/tests/run.py` and promoted witnesses)
+- Non-gate QA tooling: `tools/testing/android_emulator.py`, `tools/testing/xr_journey_report.py`, `tools/testing/xr-journeys.json`, `tools/tests/**` (excluding `tools/tests/run.py` and promoted witnesses)
 
 ## Inline suppression & weakening detection across `I` files
 

@@ -9,8 +9,8 @@ import re
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-RECORDER = ("python3", "tools/record-android-journeys.py")
+ROOT = Path(__file__).resolve().parents[2]
+RECORDER = ("python3", "tools/testing/record-android-journeys.py")
 
 
 def run(*args: str) -> bool:
@@ -21,29 +21,31 @@ def run(*args: str) -> bool:
 def run_e2e(workers: ThreadPoolExecutor, build: bool, platform: str = "both") -> dict[str, bool]:
     android_ready, ios_ready = platform != "ios", platform != "android"
     if build:
-        android = workers.submit(run, "tools/build-android-e2e.sh") if android_ready else None
-        ios = workers.submit(run, "bash", "tools/build-ios.sh", "--e2e") if ios_ready else None
+        android = workers.submit(run, "tools/builds/build-android-e2e.sh") if android_ready else None
+        ios = workers.submit(run, "bash", "tools/builds/build-ios.sh", "--e2e") if ios_ready else None
         android_ready = android is not None and android.result()
         ios_ready = ios is not None and ios.result()
     # Fervir shares the Docker VM between both SSH fixtures. Its lifecycle
     # belongs to the emulator script whenever the two suites run together.
     results: dict[str, bool] = {}
     try:
-        started = android_ready and run("tools/e2e-emulator.sh", "start")
-        android_run = workers.submit(run, "python3", "tools/run-keyboard-e2e.py") if started else None
+        started = android_ready and run("tools/testing/e2e-emulator.sh", "start")
+        android_run = workers.submit(run, "python3", "tools/testing/run-keyboard-e2e.py") if started else None
         if platform != "android":
-            results["iOS E2E"] = ios_ready and run("python3", "tools/run-ios-e2e.py")
+            results["iOS E2E"] = ios_ready and run("python3", "tools/testing/run-ios-e2e.py")
         if platform != "ios":
             results["Android E2E"] = android_run is not None and android_run.result()
     finally:
         if android_ready:
-            results["Android cleanup"] = run("tools/e2e-emulator.sh", "stop")
+            results["Android cleanup"] = run("tools/testing/e2e-emulator.sh", "stop")
     return results
 
 
 def journeys(build: bool, ios: bool) -> bool:
     if build:
-        command = ("bash", "tools/build-ios.sh", "--journeys") if ios else ("tools/build-android-journeys.sh",)
+        command = (
+            ("bash", "tools/builds/build-ios.sh", "--journeys") if ios else ("tools/builds/build-android-journeys.sh",)
+        )
         if not run(*command):
             return False
     return run(*RECORDER, *(["--ios"] if ios else []))

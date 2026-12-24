@@ -17,7 +17,7 @@ from keyboard_e2e.screen import Node
 from keyboard_e2e.wait import wait_until
 
 BUNDLE = "io.github.gauravmm.saddle.e2e"
-APP = Path(__file__).resolve().parents[1] / "artifacts/ios/e2e.app"
+APP = Path(__file__).resolve().parents[2] / "artifacts/ios/e2e.app"
 
 
 def command(*args: str) -> str:

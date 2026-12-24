@@ -41,18 +41,18 @@ class MobileRunnerTest(unittest.TestCase):
         ):
             self.assertEqual(runner.main(), 1)
             self.assertEqual(command.call_count, 2)
-            command.assert_any_call("bash", "tools/build-ios.sh", "--journeys")
-            command.assert_any_call("tools/build-android-journeys.sh")
+            command.assert_any_call("bash", "tools/builds/build-ios.sh", "--journeys")
+            command.assert_any_call("tools/builds/build-android-journeys.sh")
 
     def test_failed_android_suite_stops_emulator_and_propagates_failure(self) -> None:
         def run(*args: str) -> bool:
-            return "tools/run-keyboard-e2e.py" not in args
+            return "tools/testing/run-keyboard-e2e.py" not in args
 
         with ThreadPoolExecutor(2) as workers, mock.patch.object(runner, "run", side_effect=run) as command:
             results = runner.run_e2e(workers, False)
             self.assertFalse(results["Android E2E"])
             self.assertTrue(results["iOS E2E"])
-            command.assert_called_with("tools/e2e-emulator.sh", "stop")
+            command.assert_called_with("tools/testing/e2e-emulator.sh", "stop")
 
     def test_default_run_records_both_platforms_and_runs_both_suites(self) -> None:
         with (
@@ -66,8 +66,8 @@ class MobileRunnerTest(unittest.TestCase):
                 (*runner.RECORDER, "--ios"),
                 ("npm", "run", "check:e2e-coverage"),
                 ("npm", "run", "build:storybook", "--", "--platform", "both", "--include-coverage"),
-                ("python3", "tools/run-keyboard-e2e.py"),
-                ("python3", "tools/run-ios-e2e.py"),
+                ("python3", "tools/testing/run-keyboard-e2e.py"),
+                ("python3", "tools/testing/run-ios-e2e.py"),
             ]:
                 command.assert_any_call(*args)
 
@@ -87,10 +87,10 @@ class MobileRunnerTest(unittest.TestCase):
                 command.assert_any_call("npm", "run", "build:storybook", "--", "--platform", platform, *extra)
                 command.assert_called_with("npm", "run", "test:storybook")
                 if platform == "ios":
-                    command.assert_any_call("python3", "tools/run-ios-e2e.py")
+                    command.assert_any_call("python3", "tools/testing/run-ios-e2e.py")
                     self.assertEqual(command.call_count, 7)
                 else:
-                    command.assert_any_call("python3", "tools/run-keyboard-e2e.py")
+                    command.assert_any_call("python3", "tools/testing/run-keyboard-e2e.py")
                     self.assertEqual(command.call_count, 10)
 
     def test_coverage_gaps_fail_without_suppressing_storybook(self) -> None:

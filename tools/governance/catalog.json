@@ -5,7 +5,7 @@
       "id": "python-lint",
       "stage": "commit",
       "summary": "Ruff lint and format check over the Python QA tooling.",
-      "risk": "Syntax, lint, and formatting regressions in tools/*.py.",
+      "risk": "Syntax, lint, and formatting regressions in tools/testing/*.py.",
       "tools": ["ruff"],
       "steps": [
         { "argv": ["ruff", "check", "--no-fix", "tools/"] },
@@ -259,7 +259,7 @@
       "id": "python-test-and-types",
       "stage": "ci",
       "summary": "pyright over tools/, the isolated unittest runner, and the ci witness inventory check over per-test unittest results.",
-      "risk": "Flow-ID validation, path confinement, HTML escaping, emulator-only refusal, and instrumentation parsing in tools/*.py, and inventoried Python witnesses that are missing, skipped or failing.",
+      "risk": "Flow-ID validation, path confinement, HTML escaping, emulator-only refusal, and instrumentation parsing in tools/testing/*.py, and inventoried Python witnesses that are missing, skipped or failing.",
       "tools": ["pyright", "python3", "node"],
       "steps": [
         { "argv": ["pyright", "tools/"] },

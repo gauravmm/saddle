@@ -1,6 +1,6 @@
 # Remote Android emulator host (macOS)
 
-An Apple Silicon Mac can run the Android emulator and a small Linux container for end-to-end tests, driven over SSH from another machine. The Mac only runs things; the app is built elsewhere. `tools/e2e-host-macos.sh` recreates the setup.
+An Apple Silicon Mac can run the Android emulator and a small Linux container for end-to-end tests, driven over SSH from another machine. The Mac only runs things; the app is built elsewhere. `tools/testing/e2e-host-macos.sh` recreates the setup.
 
 The setup was built and measured by hand on 2026-12-22. The same day the script was tested on that Mac in a second directory: install (under 2 minutes), one emulator boot, a container reached from the emulator, and remove.
 
@@ -16,9 +16,9 @@ The setup was built and measured by hand on 2026-12-22. The same day the script 
 From the repository root, with `HOST` as the Mac's SSH name:
 
 ```bash
-ssh HOST 'bash -s' < tools/e2e-host-macos.sh
-ssh HOST 'bash -s check' < tools/e2e-host-macos.sh
-ssh HOST 'bash -s remove' < tools/e2e-host-macos.sh
+ssh HOST 'bash -s' < tools/testing/e2e-host-macos.sh
+ssh HOST 'bash -s check' < tools/testing/e2e-host-macos.sh
+ssh HOST 'bash -s remove' < tools/testing/e2e-host-macos.sh
 ```
 
 Everything goes in `~/saddle-e2e` on the Mac. To use another directory, set `SADDLE_E2E_ROOT` in the remote command: `ssh HOST 'SADDLE_E2E_ROOT=/path bash -s'`. Installing accepts the Android SDK licences.
@@ -90,14 +90,14 @@ limactl stop docker
 From the repository root on the build machine, rebuild the fixture app and re-record every flow:
 
 ```bash
-tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py
+tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/testing/record-android-journeys.py
 ```
 
 The recorder writes a local diagnostic report to `artifacts/journeys/index.html`. Build and check the [Storybook gallery](README.build.md#storybook) with the captured frames. Add `--flow terminal` (repeatable) to re-record only some flows and keep the other frames.
 
 - Recording all Android flows takes about 3 minutes, including booting and stopping the emulator.
 - A rebuild after a change to JavaScript or the recorder takes about 1 minute, because Gradle reuses the native build. A JavaScript change needs no other route; a first build, or one after native changes, takes much longer.
-- A change to `tools/xr-journeys.json` alone needs no rebuild.
+- A change to `tools/testing/xr-journeys.json` alone needs no rebuild.
 
 Recording uses `~/saddle-e2e/journeys` on the Mac, with its own AVD, console port 5600 and adb server on port 5137, so it can run alongside the keyboard tests.
 
@@ -106,13 +106,13 @@ Recording uses `~/saddle-e2e/journeys` on the Mac, with its own AVD, console por
 After a UI change, record with `--compare`:
 
 ```bash
-tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py --compare
+tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/testing/record-android-journeys.py --compare
 ```
 
 It compares every frame with the accepted baseline, prints the changed, new and deleted ones, and fails if there are any. Open `artifacts/journeys-diff/index.html` to see each change. Fix the ones you did not intend and record again. When the rest are intended, make the current frames the baseline:
 
 ```bash
-python3 tools/record-android-journeys.py --accept
+python3 tools/testing/record-android-journeys.py --accept
 ```
 
 - The comparison has no tolerance: two recordings of the same build give identical frames. For that, the recorder takes the emulator offline, turns animations off, and fixes the clock, date, status bar and system colours; it does not restore them. It also waits for each screen to stop moving. New content that keeps moving or shows the time needs the same care.

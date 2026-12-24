@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the terminal keyboard scenarios against a real app, keyboard and SSH server.
 
-Needs the APKs from tools/build-android-e2e.sh, docker, and tools/e2e-emulator.sh start. The
+Needs the APKs from tools/builds/build-android-e2e.sh, docker, and tools/testing/e2e-emulator.sh start. The
 scenarios are split over the emulators that script has running. Only the E2E packages are
 installed or cleared. With SADDLE_E2E_HOST set, all of it happens on that machine instead.
 """
@@ -26,7 +26,7 @@ from keyboard_e2e.backend import Backend, BackendError, build_image
 from keyboard_e2e.phone import Phone
 from keyboard_e2e.screen import Screen
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 ABI = "arm64-v8a" if platform.machine() in {"arm64", "aarch64"} else "x86_64"
 APK = ROOT / f"artifacts/saddle-e2e-{ABI}.apk"
 
@@ -67,14 +67,14 @@ def digest(path: Path) -> str:
 
 
 def harness_inputs() -> dict[str, str]:
-    tools = ROOT / "tools"
+    tools = Path(__file__).resolve().parent
     paths = [Path(__file__).resolve(), tools / "android_emulator.py", *sorted((tools / "keyboard_e2e").rglob("*"))]
     inputs = {
         str(p.relative_to(ROOT)): digest(p)
         for p in paths
         if p.is_file() and (p.name == "Dockerfile" or p.suffix in {".sh", ".java", ".xml", ".py"})
     }
-    inputs["tools/xr-journeys.json"] = digest(tools / "xr-journeys.json")
+    inputs["tools/testing/xr-journeys.json"] = digest(tools / "xr-journeys.json")
     return inputs
 
 
@@ -125,7 +125,9 @@ def run_all(options: argparse.Namespace, serials: list[str]) -> bool:
 def main() -> int:
     if os.environ.get("SADDLE_E2E_HOST"):
         (ROOT / "artifacts/keyboard-e2e/run.json").unlink(missing_ok=True)
-        return subprocess.call([ROOT / "tools/e2e-remote.sh", "tools/run-keyboard-e2e.py", *sys.argv[1:]])
+        return subprocess.call(
+            [ROOT / "tools/testing/e2e-remote.sh", "tools/testing/run-keyboard-e2e.py", *sys.argv[1:]]
+        )
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-k", action="append", dest="patterns", help="only scenarios whose name contains this")
     parser.add_argument("--adb", default=default_adb())
@@ -148,10 +150,10 @@ def main() -> int:
             total = select(options.patterns, 0, 1).countTestCases()
             if not total:
                 parser.error("no scenario matches")
-            script = ROOT / "tools/e2e-emulator.sh"
+            script = ROOT / "tools/testing/e2e-emulator.sh"
             serials = subprocess.run([script, "list"], capture_output=True, text=True, check=True).stdout.split()
             if not serials:
-                parser.error("no emulator is running; run tools/e2e-emulator.sh start")
+                parser.error("no emulator is running; run tools/testing/e2e-emulator.sh start")
             shutil.rmtree(options.output, ignore_errors=True)
             build_image()
             apk_hash = digest(Path(options.apk))

@@ -13,7 +13,7 @@ const output = componentsOnly
 if (!componentsOnly)
   execFileSync(
     'python3',
-    ['../tools/prepare-storybook.py', ...process.argv.slice(2)],
+    ['../tools/testing/prepare-storybook.py', ...process.argv.slice(2)],
     { stdio: 'inherit' },
   );
 execFileSync('storybook', ['build', '--output-dir', output], {

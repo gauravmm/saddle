@@ -23,18 +23,18 @@ function appInputs(base) {
 }
 
 function harnessInputs(base) {
-  const harness = 'tools/keyboard_e2e';
+  const harness = 'tools/testing/keyboard_e2e';
   const files = readdirSync(join(base, harness), {recursive: true})
     .filter(path => /(?:^|\/)Dockerfile$|\.(py|sh|xml|java)$/.test(path))
     .map(path => harness + '/' + path);
-  files.push('tools/run-keyboard-e2e.py', 'tools/android_emulator.py', 'tools/xr-journeys.json');
+  files.push('tools/testing/run-keyboard-e2e.py', 'tools/testing/android_emulator.py', 'tools/testing/xr-journeys.json');
   return Object.fromEntries(files.map(path => [path, digest(join(base, path))]));
 }
 
 function loadRun(base) {
   const dir = join(base, 'artifacts/keyboard-e2e');
   const manifest = join(dir, 'run.json');
-  if (!existsSync(manifest)) throw Error('No complete Android E2E run. Build the E2E APK and run tools/run-keyboard-e2e.py without -k.');
+  if (!existsSync(manifest)) throw Error('No complete Android E2E run. Build the E2E APK and run tools/testing/run-keyboard-e2e.py without -k.');
   const run = read(manifest);
   if (run.suite !== 'saddle-android-e2e-v1' || !/^saddle-e2e-(arm64-v8a|x86_64)\.apk$/.test(run.apk) ||
       !isDeepStrictEqual(run.inputs, harnessInputs(base))) throw Error('Wrong suite or stale E2E harness.');

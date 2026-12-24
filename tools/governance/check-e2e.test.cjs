@@ -71,10 +71,10 @@ test('only complete, current Android evidence counts, independent of Jest, Story
   put('artifacts/storybook/index.json', evidence);
   assert.throws(() => loadRun(root), /No complete/);
   put('apps/saddle/App.tsx', 'app');
-  put('tools/keyboard_e2e/scenarios.py', 'tests');
-  put('tools/run-keyboard-e2e.py', 'runner');
-  put('tools/android_emulator.py', 'device');
-  put('tools/xr-journeys.json', 'steps');
+  put('tools/testing/keyboard_e2e/scenarios.py', 'tests');
+  put('tools/testing/run-keyboard-e2e.py', 'runner');
+  put('tools/testing/android_emulator.py', 'device');
+  put('tools/testing/xr-journeys.json', 'steps');
   const apk = 'saddle-e2e-arm64-v8a.apk';
   const sha256 = put('artifacts/' + apk, 'apk');
   put('artifacts/' + apk + '.inputs', {sha256, app: appInputs(root)});
@@ -95,10 +95,10 @@ test('only complete, current Android evidence counts, independent of Jest, Story
   put(dir + path, evidence);
   put('apps/saddle/App.tsx', 'changed');
   assert.throws(() => loadRun(root), /Stale app/);
-  put('tools/xr-journeys.json', 'other');
+  put('tools/testing/xr-journeys.json', 'other');
   assert.throws(() => loadRun(root), /stale E2E harness/);
-  put('tools/xr-journeys.json', 'steps');
-  put('tools/keyboard_e2e/scenarios.py', 'changed');
+  put('tools/testing/xr-journeys.json', 'steps');
+  put('tools/testing/keyboard_e2e/scenarios.py', 'changed');
   assert.throws(() => loadRun(root), /stale E2E harness/);
 });
 

@@ -122,7 +122,7 @@ test('the real catalog is valid and CI runs every check up to the ci stage', () 
 
 test('simulation runs on maintainer hardware and only static dead-code checks run in CI', () => {
   const workflow = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
-  assert.doesNotMatch(workflow, /tools\/(?:run-(?:keyboard-e2e|ios-e2e|mobile-tests)|e2e-emulator|record-android-journeys)\b/);
+  assert.doesNotMatch(workflow, /tools\/(?:testing\/)?(?:run-(?:keyboard-e2e|ios-e2e|mobile-tests)|e2e-emulator|record-android-journeys)\b/);
   const catalog = loadCatalog();
   assert.equal(catalog.checks.find(check => check.id === 'dead-code-static').stage, 'push');
   assert.equal(catalog.checks.find(check => check.id === 'dead-code').stage, 'release');

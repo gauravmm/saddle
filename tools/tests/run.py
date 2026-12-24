@@ -7,15 +7,15 @@ import sys
 import unittest
 
 TESTS = Path(__file__).resolve().parent
-TOOLS = TESTS.parent
+TOOLS = TESTS.parent / "testing"
 for path in (TOOLS, TESTS):
     sys.path.insert(0, str(path))
 
 
 def duplicate_definitions() -> list[str]:
-    """Top-level functions or classes defined twice in one tools/*.py file (the later one silently wins)."""
+    """Top-level functions or classes defined twice in one tools/testing/**/*.py file (the later one silently wins)."""
     problems: list[str] = []
-    for source in sorted(TOOLS.glob("*.py")):
+    for source in sorted(TOOLS.rglob("*.py")):
         seen: dict[str, int] = {}
         for node in ast.parse(source.read_text(encoding="utf-8"), str(source)).body:
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):

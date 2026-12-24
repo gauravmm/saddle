@@ -57,7 +57,7 @@ Maintain **stage- and platform-scoped reviewed per-case inventories** (for examp
 - **C++20 callback harness with per-scenario reporting:** Pass that verified generated `whip_ssh.cpp` path to `tools/governance/check-terminal-callback-cleanup.ts` (under `-std=c++20 -Wall -Wextra -Werror`) and have it emit structured per-callback / per-scenario pass records (live calls, callback error, throw, conversion failure, teardown for each of the 4 callbacks) checked against the reviewed C++ inventory — not a single opaque summary line. Fail closed if `c++` is unavailable.
 - **Native terminal delivery path:** Pair with promoted Rust `terminal_delivery.rs:704-802` and a focused native witness covering `terminal-native.cpp` / `WhipTerminalWebViewBridge.mm` (borrowed-buffer copy, stale generation rejection, teardown).
 
-## 5. Python QA & emulator tooling (`tools/*.py`, `push` & `ci`)
+## 5. Python QA & emulator tooling (`tools/testing/*.py`, `push` & `ci`)
 
 - Use stdlib **`unittest`** under `tools/tests/` (zero extra test dependency for four stdlib scripts; zero live ADB/emulator calls; fake subprocesses and temp dirs).
 - Run via a small isolated runner (e.g., `python3 -I -B tools/tests/run.py`, which explicitly inserts `tools/` on `sys.path`, asserts `__debug__` is true with `PYTHONOPTIMIZE` unset, runs a duplicate-`def test_*` AST check, executes `unittest` discovery, and validates exact executed case IDs against the reviewed Python inventory, rejecting skips, expected failures, omissions, duplicates, and zero-test runs).

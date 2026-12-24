@@ -53,7 +53,7 @@ test('UI inputs are the app, its journeys and UI packages, without tests', () =>
   for (const path of [
     SCREEN,
     'apps/saddle/index.journeys.js',
-    'tools/xr-journeys.json',
+    'tools/testing/xr-journeys.json',
     'apps/saddle/android/app/src/androidTest/java/io/github/gauravmm/saddle/JourneyRecorder.kt',
     'packages/expo-saddle-terminal-input/android/src/main/java/expo/modules/whipterminalinput/WhipTerminalInputView.kt',
     'packages/webview-assets/terminal-search.cjs',
@@ -127,12 +127,12 @@ test('the working-tree hash equals the hash of its commit, new and deleted files
     commit(root, 'apps/saddle/src/old.ts', 'old');
     rmSync(join(root, 'apps/saddle/src/old.ts'));
     write(root, 'apps/saddle/src/new.ts', 'new');
-    write(root, 'tools/xr-journeys.json', '[]');
+    write(root, 'tools/testing/xr-journeys.json', '[]');
     const {inputs, app} = hashWorkingTree(root);
     git(root, 'add', '-A');
     git(root, 'commit', '-q', '-m', 'files');
     assert.equal(hashCommit(root, 'HEAD'), inputs);
-    write(root, 'tools/xr-journeys.json', '[{}]');
+    write(root, 'tools/testing/xr-journeys.json', '[{}]');
     assert.equal(hashWorkingTree(root).app, app, 'the flow definitions are not built into the APK');
     assert.notEqual(hashWorkingTree(root).inputs, inputs);
   });
@@ -159,7 +159,7 @@ test('iOS frames track native and shared UI and require a fresh recording after 
     write(root, 'packages/expo-saddle-terminal-input/ios/WhipTerminalInputView.m', 'editing');
     const terminal = hashWorkingTree(root, true);
     assert.notEqual(terminal.app, app.app);
-    write(root, 'tools/ios_driver/Driver.swift', 'new gesture');
+    write(root, 'tools/testing/ios_driver/Driver.swift', 'new gesture');
     const gesture = hashWorkingTree(root, true);
     assert.equal(terminal.app, gesture.app);
     assert.notEqual(terminal.inputs, gesture.inputs);

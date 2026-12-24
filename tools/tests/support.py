@@ -8,7 +8,7 @@ import sys
 from types import ModuleType
 from typing import Any
 
-TOOLS = Path(__file__).resolve().parent.parent
+TOOLS = Path(__file__).resolve().parent.parent / "testing"
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
@@ -16,7 +16,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (1).to_bytes(4, "big") + (2
 
 
 def load_script(file_name: str) -> ModuleType:
-    """Import a hyphenated script from tools/ without executing its __main__ block."""
+    """Import a hyphenated script from tools/testing/ without executing its __main__ block."""
     name = file_name.removesuffix(".py").replace("-", "_")
     spec = importlib.util.spec_from_file_location(name, TOOLS / file_name)
     assert spec and spec.loader

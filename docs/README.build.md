@@ -75,11 +75,11 @@ Run from the repository root on `gewisse`. Android requires [the emulator setup]
 ```bash
 npm ci --prefix storybook
 npm --prefix storybook exec -- playwright install chromium --only-shell
-python3 tools/run-mobile-tests.py --host fervir
-python3 tools/run-mobile-tests.py --host fervir --platform android
-python3 tools/run-mobile-tests.py --host fervir --platform ios
-python3 tools/run-mobile-tests.py --host fervir --suite journeys
-python3 tools/run-mobile-tests.py --host fervir --suite e2e --no-build
+python3 tools/testing/run-mobile-tests.py --host fervir
+python3 tools/testing/run-mobile-tests.py --host fervir --platform android
+python3 tools/testing/run-mobile-tests.py --host fervir --platform ios
+python3 tools/testing/run-mobile-tests.py --host fervir --suite journeys
+python3 tools/testing/run-mobile-tests.py --host fervir --suite e2e --no-build
 ```
 
 By default the runner captures journeys and then runs the SSH tests. With `--platform both` (the default), Android and iOS run in parallel within each stage. A single-platform run uses only the selected host and writes a platform-specific gallery. Only use `--no-build` with current binaries. After comparing the captures, the runner builds Storybook in `artifacts/storybook/` and checks its stories in Chromium. Differences fail the run and leave the gallery available for inspection. An incomplete capture skips the gallery build. The Android SSH suite independently runs `npm run check:e2e-coverage`. Only its native observations supply evidence for dead-code checks. Storybook, unit tests and iOS runs cannot raise those counts.
@@ -101,7 +101,7 @@ Open [the local gallery](http://127.0.0.1:6006/). Shared journeys offer Android,
 For deterministic regeneration, archive the PNGs and matching `.ui.json` files in `artifacts/journeys/` and `artifacts/journeys-ios/` with the source revision. Restore both directories and run this from the repository root.
 
 ```bash
-python3 tools/record-android-journeys.py --combined
+python3 tools/testing/record-android-journeys.py --combined
 ```
 
 This offline step writes `artifacts/journeys/index.html` from saved captures and journey definitions. Baseline approval remains manual.
@@ -112,12 +112,12 @@ To run just iOS after building the two test apps, use the following commands.
 
 ```bash
 export SADDLE_IOS_HOST=fervir
-python3 tools/run-ios-e2e.py
-python3 tools/record-android-journeys.py --ios --compare
+python3 tools/testing/run-ios-e2e.py
+python3 tools/testing/record-android-journeys.py --ios --compare
 npm run build:storybook -- --platform ios
 ```
 
-The recorder follows [the shared journey definitions](../tools/xr-journeys.json). iOS omits the Android notification shade and the glasses head-tilt simulator. Inspect the iOS viewport captures in `artifacts/journeys-ios/index.html` and any comparison in `artifacts/journeys-ios-diff/index.html`. For the first baseline or after reviewing intentional changes, run `python3 tools/record-android-journeys.py --ios --accept`. Accepting one platform leaves the other baseline intact. Use `npm run build:storybook -- --platform both` to compare complete recordings.
+The recorder follows [the shared journey definitions](../tools/testing/xr-journeys.json). iOS omits the Android notification shade and the glasses head-tilt simulator. Inspect the iOS viewport captures in `artifacts/journeys-ios/index.html` and any comparison in `artifacts/journeys-ios-diff/index.html`. For the first baseline or after reviewing intentional changes, run `python3 tools/testing/record-android-journeys.py --ios --accept`. Accepting one platform leaves the other baseline intact. Use `npm run build:storybook -- --platform both` to compare complete recordings.
 
 ### App versions
 
@@ -178,14 +178,14 @@ These drive the real app with Android's on-screen keyboard against an SSH server
 
 ```bash
 tools/builds/build-android-e2e.sh      # installs beside other builds as io.github.gauravmm.saddle.e2e
-tools/e2e-emulator.sh start     # headless API 36 Google APIs emulators, from emulator-5580
-tools/run-keyboard-e2e.py       # add -k NAME to select scenarios
-tools/e2e-emulator.sh stop
+tools/testing/e2e-emulator.sh start     # headless API 36 Google APIs emulators, from emulator-5580
+tools/testing/run-keyboard-e2e.py       # add -k NAME to select scenarios
+tools/testing/e2e-emulator.sh stop
 ```
 
 Build before booting; both are heavy. The scenarios are split over `SADDLE_E2E_SHARDS` emulators, fewer if memory is short. `SADDLE_E2E_CORES` and `SADDLE_E2E_MEMORY` (MB) size each one, and `SADDLE_E2E_PORT` moves the first. If your account is in the `kvm` group but the current shell predates that, the script enters the group itself. Logs and screenshots of failures go to `artifacts/keyboard-e2e/`, one directory for each emulator.
 
-To run them on an Apple Silicon Mac instead, build with `SADDLE_ANDROID_ABI=arm64-v8a` and set `SADDLE_E2E_HOST` to its ssh name for the other three commands. The Mac needs `~/saddle-e2e/env.sh`, which puts the Android SDK, `docker`, `uv` and a Lima VM named `docker` on the `PATH`; [`tools/e2e-remote.sh`](../tools/e2e-remote.sh) copies the rest. Four emulators is the default there.
+To run them on an Apple Silicon Mac instead, build with `SADDLE_ANDROID_ABI=arm64-v8a` and set `SADDLE_E2E_HOST` to its ssh name for the other three commands. The Mac needs `~/saddle-e2e/env.sh`, which puts the Android SDK, `docker`, `uv` and a Lima VM named `docker` on the `PATH`; [`tools/testing/e2e-remote.sh`](../tools/testing/e2e-remote.sh) copies the rest. Four emulators is the default there.
 
 #### Open problems in the keyboard tests
 

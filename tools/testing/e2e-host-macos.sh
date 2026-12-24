@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Provision an Apple Silicon Mac as a headless Android emulator host.
 # Run ON the Mac, or over ssh:
-#   ssh HOST 'bash -s' < tools/e2e-host-macos.sh            # install (default)
-#   ssh HOST 'bash -s check' < tools/e2e-host-macos.sh      # report, change nothing
-#   ssh HOST 'bash -s remove' < tools/e2e-host-macos.sh     # stop and delete
+#   ssh HOST 'bash -s' < tools/testing/e2e-host-macos.sh            # install (default)
+#   ssh HOST 'bash -s check' < tools/testing/e2e-host-macos.sh      # report, change nothing
+#   ssh HOST 'bash -s remove' < tools/testing/e2e-host-macos.sh     # stop and delete
 # Everything goes under $SADDLE_E2E_ROOT (default ~/saddle-e2e): no sudo, no
 # Homebrew, no profile changes. Installing accepts the Android SDK licences.
 # See docs/e2e-remote-host.md. Must run under macOS's bash 3.2.

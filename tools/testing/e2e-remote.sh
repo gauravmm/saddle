@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Run an end-to-end tool on SADDLE_E2E_HOST over ssh, with this checkout's tools and APKs.
-#   SADDLE_E2E_HOST=mac tools/e2e-remote.sh tools/e2e-emulator.sh start
+#   SADDLE_E2E_HOST=mac tools/testing/e2e-remote.sh tools/testing/e2e-emulator.sh start
 # The host is an Apple Silicon Mac. Its ~/saddle-e2e/env.sh puts adb, docker, limactl and uv on the
 # PATH and keeps their files in that directory; the copy goes to ~/saddle-e2e/harness.
 # SADDLE_E2E_SUITE=journeys instead records the user journeys, in ~/saddle-e2e/journeys with its own
 # adb server, so that both can run at once.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 host="${SADDLE_E2E_HOST:?Set SADDLE_E2E_HOST to an ssh host}"
 suite="${SADDLE_E2E_SUITE:-keyboard}"
 

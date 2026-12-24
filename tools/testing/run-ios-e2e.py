@@ -271,7 +271,7 @@ def main() -> int:
         return subprocess.call(
             [
                 Path(__file__).with_name("ios-remote.sh"),
-                "tools/run-ios-e2e.py",
+                "tools/testing/run-ios-e2e.py",
                 *sys.argv[1:],
                 "--shards",
                 str(options.shards),

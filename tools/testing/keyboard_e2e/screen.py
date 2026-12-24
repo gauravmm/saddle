@@ -13,7 +13,7 @@ from android_emulator import Device, EmulatorError
 from .wait import wait_until
 
 HELPER = "io.github.gauravmm.saddle.e2e.screen"
-APK = Path(__file__).resolve().parents[2] / "artifacts/keyboard-e2e-screen.apk"
+APK = Path(__file__).resolve().parents[3] / "artifacts/keyboard-e2e-screen.apk"
 
 
 @dataclass(frozen=True)
@@ -63,7 +63,7 @@ class Screen:
 
     def __enter__(self) -> "Screen":
         if not APK.is_file():
-            raise EmulatorError(f"{APK} is missing; run tools/build-e2e-screen.sh.")
+            raise EmulatorError(f"{APK} is missing; run tools/builds/build-e2e-screen.sh.")
         self.device.run("shell", f"pm uninstall {HELPER} || true")
         self.device.install(str(APK))
         self._helper = subprocess.Popen(

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Boot the headless emulators the end-to-end tests use: here or on SADDLE_E2E_HOST.
-#   tools/e2e-emulator.sh start   install the image if needed, boot, wait until usable, print the serials
-#   tools/e2e-emulator.sh list    print the serials of the running ones
-#   tools/e2e-emulator.sh stop    shut down the emulators this script started
+#   tools/testing/e2e-emulator.sh start   install the image if needed, boot, wait until usable, print the serials
+#   tools/testing/e2e-emulator.sh list    print the serials of the running ones
+#   tools/testing/e2e-emulator.sh stop    shut down the emulators this script started
 # SADDLE_E2E_SHARDS sets how many, memory permitting. Other running emulators are left alone.
 # SADDLE_E2E_SUITE=journeys boots one for recording the user journeys, without the container VM.
 set -euo pipefail
 
-if [[ -n "${SADDLE_E2E_HOST:-}" ]]; then exec "$(dirname "$0")/e2e-remote.sh" tools/e2e-emulator.sh "$@"; fi
+if [[ -n "${SADDLE_E2E_HOST:-}" ]]; then exec "$(dirname "$0")/e2e-remote.sh" tools/testing/e2e-emulator.sh "$@"; fi
 
 # Linux renders in software, as CI must. An Apple Silicon Mac has a GPU and faster cores.
 system="$(uname -s)"

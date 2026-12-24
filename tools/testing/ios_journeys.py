@@ -92,7 +92,7 @@ def main() -> None:
     parser.add_argument("--app-hash", required=True)
     args = parser.parse_args()
     if not APP.is_dir() or Path(f"{APP}.inputs").read_text().strip() != args.app_hash:
-        parser.error("Build the current iOS fixture first with tools/build-ios.sh --journeys")
+        parser.error("Build the current iOS fixture first with tools/builds/build-ios.sh --journeys")
     selected = [flow for flow in flows if not args.flow or flow["id"] in args.flow]
     output = output_root(OUTPUT)
     for flow in selected:

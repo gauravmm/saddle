@@ -44,7 +44,7 @@ class IOSKeyboardTests(unittest.TestCase):
 
     def test_terminal_journey_input_matches_the_wire_contract(self) -> None:
         self.assertEqual(android.scenarios.terminal_steps(), ("Keys", "pwd\n", "Compose", "Hide keyboard"))
-        self.assertIn("tools/xr-journeys.json", android.harness_inputs())
+        self.assertIn("tools/testing/xr-journeys.json", android.harness_inputs())
 
     def test_driver_refuses_production_or_wrong_fixture(self) -> None:
         for bundle in ["io.github.gauravmm.saddle", "io.github.gauravmm.saddle.journeys"]:

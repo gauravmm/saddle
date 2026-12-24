@@ -4,7 +4,7 @@
 Use --ios with SADDLE_IOS_HOST set to run on a Mac after building the iOS journey fixture.
 
 With SADDLE_E2E_HOST set, an emulator is booted on that ssh host, the APKs from
-tools/build-android-journeys.sh are recorded there, and the emulator is shut down again.
+tools/builds/build-android-journeys.sh are recorded there, and the emulator is shut down again.
 
 --compare checks the frames against the accepted baseline with reg-cli; --accept replaces the baseline.
 The baseline is shared by every worktree of the repository. Both leave the stamp that the ui-journeys
@@ -34,11 +34,12 @@ RECORDER = "io.github.gauravmm.saddle.JourneyRecorder"
 RECORDER_METHOD = "record"
 FLOWS = Path(__file__).with_name("xr-journeys.json")
 TOOLS = Path(__file__).resolve().parent
+ROOT = TOOLS.parents[1]
 OUTPUT = Path("artifacts/journeys")
 APK = "artifacts/saddle-journeys.apk"
 TEST_APK = "artifacts/saddle-journeys-test.apk"
-REG_CLI = TOOLS.parent / "node_modules/.bin/reg-cli"
-UI_CHECK = TOOLS / "governance/check-ui-journeys.cjs"
+REG_CLI = ROOT / "node_modules/.bin/reg-cli"
+UI_CHECK = ROOT / "tools/governance/check-ui-journeys.cjs"
 RECORDED = "recorded.json"  # flow ID to the UI hash its frames show
 REVIEWED = "reviewed.json"  # the stamp that check-ui-journeys.cjs reads
 # Two recordings of the same build must give the same pixels, so pin whatever the system draws or times.
@@ -65,7 +66,7 @@ am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plu
 SNOOZE_NOTICES = (
     'cmd notification list | while read -r key; do cmd notification snooze --for 86400000 "$key" </dev/null; done'
 )
-ACCEPT = "python3 tools/record-android-journeys.py --accept"
+ACCEPT = "python3 tools/testing/record-android-journeys.py --accept"
 
 
 def record(device: Device, flow: dict[str, Any], output: Path) -> None:
@@ -112,7 +113,7 @@ def record_remotely(flows: list[dict[str, Any]]) -> None:
     emulator = TOOLS / "e2e-emulator.sh"
     started = subprocess.run([emulator, "start"], stdout=subprocess.PIPE, text=True, check=True)
     try:
-        command = [TOOLS / "e2e-remote.sh", "tools/record-android-journeys.py"]
+        command = [TOOLS / "e2e-remote.sh", "tools/testing/record-android-journeys.py"]
         command += ["--serial", started.stdout.split()[0]]
         command += ["--apk", APK, "--test-apk", TEST_APK]
         for flow in flows:
@@ -290,12 +291,12 @@ def record_flows(args: argparse.Namespace, output: Path, flows: list[dict[str, A
             record_locally(args, output, flows)
 
     # The copy of tools/ on SADDLE_E2E_HOST has no repository; the caller keeps the record there.
-    if not (TOOLS.parent / ".git").exists():
+    if not (ROOT / ".git").exists():
         capture()
         return
     inputs = recordable_inputs(APK if remote else args.apk)
     if not inputs:
-        stale = "The APK was not built from the current UI source; run tools/build-android-journeys.sh"
+        stale = "The APK was not built from the current UI source; run tools/builds/build-android-journeys.sh"
         if args.compare:
             raise ValueError(stale)
         print(f"Warning: {stale}. These frames cannot be accepted.")
@@ -308,7 +309,7 @@ def record_flows(args: argparse.Namespace, output: Path, flows: list[dict[str, A
 def record_ios(output: Path, flows: list[dict[str, Any]]) -> None:
     hashes = ui_hashes(True)
     command: list[str | Path] = [TOOLS / "ios-remote.sh"] if os.environ.get("SADDLE_IOS_HOST") else ["python3"]
-    command += ["tools/ios_journeys.py", "--app-hash", hashes["app"]]
+    command += ["tools/testing/ios_journeys.py", "--app-hash", hashes["app"]]
     for flow in flows:
         command += ["--flow", flow["id"]]
     output.mkdir(parents=True, exist_ok=True)
@@ -329,9 +330,7 @@ def select_platform(
             parser.error("The selected journey is Android only")
         return flows
     remote = bool(os.environ.get("SADDLE_E2E_HOST")) and args.recording
-    if remote and (
-        args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != TOOLS.parent / OUTPUT
-    ):
+    if remote and (args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != ROOT / OUTPUT):
         parser.error("With SADDLE_E2E_HOST set, only --flow and --compare apply, from the repository root")
     if not remote and args.recording and not re.fullmatch(r"emulator-[0-9]+", args.serial or ""):
         parser.error("Select an emulator-NNNN serial")

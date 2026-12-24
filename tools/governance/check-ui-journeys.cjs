@@ -6,7 +6,7 @@
 //        node tools/governance/check-ui-journeys.cjs --hash    print the Android UI hashes
 //        node tools/governance/check-ui-journeys.cjs --hash-ios  print the iOS UI hashes
 //
-// tools/record-android-journeys.py writes STAMP, holding the UI hash of the
+// tools/testing/record-android-journeys.py writes STAMP, holding the UI hash of the
 // recorded working tree, when the frames match the baseline or are accepted.
 // The check passes when the pushed commits change no UI input, or when STAMP
 // matches the UI inputs being pushed. CI has no emulator, baseline or stamp, so
@@ -24,7 +24,7 @@ const ROOT = resolve(__dirname, '..', '..');
 const STAMP = 'artifacts/journeys/reviewed.json';
 
 // Recorded from the definitions alone, so a change here needs no new APK.
-const FLOWS = 'tools/xr-journeys.json';
+const FLOWS = 'tools/testing/xr-journeys.json';
 const UI_INPUTS = [
   FLOWS,
   'apps/saddle/src/**',
@@ -46,9 +46,9 @@ const iosIncluded = [
   'apps/saddle/ios/HerdR/**',
   'packages/*/ios/**',
   'tools/builds/sync-terminal-assets.ts',
-  'tools/ios_driver/**',
-  'tools/ios_driver.py',
-  'tools/ios_journeys.py',
+  'tools/testing/ios_driver/**',
+  'tools/testing/ios_driver.py',
+  'tools/testing/ios_journeys.py',
 ].map(globToRegExp);
 const excluded = NOT_UI.map(globToRegExp);
 
@@ -94,7 +94,7 @@ function hashWorkingTree(root, ios = false) {
   const paths = [...new Set(listed)].filter(path => path && isUiInput(path, ios) && existsSync(join(root, path)));
   const blobs = paths.length === 0 ? [] : gitOutput(root, ['hash-object', '--stdin-paths'], `${paths.join('\n')}\n`).trim().split('\n');
   const entries = paths.map((path, index) => [path, blobs[index]]);
-  return {inputs: digest(entries), app: digest(entries.filter(([path]) => path !== FLOWS && !path.startsWith('tools/ios_')))};
+  return {inputs: digest(entries), app: digest(entries.filter(([path]) => path !== FLOWS && !path.startsWith('tools/testing/ios_')))};
 }
 
 /**
@@ -131,9 +131,9 @@ function check(root, env) {
     ok: false,
     message: `the pushed commits change the UI, and its journey frames have not been recorded and reviewed. Run:
 
-  tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/record-android-journeys.py --compare
+  tools/builds/build-android-journeys.sh && SADDLE_E2E_HOST=HOST python3 tools/testing/record-android-journeys.py --compare
 
-Look at the changed frames in artifacts/journeys-diff/index.html, fix the unexpected ones, accept the intended ones with \`python3 tools/record-android-journeys.py --accept\`, and list the accepted frames in the hand-off report. See docs/e2e-remote-host.md.`,
+Look at the changed frames in artifacts/journeys-diff/index.html, fix the unexpected ones, accept the intended ones with \`python3 tools/testing/record-android-journeys.py --accept\`, and list the accepted frames in the hand-off report. See docs/e2e-remote-host.md.`,
   };
 }
 

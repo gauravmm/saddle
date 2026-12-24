@@ -216,7 +216,7 @@ test('adding a platform divergence exception requires governance review', () => 
 test('Herdr exemptions and the layout checker require governance review', () => {
   const result = run(({write}) => {
     write('tools/governance/herdr-api.json', '{}');
-    write('tools/journey_layout.py', '# layout checker');
+    write('tools/testing/journey_layout.py', '# layout checker');
   }, ['--enforce']);
   assert.match(section(result.output, 'G-engine'), /herdr-api\.json/);
   assert.match(section(result.output, 'G-engine'), /journey_layout\.py/);
