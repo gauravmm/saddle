@@ -1,6 +1,6 @@
 # Google Play app access
 
-**Local rehearsal only.** The fixture listens on the operator's loopback interface. No externally reachable SSH endpoint has been approved or configured. Keep this item open until a dedicated review host is available and the complete instructions have been tested from outside its network.
+Use the [isolated Compose service](../../../tools/reviewer/compose/README.md) for persistent review access. The scripts below also support a local rehearsal. Both provide a shell, SFTP and a running Herdr Core session with dummy data. Only give Google a hostname and port after verifying them from the signed app on an outside network.
 
 ## Rehearse locally
 
@@ -26,13 +26,13 @@ For a local Android emulator on the same machine, use host `10.0.2.2` with port 
 
 ## Hosting for review
 
-Saddle opens SSH over TCP. On Cloudflare Free, use a DNS-only A or AAAA record for a dedicated disposable server. A [Cloudflare Tunnel for SSH](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-cloudflared-authentication/) requires client software. [Spectrum SSH](https://developers.cloudflare.com/spectrum/protocols-per-plan/) requires a paid plan and an origin.
+The 1.0.0 Android build opens SSH over TCP. A successful test with a desktop Cloudflare client only verifies the tunnel and the server. Entering that hostname directly in Saddle still requires a separate TCP endpoint. On Cloudflare Free, use a DNS-only A or AAAA record for a dedicated disposable server. A [Cloudflare Tunnel for SSH](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-cloudflared-authentication/) requires client software. [Spectrum SSH](https://developers.cloudflare.com/spectrum/protocols-per-plan/) requires a paid plan and an origin.
 
 Keep the fixture on loopback. On the dedicated machine, use a supervised TCP relay with connection limits to forward the review port to the fixture. Keep administrative SSH separate. Test the public hostname and host key with Saddle on another network before providing access. Keep the service available for subsequent reviews. When retiring the host, remove its DNS record before releasing its IP address and revoke the login.
 
 ## Prepare the private Play Console entry
 
-Use a dedicated disposable review machine once the operator approves an endpoint. Keep unrelated accounts, infrastructure credentials, production services and real user data off it. Confirm access from a separate network, restrict abuse and keep the host, password and fingerprint stable throughout review. The local launcher rotates both secrets on restart. If either changes, retest and update the private entry before submitting.
+Keep the disposable review service isolated from the host. Keep unrelated accounts, infrastructure credentials, production services and real user data off it. Confirm access from a separate network, restrict abuse and keep the host, password and fingerprint stable throughout review. The Compose service preserves both across a workspace reset. The local rehearsal launcher rotates them on restart. If either changes, retest and update the private entry before submitting.
 
 Put the SSH username `saddle` and the generated password in the private app access fields. Supply the approved host, port and full SHA-256 fingerprint alongside the instructions below. Require no personal account, second factor or installation on the reviewer's computer.
 

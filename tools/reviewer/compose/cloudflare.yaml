@@ -1,0 +1,25 @@
+# Optional Cloudflare Tunnel ingress. Keep the token outside all images.
+services:
+  tunnel:
+    image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    depends_on: [relay]
+    command: [tunnel, --no-autoupdate, run, --token-file, /run/tunnel-token]
+    user: "${TUNNEL_UID:?set TUNNEL_UID}:${TUNNEL_GID:?set TUNNEL_GID}"
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.5
+    volumes:
+      - type: bind
+        source: ./tunnel-token
+        target: /run/tunnel-token
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      options:
+        max-size: 1m
+        max-file: "2"

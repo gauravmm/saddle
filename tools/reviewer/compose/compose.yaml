@@ -1,0 +1,59 @@
+name: saddle-review
+
+x-base: &base
+  image: saddle-review-service:local
+  pull_policy: never
+  init: true
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  pids_limit: 32
+  mem_limit: 64m
+  cpus: 0.25
+  logging:
+    options:
+      max-size: 1m
+      max-file: "2"
+
+services:
+  setup:
+    <<: *base
+    profiles: [setup]
+    network_mode: none
+    entrypoint: [sh, setup.sh]
+    volumes:
+      - credentials:/credentials
+
+  shell:
+    <<: *base
+    build:
+      context: .
+      network: none
+    restart: unless-stopped
+    network_mode: none
+    cap_add: [SETUID, SETGID, SYS_CHROOT, CHOWN, AUDIT_WRITE]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1
+    tmpfs:
+      - /run:rw,nosuid,nodev,noexec,size=8m,mode=755
+      - /tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777
+      - /home/saddle:rw,nosuid,nodev,noexec,size=128m,mode=700,uid=1000,gid=1000
+    volumes:
+      - credentials:/credentials:ro
+      - transport:/transport
+
+  relay:
+    <<: *base
+    depends_on: [shell]
+    restart: unless-stopped
+    user: "65534:65534"
+    entrypoint: [python3, -I, -B, serve.py, relay]
+    volumes:
+      - transport:/transport:ro
+    ports:
+      - "127.0.0.1:19222:2222"
+
+volumes:
+  credentials:
+  transport:
