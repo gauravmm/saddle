@@ -1,5 +1,5 @@
 /* Mirrors guiFontAssets. RN Text uses the named aliases, while the
-   simulation also needs ordinary CSS weight matching for HTML elements. */
+   adaptive experiment also needs ordinary CSS weight matching for HTML elements. */
 @font-face {
   font-family: Inter-Regular;
 

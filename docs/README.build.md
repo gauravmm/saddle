@@ -96,7 +96,9 @@ npm run test:storybook
 python3 -m http.server 6006 --bind 127.0.0.1 --directory artifacts/storybook
 ```
 
-Open [the local gallery](http://127.0.0.1:6006/). Choose **Android**, **Android Unfolded** or **iOS** to replay a journey. Toggle **+ Screenshots** to see the matching native recording beside it. **Android + iOS** compares the two phone simulations and disables the screenshot toggle. Switching back restores your preference. Both surfaces scroll together. The step menu moves both to the same point. Open the image at full resolution or expand the visible controls to inspect their bounds. The Outline tool overlays measured regions on single-viewport captures. Android’s stitched pages span several viewports, so those list coordinates without an overlay.
+Open [the local gallery](http://127.0.0.1:6006/). Under **Journeys**, choose **Android**, **Android Unfolded** or **iOS** to inspect the screenshots recorded by the mobile tests. Use **Previous**, **Next** or the step menu to move through the flow. **Android + iOS** shows both phones at the same step in one scrolling pane. Click a screenshot for the full-resolution PNG.
+
+Turn on the **Outline** tool in the Storybook toolbar to see control bounds reported by the emulator or simulator. Expand **Visible controls** below the image for labels, dimensions and positions in Android pixels or iOS points. Stitched Android pages combine multiple scroll positions. Their coordinates refer to individual viewports, so the viewer lists the measurements and skips the overlay.
 
 The Android runner records each journey twice with the same app build. The unfolded emulator matches the Find N5 inner display at 2248 × 2480 pixels and 520 dpi. Open **Journeys → Shell**, select **Android Unfolded** and step through **Hide Spaces** and **Show Spaces**. The toggle sits immediately before the three keyboard modes. Layout checks measure the terminal’s top clearance on both screens and the toggle’s position on the inner screen. The recorder checks that the same terminal expands and returns to its original width with the draft intact. The separate live SSH test also resizes the running app and verifies the bytes sent to the original pane.
 
@@ -109,11 +111,11 @@ python3 tools/testing/export-journeys.py
 python3 tools/testing/export-journeys.py --check
 ```
 
-Android instrumentation, iOS XCUITest and the [Storybook generator](../tools/testing/prepare-storybook.py) consume the export. The native fixture and browser share [hosts, tasks, folders and agents](../apps/saddle/src/stories/journeySeed.ts). The generator joins each step to its PNG and accessibility controls. Storybook play functions replay the gestures in a guided simulation.
+Android instrumentation, iOS XCUITest and the [Storybook generator](../tools/testing/prepare-storybook.py) consume the export. The generator joins each step to its recorded PNG and accessibility controls. To update a production journey, edit the shared steps if the flow changed, then record it again. Interactive previews live under **Components** and **Experiments**.
 
 The [live SSH scenarios](../tools/testing/keyboard_e2e/scenarios.py) verify the ordered Terminal and Browser steps and eight shared launcher checkpoints. The gallery starts Shell after demonstrating an agent change. The live launcher starts Pi, checks the process directory and adds a shell in the renamed space. Live tests also verify bytes and process lifecycles. The remaining visual journeys use the simulator fixture. Device logs and failed actions never become expected steps. Each live scenario records its observations in a separate `.ui.json` file.
 
-The standard browser test checks that every published PNG matches its native source byte for byte. To test the live render against the native reference, run `npm --prefix storybook test -- --exact`. This optional diagnostic records differing pixel counts in `artifacts/storybook-parity.json` and fails on any difference. It removes the pinned devices’ status bars except in the notification journey. Native text, keyboards, icons and layouts can differ from the browser, so use native-to-native baselines for visual approval. Publish only the static Storybook directory.
+The browser tests compare every published PNG with its native source byte for byte and check step navigation, paired scrolling and the Outline toggle. Use native screenshot comparisons for visual approval. Publish only the static Storybook directory.
 
 For deterministic regeneration, archive the PNGs and matching `.ui.json` files in `artifacts/journeys/`, `artifacts/journeys-android-unfolded/` and `artifacts/journeys-ios/` with the source revision. Restore the directories before rebuilding Storybook. For the standalone two-phone report, run the following command from the repository root.
 

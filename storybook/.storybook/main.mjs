@@ -18,7 +18,7 @@ export default {
   viteFinal(config) {
     config.resolve ??= {};
     // The measurement frame uses the production utilities, without the
-    // Tailwind browser reset or styles leaking into journey simulations.
+    // Tailwind browser reset or styles leaking into the screenshot viewer.
     config.css = {
       ...config.css,
       postcss: {

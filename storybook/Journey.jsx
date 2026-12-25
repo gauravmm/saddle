@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { expect } from 'storybook/test';
-import { Simulation, playJourney } from './Simulation.jsx';
 import './journey.css';
 
 const labels = {
@@ -12,13 +11,24 @@ const labels = {
 
 function Capture({ platform, frame, show }) {
   const [size, resize] = useState();
-  // Android stitches multiple scroll positions into full-height pages.
-  // Bounds remain viewport-relative, so never place them on stitched pages.
-  const canInspect = platform === 'ios' || !frame.fullHeight;
   const src = './captures/' + platform + '/' + frame.image;
+  // XCUITest reports the application viewport in points. Android reports
+  // pixels, including on stitched pages where each scroll reuses the origin.
+  const ios = platform === 'ios';
+  const viewport = frame.controls.find(
+    ({ bounds }) => bounds?.[0] === 0 && bounds[1] === 0,
+  )?.bounds;
+  const width = ios ? viewport?.[2] : size?.w;
+  const height = ios || frame.fullHeight ? viewport?.[3] : size?.h;
+  const stitched = !ios && frame.fullHeight && size && size.h !== height;
+  const controls = frame.controls.filter(({ label, id, bounds }) => {
+    if (!bounds || !(label || id)) return false;
+    const [l, t, r, b] = bounds;
+    return r > l && b > t && !(l <= 0 && t <= 0 && r >= width && b >= height);
+  });
   return (
     <figure>
-      <figcaption>{labels[platform]} · Native screenshot</figcaption>
+      <figcaption>{labels[platform]}</figcaption>
       <a className="capture" href={src} target="_blank" rel="noreferrer">
         <img
           onLoad={({ currentTarget: img }) =>
@@ -28,76 +38,64 @@ function Capture({ platform, frame, show }) {
           alt={frame.description}
           src={src}
         />
-        {canInspect && show && size && (
-          <svg
-            viewBox={`0 0 ${size.w} ${size.h}`}
-            aria-label="Native hit regions"
-          >
-            {frame.controls.map(({ label, id, bounds }, i) => {
-              if (!bounds || !(label || id)) return null;
-              const [l, t, r, b] = bounds.map(
-                n => n * (platform === 'ios' ? 3 : 1),
-              );
-              if (r <= l || b <= t || (r - l >= size.w && b - t >= size.h))
-                return null;
-              return (
+        {show &&
+          size &&
+          !stitched &&
+          width &&
+          height &&
+          controls.length > 0 && (
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              aria-label="Native hit regions"
+            >
+              {controls.map(({ label, id, bounds: [l, t, r, b] }, i) => (
                 <rect key={i} x={l} y={t} width={r - l} height={b - t}>
                   <title>
-                    {label || id} · {bounds[2] - bounds[0]} ×{' '}
-                    {bounds[3] - bounds[1]}
+                    {label || id} · {r - l} × {b - t} {ios ? 'pt' : 'px'}
                   </title>
                 </rect>
-              );
-            })}
-          </svg>
-        )}
+              ))}
+            </svg>
+          )}
       </a>
-      <details>
-        <summary>Visible controls ({frame.controls.length})</summary>
-        <p>Viewport coordinates · {platform === 'ios' ? 'points' : 'pixels'}</p>
-        {frame.controls.map(({ label, id, bounds }, i) => (
-          <div key={i}>
-            {label} <code>{id}</code>
-            {bounds && (
+      {show && stitched && (
+        <p>Stitched screenshot. Bounds below refer to individual viewports.</p>
+      )}
+      {controls.length ? (
+        <details>
+          <summary>Visible controls ({controls.length})</summary>
+          <p>Viewport coordinates · {ios ? 'points' : 'pixels'}</p>
+          {controls.map(({ label, id, bounds: [l, t, r, b] }, i) => (
+            <div key={i}>
+              {label} <code>{id}</code>
               <small>
-                {' '}
-                {bounds[2] - bounds[0]} × {bounds[3] - bounds[1]} at (
-                {bounds[0]}, {bounds[1]})
+                {r - l} × {b - t} at ({l}, {t})
               </small>
-            )}
-          </div>
-        ))}
-      </details>
+            </div>
+          ))}
+        </details>
+      ) : (
+        <small>No control bounds recorded.</small>
+      )}
     </figure>
   );
-}
-
-function hint(next) {
-  if (!next) return 'Journey complete';
-  if (next.type) return 'Type ' + next.type.trim() + ' and press Enter';
-  if (next.field) return 'Enter “' + next.text + '” in ' + next.field;
-  if (next.longPress) return 'Hold for 0.8 seconds · ' + next.longPress;
-  return next.action;
 }
 
 export function Journey({ frames, coverage, outline }) {
   const platforms = Object.keys(frames);
   const [mode, select] = useState(platforms[0]);
   const [step, change] = useState(0);
-  const [large, enlarge] = useState(false);
-  const [screenshots, toggleScreenshots] = useState(false);
   const modes =
     frames.android && frames.ios ? [...platforms, 'compare'] : platforms;
   const compare = mode === 'compare';
   const visible = compare ? ['android', 'ios'] : [mode];
   const flow = frames[visible[0]];
   const pane = useRef(null);
-  const paired = compare || screenshots;
   useLayoutEffect(() => {
     pane.current.scrollTop = 0;
-  }, [step, mode, paired]);
+  }, [step, mode]);
   return (
-    <main className="journey" data-mode={mode}>
+    <main className="journey" data-mode={mode} data-outline={outline}>
       <header>
         {modes.map(id => (
           <button
@@ -113,13 +111,6 @@ export function Journey({ frames, coverage, outline }) {
             {labels[id]}
           </button>
         ))}
-        <button
-          aria-pressed={!compare && screenshots}
-          disabled={compare}
-          onClick={() => toggleScreenshots(!screenshots)}
-        >
-          + Screenshots
-        </button>
       </header>
       <h1>{flow.title}</h1>
       <p>{flow.goal}</p>
@@ -145,57 +136,32 @@ export function Journey({ frames, coverage, outline }) {
         >
           Next
         </button>
-        {['main', 'empty'].includes(flow.id) && (
-          <button aria-pressed={large} onClick={() => enlarge(!large)}>
-            200% text
-          </button>
-        )}
       </nav>
       <p>{flow.steps[step].description}</p>
-      <p className="guide">Guided replay · {hint(flow.steps[step + 1])}</p>
-      <div ref={pane} className={paired ? 'frames paired' : 'frames'}>
+      <small>
+        Use the Outline tool in the toolbar to toggle recorded control bounds.
+      </small>
+      <div ref={pane} className={compare ? 'frames paired' : 'frames'}>
         {visible.map(platform => (
-          <figure key={platform}>
-            <figcaption>{labels[platform]} · Interactive</figcaption>
-            <Simulation
-              flow={frames[platform]}
-              platform={platform}
-              step={step}
-              onStep={change}
-              scale={large ? 2 : 1}
-            />
-          </figure>
-        ))}
-        {!compare && screenshots && (
           <Capture
+            key={platform + ':' + step}
             show={outline}
-            platform={visible[0]}
-            frame={flow.steps[step]}
+            platform={platform}
+            frame={frames[platform].steps[step]}
           />
-        )}
+        ))}
       </div>
     </main>
   );
 }
 
-export async function checkJourney(context) {
-  const { canvas, canvasElement, args, userEvent } = context;
-  const platforms = Object.keys(args.frames);
+export async function checkJourney({ canvas, canvasElement, args }) {
+  const first = Object.values(args.frames)[0];
   await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent(
-    args.frames[platforms[0]].title,
+    first.title,
   );
-  const show = p =>
-    userEvent.click(
-      canvas.getByRole('button', { name: labels[p], exact: true }),
-    );
-  for (const p of platforms) {
-    await show(p);
-    await playJourney(context, p);
-    await userEvent.selectOptions(
-      canvas.getByRole('combobox', { name: 'Step' }),
-      '0',
-    );
-  }
-  await show(platforms[0]);
+  const image = canvas.getByRole('img');
+  await image.decode();
+  await expect(image).toHaveAttribute('data-digest', first.steps[0].sha256);
   canvasElement.dataset.checked = 'true';
 }

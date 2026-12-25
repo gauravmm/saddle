@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';
-import { compareSurface, densityFor } from './parity.mjs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 
 // Exercise a nested publication path, serving files directly without opening a port.
@@ -17,12 +16,9 @@ async function checkPair(page) {
   for (const width of [610, 1280]) {
     await page.setViewportSize({ width, height: width === 610 ? 400 : 900 });
     await page.locator('.frames.paired').evaluate(pane => {
-      const surface = pane.querySelector('[data-simulation]');
-      const img = pane.querySelector(
-        'figure:nth-child(2) :is(.simulation,img[data-digest])',
-      );
+      const images = pane.querySelectorAll('.capture img[data-digest]');
       const positions = () =>
-        [surface, img].map(node => node.getBoundingClientRect());
+        Array.from(images, img => img.getBoundingClientRect());
       pane.scrollTop = 0;
       const [a, b] = positions();
       pane.scrollTop = 100;
@@ -31,8 +27,8 @@ async function checkPair(page) {
         a.right > b.left ||
         Math.abs(a.top - b.top) > 1 ||
         pane.scrollTop < 1 ||
-        Math.abs(a.top - c.top - (b.top - d.top)) > 0.1 ||
-        surface.scrollTop !== 0
+        Math.abs(a.top - c.top - pane.scrollTop) > 0.1 ||
+        Math.abs(b.top - d.top - pane.scrollTop) > 0.1
       )
         throw Error(
           JSON.stringify({
@@ -41,7 +37,6 @@ async function checkPair(page) {
             c,
             d,
             top: pane.scrollTop,
-            inner: surface.scrollTop,
           }),
         );
       pane.scrollTop = 0;
@@ -69,12 +64,10 @@ try {
     !componentsOnly,
   );
 
-  const results = [];
+  let verified = 0;
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
-  const cdp = await page.context().newCDPSession(page);
-  const strict = process.argv.includes('--exact');
   await page.route('**/*', route => {
     const url = route.request().url();
     if (!url.startsWith(base)) return route.abort();
@@ -101,17 +94,56 @@ try {
     await frame
       .locator('#storybook-root[data-checked=true]')
       .waitFor({ timeout: 20000 });
-    await frame
-      .getByRole('button', { name: '+ Screenshots', exact: true })
-      .click();
+    // Search step 2 is a single viewport on every platform.
     await frame.getByRole('combobox', { name: 'Step' }).selectOption('1');
-    const regions = frame.locator('svg[aria-label="Native hit regions"] rect');
+    const regions = frame.locator(
+      '.capture svg[aria-label="Native hit regions"] rect',
+    );
     assert.equal(await regions.count(), 0);
     const outline = page.locator(
       'button[title="Outline tool"],button[aria-label="Outline tool"]',
     );
     await outline.click();
     await regions.first().waitFor({ timeout: 5000 });
+    const compare = frame.getByRole('button', { name: 'Android + iOS' });
+    if (await compare.count()) await compare.click();
+    // Compare the native viewBox with the recorder's viewport, in pixels
+    // on Android and points on iOS. Both overlays must fit their image.
+    for (const capture of await frame.locator('.capture').all()) {
+      const img = capture.locator('img');
+      const [platform, file] = (await img.getAttribute('src'))
+        .split('/')
+        .slice(-2);
+      const folder = platform === 'ios' ? 'journeys-ios' : 'journeys';
+      const report = JSON.parse(
+        await readFile(
+          resolve(root, '..', folder, file.replace('.png', '.ui.json')),
+          'utf8',
+        ),
+      );
+      const overlay = capture.locator('svg');
+      await overlay.waitFor();
+      assert.equal(
+        await overlay.getAttribute('viewBox'),
+        report.visible[0].bounds.join(' '),
+      );
+      assert.deepEqual(await overlay.boundingBox(), await img.boundingBox());
+    }
+    if (await compare.count()) {
+      // Search starts with a stitched Android feed beside a single iOS viewport.
+      await frame.getByRole('button', { name: 'Previous' }).click();
+      await frame.getByText(/Stitched screenshot/).waitFor();
+      assert.equal(
+        await frame.locator('.capture').first().locator('svg').count(),
+        0,
+      );
+      await frame
+        .locator('.capture')
+        .last()
+        .locator('svg rect')
+        .first()
+        .waitFor();
+    }
     await outline.click();
     await regions.first().waitFor({ state: 'detached', timeout: 5000 });
   }
@@ -154,78 +186,24 @@ try {
     }
     if (story.title !== 'Journeys') continue;
     const button = name => page.getByRole('button', { name, exact: true });
-    const screenshots = button('+ Screenshots');
-    assert.equal(await screenshots.getAttribute('aria-pressed'), 'false');
-    await screenshots.click();
-    const platforms = [];
+    const steps = page.getByRole('combobox', { name: 'Step' });
+    const images = page.locator('.capture img[data-digest]');
+    const sources = {};
     for (const [platform, label] of [
       ['android', 'Android'],
       ['android-unfolded', 'Android Unfolded'],
       ['ios', 'iOS'],
     ]) {
       if (!(await button(label).count())) continue;
-      platforms.push(platform);
       await button(label).click();
-      assert.equal(await screenshots.getAttribute('aria-pressed'), 'true');
-      const surface = page.locator('[data-simulation="' + platform + '"]');
-      const steps = page.getByRole('combobox', { name: 'Step' });
       const count = await steps.locator('option').count();
       assert(count > 0);
-      await steps.selectOption('0');
-      if (story.id === 'journeys--flow-1') {
-        await page.locator('img[data-digest]').evaluate(img => img.decode());
-        await checkPair(page);
-      }
-      if (platform === 'android-unfolded' && story.id === 'journeys--flow-5') {
+      if (platform === 'android-unfolded' && story.id === 'journeys--flow-5')
         assert.equal(count, 8);
-        const sidebar = surface.getByRole('complementary', { name: 'Spaces' });
-        const terminal = surface.locator('.sim-session');
-        assert(await sidebar.isVisible());
-        const checkStrip = async label => {
-          const strip = terminal.locator('.sim-key-strip');
-          const icon = name =>
-            strip.getByLabel(name).locator('svg').boundingBox();
-          const toggle = await icon(label);
-          const modes = await icon('Hide keyboard');
-          assert(toggle.x + toggle.width <= modes.x);
-          assert(
-            Math.abs(
-              toggle.y + toggle.height / 2 - modes.y - modes.height / 2,
-            ) < 1,
-          );
-          assert.equal(await terminal.locator('header').count(), 0);
-        };
-        await checkStrip('Hide Spaces');
-        const width = await terminal.evaluate(node => node.clientWidth);
-        await button('Hide Spaces').click();
-        assert(await sidebar.isHidden());
-        assert((await terminal.evaluate(node => node.clientWidth)) > width);
-        await checkStrip('Show Spaces');
-        await button('Show Spaces').click();
-        await steps.selectOption('3');
-        const draft = surface.getByLabel('Message or command…');
-        await draft.fill('unsent');
-        await sidebar
-          .getByRole('button', { name: /Open Update quick start/ })
-          .click();
-        assert(await draft.isHidden());
-        await button('Return to Shell').click();
-        assert.equal(await draft.inputValue(), 'unsent');
-      }
-      if (strict)
-        await cdp.send('Emulation.setDeviceMetricsOverride', {
-          width: 1280,
-          height: 900,
-          deviceScaleFactor: densityFor(platform),
-          mobile: false,
-        });
+      sources[platform] = [];
       for (let i = 0; i < count; i++) {
         await steps.selectOption(String(i));
-        await page
-          .locator('[data-simulation][data-step="' + i + '"]')
-          .waitFor();
-        const image = page.locator('img[data-digest]');
-        const { src, digest } = await image.evaluate(async img => {
+        const { src, digest } = await images.evaluate(async img => {
           await img.decode();
           return { src: img.src, digest: img.dataset.digest };
         });
@@ -245,44 +223,36 @@ try {
         );
         assert(native.equals(published), 'Changed screenshot ' + name);
         assert.equal(createHash('sha256').update(native).digest('hex'), digest);
-        const measurement = strict
-          ? await compareSurface(surface, image, platform, name, cdp)
-          : {};
-        results.push({ platform, name, ...measurement });
+        sources[platform].push(src);
+        verified++;
       }
-      if (strict) await cdp.send('Emulation.clearDeviceMetricsOverride');
+      assert(await button('Next').isDisabled());
     }
-    assert(platforms.length);
-    if (platforms.includes('android') && platforms.includes('ios')) {
+    assert(Object.keys(sources).length);
+    if (sources.android && sources.ios) {
       await button('Android + iOS').click();
-      assert(await screenshots.isDisabled());
-      assert.equal(await screenshots.getAttribute('aria-pressed'), 'false');
-      assert.equal(await page.locator('img[data-digest]').count(), 0);
-      assert.equal(await page.locator('[data-simulation]').count(), 2);
-      assert.equal(
-        await page.locator('[data-simulation="android-unfolded"]').count(),
-        0,
-      );
+      await steps.selectOption('0');
+      const checkImages = async index => {
+        const pair = await images.evaluateAll(async imgs => {
+          await Promise.all(imgs.map(img => img.decode()));
+          return imgs.map(img => img.src);
+        });
+        assert.deepEqual(pair, [sources.android[index], sources.ios[index]]);
+      };
+      await checkImages(0);
       if (story.id === 'journeys--flow-1') await checkPair(page);
+      assert(await button('Previous').isDisabled());
+      if (sources.android.length > 1) {
+        await button('Next').click();
+        await checkImages(1);
+        await button('Previous').click();
+        await checkImages(0);
+      }
+      await button('Android').click();
+      assert.equal(await images.count(), 1);
     } else assert.equal(await button('Android + iOS').count(), 0);
-    if (platforms.includes('android')) await button('Android').click();
-    assert.equal(await screenshots.getAttribute('aria-pressed'), 'true');
-    await screenshots.click();
-    assert.equal(await page.locator('img[data-digest]').count(), 0);
   }
-  if (!componentsOnly) console.log(results.length, 'native images verified');
-  if (strict) {
-    await writeFile(
-      resolve(root, '../storybook-parity.json'),
-      JSON.stringify(results, null, 2),
-    );
-    const mismatches = results.filter(x => !x.exact);
-    assert.equal(
-      mismatches.length,
-      0,
-      'Non-identical live renders. See artifacts/storybook-parity.json',
-    );
-  }
+  if (!componentsOnly) console.log(verified, 'native images verified');
   assert.deepEqual(failed, []);
   console.log(stories.length, 'Storybook checks passed');
 } finally {

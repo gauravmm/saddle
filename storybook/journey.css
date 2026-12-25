@@ -4,6 +4,11 @@
   max-width: 920px;
   margin: auto;
 }
+/* Outline inspects native controls here. Keep keyboard focus visible. */
+#storybook-root .journey[data-outline='true']:not(:focus-visible),
+#storybook-root .journey[data-outline='true'] :not(:focus-visible) {
+  outline: none !important;
+}
 .journey > header,
 .journey > nav {
   display: flex;
@@ -36,11 +41,7 @@
   background: #25457c;
   color: white;
 }
-.journey > header button:last-child {
-  margin-left: auto;
-  box-shadow: inset 0 0 0 1px #b5c5dc;
-}
-.journey > header button:disabled {
+.journey > nav button:disabled {
   cursor: default;
   opacity: 0.55;
 }
@@ -69,7 +70,6 @@
 }
 .journey figure > a img {
   width: 100%;
-  border-radius: 12px;
   cursor: zoom-in;
 }
 .journey details {
@@ -88,11 +88,6 @@
   cursor: pointer;
   font-weight: 600;
 }
-.journey .guide {
-  color: #25457c;
-  font-size: 14px;
-  font-weight: 600;
-}
 .journey .capture,
 .journey .capture img {
   display: block;
@@ -101,12 +96,14 @@
 .journey .capture svg {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   width: 100%;
   height: 100%;
 }
 .journey .capture rect {
   stroke: #1976d2;
-  stroke-width: 3;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
   fill: #1976d212;
 }
 .journey .capture rect:hover {
@@ -130,32 +127,6 @@
   line-height: 24px;
   white-space: nowrap;
 }
-.journey .paired .simulation {
-  overflow: visible;
-  aspect-ratio: auto;
-  min-height: 217cqw;
-}
-.journey .paired > figure {
-  container-type: inline-size;
-}
-/* Keep the unfolded viewport at the recorder's logical size as the canvas
-   narrows. Both halves of a pair scale to the same column width. */
-.journey[data-mode='android-unfolded']:has(.paired) {
-  max-width: 1400px;
-}
-.journey[data-mode='android-unfolded'] .frames:not(.paired) {
+.journey[data-mode='android-unfolded'] .frames {
   grid-template-columns: minmax(0, 692px);
-}
-.journey[data-mode='android-unfolded'] .frames > figure {
-  container-type: inline-size;
-}
-.journey[data-mode='android-unfolded'] .simulation {
-  width: 692px;
-  height: 763px;
-  min-height: 763px;
-  aspect-ratio: auto;
-  zoom: min(1, 100cqw / 692px);
-}
-.journey[data-mode='android-unfolded'] .paired .simulation {
-  height: auto;
 }
