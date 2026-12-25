@@ -16,7 +16,6 @@ import Minus from 'lucide-react-native/icons/minus';
 import Monitor from 'lucide-react-native/icons/monitor';
 import Moon from 'lucide-react-native/icons/moon';
 import Palette from 'lucide-react-native/icons/palette';
-import Play from 'lucide-react-native/icons/play';
 import Plus from 'lucide-react-native/icons/plus';
 import Server from 'lucide-react-native/icons/server';
 import ShieldCheck from 'lucide-react-native/icons/shield-check';
@@ -123,7 +122,7 @@ export interface SettingsSectionProps {
   terminalHistory: readonly string[];
   onAlertsChange: (value: boolean) => void;
   onAgentAlertLevelChange: (value: AgentAlertLevel) => void;
-  onStartBackgroundMonitoring: () => Promise<void>;
+  onBackgroundMonitoringChange: (enabled: boolean) => Promise<void>;
   onPersistentAlertDurationChange: (value: number) => void;
   onTestAgentNotification: () => Promise<boolean>;
   onBiometricForKeysChange: (value: boolean) => void;
@@ -385,22 +384,22 @@ export function SettingsSection(props: SettingsSectionProps) {
           divided
         /> : null}
         {Platform.OS === 'android' && props.backgroundMonitoringActive !== null ? (
-          !props.backgroundMonitoringActive && props.backgroundMonitoringAvailable ? (
+          props.backgroundMonitoringActive || props.backgroundMonitoringAvailable ? (
             <ActionRow
-              title={t('settings.startForegroundService')}
-              copy={t('settings.startForegroundServiceCopy')}
-              icon={Play}
-              value={t('settings.monitoringPaused')}
-              onPress={props.onStartBackgroundMonitoring}
+              title={t(props.backgroundMonitoringActive ? 'settings.stopForegroundService' : 'settings.startForegroundService')}
+              copy={t(props.backgroundMonitoringActive ? 'settings.stopForegroundServiceCopy' : 'settings.startForegroundServiceCopy')}
+              icon={Monitor}
+              value={t(props.backgroundMonitoringActive ? 'settings.monitoringRunning' : 'settings.off')}
+              onPress={() => props.onBackgroundMonitoringChange(!props.backgroundMonitoringActive)}
               divided
             />
           ) : (
             <View className="min-h-16 flex-row items-center border-t border-border px-3.5 py-2">
               <SettingIcon icon={Monitor} />
-              <Text className="ml-3 flex-1 text-[15px] font-semibold">{t('settings.backgroundMonitoring')}</Text>
-              <Text className="text-sm text-muted-foreground">
-                {t(props.backgroundMonitoringActive ? 'settings.monitoringRunning' : 'settings.off')}
-              </Text>
+              <View className="ml-3 flex-1">
+                <DetailsTitle title={t('settings.backgroundMonitoring')} copy={t('settings.monitoringRequirements')} />
+              </View>
+              <Text className="text-sm text-muted-foreground">{t('settings.off')}</Text>
             </View>
           )
         ) : null}

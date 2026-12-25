@@ -202,7 +202,7 @@ For a focused rerun with the Android E2E APK already built on Gewisse, start the
 These drive the real app with Android's on-screen keyboard against an SSH server in a container, and compare the bytes the shell receives. They need Linux with KVM, Docker, Python 3.12, and the tools listed under [Development](#development).
 
 ```bash
-tools/builds/build-android-e2e.sh      # installs beside other builds as io.github.gauravmm.saddle.e2e
+tools/builds/build-android-e2e.sh      # installs beside other builds as com.gauravmanek.saddle.e2e
 tools/testing/e2e-emulator.sh start     # headless API 36 Google APIs emulators, from emulator-5580
 tools/testing/run-keyboard-e2e.py       # add -k NAME to select scenarios
 tools/testing/e2e-emulator.sh stop

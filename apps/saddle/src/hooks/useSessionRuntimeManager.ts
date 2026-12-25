@@ -219,7 +219,7 @@ export function useSessionRuntimeManager({
 
   useLiveHostMonitoring({
     sessions: state.sessions,
-    alertsEnabled,
+    alertsEnabled: alertsEnabled && notifications.ready !== false,
     restoreComplete,
     hostsVisible,
     setRuntimeMonitoringState: runtimeTelemetry.setMonitoringState,

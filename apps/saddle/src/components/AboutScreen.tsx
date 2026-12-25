@@ -2,6 +2,7 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import ExternalLink from 'lucide-react-native/icons/external-link';
 import Info from 'lucide-react-native/icons/info';
 import Scale from 'lucide-react-native/icons/scale';
+import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import Share2 from 'lucide-react-native/icons/share-2';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
@@ -33,6 +34,7 @@ export { WHIP_REPOSITORY_URL } from '@/src/services/githubReleases';
 export { HERDR_WEBSITE_URL } from '@/src/lib/herdr';
 const ABOUT_EXPAND_DURATION = 340;
 const ABOUT_COLLAPSE_DURATION = 260;
+const ANDROID_PRIVACY_POLICY_URL = 'https://artifacts.manek.sg/89d547c7-5577-4c76-a9c6-dfa5da3f11f5/';
 
 export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void }) {
   const [expanded, setExpanded] = useState(false);
@@ -207,6 +209,26 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
           </View>
 
           <Text className="mb-3 mt-9 px-1 text-sm font-semibold text-muted-foreground">{t('about.legal')}</Text>
+          {Platform.OS === 'android' ? (
+            <Button
+              accessibilityRole="link"
+              accessibilityLabel={t('about.privacyPolicy')}
+              className="mb-2.5 min-h-[72px] w-full justify-start overflow-hidden rounded-lg border border-white/30 bg-transparent px-4 py-3 dark:border-white/10"
+              size="content"
+              variant="ghost"
+              onPress={hapticPress(() => {
+                Linking.openURL(ANDROID_PRIVACY_POLICY_URL).catch(error => {
+                  Alert.alert(t('about.privacyPolicyError'), String(error));
+                });
+              })}>
+              <GlassBackdrop shapeClassName="rounded-lg" />
+              <GlassIconBadge className="bg-primary/10">
+                <Icon as={ShieldCheck} className="text-primary" size={20} />
+              </GlassIconBadge>
+              <Text className="min-w-0 flex-1 text-[15px] font-semibold leading-5">{t('about.privacyPolicy')}</Text>
+              <Icon as={ExternalLink} className="text-muted-foreground" size={20} />
+            </Button>
+          ) : null}
           <Button
             accessibilityLabel={t('about.openLicenses')}
             className="min-h-[72px] w-full justify-start overflow-hidden rounded-lg border border-white/30 bg-transparent px-4 py-3 dark:border-white/10"

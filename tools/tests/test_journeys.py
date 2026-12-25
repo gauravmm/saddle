@@ -109,6 +109,17 @@ class RecordMainTest(unittest.TestCase):
         self.assertEqual(record.args[0][-3:], ["--android-unfolded", "--flow", "terminal"])
         self.assertEqual(stop.args[0][-1], "stop")
 
+    def test_marketing_profiles_never_update_the_regression_baseline(self) -> None:
+        for mode in ("--accept", "--compare"):
+            self.assertNotEqual(self.main([flow("main")], "--play-profile", "square", mode), 0)
+        self.assertFalse(self.adb.calls)
+        with mock.patch.object(journeys.subprocess, "run", return_value=mock.Mock(stdout="emulator-5600")) as run:
+            journeys.record_remotely([flow("main")], unfolded=False, profile="square")
+        start, record, stop = run.call_args_list
+        for call in (start, record, stop):
+            self.assertEqual(call.kwargs["env"]["SADDLE_PLAY_PROFILE"], "square")
+        self.assertEqual(record.args[0][-4:], ["--play-profile", "square", "--flow", "main"])
+
     def test_unsafe_flow_id_is_rejected_before_adb(self) -> None:
         for mode in (["--serial", "emulator-5554"], ["--report-only"]):
             self.assertNotEqual(self.main([flow("main;reboot")], *mode), 0)

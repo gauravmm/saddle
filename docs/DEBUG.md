@@ -158,13 +158,13 @@ Whip's maintained native build target is `arm64-v8a`. x86_64 is built only for t
 
 ## Relaunch deterministically
 
-This app's Android package is `io.github.gauravmm.saddle`, its main activity is `io.github.gauravmm.saddle.MainActivity`, and its development-client scheme is `saddle`.
+The preview Android package is `com.gauravmanek.saddle.preview`, its main activity is `com.gauravmanek.saddle.MainActivity`, and its development-client scheme is `saddle`.
 
 If Expo does not open the project automatically, force-stop it and launch the development client against the reverse-tunneled Metro server:
 
 ```bash
 adb reverse tcp:8081 tcp:8081
-adb shell am force-stop io.github.gauravmm.saddle
+adb shell am force-stop com.gauravmanek.saddle.preview
 adb shell am start -W \
   -a android.intent.action.VIEW \
   -d 'saddle://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
@@ -191,7 +191,7 @@ A valid launch for this repository visibly shows the **Hosts** screen, either wi
 Do not treat these as sufficient proof of a working Expo launch:
 
 ```bash
-adb shell pidof io.github.gauravmm.saddle
+adb shell pidof com.gauravmanek.saddle.preview
 adb shell dumpsys activity activities | rg 'mResumedActivity|topResumedActivity'
 ```
 
@@ -213,7 +213,7 @@ Repair and relaunch:
 
 ```bash
 adb reverse tcp:8081 tcp:8081
-adb shell am force-stop io.github.gauravmm.saddle
+adb shell am force-stop com.gauravmanek.saddle.preview
 adb shell am start -W \
   -a android.intent.action.VIEW \
   -d 'saddle://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
@@ -250,9 +250,9 @@ adb logcat | rg -i 'ReactNativeJS|ReactNative|AndroidRuntime|FATAL EXCEPTION|Dev
 Useful state checks:
 
 ```bash
-adb shell pidof io.github.gauravmm.saddle
-adb shell dumpsys activity activities | rg 'mResumedActivity|topResumedActivity|io.github.gauravmm.saddle'
-adb shell pm list packages | rg 'io.github.gauravmm.saddle'
+adb shell pidof com.gauravmanek.saddle.preview
+adb shell dumpsys activity activities | rg 'mResumedActivity|topResumedActivity|com.gauravmanek.saddle.preview'
+adb shell pm list packages | rg 'com.gauravmanek.saddle.preview'
 ```
 
 For a failed Gradle build, preserve the first meaningful exception and rerun the failing task with `--stacktrace --info`. The final cascade of Gradle errors is often less useful than the first missing package, compiler error, or native-linker error.

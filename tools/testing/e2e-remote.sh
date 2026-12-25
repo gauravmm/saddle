@@ -18,10 +18,21 @@ case "$suite" in
     apks=(artifacts/saddle-e2e-arm64-v8a.apk artifacts/keyboard-e2e-screen.apk)
     fetch=(--delete)
     ;;
+  play-review)
+    remote=saddle-e2e/play-review
+    results=artifacts/play-review
+    apks=(artifacts/keyboard-e2e-screen.apk)
+    fetch=(--include '*.png' --include '*.mp4' --exclude '*')
+    ;;
   journeys|journeys-unfolded)
     remote=saddle-e2e/journeys
     results=artifacts/journeys
     if [[ "$suite" == journeys-unfolded ]]; then results=artifacts/journeys-android-unfolded; fi
+    case "${SADDLE_PLAY_PROFILE:-}" in
+      square|wide|cover) results="artifacts/journeys-play-$SADDLE_PLAY_PROFILE" ;;
+      "") ;;
+      *) echo "Unknown Play profile" >&2; exit 2 ;;
+    esac
     apks=(artifacts/saddle-journeys.apk artifacts/saddle-journeys-test.apk)
     fetch=(--include '*.png' --include '*.ui.json' --exclude '*') # keep the frames of flows this run left out
     # The low port limit stops this adb server from adopting the other suite's emulators.
@@ -29,7 +40,7 @@ case "$suite" in
     command+=" ANDROID_ADB_SERVER_PORT=5137 ADB_LOCAL_TRANSPORT_MAX_PORT=5553"
     ;;
   *)
-    echo "error: SADDLE_E2E_SUITE must be keyboard, journeys or journeys-unfolded" >&2
+    echo "error: unknown SADDLE_E2E_SUITE" >&2
     exit 2
     ;;
 esac
@@ -47,6 +58,9 @@ ssh "$host" "mkdir -p $remote/artifacts"
 rsync -a --delete --exclude __pycache__ tools/ "$host:$remote/tools/"
 if [[ "$1" == *.py ]]; then
   rsync -a "${apks[@]}" "$host:$remote/artifacts/"
+  if [[ "$suite" == play-review ]]; then
+    rsync -a -- "${SADDLE_PLAY_APK:?}" "$host:$remote/artifacts/review.apk"
+  fi
   if [[ "$suite" != keyboard ]]; then ssh "$host" "rm -rf $remote/$results"; fi
 fi
 status=0

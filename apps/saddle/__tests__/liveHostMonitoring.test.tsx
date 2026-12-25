@@ -21,7 +21,7 @@ jest.mock('../src/services/networkDiagnostics', () => ({
   recordNetworkDiagnostic: jest.fn(),
 }));
 
-test('FGS toggle and background/unmount send policy signals without destroying a host', async () => {
+test('alerts never start monitoring and turning them off stops monitoring without destroying a host', async () => {
   const disconnect = jest.fn();
   const setRuntimeMonitoringState = jest.fn();
   const client = { disconnect, setMonitoringState: setRuntimeMonitoringState };
@@ -50,7 +50,7 @@ test('FGS toggle and background/unmount send policy signals without destroying a
   await act(async () => {
     renderer = create(<Harness enabled />);
   });
-  expect(startBackgroundMonitoring).toHaveBeenCalledTimes(1);
+  expect(startBackgroundMonitoring).not.toHaveBeenCalled();
   expect(updateMonitoringCounts).toHaveBeenCalledWith(1, 0, 0);
   await act(async () => {
     change('background');
@@ -64,6 +64,8 @@ test('FGS toggle and background/unmount send policy signals without destroying a
     change('active');
   });
   expect(setRuntimeMonitoringState).toHaveBeenLastCalledWith(true, true);
+  await act(async () => renderer.update(<Harness enabled />));
+  expect(startBackgroundMonitoring).not.toHaveBeenCalled();
   await act(async () => {
     renderer.unmount();
   });
@@ -128,7 +130,7 @@ test('notification counts follow connection and fresh blocked terminals without 
   expect(updateMonitoringCounts).toHaveBeenLastCalledWith(0, 2, 0);
   await act(async () => renderer.update(<Harness sessions={[session('connected', false)]} />));
   expect(updateMonitoringCounts).toHaveBeenLastCalledWith(1, 0, 0);
-  expect(startBackgroundMonitoring).toHaveBeenCalledTimes(1);
+  expect(startBackgroundMonitoring).not.toHaveBeenCalled();
   expect(stopBackgroundMonitoring).not.toHaveBeenCalled();
   await act(async () => renderer.update(<Harness sessions={[]} />));
   expect(stopBackgroundMonitoring).toHaveBeenCalledTimes(1);

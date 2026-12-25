@@ -1,6 +1,6 @@
 {
   "name": "saddle-monorepo",
-  "version": "2.9.1",
+  "version": "1.0.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "workspaces": [
@@ -12,6 +12,12 @@
     "test:storybook": "npm --prefix storybook test",
     "check:components": "npm --prefix storybook run check:components",
     "android": "npm --workspace apps/saddle run android",
+    "build:android-play": "bash tools/builds/build-android-play.sh",
+    "verify:android-play": "bash tools/builds/verify-android-play.sh",
+    "store:capture": "bash tools/testing/capture-store-screenshots.sh",
+    "store:generate": "node tools/marketing/google-play.ts",
+    "store:validate": "node tools/marketing/google-play.ts --check",
+    "store:videos": "python3 tools/testing/record-play-review.py",
     "build:android-xr": "bash tools/builds/build-android-xr.sh",
     "build:ios": "bash tools/builds/build-ios.sh",
     "sync:assets": "node tools/builds/sync-terminal-assets.ts",

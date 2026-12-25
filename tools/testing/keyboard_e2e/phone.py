@@ -16,8 +16,8 @@ from android_emulator import Device, EmulatorError
 from .screen import Node, Screen
 from .wait import wait_until
 
-PACKAGE = "io.github.gauravmm.saddle.e2e"
-ACTIVITY = f"{PACKAGE}/io.github.gauravmm.saddle.MainActivity"
+PACKAGE = "com.gauravmanek.saddle.e2e"
+ACTIVITY = f"{PACKAGE}/com.gauravmanek.saddle.MainActivity"
 UI_TIMEOUT = 30.0
 KEYBOARD_TIMEOUT = 20.0
 REST = 0.3  # a control that has not moved for this long has stopped

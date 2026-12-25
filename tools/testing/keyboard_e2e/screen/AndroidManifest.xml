@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.gauravmm.saddle.e2e.screen">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.gauravmanek.saddle.e2e.screen">
     <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36" />
     <application android:hasCode="true" />
-    <instrumentation android:name=".ScreenServer" android:targetPackage="io.github.gauravmm.saddle.e2e.screen" />
+    <instrumentation android:name=".ScreenServer" android:targetPackage="com.gauravmanek.saddle.e2e.screen" />
 </manifest>

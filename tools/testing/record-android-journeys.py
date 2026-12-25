@@ -31,9 +31,9 @@ from journey_layout import check_collapse, check_machine_spacing, check_shell_la
 from keyboard_e2e.journeys import export
 from xr_journey_report import confined, output_root, read_confined, validate_flows, write_confined, write_report
 
-PACKAGE = "io.github.gauravmm.saddle.journeys"
+PACKAGE = "com.gauravmanek.saddle.journeys"
 RUNNER = f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"
-RECORDER = "io.github.gauravmm.saddle.JourneyRecorder"
+RECORDER = "com.gauravmanek.saddle.JourneyRecorder"
 RECORDER_METHOD = "record"
 FLOWS = Path(__file__).with_name("xr-journeys.json")
 TOOLS = Path(__file__).resolve().parent
@@ -111,8 +111,16 @@ def record(device: Device, flow: dict[str, Any], output: Path) -> None:
         write_confined(output, step["image"].removesuffix(".png") + ".ui.json", ".json", controls)
 
 
-def record_remotely(flows: list[dict[str, Any]], unfolded: bool) -> None:
+# Android's logical display sizes, in pixels and dpi. Only used on disposable emulators.
+PLAY_DISPLAYS = {"square": ("1920x1920", 360), "wide": ("1920x1440", 320), "cover": ("1200x1920", 480)}
+
+
+def record_remotely(flows: list[dict[str, Any]], unfolded: bool, profile: str | None = None) -> None:
     environment = {**os.environ, "SADDLE_E2E_SUITE": "journeys-unfolded" if unfolded else "journeys"}
+    if profile:
+        environment["SADDLE_PLAY_PROFILE"] = profile
+    else:
+        environment.pop("SADDLE_PLAY_PROFILE", None)
     emulator = TOOLS / "e2e-emulator.sh"
     started = subprocess.run([emulator, "start"], stdout=subprocess.PIPE, text=True, check=True, env=environment)
     try:
@@ -121,6 +129,8 @@ def record_remotely(flows: list[dict[str, Any]], unfolded: bool) -> None:
         command += ["--apk", APK, "--test-apk", TEST_APK]
         if unfolded:
             command.append("--android-unfolded")
+        if profile:
+            command += ["--play-profile", profile]
         for flow in flows:
             command += ["--flow", flow["id"]]
         subprocess.run(command, check=True, env=environment)
@@ -291,6 +301,11 @@ def record_locally(args: argparse.Namespace, output: Path, flows: list[dict[str,
         density = device.run("shell", "wm", "density").strip().splitlines()
         if not size or not size[-1].endswith(": 2248x2480") or not density or not density[-1].endswith(": 520"):
             raise EmulatorError(f"Expected the unfolded AVD (2248x2480 at 520 dpi), got {size}, {density}")
+    if args.play_profile:
+        size_px, dpi = PLAY_DISPLAYS[args.play_profile]
+        device.run("shell", "wm", "size", size_px)
+        device.run("shell", "wm", "density", str(dpi))
+        device.run("shell", "wm", "user-rotation", "lock", "0")
     device.run("shell", PIN_SYSTEM)
     if args.apk:
         device.install(args.apk)
@@ -308,7 +323,7 @@ def record_flows(args: argparse.Namespace, output: Path, flows: list[dict[str, A
 
     def capture() -> None:
         if remote:
-            record_remotely(flows, args.android_unfolded)
+            record_remotely(flows, args.android_unfolded, args.play_profile)
         else:
             record_locally(args, output, flows)
 
@@ -357,6 +372,10 @@ def select_platform(
             args.output = android_unfolded.OUTPUT
     remote = bool(os.environ.get("SADDLE_E2E_HOST")) and args.recording
     destination = android_unfolded.OUTPUT if args.android_unfolded else OUTPUT
+    if args.play_profile:
+        if args.compare or args.accept or args.output != OUTPUT:
+            parser.error("Play captures have separate output and cannot update regression baselines")
+        destination = args.output = Path(f"artifacts/journeys-play-{args.play_profile}")
     if remote and (
         args.serial or args.apk or args.test_apk or args.port or args.output.resolve() != ROOT / destination
     ):
@@ -373,6 +392,7 @@ def parse_args(parser: argparse.ArgumentParser, flows: list[dict[str, Any]]) -> 
     parser.add_argument("--ios-like", type=Path, help="Build a gallery with a third iOS design recording")
     parser.add_argument("--combined", action="store_true", help="Combine Android and iOS captures in a single report")
     device = parser.add_mutually_exclusive_group()
+    device.add_argument("--play-profile", choices=PLAY_DISPLAYS)
     device.add_argument("--ios", action="store_true", help="Record and compare iOS Simulator frames")
     device.add_argument("--android-unfolded", action="store_true", help="Record an unfolded Android display")
     parser.add_argument("--serial")

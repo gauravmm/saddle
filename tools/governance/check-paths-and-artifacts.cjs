@@ -28,7 +28,7 @@ function forbiddenReason(path) {
   if (directories.includes('__pycache__') || lower.endsWith('.pyc')) return 'Python bytecode';
   if (lower.endsWith('.apk') || lower.endsWith('.aab')) return 'Android package artifact';
   if ((lower === '.env' || lower.startsWith('.env.')) && !/\.(example|sample|template)$/.test(lower)) return 'environment file (may hold secrets)';
-  if ((lower.endsWith('.keystore') || lower.endsWith('.jks')) && !ALLOWED_KEYSTORES.has(path)) return 'signing keystore';
+  if ((lower.endsWith('.keystore') || lower.endsWith('.jks') || lower.endsWith('.p12') || lower.endsWith('.dpapi') || lower.endsWith('-keystore.properties')) && !ALLOWED_KEYSTORES.has(path)) return 'signing keystore';
   return null;
 }
 

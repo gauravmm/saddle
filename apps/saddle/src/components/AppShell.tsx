@@ -26,7 +26,7 @@ import {
   ignoreExpectedCancellation,
   reportBackgroundFailure,
 } from '../services/backgroundOperations';
-import { startBackgroundMonitoring } from '../services/backgroundMonitoring';
+import { startBackgroundMonitoring, stopBackgroundMonitoring } from '../services/backgroundMonitoring';
 import { useTheme } from '../theme';
 import { AgentStatusAnimationProvider } from './app-ui';
 import { AppBackground } from './AppBackground';
@@ -93,6 +93,8 @@ export function AppShell({
     terminal: terminalPreferences,
     terminalControlUsage,
   } = effectivePreferences;
+  const canStartMonitoring = alertsEnabled && notificationsAllowed === true &&
+    sessions.restoreComplete && sessions.presentationSessions.length > 0;
   const activeSession = sessions.activeSession;
   const { getClient, herdView, state: sessionState, presentationSessions } = sessions;
   const viewportSession = activeSession;
@@ -378,9 +380,7 @@ export function AppShell({
                           notificationsAllowed={notificationsAllowed}
                           alertsEnabled={alertsEnabled}
                           agentAlertLevel={agentAlertLevel}
-                          backgroundMonitoringAvailable={
-                            alertsEnabled && sessions.presentationSessions.length > 0
-                          }
+                          backgroundMonitoringAvailable={canStartMonitoring}
                           persistentAlertDurationSeconds={
                             persistentAlertDurationSeconds
                           }
@@ -414,9 +414,11 @@ export function AppShell({
                           onAgentAlertLevelChange={value =>
                             preferences.setPreference('agentAlertLevel', value)
                           }
-                          onStartBackgroundMonitoring={async () => {
+                          onBackgroundMonitoringChange={async enabled => {
+                            if (enabled && !canStartMonitoring) return;
                             try {
-                              await startBackgroundMonitoring();
+                              if (enabled) await startBackgroundMonitoring();
+                              else await stopBackgroundMonitoring();
                             } catch (error) {
                               hosts.setError(
                                 t('app.backgroundUnavailable', {

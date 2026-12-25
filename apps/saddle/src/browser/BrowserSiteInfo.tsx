@@ -96,7 +96,7 @@ export function BrowserSiteInfo({
         ? 'Location allowed'
         : Platform.OS === 'ios'
           ? 'Managed by iOS'
-          : 'App permission settings';
+          : 'Camera, microphone and location blocked';
   const row = (
     label: string,
     subtitle: string | undefined,
@@ -238,21 +238,30 @@ export function BrowserSiteInfo({
                 </Text>
               </View>
             ))}
-          <Text className="text-sm text-muted-foreground">
-            Manage camera and microphone access in app settings.
-          </Text>
-          <Button
-            variant="secondary"
-            accessibilityLabel="Open app permission settings"
-            onPress={() =>
-              reportBackgroundFailure(
-                Linking.openSettings(),
-                'browser-permission-settings',
-              )
-            }
-          >
-            <Text>Open app settings</Text>
-          </Button>
+          {Platform.OS === 'android' ? (
+            <Text className="text-sm text-muted-foreground">
+              Web pages cannot use your camera, microphone or location, even if
+              you allow Saddle to scan QR codes or take photos.
+            </Text>
+          ) : (
+            <>
+              <Text className="text-sm text-muted-foreground">
+                Manage camera and microphone access in app settings.
+              </Text>
+              <Button
+                variant="secondary"
+                accessibilityLabel="Open app permission settings"
+                onPress={() =>
+                  reportBackgroundFailure(
+                    Linking.openSettings(),
+                    'browser-permission-settings',
+                  )
+                }
+              >
+                <Text>Open app settings</Text>
+              </Button>
+            </>
+          )}
         </View>
       )}
       {!info && !error && (

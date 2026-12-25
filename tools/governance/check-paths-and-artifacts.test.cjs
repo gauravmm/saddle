@@ -24,6 +24,9 @@ test('build artifacts and local secrets are rejected (positive controls)', () =>
     'apps/saddle/.env.production',
     'apps/saddle/android/app/release.keystore',
     'upload.jks',
+    'private/upload.P12',
+    'password.dpapi',
+    'upload-keystore.properties',
   ]) {
     assert.ok(forbiddenReason(path), `${path} should be rejected`);
   }

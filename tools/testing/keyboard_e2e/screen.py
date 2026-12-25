@@ -12,7 +12,7 @@ from android_emulator import Device, EmulatorError
 
 from .wait import wait_until
 
-HELPER = "io.github.gauravmm.saddle.e2e.screen"
+HELPER = "com.gauravmanek.saddle.e2e.screen"
 APK = Path(__file__).resolve().parents[3] / "artifacts/keyboard-e2e-screen.apk"
 
 

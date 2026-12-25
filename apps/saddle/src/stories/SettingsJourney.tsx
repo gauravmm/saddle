@@ -22,7 +22,7 @@ const settings: SettingsSectionProps = {
   backgroundMonitoringAvailable: true,
   onAlertsChange: ignore,
   onAgentAlertLevelChange: ignore,
-  onStartBackgroundMonitoring: ignoreAsync,
+  onBackgroundMonitoringChange: ignoreAsync,
   onPersistentAlertDurationChange: ignore,
   onTestAgentNotification: () => Promise.resolve(true),
   onBiometricForKeysChange: ignore,

@@ -10,7 +10,6 @@ import {
   supportsBrowserControl,
   supportsBrowserProxy,
   prepareBrowserView,
-  browserFavicon,
 } from '../src/browser/native';
 import type { JSDOM as Dom } from 'jsdom';
 
@@ -23,7 +22,6 @@ jest.mock('react-native', () => ({
     WhipBrowser: {
       supportsProxy: false,
       prepare: jest.fn(),
-      favicon: jest.fn(),
       saveState: jest.fn(),
       restoreState: jest.fn(),
       discardState: jest.fn(),
@@ -44,7 +42,6 @@ jest.mock('react-native', () => ({
 const native = NativeModules.WhipBrowser as {
   supportsProxy: boolean;
   prepare: jest.Mock;
-  favicon: jest.Mock;
   saveState: jest.Mock;
   restoreState: jest.Mock;
   discardState: jest.Mock;
@@ -61,7 +58,7 @@ const native = NativeModules.WhipBrowser as {
 };
 let page: Dom;
 test.each(['android', 'ios'])(
-  '%s passes host identity and uses the native capability and icon route',
+  '%s passes host identity and uses the native proxy capability',
   async platform => {
     const original = Platform.OS;
     try {
@@ -76,14 +73,6 @@ test.each(['android', 'ios'])(
       );
       await prepareBrowserView(42, 'runtime-a');
       expect(native.prepare).toHaveBeenLastCalledWith(42, 'runtime-a', null);
-      native.favicon.mockResolvedValueOnce('data:image/png;base64,aQ==');
-      expect(
-        await browserFavicon('runtime-a', 'https://example.test/icon'),
-      ).toBe('data:image/png;base64,aQ==');
-      expect(native.favicon).toHaveBeenLastCalledWith(
-        'runtime-a',
-        'https://example.test/icon',
-      );
       native.supportsProxy = false;
       expect(supportsBrowserProxy()).toBe(false);
     } finally {

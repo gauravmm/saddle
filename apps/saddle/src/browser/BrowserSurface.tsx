@@ -71,7 +71,6 @@ import {
 import { browserAddress, browserOmniboxAddress } from './address';
 import { BrowserQrScanner } from './BrowserQrScanner';
 import { BrowserAddressActions } from './BrowserAddressActions';
-import { BrowserFavicon } from './BrowserFavicon';
 import { SearchEngineIcon } from './SearchEngineIcon';
 import { BROWSER_SEARCH_ENGINES } from './search';
 import { BrowserSettings } from './BrowserSettings';
@@ -1063,10 +1062,7 @@ export function BrowserSurface({
                       Keyboard.dismiss();
                     }}
                   >
-                    <BrowserFavicon
-                      url={tab.url}
-                      runtimeId={entry.identity.runtimeId}
-                    />
+                    <Globe size={28} color={colors.text} />
                     <View className="min-w-0 flex-1 gap-1">
                       <Text numberOfLines={1} className="text-base">
                         {tab.title || new URL(tab.url).hostname}

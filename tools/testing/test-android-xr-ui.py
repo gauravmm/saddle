@@ -7,7 +7,7 @@ import sys
 
 from android_emulator import Device, EmulatorError, require_single_pass
 
-PACKAGE = "io.github.gauravmm.saddle"
+PACKAGE = "com.gauravmanek.saddle.preview"
 RUNNER = f"{PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner"
 TESTS = (("ViewportPresentationTest", "drawsAndUpdatesMountedViewportsWithoutMovingHandsetFocus"),)
 
@@ -21,7 +21,7 @@ def run_smoke(device: Device, apk: str | None, test_apk: str | None) -> None:
         if int(device.run("shell", "getprop", "ro.build.version.sdk").strip()) >= 33:
             device.run("shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
     for test, method in TESTS:
-        name = f"io.github.gauravmm.saddle.{test}"
+        name = f"com.gauravmanek.saddle.{test}"
         result = device.run("shell", "am", "instrument", "-w", "-r", "-e", "class", name, RUNNER, timeout=180)
         require_single_pass(result, name, method)
         print(f"{test} passed.", flush=True)

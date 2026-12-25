@@ -5,7 +5,7 @@ import {
   type BrowserSiteInfo as SiteInfo,
 } from '../src/browser/siteInfo';
 import { BrowserController } from '../src/browser/controller';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native', () => ({
   View: 'View',
@@ -33,7 +33,7 @@ const info: SiteInfo = {
   hasCookies: true,
   thirdPartyCookiesAllowed: false,
   canClearSiteData: true,
-  permissions: { location: 'blocked', camera: 'allowed', microphone: 'ask' },
+  permissions: { location: 'blocked', camera: 'blocked', microphone: 'blocked' },
   certificate: { subject: 'example.test', issuer: 'Test authority' },
 };
 let view: ReactTestRenderer;
@@ -111,8 +111,25 @@ test('site rows show verified HTTPS, actual cookie policy, permissions and last 
     ),
   ).toBe(true);
   await press('Permissions');
-  await press('Open app permission settings');
-  expect(Linking.openSettings).toHaveBeenCalled();
+  expect(view.root.findAllByProps({ children: 'Blocked' })).toHaveLength(3);
+  expect(view.root.findAllByProps({ accessibilityLabel: 'Open app permission settings' })).toHaveLength(0);
+});
+
+test('iOS retains its system permission controls', async () => {
+  const os = Platform.OS;
+  try {
+    Platform.OS = 'ios';
+    read.mockResolvedValueOnce({
+      ...info,
+      permissions: { location: 'system', camera: 'system', microphone: 'system' },
+    });
+    await render();
+    await press('Permissions');
+    await press('Open app permission settings');
+    expect(Linking.openSettings).toHaveBeenCalled();
+  } finally {
+    Platform.OS = os;
+  }
 });
 
 test('site data deletion requires confirmation and reloads only after native deletion', async () => {

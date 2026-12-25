@@ -1,4 +1,4 @@
-package io.github.gauravmm.saddle.e2e.screen;
+package com.gauravmanek.saddle.e2e.screen;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Instrumentation;

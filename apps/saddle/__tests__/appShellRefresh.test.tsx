@@ -6,6 +6,7 @@ import { AppShell } from '../src/components/AppShell';
 import { LiveSessionView } from '../src/components/LiveSessionView';
 import { useAppNavigation, type AppNavigationController } from '../src/hooks/useAppNavigation';
 import { alertAgent } from '../src/services/alerts';
+import { startBackgroundMonitoring, stopBackgroundMonitoring } from '../src/services/backgroundMonitoring';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
@@ -41,6 +42,7 @@ jest.mock('../src/services/alerts', () => ({
 }));
 jest.mock('../src/services/backgroundMonitoring', () => ({
   startBackgroundMonitoring: jest.fn(),
+  stopBackgroundMonitoring: jest.fn(),
 }));
 jest.mock('../src/services/backgroundOperations', () => ({
   reportBackgroundFailure: jest.fn(),
@@ -245,13 +247,11 @@ test('tab switches reuse Herd presentation until native session data changes', (
   } finally { act(() => { renderer.unmount(); }); }
 });
 
-test('an iOS test notification uses the selected regular alert level', () => {
-  const platform = Platform.OS;
-  Platform.OS = 'ios';
-  jest.mocked(alertAgent).mockResolvedValueOnce(undefined);
+function settingsProps(): Props {
   const { props: initial } = setup();
-  const props: Props = {
+  return {
     ...initial,
+    sessions: { ...initial.sessions, restoreComplete: true },
     hosts: {
       ...initial.hosts,
       globalSshKeys: [],
@@ -262,6 +262,7 @@ test('an iOS test notification uses the selected regular alert level', () => {
       ...initial.preferences,
       value: {
         ...initial.preferences.value,
+        alertsEnabled: true,
         agentAlertLevel: 'regular',
         persistentAlertDurationSeconds: 45,
       },
@@ -272,6 +273,35 @@ test('an iOS test notification uses the selected regular alert level', () => {
       mountedTabs: new Set(['more']),
     },
   };
+}
+
+test('monitoring requires granted notification access and a user action, while stop remains available', async () => {
+  const props = settingsProps();
+  let renderer!: ReactTestRenderer;
+  const settings = () => renderer.root.findByType('MoreScreen' as never).props;
+  try {
+    act(() => { renderer = create(<AppShell {...props} />); });
+    expect(settings().backgroundMonitoringAvailable).toBe(false);
+    await act(async () => settings().onBackgroundMonitoringChange(true));
+    act(() => renderer.update(<AppShell {...props} notificationsAllowed />));
+    expect(settings().backgroundMonitoringAvailable).toBe(true);
+    expect(startBackgroundMonitoring).not.toHaveBeenCalled();
+    await act(async () => settings().onBackgroundMonitoringChange(true));
+    expect(startBackgroundMonitoring).toHaveBeenCalledTimes(1);
+    act(() => renderer.update(<AppShell {...props} notificationsAllowed={false} />));
+    expect(settings().backgroundMonitoringAvailable).toBe(false);
+    await act(async () => settings().onBackgroundMonitoringChange(false));
+    expect(stopBackgroundMonitoring).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => renderer?.unmount());
+  }
+});
+
+test('an iOS test notification uses the selected regular alert level', () => {
+  const platform = Platform.OS;
+  Platform.OS = 'ios';
+  jest.mocked(alertAgent).mockResolvedValueOnce(undefined);
+  const props = settingsProps();
   let renderer!: ReactTestRenderer;
   try {
     act(() => { renderer = create(<AppShell {...props} />); });

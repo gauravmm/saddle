@@ -9,7 +9,7 @@ from keyboard_e2e.app import App
 from keyboard_e2e.phone import NO_SUGGESTIONS, Phone, parse_keyboard, parse_transitions
 from keyboard_e2e.screen import Node, parse_nodes
 
-APP = "io.github.gauravmm.saddle.e2e"
+APP = "com.gauravmanek.saddle.e2e"
 
 
 def line(request: str, event: str) -> str:

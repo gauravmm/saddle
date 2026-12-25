@@ -8,7 +8,6 @@ import { flushLatencyDiagnosticWrites } from '../services/latencyDiagnostics';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
 import { recordNetworkDiagnostic } from '../services/networkDiagnostics';
 import {
-  startBackgroundMonitoring,
   stopBackgroundMonitoring,
   updateMonitoringCounts,
 } from '../services/backgroundMonitoring';
@@ -54,20 +53,19 @@ export function useLiveHostMonitoring({
   const reportBackgroundError = useEffectEvent(onBackgroundMonitoringError);
 
   const liveHostCount = sessions.length;
-  const enabled = alertsEnabled && liveHostCount > 0;
+  const eligible = alertsEnabled && liveHostCount > 0;
   const { connected, blocked } = useMemo(() => monitoringCounts(sessions), [sessions]);
 
   useEffect(() => {
-    if (!restoreComplete || !enabled) return;
+    if (!restoreComplete || !eligible) return;
     updateMonitoringCounts(connected, liveHostCount - connected, blocked).catch(reportBackgroundError);
-  }, [blocked, connected, enabled, liveHostCount, restoreComplete]);
+  }, [blocked, connected, eligible, liveHostCount, restoreComplete]);
 
-  // Changes to the notification contents must not resume a dismissed service.
+  // Only an explicit Settings action may start monitoring. Restoring sessions,
+  // reconnecting or re-enabling alerts must never restart a dismissed service.
   useEffect(() => {
-    if (!restoreComplete) return;
-    const operation = enabled ? startBackgroundMonitoring() : stopBackgroundMonitoring();
-    operation.catch(reportBackgroundError);
-  }, [enabled, restoreComplete]);
+    if (restoreComplete && !eligible) stopBackgroundMonitoring().catch(reportBackgroundError);
+  }, [eligible, restoreComplete]);
 
   useEffect(() => {
     if (liveHostCount === 0) return;

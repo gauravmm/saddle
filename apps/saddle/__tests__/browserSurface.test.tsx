@@ -161,7 +161,7 @@ jest.mock('../src/browser/native', () => ({
       hasCookies: false,
       thirdPartyCookiesAllowed: true,
       canClearSiteData: true,
-      permissions: { location: 'blocked', camera: 'ask', microphone: 'ask' },
+      permissions: { location: 'blocked', camera: 'blocked', microphone: 'blocked' },
     })),
     clearSiteData: jest.fn(async () => undefined),
   }),
@@ -174,9 +174,6 @@ jest.mock('../src/components/ConfirmationPopup', () => ({
 }));
 jest.mock('../src/browser/SearchEngineIcon', () => ({
   SearchEngineIcon: 'SearchEngineIcon',
-}));
-jest.mock('../src/browser/BrowserFavicon', () => ({
-  BrowserFavicon: 'BrowserFavicon',
 }));
 jest.mock('../src/browser/BrowserSettings', () => ({
   BrowserSettings: 'BrowserSettings',
@@ -1504,6 +1501,8 @@ describe('browser QR scanning and address entry', () => {
     expect(control('Change browser search engine')).toBeDefined();
     expect(control('Scan QR code')).toBeDefined();
     const suggestion = control('Return to current page');
+    expect(suggestion.findByType('Globe' as never)).toBeDefined();
+    expect(suggestion.findAllByType('Image' as never)).toHaveLength(0);
     expect(
       suggestion.findAllByType('Text' as never).map(text => text.children),
     ).toEqual([['Search'], ['google.com/search?q=proot+ubuntu']]);

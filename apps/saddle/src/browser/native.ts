@@ -34,7 +34,6 @@ interface NativeBrowser {
   ): Promise<void>;
   supportsProxy?: boolean;
   configureProxy(runtimeId: string, port: number): Promise<void>;
-  favicon(runtimeId: string, url: string): Promise<string>;
   currentSiteInfo(tag: number, url: string): Promise<BrowserSiteInfo>;
   clearCurrentSiteData(tag: number, url: string): Promise<void>;
   defaultUserAgent(): Promise<string>;
@@ -162,10 +161,6 @@ export const supportsBrowserProxy = () =>
   !!(NativeModules?.WhipBrowser as NativeBrowser | undefined)?.supportsProxy;
 export const configureBrowserProxy = (runtimeId: string, port: number) =>
   nativeBrowser().configureProxy(runtimeId, port);
-export const browserFavicon = (runtimeId: string, url: string) =>
-  Platform.OS === 'android' || Platform.OS === 'ios'
-    ? nativeBrowser().favicon(runtimeId, url)
-    : Promise.resolve(url);
 export const defaultBrowserUserAgent = () => nativeBrowser().defaultUserAgent();
 export const configureBrowserProfile = (tag: number, profile: BrowserProfile) =>
   nativeBrowser().configureProfile(

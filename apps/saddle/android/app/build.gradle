@@ -107,15 +107,24 @@ react {
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 def uploadKeystoreProperties = new Properties()
-def uploadKeystorePropertiesPath = System.getenv('WHIP_UPLOAD_KEYSTORE_PROPERTIES')
+// Play builds sign the final bundle outside Gradle. Legacy direct distribution uses a separate key.
+def playBundle = (findProperty('saddle.playBundle') ?: 'false').toBoolean()
+def uploadKeystorePropertiesPath = System.getenv('SADDLE_UPLOAD_KEYSTORE_PROPERTIES') ?: System.getenv('WHIP_UPLOAD_KEYSTORE_PROPERTIES')
 def uploadKeystorePropertiesFile = uploadKeystorePropertiesPath
     ? file(uploadKeystorePropertiesPath)
     : new File(System.getProperty('user.home'), '.config/whip/upload-keystore.properties')
-def hasUploadSigning = uploadKeystorePropertiesFile.isFile()
+def hasUploadSigning = !playBundle && uploadKeystorePropertiesFile.isFile()
 def usePreviewSigning = (findProperty('saddle.previewSigning') ?: 'false').toBoolean()
 def xrPreview = (findProperty('saddle.xrPreview') ?: 'false').toBoolean()
 def skipR8 = (findProperty('saddle.skipR8') ?: 'false').toBoolean()
 def enableProfiling = (findProperty('whip.profileable') ?: 'false').toBoolean()
+
+if (playBundle && (usePreviewSigning || xrPreview || skipR8 || enableProfiling || e2eBuild || recordJourneys)) {
+    throw new GradleException("Play bundles require the optimized production configuration")
+}
+if (usePreviewSigning != xrPreview) {
+    throw new GradleException("Preview signing requires the separate preview application ID")
+}
 
 if (hasUploadSigning) {
     uploadKeystorePropertiesFile.withInputStream {
@@ -139,25 +148,26 @@ android {
     buildToolsVersion = rootProject.ext.buildToolsVersion
     compileSdk = rootProject.ext.compileSdkVersion
 
-    namespace = "io.github.gauravmm.saddle"
+    namespace = "com.gauravmanek.saddle"
     // Device regression tests can target an upload-signed local release.
     testBuildType = findProperty('saddle.testBuildType') ?: 'debug'
     defaultConfig {
-        applicationId = "io.github.gauravmm.saddle"
+        applicationId = "com.gauravmanek.saddle"
         if (xrPreview) {
+            applicationIdSuffix = ".preview"
             if (recordJourneys) {
                 applicationIdSuffix = ".journeys"
             }
             if (e2eBuild) {
                 applicationIdSuffix = ".e2e"
             }
-            manifestPlaceholders.whipLauncherLabel = recordJourneys ? "Saddle Journeys" : e2eBuild ? "Saddle E2E" : "Saddle"
+            manifestPlaceholders.whipLauncherLabel = recordJourneys ? "Saddle Journeys" : e2eBuild ? "Saddle E2E" : "Saddle Preview"
         } else {
             manifestPlaceholders.whipLauncherLabel = "@string/app_name"
         }
         minSdkVersion = rootProject.ext.minSdkVersion
         targetSdkVersion = rootProject.ext.targetSdkVersion
-        versionCode = 259
+        versionCode = 1
         versionName = appVersion
         manifestPlaceholders.whipProfileable = enableProfiling.toString()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -184,6 +194,7 @@ android {
     }
     buildTypes {
         debug {
+            applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.debug
         }
         release {
@@ -191,9 +202,12 @@ android {
             // may explicitly retain the established debug-key identity.
             signingConfig = usePreviewSigning
                 ? signingConfigs.debug
-                : hasUploadSigning ? signingConfigs.upload : signingConfigs.debug
+                : hasUploadSigning ? signingConfigs.upload : null
             // Local device builds can opt out of the expensive R8 pass. Store
             // and CI builds omit saddle.skipR8 and remain optimized.
+            if (playBundle) {
+                ndk.debugSymbolLevel = "SYMBOL_TABLE"
+            }
             minifyEnabled = !skipR8
             shrinkResources = !skipR8
             proguardFiles(
@@ -272,7 +286,10 @@ gradle.taskGraph.whenReady { taskGraph ->
     def requiresUploadSigning = [':app:assembleRelease', ':app:bundleRelease'].any {
         taskGraph.hasTask(it)
     }
-    if (requiresUploadSigning && !hasUploadSigning && !usePreviewSigning) {
+    if (taskGraph.hasTask(':app:bundleRelease') && usePreviewSigning) {
+        throw new GradleException("Preview keys cannot sign a release bundle")
+    }
+    if (requiresUploadSigning && !hasUploadSigning && !usePreviewSigning && !playBundle) {
         throw new GradleException(
             'Release builds require ~/.config/whip/upload-keystore.properties ' +
                 'or WHIP_UPLOAD_KEYSTORE_PROPERTIES. For a local preview APK, ' +
@@ -314,8 +331,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
     implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
-    // 21.4.0 requires Kotlin 2.3 metadata; Expo currently uses Kotlin 2.1.
-    implementation("com.google.android.gms:play-services-location:21.4.0")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

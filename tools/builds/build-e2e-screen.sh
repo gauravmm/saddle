@@ -13,7 +13,7 @@ trap 'rm -rf "$work"' EXIT
 export PATH="$java:$PATH"
 mkdir -p "$(dirname "$output")" "$work/classes"
 "$java/javac" -Xlint:-options -source 17 -target 17 -classpath "$platform" -d "$work/classes" ScreenServer.java
-"$build_tools/d8" --min-api 36 --lib "$platform" --output "$work" "$work"/classes/io/github/gauravmm/saddle/e2e/screen/*.class
+"$build_tools/d8" --min-api 36 --lib "$platform" --output "$work" "$work"/classes/com/gauravmanek/saddle/e2e/screen/*.class
 "$build_tools/aapt2" link --manifest AndroidManifest.xml -I "$platform" -o "$work/screen.apk"
 (cd "$work" && "$java/jar" --update --file screen.apk --no-manifest classes.dex)
 "$build_tools/zipalign" -f 4 "$work/screen.apk" "$output"

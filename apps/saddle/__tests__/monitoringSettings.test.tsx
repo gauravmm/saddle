@@ -50,7 +50,7 @@ for (const icon of [
 ]) jest.doMock(`lucide-react-native/icons/${icon}`, () => icon);
 const { SettingsSection } = jest.requireActual<typeof import('../src/components/SettingsScreen')>('../src/components/SettingsScreen');
 
-function settingsProps(resume = jest.fn(async () => {})): SettingsSectionProps {
+function settingsProps(): SettingsSectionProps {
   return {
     ...defaultDevicePreferences,
     terminalPreferences: defaultDevicePreferences.terminal,
@@ -59,7 +59,7 @@ function settingsProps(resume = jest.fn(async () => {})): SettingsSectionProps {
     knownHostCount: 0,
     backgroundMonitoringActive: false,
     backgroundMonitoringAvailable: false,
-    onStartBackgroundMonitoring: resume,
+    onBackgroundMonitoringChange: jest.fn(async () => {}),
     onAlertsChange: jest.fn(),
     onAgentAlertLevelChange: jest.fn(),
     onPersistentAlertDurationChange: jest.fn(),
@@ -127,27 +127,27 @@ test('settings give the title and switch one target and keep help separate even 
   }
 });
 
-test('Android can explicitly resume monitoring only when eligible, and iOS omits the action', async () => {
+test('Android offers an explicit start only when eligible and always lets users stop, while iOS omits both', async () => {
   const os = Platform.OS;
-  const resume = jest.fn(async () => {});
-  const props = settingsProps(resume);
+  const props = settingsProps();
   let renderer!: ReactTestRenderer;
-  const buttons = () => renderer.root.findAll(node => String(node.type) === 'Button' &&
-    node.findAllByProps({ children: 'settings.startForegroundService' }).length > 0);
+  const buttons = (title = 'settings.startForegroundService') => renderer.root.findAll(node =>
+    String(node.type) === 'Button' && node.findAllByProps({ children: title }).length > 0);
   try {
     Platform.OS = 'android';
     await act(async () => { renderer = create(<SettingsSection {...props} backgroundMonitoringAvailable={false} />); });
     expect(buttons()).toHaveLength(0);
     await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable backgroundMonitoringActive={null} />));
     expect(buttons()).toHaveLength(0);
-    await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable backgroundMonitoringActive />));
+    await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable />));
+    expect(props.onBackgroundMonitoringChange).not.toHaveBeenCalled();
+    await act(async () => buttons()[0].props.onPress());
+    expect(props.onBackgroundMonitoringChange).toHaveBeenLastCalledWith(true);
+    await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringActive />));
     expect(buttons()).toHaveLength(0);
     expect(renderer.root.findByProps({ children: 'settings.monitoringRunning' })).toBeTruthy();
-    await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable />));
-    expect(renderer.root.findByProps({ children: 'settings.monitoringPaused' })).toBeTruthy();
-    expect(buttons()[0].props.disabled).toBe(false);
-    await act(async () => buttons()[0].props.onPress());
-    expect(resume).toHaveBeenCalledTimes(1);
+    await act(async () => buttons('settings.stopForegroundService')[0].props.onPress());
+    expect(props.onBackgroundMonitoringChange).toHaveBeenLastCalledWith(false);
     expect(renderer.root.findAllByType('NativeSwitch' as never)).toHaveLength(0);
     Platform.OS = 'ios';
     await act(async () => renderer.update(<SettingsSection {...props} backgroundMonitoringAvailable />));

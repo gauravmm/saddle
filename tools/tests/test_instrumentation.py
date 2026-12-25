@@ -50,10 +50,10 @@ class CallerTest(unittest.TestCase):
 
     def test_smoke_test_requires_its_own_test_identity(self) -> None:
         test, method = smoke.TESTS[0]
-        adb = FakeAdb(instrument=instrumentation(f"io.github.gauravmm.saddle.{test}", method + "Other"))
+        adb = FakeAdb(instrument=instrumentation(f"com.gauravmanek.saddle.{test}", method + "Other"))
         with mock.patch.object(android_emulator.subprocess, "run", adb), self.assertRaises(EmulatorError):
             smoke.run_smoke(Device("adb", "emulator-5554"), None, None)
-        adb.instrument = instrumentation(f"io.github.gauravmm.saddle.{test}", method)
+        adb.instrument = instrumentation(f"com.gauravmanek.saddle.{test}", method)
         with mock.patch.object(android_emulator.subprocess, "run", adb):
             smoke.run_smoke(Device("adb", "emulator-5554"), None, None)
 

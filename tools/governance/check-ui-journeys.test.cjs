@@ -56,7 +56,7 @@ test('UI inputs are the app, its journeys and UI packages, without tests', () =>
     SCREEN,
     'apps/saddle/index.journeys.js',
     'tools/testing/xr-journeys.json',
-    'apps/saddle/android/app/src/androidTest/java/io/github/gauravmm/saddle/JourneyRecorder.kt',
+    'apps/saddle/android/app/src/androidTest/java/com/gauravmanek/saddle/JourneyRecorder.kt',
     'packages/expo-saddle-terminal-input/android/src/main/java/expo/modules/whipterminalinput/WhipTerminalInputView.kt',
     'packages/webview-assets/terminal-search.cjs',
   ]) {

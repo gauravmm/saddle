@@ -93,7 +93,7 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
           terminalPreferences={props.terminalPreferences}
           onAlertsChange={props.onAlertsChange}
           onAgentAlertLevelChange={props.onAgentAlertLevelChange}
-          onStartBackgroundMonitoring={props.onStartBackgroundMonitoring}
+          onBackgroundMonitoringChange={props.onBackgroundMonitoringChange}
           onPersistentAlertDurationChange={
             props.onPersistentAlertDurationChange
           }

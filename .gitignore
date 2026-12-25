@@ -53,3 +53,9 @@ AGENTS.md
 .codex
 /.direnv/
 **/__pycache__/
+
+# Private signing material and Play bundles
+*.p12
+*.jks
+*.aab
+*.dpapi
