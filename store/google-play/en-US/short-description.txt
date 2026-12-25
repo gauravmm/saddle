@@ -1,0 +1,1 @@
+SSH terminal for coding agents, compatible with Herdr Core and the Herdr app

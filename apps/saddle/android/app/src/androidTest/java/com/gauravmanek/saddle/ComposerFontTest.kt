@@ -23,7 +23,8 @@ class ComposerFontTest {
 
   @Before fun registerFont() {
     instrumentation.runOnMainSync {
-      ReactFontManager.getInstance().setTypeface("WhipChatCJK", Typeface.NORMAL, ukai)
+      // Match Expo's custom font registration, which takes precedence over the asset cache.
+      ReactFontManager.getInstance().addCustomFont("WhipChatCJK", ukai)
     }
   }
 
@@ -33,7 +34,7 @@ class ComposerFontTest {
     for (span in spans) {
       val paint = TextPaint().apply { typeface = Typeface.MONOSPACE }
       span.updateMeasureState(paint)
-      assertEquals(ukai, paint.typeface)
+      assertEquals(ReactFontManager.TypefaceStyle(Typeface.NORMAL).apply(ukai), paint.typeface)
     }
   }
 

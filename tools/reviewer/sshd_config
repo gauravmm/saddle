@@ -1,0 +1,18 @@
+HostKey /run/private/host
+AllowUsers saddle
+PermitRootLogin no
+AuthenticationMethods password
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PubkeyAuthentication no
+UsePAM no
+UseDNS no
+DisableForwarding yes
+PermitTunnel no
+PermitUserRC no
+PermitUserEnvironment no
+X11Forwarding no
+MaxAuthTries 3
+LoginGraceTime 30
+MaxSessions 12
+Subsystem sftp internal-sftp

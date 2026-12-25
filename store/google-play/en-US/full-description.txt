@@ -1,0 +1,21 @@
+Saddle works with Herdr Core and the Herdr app. Connect over SSH to the machine running Herdr Core and pick up the same coding sessions you use on your desktop. You can also open a regular SSH shell without Herdr.
+
+See which agents need you
+
+One agent is waiting for approval while another is running tests. The Herd feed groups their sessions by machine and project. Tap Needs you to open the blocked agent’s terminal, or turn on background monitoring to receive alerts while you use other apps.
+
+Search by name or path, pin a session for quick access, or choose a remote folder to start a new agent. On a wide display, keep the session list beside your terminal or hide it for more room.
+
+Type a command or draft a prompt
+
+Send keystrokes directly to the terminal with dedicated Ctrl, Esc and Tab keys. For a longer prompt, switch to the composer. Edit several lines on your phone and send them together when you’re ready.
+
+Review the result
+
+Inspect a Git diff and select lines to discuss with an agent. Browse remote files with SFTP or preview a web service through SSH.
+
+What you’ll need
+
+Use an SSH account on a reachable machine. Connect with a password or private key and check the host’s fingerprint the first time. If your server is behind a bastion, add a jump host.
+
+The agent feed requires Herdr Core. Install and configure your coding tools on the remote machine.

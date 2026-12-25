@@ -1,0 +1,59 @@
+[
+  {
+    "profile": "phone",
+    "id": "main-08",
+    "headline": "Follow your Herdr sessions",
+    "alt": "Herd groups sessions by machine and highlights a coding agent waiting for permission to run a test."
+  },
+  {
+    "profile": "phone",
+    "id": "terminal-03",
+    "headline": "Work over SSH",
+    "alt": "A remote shell shows Git changes and a successful type check above the keyboard, with Ctrl, Shift, Esc and Tab keys."
+  },
+  {
+    "profile": "phone",
+    "id": "terminal-05",
+    "headline": "Draft before you send",
+    "alt": "The terminal composer holds a request to run viewport tests and report failures."
+  },
+  {
+    "profile": "phone",
+    "id": "launcher-06",
+    "headline": "Start an agent in a folder",
+    "alt": "The session launcher shows remote project folders and the selected coding agent."
+  },
+  {
+    "profile": "phone",
+    "id": "git-01",
+    "headline": "Review a Git diff",
+    "alt": "The Git viewer highlights lines added and removed in a remote TypeScript file."
+  },
+  {
+    "profile": "phone",
+    "id": "sftp-01",
+    "headline": "Browse files over SFTP",
+    "alt": "The SFTP browser lists folders and files in a remote project."
+  },
+  {
+    "profile": "phone",
+    "id": "launcher-11",
+    "headline": "Switch between shells",
+    "alt": "The shell switcher lists a documentation session and a development server."
+  },
+  {
+    "profile": "square",
+    "id": "main-08",
+    "alt": "The square inner screen shows a blocked task, a working agent and the last known state of a disconnected machine."
+  },
+  {
+    "profile": "wide",
+    "id": "terminal-05",
+    "alt": "The wide inner screen keeps the session list beside the terminal while you draft a prompt."
+  },
+  {
+    "profile": "cover",
+    "id": "launcher-06",
+    "alt": "The folded outer screen shows the folder picker for a new remote coding session."
+  }
+]

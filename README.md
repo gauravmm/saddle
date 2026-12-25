@@ -4,7 +4,7 @@
   <img src="docs/assets/saddle-logo.svg" alt="Saddle logo" width="104" height="104" />
 </p>
 
-Saddle is an SSH client for Android, Android XR and iOS. Open a shell on a remote machine, or connect to Herdr to see which coding agents need your attention across all your projects.
+Saddle is an SSH client for Android, Android XR and iOS. **Saddle works with Herdr Core and the Herdr app.** Connect to the machine running Herdr Core to pick up the same sessions you use on your desktop, check which agents need input and reply from your phone. You can also open an ordinary SSH shell without Herdr.
 
 <p align="center">
   <img src="docs/assets/screenshots/herd.png" width="19%" alt="Herd groups running and blocked tasks by machine and directory" />
@@ -29,6 +29,8 @@ If a connection drops while you are typing, Saddle pauses input. Choose **Reopen
 Tap **+** beside a host to choose a remote folder and launch an agent or shell. Tap an existing pane to return to it.
 
 Saddle reads activity and completion from Herdr. The agent’s output stays in its terminal.
+
+To keep receiving agent alerts while using other apps on Android, allow notifications and choose **Settings → Notifications → Start background monitoring** with a session open. Stop it there or swipe away its status notification to pause it.
 
 ## Work from the terminal
 
@@ -57,6 +59,8 @@ npm run build:android-xr
 ```
 
 The [feature map](docs/feature-map.md) points to the implementation of each workflow. The [architecture guide](docs/ARCHITECTURE.md) covers the React Native app, Rust transport and terminal renderer. Android is the supported target. iOS is a compatibility build.
+
+See the [Google Play release guide](docs/README.release.md) for signing, testing and store assets. Read the [Android privacy policy](https://artifacts.manek.sg/89d547c7-5577-4c76-a9c6-dfa5da3f11f5/).
 
 ## Checks
 

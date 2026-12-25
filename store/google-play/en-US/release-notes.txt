@@ -1,0 +1,1 @@
+Saddle works with Herdr Core and the Herdr app. This first Google Play release includes a shared session list, agent alerts, an SSH terminal, a multiline command editor, SFTP file browsing and Git diffs.

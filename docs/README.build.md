@@ -140,17 +140,20 @@ The recorder follows [the shared journey definitions](../tools/testing/xr-journe
 
 ### App versions
 
+For Google Play packaging, signing, marketing captures and review videos, see the [Android release guide](README.release.md).
+
 The root `package.json` `version` is the only marketing version source. Use `MAJOR.MINOR.PATCH` (without a `v` prefix or prerelease suffix). Expo reads it in `apps/saddle/app.config.js` through `tools/builds/app-version.cjs`, and Android Gradle reads it for `versionName`. Do not add a version to `apps/saddle/app.json`.
 
-For example, to bump `2.7.1` to `2.7.2`:
+For example, to bump both workspace versions from `1.0.0` to `1.0.1`:
 
 ```bash
-npm version 2.7.2 --no-git-tag-version
+npm version 1.0.1 --no-git-tag-version
+npm version 1.0.1 --workspace apps/saddle --no-git-tag-version
 npm run check:app-version
 apps/saddle/android/gradlew -p apps/saddle/android :app:checkAppVersion -PreactNativeArchitectures=arm64-v8a
 ```
 
-Commit `package.json` and `package-lock.json`. Android `versionCode` remains a separate build identifier; increment it as required for store uploads.
+Commit both package manifests and the root lockfile. Increase Android `versionCode` separately for each store upload.
 
 To inspect a local APK:
 
