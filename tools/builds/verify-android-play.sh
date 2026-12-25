@@ -11,7 +11,7 @@ grep -q PAGE_ALIGNMENT_16K "$release/config.json" || { echo 'Missing 16 KB bundl
 python3 - "$release" "$name" "$code" <<'PY'
 from pathlib import Path
 from zipfile import ZipFile
-import sys, struct, xml.etree.ElementTree as ET
+import json, sys, struct, xml.etree.ElementTree as ET
 release, name, code = sys.argv[1:]
 root = Path(release)
 m = ET.parse(root/'manifest.xml').getroot()
@@ -27,12 +27,17 @@ for key in ('debuggable','testOnly'):
 check(all(p.get(android+'shell','false') == 'false' for p in app.iter('profileable')), 'Profileable')
 check(m.find('instrumentation') is None, 'Test instrumentation in release')
 services = {s.get(android+'name').split('.')[-1]:s.get(android+'foregroundServiceType') for s in app.iter('service') if s.get(android+'foregroundServiceType')}
+# bundletool writes Android's flag values as hex in binary manifests.
+flags = {'0x00000001': 'dataSync', '0x40000000': 'specialUse'}
+services = {name:flags.get(flag,flag) for name,flag in services.items()}
 check(services == {'SftpDownloadService':'dataSync','HerdrBackgroundService':'specialUse'}, f'Review service declarations: {services}')
 for p in m:
     if p.tag.startswith('uses-permission'):
         permission = p.get(android+'name')
         check(not permission.endswith(('_LOCATION','.AD_ID','.RECORD_AUDIO','.MANAGE_EXTERNAL_STORAGE','.REQUEST_INSTALL_PACKAGES')), 'Unexpected permission '+permission)
 with ZipFile(root/'saddle.aab') as z:
+    metadata = json.loads(z.read('base/assets/app.config'))
+    check(metadata['extra']['gitCommit'] == (root/'revision.txt').read_text().strip(), 'Unexpected embedded git revision')
     mapping = z.read('BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map')
     check(mapping == (root/'mapping.txt').read_bytes() and b'# compiler: R8' in mapping, 'Missing or stale R8 map')
     libs = [p for p in z.namelist() if p.endswith('.so') and '/lib/' in p]
@@ -57,4 +62,7 @@ tool build-apks --bundle="$bundle" --output="$work/test.apks" --mode=universal \
 unzip -p "$work/test.apks" universal.apk > "$release/universal.apk"
 zipalign -c -P 16 4 "$release/universal.apk"
 apksigner verify --verbose "$release/universal.apk"
+if [[ -f "$release/ui.sha256" ]]; then
+  printf '{"app":"%s","sha256":"%s"}\n' "$(cat "$release/ui.sha256")" "$(sha256sum "$release/universal.apk" | cut -d' ' -f1)" > "$release/universal.apk.inputs"
+fi
 echo "Verified bundle $(sha256sum "$bundle")"

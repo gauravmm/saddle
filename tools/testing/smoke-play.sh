@@ -11,6 +11,7 @@ trap 'ssh "$host" "rm -r -- $remote"' EXIT
 scp -q "$release/universal.apk" "$host:$remote/"
 ssh "$host" "cd $remote && . ~/saddle-e2e/env.sh && bash -s" <<'REMOTE'
 set -eo pipefail
+smoke() {
 export ANDROID_AVD_HOME="$PWD/avd" ANDROID_ADB_SERVER_PORT=5139 ADB_LOCAL_TRANSPORT_MAX_PORT=5553
 mkdir "$ANDROID_AVD_HOME"
 image='system-images;android-36;google_apis_ps16k;arm64-v8a'
@@ -34,6 +35,7 @@ done
 test "$(device shell getconf PAGE_SIZE)" = 16384
 device shell input keyevent 82
 device install universal.apk
+device shell pm grant com.gauravmanek.saddle android.permission.POST_NOTIFICATIONS
 package=com.gauravmanek.saddle
 device shell am start -W -n "$package/.MainActivity"
 sleep 10
@@ -42,7 +44,9 @@ device shell dumpsys package "$package" | grep -E 'versionCode=|versionName='
 device shell uiautomator dump /sdcard/view.xml
 device exec-out cat /sdcard/view.xml > view.xml
 device exec-out screencap -p > smoke.png
-grep -Eq 'Add host|Add a host|Your first host|Settings|POST_NOTIFICATIONS|send you notifications' view.xml
+grep -q 'content-desc="Settings"' view.xml
 echo 'Saddle launched on 16 KB Android.'
+}
+smoke </dev/null
 REMOTE
 scp -q "$host:$remote/smoke.png" "$release/smoke.png"

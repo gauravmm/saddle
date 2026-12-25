@@ -128,7 +128,7 @@ class SftpDownloadService : Service() {
     var onExpired: ((String, Boolean) -> Unit)? = null
     fun begin(context: ReactApplicationContext, id: String, name: String, promise: Promise) = main.post {
       if (context.lifecycleState != LifecycleState.RESUMED) {
-        promise.reject("E_DOWNLOAD_EXECUTION", "Return to Whip to start a download"); return@post
+        promise.reject("E_DOWNLOAD_EXECUTION", "Return to Saddle to start a download"); return@post
       }
       if (sessions.containsKey(id)) { promise.resolve(null); return@post }
       val session = Session(name, promise)
