@@ -17,10 +17,11 @@ test('startup passes its complete snapshot to the native transaction owner', asy
 });
 test('save keeps credentials out of its metadata intent and returned projection', async () => {
   credentialRequest.mockResolvedValueOnce(new CredentialResult.Saved({ hosts: [nativeHost(host)], host: nativeHost(host) }));
-  const saved = await new HostProfileRepository().saveConnectionProfile({ ...host, secret: 'PRIVATE KEY', passphrase: 'phrase' });
+  const saved = await new HostProfileRepository().saveConnectionProfile({ ...host, cloudflareTunnel: true, secret: 'PRIVATE KEY', passphrase: 'phrase' });
   const command = credentialRequest.mock.calls[0][0];
   expect(command).toMatchObject({ tag: CredentialCommand_Tags.SaveHost, inner: { credential: { secret: 'PRIVATE KEY', passphrase: 'phrase' } } });
   if (command.tag !== CredentialCommand_Tags.SaveHost) throw new Error('wrong command');
+  expect(command.inner.profile).toMatchObject({ cloudflareTunnel: true, port: '22' });
   expect(JSON.stringify(command.inner.profile)).not.toContain('PRIVATE KEY');
   expect(JSON.stringify(saved)).not.toContain('PRIVATE KEY');
 });

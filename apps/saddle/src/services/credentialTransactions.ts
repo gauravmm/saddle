@@ -164,6 +164,7 @@ export function nativeHost(host: HostProfile): HostProfileRecord {
     id: host.id, name: host.name, host: host.host, port: host.port, username: host.username,
     authMode: toNativeHostAuthMode(host.authMode),
     jumpHostId: host.jumpHostId, forwardAgent: !!host.forwardAgent,
+    cloudflareTunnel: !!host.cloudflareTunnel,
     herdrEnabled: host.herdrEnabled !== false,
     herdrCommand: host.herdrCommand, herdrSocketPath: host.herdrSocketPath ?? '', sessionName: host.sessionName,
     machineIcon: host.machineIcon,

@@ -135,6 +135,7 @@ pub(crate) async fn install_on_route_guarded(
     key: PublicKeyShare,
     control: Option<Arc<crate::ssh_workflows::Control>>,
 ) -> Result<PublicKeyInstallOutcome, HostRuntimeError> {
+    crate::host_runtime::validate_tunnel_route(&jump_hosts, &target)?;
     let mut sessions = crate::ssh::SessionRoute::default();
     let result = async {
         for config in jump_hosts.iter().chain(std::iter::once(&target)) {

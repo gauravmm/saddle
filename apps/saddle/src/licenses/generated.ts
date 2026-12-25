@@ -739,6 +739,15 @@ export const GENERATED_OPEN_SOURCE_LICENSES = [
     licenseAsset: require("../../assets/licenses/generated/9edd82220ac493f2.txt"),
   },
   {
+    id: "cargo-rustls-0-23-46",
+    category: "cargo",
+    projectName: "rustls",
+    sourceUrl: "https://github.com/rustls/rustls",
+    attribution: "Direct Rust dependency · version 0.23.46 · used by saddle-ssh",
+    licenseName: "Apache-2.0",
+    licenseAsset: require("../../assets/licenses/generated/d00aa65d7a05d267.txt"),
+  },
+  {
     id: "cargo-serde-1-0-229",
     category: "cargo",
     projectName: "serde",
@@ -818,6 +827,15 @@ export const GENERATED_OPEN_SOURCE_LICENSES = [
     attribution: "Direct Rust dependency · version 1.54.1 · used by saddle-ssh",
     licenseName: "MIT",
     licenseAsset: require("../../assets/licenses/generated/655fd7cc394526b5.txt"),
+  },
+  {
+    id: "cargo-tokio-tungstenite-0-29-0",
+    category: "cargo",
+    projectName: "tokio-tungstenite",
+    sourceUrl: "https://github.com/snapview/tokio-tungstenite",
+    attribution: "Direct Rust dependency · version 0.29.0 · used by saddle-ssh",
+    licenseName: "MIT",
+    licenseAsset: require("../../assets/licenses/generated/28f212abb8a92db3.txt"),
   },
   {
     id: "cargo-tracing-0-1-44",

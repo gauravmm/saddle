@@ -216,6 +216,34 @@ test('switching profiles clears hidden credential drafts from the previous host'
   await act(async () => { view.unmount(); });
 });
 
+test('Cloudflare Tunnel requires a published hostname and keeps the SSH port', async () => {
+  const onSave = jest.fn();
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(<ConnectionScreen {...route} initialProfile={host} connecting={false} error={null} onCancel={jest.fn()} onSave={onSave} onConnect={jest.fn()} />);
+  });
+  act(() => { button(view, 'connection.advanced').props.onPress(); });
+  const toggle = () => view.root.findByProps({ accessibilityLabel: 'connection.cloudflareTunnel' });
+  const jump = () => view.root.findByType('JumpHostSelect' as never);
+  expect(toggle().props.checked).toBe(false);
+  act(() => { jump().props.onSelect('bastion'); });
+  expect(toggle().props.disabled).toBe(true);
+  act(() => { jump().props.onSelect(undefined); });
+  act(() => { toggle().props.onCheckedChange(true); });
+  expect(view.root.findAllByType('JumpHostSelect' as never)).toHaveLength(0);
+  const input = () => view.root.findByProps({ accessibilityLabel: 'connection.tunnelHostname' });
+  for (const invalid of ['localhost', '127.0.0.1', 'wss://ssh.example.com', 'ssh.example.com:443', 'ssh.example.com/path']) {
+    act(() => { input().props.onChangeText(invalid); });
+    expect(button(view, 'connection.saveHost').props.disabled).toBe(true);
+    expect(button(view, 'common.connect').props.disabled).toBe(true);
+  }
+  act(() => { input().props.onChangeText('ssh.example.com'); });
+  expect(button(view, 'connection.saveHost').props.disabled).toBe(false);
+  act(() => { button(view, 'connection.saveHost').props.onPress(); });
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ cloudflareTunnel: true, port: '22', host: 'ssh.example.com' }));
+  await act(async () => { view.unmount(); });
+});
+
 test('Herdr defaults on, collapses when disabled, and retains its configuration', async () => {
   const onSave = jest.fn();
   let view!: ReactTestRenderer;

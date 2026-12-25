@@ -92,6 +92,7 @@ pub(super) fn config() -> HostRuntimeConfig {
                 password: "secret".to_owned(),
             },
             forward_agent: false,
+            cloudflare_tunnel: false,
         },
         jump_hosts: Vec::new(),
         herdr_enabled: true,
@@ -121,6 +122,7 @@ fn runtime_retains_unlocked_keys_for_reconnect_without_their_passphrases()
         ..supplied.clone()
     });
 
+    let jumps = value.jump_hosts.clone();
     let runtime = create_host_runtime(value)?;
     // Both target and jump hops must remain usable on every new SSH connection.
     for host in
@@ -138,12 +140,36 @@ fn runtime_retains_unlocked_keys_for_reconnect_without_their_passphrases()
         assert_eq!(retained_key.public_key(), key.public_key());
     }
     // A trust retry or UI reattachment still recognizes the original encrypted key.
-    assert!(runtime.matches_ssh_config(supplied.clone()));
+    assert!(runtime.matches_ssh_config(supplied.clone(), jumps.clone()));
     let mut wrong_passphrase = supplied;
     if let HostSshCredential::Key { passphrase, .. } = &mut wrong_passphrase.credential {
         *passphrase = Some("wrong-passphrase".into());
     }
-    assert!(!runtime.matches_ssh_config(wrong_passphrase));
+    assert!(!runtime.matches_ssh_config(wrong_passphrase, jumps));
+    unregister_runtime(&runtime.inner);
+    Ok(())
+}
+
+#[test]
+fn runtime_reuse_requires_the_same_ordered_route_and_transport()
+-> Result<(), Box<dyn std::error::Error>> {
+    let mut value = config();
+    value.runtime_id = uuid::Uuid::new_v4().to_string();
+    for host in ["outer.test", "inner.test"] {
+        value.jump_hosts.push(HostSshConfig {
+            host: host.into(),
+            ..value.ssh.clone()
+        });
+    }
+    let mut jumps = value.jump_hosts.clone();
+    let target = value.ssh.clone();
+    let runtime = create_host_runtime(value)?;
+    assert!(!runtime.matches_ssh_config(target.clone(), Vec::new()));
+    jumps.reverse();
+    assert!(!runtime.matches_ssh_config(target.clone(), jumps.clone()));
+    jumps.reverse();
+    jumps[0].cloudflare_tunnel = true;
+    assert!(!runtime.matches_ssh_config(target, jumps));
     unregister_runtime(&runtime.inner);
     Ok(())
 }
@@ -3449,8 +3475,17 @@ fn valid_jump_chain_configuration_is_accepted() {
             passphrase: None,
         },
         forward_agent: true,
+        cloudflare_tunnel: false,
     });
     assert!(validate_config(&value).is_ok());
+    value.jump_hosts[0].cloudflare_tunnel = true;
+    assert!(validate_config(&value).is_ok());
+    assert!(ssh_config(&value.jump_hosts[0]).cloudflare_tunnel);
+    value.ssh.cloudflare_tunnel = true;
+    assert!(matches!(
+        validate_config(&value),
+        Err(HostRuntimeError::InvalidConfiguration(_))
+    ));
 }
 
 #[test]
@@ -3464,6 +3499,7 @@ fn malformed_jump_host_is_rejected_before_transport_creation() {
             password: "secret".to_owned(),
         },
         forward_agent: false,
+        cloudflare_tunnel: false,
     });
     assert!(matches!(
         validate_config(&value),

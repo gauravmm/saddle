@@ -8,6 +8,7 @@
 mod agent_policy;
 mod browser_proxy;
 mod channel;
+pub(crate) mod cloudflare;
 pub(crate) mod known_hosts;
 mod reverse_forward;
 mod session;
@@ -586,6 +587,7 @@ pub(crate) struct SshConnectionConfig {
     pub username: String,
     pub credential: SshCredential,
     pub forward_agent: bool,
+    pub cloudflare_tunnel: bool,
 }
 
 impl Drop for SshConnectionConfig {
@@ -1124,6 +1126,7 @@ async fn connect_compatibility_session(
         username,
         credential,
         forward_agent: false,
+        cloudflare_tunnel: false,
     };
     let jump = jump_key
         .as_deref()
@@ -1187,7 +1190,25 @@ async fn connect_inner_guarded(
         #[cfg(test)]
         fixture_key: None,
     };
-    let mut handle = if let Some(jump) = jump {
+    let mut handle = if connection.cloudflare_tunnel {
+        if jump.is_some() {
+            return Err(TransportError::InvalidRequest(
+                "Cloudflare Tunnel must be the first SSH hop".into(),
+            ));
+        }
+        // The SSH identity above remains the logical host and port, independent of HTTPS.
+        let stream = cloudflare::dial(&host)
+            .await
+            .map_err(TransportError::HostUnreachable)?;
+        tokio::time::timeout(
+            Duration::from_secs(15),
+            client::connect_stream(config, stream, handler),
+        )
+        .await
+        .map_err(|_| {
+            TransportError::HostUnreachable("Cloudflare Tunnel SSH handshake timed out".into())
+        })??
+    } else if let Some(jump) = jump {
         let channel = jump.open_tcpip(&host, port, 0).await?;
         client::connect_stream(config, channel.into_stream(), handler).await?
     } else {

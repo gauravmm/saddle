@@ -70,6 +70,7 @@ export class HerdrClient {
       secret: value.authMode === 'key' ? normalizePrivateKey(value.secret) : value.secret,
       passphrase: value.passphrase || undefined,
       forwardAgent: value.forwardAgent,
+      cloudflareTunnel: Boolean(value.cloudflareTunnel),
     } as const);
     const herdrEnabled = profile.herdrEnabled !== false;
     const endpoint = profile.host.trim();
@@ -84,8 +85,10 @@ export class HerdrClient {
       jumpHostCount: jumpProfiles.length,
       explicitSocketPath: Boolean(profile.herdrSocketPath?.trim()),
     });
+    const ssh = sshConfig(profile);
+    const jumpHosts = jumpProfiles.map(sshConfig);
     const retryRuntime = this.runtimeAwaitingHostKeyTrust && this.profile?.id === profile.id
-      && this.runtime?.matchesSshConfig(sshConfig(profile))
+      && this.runtime?.matchesSshConfig(ssh, jumpHosts)
       ? this.runtime
       : null;
     if (this.runtimeAwaitingHostKeyTrust && !retryRuntime) {
@@ -103,15 +106,15 @@ export class HerdrClient {
     };
     let existingRuntime = retryRuntime ?? getHostRuntime(profile.id, handleEvent);
     if (existingRuntime && (existingRuntime.herdrEnabled !== herdrEnabled
-      || !existingRuntime.matchesSshConfig(sshConfig(profile)))) {
+      || !existingRuntime.matchesSshConfig(ssh, jumpHosts))) {
       await existingRuntime.disconnect();
       if (attachmentEpoch !== this.attachmentEpoch || !isCurrent()) return;
       existingRuntime = null;
     }
     runtime = existingRuntime ?? createHostRuntime({
       runtimeId: profile.id,
-      ssh: sshConfig(profile),
-      jumpHosts: jumpProfiles.map(sshConfig),
+      ssh,
+      jumpHosts,
       herdrEnabled,
       sessionName: profile.sessionName.trim(),
       herdrCommand: profile.herdrCommand.trim() || DEFAULT_HERDR_COMMAND,

@@ -295,6 +295,7 @@ impl Workflow {
             || current.auth_mode != host.auth_mode
             || current.jump_host_id != host.jump_host_id
             || current.forward_agent != host.forward_agent
+            || current.cloudflare_tunnel != host.cloudflare_tunnel
         {
             return Err(CredentialTransactionError::StaleProfile);
         }

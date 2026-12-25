@@ -1334,6 +1334,7 @@ extern "C" {
     int8_t uniffi_whip_ssh_fn_method_hostruntime_matches_ssh_config(
         /*handle*/ uint64_t ptr, 
         RustBuffer config, 
+        RustBuffer jump_hosts, 
         RustCallStatus *uniffi_out_err
     );
     /*handle*/ uint64_t uniffi_whip_ssh_fn_method_hostruntime_recover(
@@ -14454,7 +14455,7 @@ NativeWhipSsh::NativeWhipSsh(
     props["ubrn_uniffi_whip_ssh_fn_method_hostruntime_matches_ssh_config"] = jsi::Function::createFromHostFunction(
         rt,
         jsi::PropNameID::forAscii(rt, "ubrn_uniffi_whip_ssh_fn_method_hostruntime_matches_ssh_config"),
-        2,
+        3,
         [this](jsi::Runtime &rt, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
             return this->cpp_uniffi_whip_ssh_fn_method_hostruntime_matches_ssh_config(rt, thisVal, args, count);
         }
@@ -21507,7 +21508,7 @@ jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_local_termin
 }
 jsi::Value NativeWhipSsh::cpp_uniffi_whip_ssh_fn_method_hostruntime_matches_ssh_config(jsi::Runtime& rt, const jsi::Value& thisVal, const jsi::Value* args, size_t count) {
         RustCallStatus status = uniffi::whip_ssh::Bridging<RustCallStatus>::rustSuccess(rt);
-        auto value = uniffi_whip_ssh_fn_method_hostruntime_matches_ssh_config(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), 
+        auto value = uniffi_whip_ssh_fn_method_hostruntime_matches_ssh_config(uniffi_jsi::Bridging</*handle*/ uint64_t>::fromJs(rt, callInvoker, args[0]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[1]), uniffi::whip_ssh::Bridging<RustBuffer>::fromJs(rt, callInvoker, args[2]), 
             &status
         );
         uniffi::whip_ssh::Bridging<RustCallStatus>::copyIntoJs(rt, callInvoker, status, args[count - 1]);

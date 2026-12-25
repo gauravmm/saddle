@@ -25,6 +25,7 @@ export interface HostProfile {
   username: string;
   jumpHostId?: string;
   forwardAgent?: boolean;
+  cloudflareTunnel?: boolean;
   authMode: AuthMode;
   herdrEnabled?: boolean;
   herdrCommand: string;

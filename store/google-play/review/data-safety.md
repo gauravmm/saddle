@@ -16,6 +16,8 @@ This is a review aid. Recheck the shipped build, service configurations and actu
 | Third parties         | Verify actual Play services, scanning, messaging, backup, installation identifiers and diagnostic traffic on a Play-delivered install. Dependency presence alone does not establish collection.                                                             |
 | Retention             | The policy describes clearing local data, exported files, backups and contacting remote operators. Support requests go to the listed email.                                                                                                                 |
 
+For hosts with Cloudflare Tunnel enabled, include Cloudflare in the network review. Verify that only the selected route contacts the published hostname and that SSH authentication follows host key verification. Account for the client IP, tunnel hostname and traffic metadata visible to the relay.
+
 Before closed testing, inspect new-install traffic and exercise scanning, terminal input, SFTP, browser, alerts and backup separately with dummy data. Check recipients, transport, optionality, retention, service-provider handling and all relevant SDK disclosures. Record conclusions in Console. Do not infer a blanket no-collection or all-traffic-encrypted answer from SSH encryption.
 
 The [foreground service descriptions](foreground-services.md) explain why interruption affects users. Secure reviewer credentials and infrastructure details belong outside version control.

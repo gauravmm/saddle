@@ -26,9 +26,9 @@ For a local Android emulator on the same machine, use host `10.0.2.2` with port 
 
 ## Hosting for review
 
-The 1.0.0 Android build opens SSH over TCP. A successful test with a desktop Cloudflare client only verifies the tunnel and the server. Entering that hostname directly in Saddle still requires a separate TCP endpoint. On Cloudflare Free, use a DNS-only A or AAAA record for a dedicated disposable server. A [Cloudflare Tunnel for SSH](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-cloudflared-authentication/) requires client software. [Spectrum SSH](https://developers.cloudflare.com/spectrum/protocols-per-plan/) requires a paid plan and an origin.
+Use the [Cloudflare Tunnel setup](../../../tools/reviewer/compose/README.md#optional-cloudflare-tunnel) for the isolated service. Keep the SSH relay bound to loopback on the host. Publish the SSH route without a Cloudflare Access login challenge. Saddle 1.0.0 build 2 and later can connect over a secure WebSocket on port 443. No companion app is required. Build 1 only supports direct TCP.
 
-Keep the fixture on loopback. On the dedicated machine, use a supervised TCP relay with connection limits to forward the review port to the fixture. Keep administrative SSH separate. Test the public hostname and host key with Saddle on another network before providing access. Keep the service available for subsequent reviews. When retiring the host, remove its DNS record before releasing its IP address and revoke the login.
+The SSH port in Saddle identifies the SSH host key. Use 22 for this profile. The server-side connector chooses the actual origin port. Keep the connector token private. Test the published hostname and SSH fingerprint from the signed app before submitting.
 
 ## Prepare the private Play Console entry
 
@@ -38,11 +38,11 @@ Put the SSH username `saddle` and the generated password in the private app acce
 
 Replace the bracketed values in this short access note before pasting it into the private field.
 
-> Settings → Add host. Enter [HOST], port [PORT] and the supplied SSH username and password. Keep Use Herdr enabled and tap Connect. Check that the key matches [SHA256 FINGERPRINT] before tapping Trust host. Open demo, run pwd and open Remote files to inspect project/tasks.csv. For monitoring, allow notifications and choose Settings → Notifications → Start background monitoring. Use only sample data. The demo has no outbound network access.
+> Settings → Add host. Enter [HOST], port 22 and the supplied SSH credentials. Enable Advanced → Cloudflare Tunnel. Keep Use Herdr on. Tap Connect. Check that the key matches [SHA256 FINGERPRINT] before tapping Trust host. Open demo, run pwd and open Remote files to inspect project/tasks.csv. For monitoring, allow notifications and choose Settings → Notifications → Start background monitoring. Use only sample data. The demo has no outbound network access.
 
 ## Instructions for reviewers
 
-1. Open Saddle and select **Settings → Add host**. Enter the supplied **SSH host or IP**, **Port**, **SSH user** and **SSH password**. Leave **Use Herdr** on and the jump host unset. Tap **Connect**.
+1. Open Saddle and select **Settings → Add host**. Enter the supplied **SSH host or IP**, **Port**, **SSH user** and **SSH password**. Leave **Use Herdr** on and the jump host unset. For the published demo, turn on **Advanced → Cloudflare Tunnel**. Leave this off for local rehearsal. Tap **Connect**.
 2. Compare the displayed host fingerprint with the supplied SHA-256 fingerprint. Tap **Trust host** only if they match. Stop if the fingerprint differs.
 3. Open the `demo` terminal. Enter `pwd` and `cat /home/saddle/project/README.md` to see the sample workspace. Open **Remote files** and browse the `project` folder to preview or download `tasks.csv`.
 4. To test background monitoring, allow Android notifications. With the session open, go to **Settings → Notifications**, enable **Agent notifications** and tap **Start background monitoring**. Return to the home screen and check the status notification. Swipe it away or use **Stop background monitoring** in Saddle.

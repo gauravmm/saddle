@@ -24,6 +24,8 @@ parking_lot = "0.12"
 tracing = "0.1"
 russh = { version = "0.65.2", default-features = false, features = ["flate2", "ring", "rsa"] }
 russh-sftp = "2.4"
+# Select the ring provider for the tokio-tungstenite rustls connector.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
@@ -33,6 +35,7 @@ syntect = { version = "5.3", default-features = false, features = ["default-fanc
 ssh-key = { version = "=0.7.0-rc.12", features = ["ed25519", "getrandom"] }
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "net", "rt-multi-thread", "sync", "time"] }
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
 turso = { version = "0.8.3", default-features = false, features = ["pure-rust-crypto"] }
 two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 uniffi = "=0.31"

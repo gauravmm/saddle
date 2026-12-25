@@ -69,6 +69,12 @@ type KeyInspection =
 const FOCUSED_FIELD_SPACING = 16;
 const HOST_DETAIL_CARD_CLASS_NAME = 'rounded-lg border border-white/30 dark:border-white/10';
 
+function isTunnelHostname(host: string): boolean {
+  const labels = host.split('.');
+  return host.length <= 253 && labels.length > 1 && /^[a-z]/i.test(labels[labels.length - 1])
+    && labels.every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
+}
+
 export function ConnectionScreen({ initialProfile, hosts, connecting, connected = false, error, onCancel, onSave, onConnect, onDelete, onAuthenticatePrivateKey, onLoadGlobalKeys, onConfirmUnknownHost, onTrustHost }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -161,10 +167,13 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
   const update = <K extends Exclude<keyof ConnectionProfile, 'authMode' | 'secret' | 'passphrase'>>(key: K, value: ConnectionProfile[K]) =>
     dispatchCredentials({ type: 'profile-changed', changes: { [key]: value } });
   const hostFieldValue = profile.host;
-  const hostFieldLabel = t('connection.hostOrIp');
+  const tunnel = Boolean(profile.cloudflareTunnel);
+  const hostFieldLabel = tunnel ? t('connection.tunnelHostname') : t('connection.hostOrIp');
   const hostNamePlaceholder = profile.host.trim() || 'Savior';
   const submittedProfile = profile;
-  const hostError = hostFieldValue.trim() ? undefined : t('connection.hostRequired');
+  const hostError = tunnel && !isTunnelHostname(hostFieldValue.trim())
+    ? t('connection.tunnelHostnameRequired')
+    : hostFieldValue.trim() ? undefined : t('connection.hostRequired');
   const usernameError = profile.username.trim() ? undefined : t('connection.sshUserRequired');
   const saveIssues = [hostError, usernameError].filter(Boolean);
   const canSave = saveIssues.length === 0;
@@ -391,16 +400,30 @@ export function ConnectionScreen({ initialProfile, hosts, connecting, connected 
             className="min-h-12 justify-between rounded-none border-t border-border px-4"
             onPress={hapticPress(() => setAdvancedOpen(open => !open))}>
             <Text>{t('connection.advanced')}</Text>
-            <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{jumpHosts.find(host => host.id === profile.jumpHostId)?.name}</Text>
+            <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{tunnel ? t('connection.cloudflareTunnel') : jumpHosts.find(host => host.id === profile.jumpHostId)?.name}</Text>
             <Icon as={ChevronLeft} size={16} style={{ transform: [{ rotate: advancedOpen ? '90deg' : '-90deg' }] }} />
           </Button>
           {advancedOpen && (
             <View className="px-4 pb-2">
-              <JumpHostSelect
+              <Switch
+                className="mb-3.5 gap-4 py-2"
+                accessibilityLabel={t('connection.cloudflareTunnel')}
+                checked={tunnel}
+                disabled={Boolean(profile.jumpHostId)}
+                onCheckedChange={value => update('cloudflareTunnel', value)}
+              >
+                <View className="flex-1">
+                  <Text className="text-[15px] font-semibold leading-5">{t('connection.cloudflareTunnel')}</Text>
+                  <Text className="mt-0.5 text-xs leading-[17px] text-muted-foreground">
+                    {profile.jumpHostId ? t('connection.tunnelRemoveJump') : t('connection.tunnelCopy')}
+                  </Text>
+                </View>
+              </Switch>
+              {!tunnel && <JumpHostSelect
                 hosts={jumpHosts}
                 selectedHostId={profile.jumpHostId}
                 onSelect={jumpHostId => update('jumpHostId', jumpHostId)}
-              />
+              />}
               <Switch
                 className="mb-3.5 mt-0.5 min-h-[82px] gap-4 border-t border-border"
                 accessibilityLabel={t('connection.agentForwarding')}

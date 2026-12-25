@@ -16,6 +16,8 @@ Saddle is an SSH client for Android, Android XR and iOS. **Saddle works with Her
 
 Open **Settings → Add host** and enter the SSH address, username and password or private key. Check the host fingerprint on first connection. For machines behind a bastion, set up a jump host.
 
+For an SSH service published through **Cloudflare Tunnel**, enter the public hostname (for example, `ssh.example.com`) and enable **Advanced → Cloudflare Tunnel**. Saddle uses a secure WebSocket on port 443 with normal SSH authentication and host key verification. Leave the SSH port at 22 unless you use a different port for the host key. The server connector selects the destination. You can use a tunnel as your first jump host. Routes requiring Cloudflare Access sign-in are unsupported.
+
 Open a regular SSH shell, or use **Herd** to browse running Herdr sessions. The feed and jump bar list machines in the order you added them, even when they disconnect. Tap **Needs you** to find blocked work, or search by project path or task name.
 
 On Herdr Core, press and hold a pane and turn on **Pin pane** or **Pin agent**. A shortcut labeled with its machine and path, such as `Cherusci:docs`, appears above the machines. The original pane stays in its space. When a pane needs attention, the dot replaces its pin until the request clears.

@@ -61,4 +61,4 @@ To check the Cloudflare path from a second computer with cloudflared installed, 
 cloudflared access tcp --hostname "$REVIEW_HOST" --url 127.0.0.1:19222
 ```
 
-Saddle 1.0.0 needs a direct TCP endpoint for unaided access. Keep the [Play app access instructions](../../../store/google-play/review/app-access.md) separate from this operator test.
+For the [Play app access check](../../../store/google-play/review/app-access.md), enter the public hostname in Saddle 1.0.0 build 2 or later and turn on **Advanced → Cloudflare Tunnel**. Keep SSH port 22. Verify the fingerprint before accepting. Saddle connects directly to the published SSH route over WSS. Interactive Cloudflare Access challenges are unsupported.

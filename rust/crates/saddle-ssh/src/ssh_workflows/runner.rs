@@ -300,6 +300,7 @@ fn config(host: &HostProfileRecord, material: CredentialMaterial) -> Result<Host
         port,
         username: host.username.trim().into(),
         forward_agent: false,
+        cloudflare_tunnel: host.cloudflare_tunnel,
         credential: match host.auth_mode {
             HostAuthMode::None => HostSshCredential::None,
             HostAuthMode::Password => HostSshCredential::Password {

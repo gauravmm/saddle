@@ -48,7 +48,7 @@ describe('SSH jump hosts', () => {
   });
 
   it('connects a nested ProxyJump chain from the outermost host to the destination', async () => {
-    const outerProfile = profile('outer', 'outer.example.test');
+    const outerProfile = { ...profile('outer', 'outer.example.test'), cloudflareTunnel: true };
     const innerProfile = profile('inner', 'inner.internal', '2200');
     const targetProfile = profile('target', 'target.internal');
     const outer = nativeClient();
@@ -62,6 +62,13 @@ describe('SSH jump hosts', () => {
 
     await client.connect(targetProfile, [outerProfile, innerProfile]);
 
+    expect(mockSaddleSsh.createHostRuntime).toHaveBeenLastCalledWith(expect.objectContaining({
+      ssh: expect.objectContaining({ cloudflareTunnel: false }),
+      jumpHosts: [
+        expect.objectContaining({ cloudflareTunnel: true, port: 22 }),
+        expect.objectContaining({ cloudflareTunnel: false }),
+      ],
+    }), expect.any(Function));
     expect(connectWithPassword).toHaveBeenNthCalledWith(
       1,
       'outer.example.test',
@@ -93,6 +100,21 @@ describe('SSH jump hosts', () => {
     expect(outer.disconnect).toHaveBeenCalledTimes(1);
     expect(jest.mocked(inner.disconnect).mock.invocationCallOrder[0])
       .toBeLessThan(jest.mocked(outer.disconnect).mock.invocationCallOrder[0]);
+  });
+
+  it('retires a cached direct jump when switching it to Cloudflare Tunnel', async () => {
+    const jump = profile('jump', 'jump.example.test');
+    const target = profile('target', 'target.internal');
+    const direct = nativeClient();
+    connectWithPassword.mockResolvedValueOnce(direct).mockResolvedValueOnce(nativeClient());
+    connectWithPasswordViaJump.mockResolvedValueOnce(nativeClient()).mockResolvedValueOnce(nativeClient());
+    const client = new HerdrClient();
+    await client.connect(target, [jump]);
+    mockSaddleSsh.getHostRuntime.mockReturnValueOnce(client.activeNative);
+    await client.connect(target, [{ ...jump, cloudflareTunnel: true }]);
+    expect(direct.disconnect).toHaveBeenCalledTimes(1);
+    expect(connectWithPassword).toHaveBeenCalledTimes(2);
+    await client.disconnect();
   });
 
   it('closes connected proxies when a later hop fails', async () => {

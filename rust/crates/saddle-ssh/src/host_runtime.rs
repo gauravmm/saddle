@@ -54,7 +54,7 @@ use connection::{
     is_transport_control_error, reconnect_delay, runtime_jitter, validate_config,
     validate_generation,
 };
-pub(crate) use connection::{disconnect_sessions, ssh_config};
+pub(crate) use connection::{disconnect_sessions, ssh_config, validate_tunnel_route};
 use diagnostics::{
     emit_diagnostic, emit_diagnostic_started, emit_slow_or_failed_diagnostic, log_lifecycle,
     measure_latency_on,
@@ -127,6 +127,7 @@ pub struct HostSshConfig {
     pub username: String,
     pub credential: HostSshCredential,
     pub forward_agent: bool,
+    pub cloudflare_tunnel: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -876,6 +877,7 @@ pub(crate) fn workflow_host_connected(host: &crate::HostProfileRecord) -> bool {
         let state = inner.state.lock();
         inner.id == host.id
             && ssh.host == host.host
+            && ssh.cloudflare_tunnel == host.cloudflare_tunnel
             && host.port.parse::<u16>() == Ok(ssh.port)
             && ssh.username == host.username
             && matches!(

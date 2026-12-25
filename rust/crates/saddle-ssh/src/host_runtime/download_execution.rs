@@ -35,6 +35,10 @@ fn endpoint_identity(config: &super::HostRuntimeConfig) -> String {
             digest.update(value.as_bytes());
         }
         digest.update(ssh.port.to_le_bytes());
+        if ssh.cloudflare_tunnel {
+            // Preserve existing identities for all direct TCP routes.
+            digest.update(b"cloudflare");
+        }
     }
     crate::lower_hex(&digest.finalize())
 }
@@ -83,6 +87,9 @@ mod tests {
         assert_ne!(super::endpoint_identity(&changed), original);
         let mut changed = config.clone();
         changed.ssh.username = "different-account".into();
+        assert_ne!(super::endpoint_identity(&changed), original);
+        let mut changed = config.clone();
+        changed.ssh.cloudflare_tunnel = true;
         assert_ne!(super::endpoint_identity(&changed), original);
         let jump = config.ssh.clone();
         config.jump_hosts.push(jump);

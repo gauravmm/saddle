@@ -41,7 +41,7 @@ afterEach(() => jest.useRealTimers());
 
 test('new editor defaults keep forwarding opt-in and Herdr enabled', () => {
   expect(emptyConnectionProfile()).toMatchObject({
-    forwardAgent: false, herdrEnabled: true, secret: '', passphrase: '',
+    forwardAgent: false, cloudflareTunnel: false, herdrEnabled: true, secret: '', passphrase: '',
     createdAt: NOW, updatedAt: NOW,
   });
 });
@@ -59,7 +59,7 @@ test('passes only metadata to native normalization and returns its projection', 
   expect(toHostProfile({ ...profile, jumpHostId: 'bastion', forwardAgent: true }, previous)).toBe(normalized);
   expect(native.normalizeProfile).toHaveBeenCalledWith({
     ...host, createdAt: previous.createdAt, lastConnectedAt: previous.lastConnectedAt,
-    jumpHostId: 'bastion', forwardAgent: true,
+    jumpHostId: 'bastion', forwardAgent: true, cloudflareTunnel: false,
     herdrEnabled: true, herdrSocketPath: '', agentInstructions: '',
   }, previous.createdAt, NOW);
   const metadata = native.normalizeProfile.mock.calls[0][0];

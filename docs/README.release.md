@@ -38,7 +38,7 @@ Run one emulator capture at a time per suite. The live review job owns the keybo
 ```sh
 export SADDLE_E2E_HOST=fervir
 npm run store:capture
-npm run store:videos -- --release-apk artifacts/google-play/1.0.0-1/universal.apk
+npm run store:videos -- --release-apk artifacts/google-play/1.0.0-2/universal.apk
 node tools/marketing/google-play.ts --hashes
 npm run store:generate
 npm run store:validate

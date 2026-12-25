@@ -283,6 +283,7 @@ fn host(id: &str) -> HostProfileRecord {
         username: "user".into(),
         jump_host_id: None,
         forward_agent: false,
+        cloudflare_tunnel: false,
         auth_mode: HostAuthMode::Key,
         herdr_enabled: true,
         herdr_command: "herdr".into(),

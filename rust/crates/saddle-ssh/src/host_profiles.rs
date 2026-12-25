@@ -32,6 +32,8 @@ pub struct HostProfileRecord {
     pub jump_host_id: Option<String>,
     #[serde(default)]
     pub forward_agent: bool,
+    #[serde(default)]
+    pub cloudflare_tunnel: bool,
     pub auth_mode: HostAuthMode,
     #[serde(default = "default_herdr_enabled")]
     pub herdr_enabled: bool,
@@ -78,6 +80,8 @@ pub enum HostProfileStoreError {
     MissingJumpHost(String),
     #[error("jump host configuration contains a cycle")]
     JumpHostCycle,
+    #[error("Cloudflare Tunnel requires a DNS hostname and cannot follow a jump host")]
+    InvalidCloudflareTunnel,
 }
 
 #[derive(Debug, Default)]
@@ -269,6 +273,7 @@ impl HostProfileStore {
                 username,
                 jump_host_id: None,
                 forward_agent: false,
+                cloudflare_tunnel: false,
                 auth_mode: legacy.auth_mode.unwrap_or(HostAuthMode::Password),
                 herdr_enabled: default_herdr_enabled(),
                 herdr_command: legacy
@@ -338,6 +343,12 @@ fn normalize_profile(
         .take()
         .map(|id| id.trim().to_owned())
         .filter(|id| !id.is_empty());
+    if profile.cloudflare_tunnel
+        && (profile.jump_host_id.is_some()
+            || !crate::ssh::cloudflare::valid_hostname(&profile.host))
+    {
+        return Err(HostProfileStoreError::InvalidCloudflareTunnel);
+    }
     profile.forward_agent = profile.auth_mode == HostAuthMode::Key && profile.forward_agent;
     if profile.auth_mode == HostAuthMode::None {
         return Err(HostProfileStoreError::InvalidAuthentication);
@@ -522,6 +533,34 @@ mod tests {
             Err(HostProfileStoreError::InvalidAuthentication)
         ));
         assert!(store.view()?.hosts.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn cloudflare_tunnel_is_opt_in_and_only_valid_on_the_first_hop()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let store = HostProfileStore::new();
+        let mut legacy = serde_json::to_value(host("outer", None))?;
+        legacy
+            .as_object_mut()
+            .ok_or("missing profile")?
+            .remove("cloudflareTunnel");
+        let mut outer = store
+            .hydrate(Some(serde_json::to_string(&[legacy])?))?
+            .hosts
+            .remove(0);
+        assert!(!outer.cloudflare_tunnel);
+        outer.cloudflare_tunnel = true;
+        let saved = store.upsert(outer, "now".into())?;
+        let restored = HostProfileStore::new().hydrate(Some(saved.persisted_value))?;
+        assert!(restored.hosts[0].cloudflare_tunnel);
+        let mut target = host("target", Some("outer"));
+        store.upsert(target.clone(), "now".into())?;
+        target.cloudflare_tunnel = true;
+        assert_eq!(
+            store.upsert(target, "now".into()),
+            Err(HostProfileStoreError::InvalidCloudflareTunnel)
+        );
         Ok(())
     }
 
@@ -742,6 +781,7 @@ mod tests {
             username: "user".to_owned(),
             jump_host_id: jump_host_id.map(str::to_owned),
             forward_agent: false,
+            cloudflare_tunnel: false,
             auth_mode: HostAuthMode::Key,
             herdr_enabled: default_herdr_enabled(),
             herdr_command: "hc".to_owned(),

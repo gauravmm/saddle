@@ -1339,6 +1339,7 @@ interface NativeModuleInterface {
   ubrn_uniffi_whip_ssh_fn_method_hostruntime_matches_ssh_config(
     uniffiSelf: bigint,
     config: Uint8Array,
+    jumpHosts: Uint8Array,
     uniffi_out_err: UniffiRustCallStatus,
   ): number;
   ubrn_uniffi_whip_ssh_fn_method_hostruntime_measure_host_latency(

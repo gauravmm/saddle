@@ -244,6 +244,7 @@ export type RuntimeSshConfig = {
   secret: string;
   passphrase?: string;
   forwardAgent?: boolean;
+  cloudflareTunnel?: boolean;
 };
 
 export type RuntimeConfig = {
@@ -966,6 +967,7 @@ export type NativeHostProfile = {
   username: string;
   jumpHostId?: string;
   forwardAgent: boolean;
+  cloudflareTunnel?: boolean;
   authMode: AuthMode;
   herdrEnabled: boolean;
   herdrCommand: string;
@@ -995,6 +997,7 @@ function rustHostProfile(value: NativeHostProfile): NativeHostProfileRecord {
   return {
     ...value,
     agentInstructions: value.agentInstructions ?? '',
+    cloudflareTunnel: Boolean(value.cloudflareTunnel),
     authMode:
       toNativeHostAuthMode(value.authMode),
   };
@@ -1029,6 +1032,7 @@ function runtimeSshConfig(value: RuntimeSshConfig) {
             passphrase: value.passphrase,
           }),
     forwardAgent: Boolean(value.forwardAgent),
+    cloudflareTunnel: Boolean(value.cloudflareTunnel),
   };
 }
 
@@ -2155,8 +2159,8 @@ export class NativeHostRuntime {
     return this.runtime.herdrEnabled();
   }
   get localTerminalScrollback(): boolean {return this.runtime.localTerminalScrollback();}
-  matchesSshConfig(config: RuntimeSshConfig): boolean {
-    return this.runtime.matchesSshConfig(runtimeSshConfig(config));
+  matchesSshConfig(config: RuntimeSshConfig, jumpHosts: RuntimeSshConfig[]): boolean {
+    return this.runtime.matchesSshConfig(runtimeSshConfig(config), jumpHosts.map(runtimeSshConfig));
   }
 
   constructor(

@@ -4442,6 +4442,7 @@ export type HostProfileRecord = {
   username: string;
   jumpHostId?: string;
   forwardAgent: boolean;
+  cloudflareTunnel: boolean;
   authMode: HostAuthMode;
   herdrEnabled: boolean;
   herdrCommand: string;
@@ -4483,6 +4484,7 @@ const FfiConverterTypeHostProfileRecord = (() => {
         username: FfiConverterString.readFromCursor(c),
         jumpHostId: FfiConverterOptionalString.readFromCursor(c),
         forwardAgent: FfiConverterBool.readFromCursor(c),
+        cloudflareTunnel: FfiConverterBool.readFromCursor(c),
         authMode: FfiConverterTypeHostAuthMode.readFromCursor(c),
         herdrEnabled: FfiConverterBool.readFromCursor(c),
         herdrCommand: FfiConverterString.readFromCursor(c),
@@ -4503,6 +4505,7 @@ const FfiConverterTypeHostProfileRecord = (() => {
       FfiConverterString.writeIntoCursor(value.username, c);
       FfiConverterOptionalString.writeIntoCursor(value.jumpHostId, c);
       FfiConverterBool.writeIntoCursor(value.forwardAgent, c);
+      FfiConverterBool.writeIntoCursor(value.cloudflareTunnel, c);
       FfiConverterTypeHostAuthMode.writeIntoCursor(value.authMode, c);
       FfiConverterBool.writeIntoCursor(value.herdrEnabled, c);
       FfiConverterString.writeIntoCursor(value.herdrCommand, c);
@@ -4523,6 +4526,7 @@ const FfiConverterTypeHostProfileRecord = (() => {
         FfiConverterString.allocationSize(value.username) +
         FfiConverterOptionalString.allocationSize(value.jumpHostId) +
         FfiConverterBool.allocationSize(value.forwardAgent) +
+        FfiConverterBool.allocationSize(value.cloudflareTunnel) +
         FfiConverterTypeHostAuthMode.allocationSize(value.authMode) +
         FfiConverterBool.allocationSize(value.herdrEnabled) +
         FfiConverterString.allocationSize(value.herdrCommand) +
@@ -7602,6 +7606,7 @@ export type HostSshConfig = {
   username: string;
   credential: HostSshCredential;
   forwardAgent: boolean;
+  cloudflareTunnel: boolean;
 };
 
 /**
@@ -7631,6 +7636,7 @@ const FfiConverterTypeHostSshConfig = (() => {
         username: FfiConverterString.readFromCursor(c),
         credential: FfiConverterTypeHostSshCredential.readFromCursor(c),
         forwardAgent: FfiConverterBool.readFromCursor(c),
+        cloudflareTunnel: FfiConverterBool.readFromCursor(c),
       };
     }
     writeIntoCursor(value: TypeName, c: UniffiCursor): void {
@@ -7639,6 +7645,7 @@ const FfiConverterTypeHostSshConfig = (() => {
       FfiConverterString.writeIntoCursor(value.username, c);
       FfiConverterTypeHostSshCredential.writeIntoCursor(value.credential, c);
       FfiConverterBool.writeIntoCursor(value.forwardAgent, c);
+      FfiConverterBool.writeIntoCursor(value.cloudflareTunnel, c);
     }
     allocationSize(value: TypeName): number {
       return (
@@ -7646,7 +7653,8 @@ const FfiConverterTypeHostSshConfig = (() => {
         FfiConverterUInt16.allocationSize(value.port) +
         FfiConverterString.allocationSize(value.username) +
         FfiConverterTypeHostSshCredential.allocationSize(value.credential) +
-        FfiConverterBool.allocationSize(value.forwardAgent)
+        FfiConverterBool.allocationSize(value.forwardAgent) +
+        FfiConverterBool.allocationSize(value.cloudflareTunnel)
       );
     }
   }
@@ -18020,6 +18028,7 @@ export enum HostProfileStoreError_Tags {
   MissingHost = 'MissingHost',
   MissingJumpHost = 'MissingJumpHost',
   JumpHostCycle = 'JumpHostCycle',
+  InvalidCloudflareTunnel = 'InvalidCloudflareTunnel',
 }
 export const HostProfileStoreError = (() => {
   type MalformedPersistedData__interface = {
@@ -18322,6 +18331,35 @@ export const HostProfileStoreError = (() => {
     }
   }
 
+  type InvalidCloudflareTunnel__interface = {
+    tag: HostProfileStoreError_Tags.InvalidCloudflareTunnel;
+  };
+  class InvalidCloudflareTunnel_
+    extends UniffiError
+    implements InvalidCloudflareTunnel__interface
+  {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'HostProfileStoreError';
+    readonly tag = HostProfileStoreError_Tags.InvalidCloudflareTunnel;
+    constructor() {
+      super('HostProfileStoreError', 'InvalidCloudflareTunnel');
+    }
+
+    static new(): InvalidCloudflareTunnel_ {
+      return new InvalidCloudflareTunnel_();
+    }
+
+    static instanceOf(obj: any): obj is InvalidCloudflareTunnel_ {
+      return obj.tag === HostProfileStoreError_Tags.InvalidCloudflareTunnel;
+    }
+    static hasInner(obj: any): obj is InvalidCloudflareTunnel_ {
+      return false;
+    }
+  }
+
   function instanceOf(obj: any): obj is HostProfileStoreError {
     return obj[uniffiTypeNameSymbol] === 'HostProfileStoreError';
   }
@@ -18338,6 +18376,7 @@ export const HostProfileStoreError = (() => {
     MissingHost: MissingHost_,
     MissingJumpHost: MissingJumpHost_,
     JumpHostCycle: JumpHostCycle_,
+    InvalidCloudflareTunnel: InvalidCloudflareTunnel_,
   });
 })();
 export type HostProfileStoreError = InstanceType<
@@ -18351,7 +18390,8 @@ export type HostProfileStoreError = InstanceType<
     | 'InstructionsTooLarge'
     | 'MissingHost'
     | 'MissingJumpHost'
-    | 'JumpHostCycle']
+    | 'JumpHostCycle'
+    | 'InvalidCloudflareTunnel']
 >;
 
 // FfiConverter for enum HostProfileStoreError
@@ -18388,6 +18428,8 @@ const FfiConverterTypeHostProfileStoreError = (() => {
           );
         case 10:
           return new HostProfileStoreError.JumpHostCycle();
+        case 11:
+          return new HostProfileStoreError.InvalidCloudflareTunnel();
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
       }
@@ -18442,6 +18484,10 @@ const FfiConverterTypeHostProfileStoreError = (() => {
           c.writeI32(10);
           return;
         }
+        case HostProfileStoreError_Tags.InvalidCloudflareTunnel: {
+          c.writeI32(11);
+          return;
+        }
         default:
           // Throwing from here means that HostProfileStoreError_Tags hasn't matched an ordinal.
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -18489,6 +18535,9 @@ const FfiConverterTypeHostProfileStoreError = (() => {
           return size;
         }
         case HostProfileStoreError_Tags.JumpHostCycle: {
+          return 4;
+        }
+        case HostProfileStoreError_Tags.InvalidCloudflareTunnel: {
           return 4;
         }
         default:
@@ -26196,7 +26245,10 @@ export interface HostRuntimeLike {
     terminalId: string,
     asyncOpts_?: { signal: AbortSignal },
   ) /*throws*/ : Promise<void>;
-  matchesSshConfig(config: HostSshConfig): boolean;
+  matchesSshConfig(
+    config: HostSshConfig,
+    jumpHosts: Array<HostSshConfig>,
+  ): boolean;
   measureHostLatency(asyncOpts_?: {
     signal: AbortSignal;
   }) /*throws*/ : Promise<HostLatencyMeasurement>;
@@ -28256,7 +28308,10 @@ export class HostRuntime
     }
   }
 
-  matchesSshConfig(config: HostSshConfig): boolean {
+  matchesSshConfig(
+    config: HostSshConfig,
+    jumpHosts: Array<HostSshConfig>,
+  ): boolean {
     return FfiConverterBool.lift(
       uniffiCaller.rustCall(
         /*caller:*/ callStatus => {
@@ -28264,6 +28319,10 @@ export class HostRuntime
             uniffiTypeHostRuntimeObjectFactory.clonePointer(this),
             FfiConverterTypeHostSshConfig.lower(
               config,
+              nativeModule().rustbuffer_alloc,
+            ),
+            FfiConverterSequenceTypeHostSshConfig.lower(
+              jumpHosts,
               nativeModule().rustbuffer_alloc,
             ),
             callStatus,
@@ -39951,7 +40010,7 @@ function uniffiEnsureInitialized() {
   }
   if (
     nativeModule().ubrn_uniffi_whip_ssh_checksum_method_hostruntime_matches_ssh_config() !==
-    30990
+    56185
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_whip_ssh_checksum_method_hostruntime_matches_ssh_config',

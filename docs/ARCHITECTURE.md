@@ -15,7 +15,9 @@ The app must not render the full Herdr management TUI in a terminal and place mo
 
 ### Transport plane
 
-The mobile device reaches a remote machine over SSH. A saved host profile owns host, port, username, authentication reference, Herdr binary path, named Herdr session, optional jump host, and optional agent-forwarding setting.
+The mobile device reaches a remote machine over SSH. A saved host profile owns host, port, username, authentication reference, Herdr binary path, named Herdr session, optional jump host, first-hop transport and optional agent-forwarding setting.
+
+Saved profiles default to direct TCP. With **Advanced → Cloudflare Tunnel**, the first SSH hop opens a TLS-verified WebSocket to the public DNS name on port 443. The server-side connector selects the SSH origin. The same SSH client checks its host key using the profile hostname and logical SSH port, then authenticates and opens channels normally. A tunnel can be the first jump in a chain. It cannot follow another jump. Failed upgrades and Cloudflare Access redirects stop the connection without falling back to TCP.
 
 Metadata is stored in the embedded Rust-owned Turso application database. Passwords, private keys, and passphrases are stored through the platform credential store and referenced by profile ID; they must never be embedded in profile JSON, logs, screenshots, or fixtures. Android may back up only AES-GCM ciphertext, with its recovery token separated into Block Store. Global SSH keychain secrets are excluded from that recovery path.
 

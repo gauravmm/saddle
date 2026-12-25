@@ -77,7 +77,24 @@ impl Zeroize for HostRuntimeConfig {
     }
 }
 
+pub(crate) fn validate_tunnel_route(
+    jumps: &[HostSshConfig],
+    target: &HostSshConfig,
+) -> Result<(), HostRuntimeError> {
+    for (index, ssh) in jumps.iter().chain(std::iter::once(target)).enumerate() {
+        if ssh.cloudflare_tunnel
+            && (index != 0 || !crate::ssh::cloudflare::valid_hostname(ssh.host.trim()))
+        {
+            return Err(HostRuntimeError::InvalidConfiguration(
+                crate::HostProfileStoreError::InvalidCloudflareTunnel.to_string(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn validate_config(config: &HostRuntimeConfig) -> Result<(), HostRuntimeError> {
+    validate_tunnel_route(&config.jump_hosts, &config.ssh)?;
     for ssh in std::iter::once(&config.ssh).chain(config.jump_hosts.iter()) {
         if ssh.host.trim().is_empty() || ssh.username.trim().is_empty() || ssh.port == 0 {
             return Err(HostRuntimeError::InvalidConfiguration(
@@ -158,6 +175,7 @@ pub(crate) fn ssh_config(config: &HostSshConfig) -> SshConnectionConfig {
             },
         },
         forward_agent: config.forward_agent,
+        cloudflare_tunnel: config.cloudflare_tunnel,
     }
 }
 
@@ -180,33 +198,6 @@ pub(super) fn observe_transport_lifecycle(
                 begin_reconnect_for_generation(inner, Some(generation), reason, true);
             }
         });
-    }
-}
-
-pub(super) async fn connect_chain(
-    inner: &RuntimeInner,
-) -> Result<(Arc<SshSession>, Vec<Arc<SshSession>>), HostRuntimeError> {
-    let mut jumps: Vec<Arc<SshSession>> = Vec::new();
-    for jump in &inner.config.jump_hosts {
-        match SshSession::connect(&ssh_config(jump), jumps.last().map(Arc::as_ref)).await {
-            Ok(session) => jumps.push(session),
-            Err(error) => {
-                disconnect_sessions(jumps).await;
-                return Err(error.into());
-            }
-        }
-    }
-    match SshSession::connect(
-        &ssh_config(&inner.config.ssh),
-        jumps.last().map(Arc::as_ref),
-    )
-    .await
-    {
-        Ok(session) => Ok((session, jumps)),
-        Err(error) => {
-            disconnect_sessions(jumps).await;
-            Err(error.into())
-        }
     }
 }
 
@@ -311,28 +302,35 @@ pub(super) async fn finish_connection(
 }
 
 pub(super) async fn initial_connect(inner: Arc<RuntimeInner>) -> Result<(), HostRuntimeError> {
-    let (epoch, existing) = {
+    let start = {
         let mut state = inner.state.lock();
         match state.connection {
             HostConnectionState::Connected => return Ok(()),
             HostConnectionState::Connecting | HostConnectionState::Reconnecting => {
-                (state.epoch, Some(inner.status_tx.subscribe()))
+                Err(inner.status_tx.subscribe())
             }
             _ => {
                 let epoch = state.begin_connect()?;
                 inner.status_tx.send_replace(state.status());
+                inner.cancellation.send_replace(epoch);
+                let cancellation = inner.cancellation.subscribe();
                 drop(state);
-                (epoch, None)
+                Ok((epoch, cancellation))
             }
         }
     };
-    if let Some(status) = existing {
-        return wait_for_reconnect(status).await;
-    }
-    inner.cancellation.send_replace(epoch);
+    let (epoch, mut cancellation) = match start {
+        Ok(start) => start,
+        Err(status) => return wait_for_reconnect(status).await,
+    };
     publish_lifecycle_status(&inner);
     let started_at = Instant::now();
-    match connect_chain(&inner).await {
+    let Some(connection) = connect_chain_until_cancelled(&inner, &mut cancellation).await else {
+        return Err(HostRuntimeError::StaleOperation(
+            "SSH connection cancelled".into(),
+        ));
+    };
+    match connection {
         Ok((ssh, jumps)) => {
             emit_diagnostic(
                 &inner,
@@ -1167,9 +1165,21 @@ impl HostRuntime {
         self.inner.config.herdr_enabled
     }
 
-    pub fn matches_ssh_config(&self, config: HostSshConfig) -> bool {
+    pub fn matches_ssh_config(
+        &self,
+        config: HostSshConfig,
+        jump_hosts: Vec<HostSshConfig>,
+    ) -> bool {
         let mut config = Zeroizing::new(config);
-        config.retain_unlocked_key().is_ok() && self.inner.config.ssh == *config
+        let mut jump_hosts = Zeroizing::new(jump_hosts);
+        let active = &self.inner.config;
+        active.jump_hosts.len() == jump_hosts.len()
+            && std::iter::once(&mut *config)
+                .chain(jump_hosts.iter_mut())
+                .zip(std::iter::once(&active.ssh).chain(&active.jump_hosts))
+                .all(|(requested, existing)| {
+                    requested.retain_unlocked_key().is_ok() && requested == existing
+                })
     }
 
     pub fn resolved_socket_path(&self) -> Option<String> {

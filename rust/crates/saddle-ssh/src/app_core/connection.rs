@@ -58,6 +58,7 @@ fn same_target(a: &HostProfileRecord, b: &HostProfileRecord) -> bool {
         && a.auth_mode == b.auth_mode
         && a.jump_host_id == b.jump_host_id
         && a.forward_agent == b.forward_agent
+        && a.cloudflare_tunnel == b.cloudflare_tunnel
         && a.herdr_enabled == b.herdr_enabled
         && a.herdr_command == b.herdr_command
         && a.herdr_socket_path == b.herdr_socket_path

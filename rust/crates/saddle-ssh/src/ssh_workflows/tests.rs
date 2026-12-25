@@ -246,6 +246,7 @@ fn host(id: &str, jump: Option<&str>) -> HostProfileRecord {
         username: "user".into(),
         jump_host_id: jump.map(str::to_owned),
         forward_agent: false,
+        cloudflare_tunnel: false,
         auth_mode: HostAuthMode::Password,
         herdr_enabled: true,
         herdr_command: "herdr".into(),
@@ -326,7 +327,7 @@ fn challenge(name: &str) -> HostKeyChallenge {
 #[test]
 fn direct_and_proxyjump_routes_are_preserved_without_agent_forwarding() {
     for chain in [false, true] {
-        let hosts = if chain {
+        let mut hosts = if chain {
             vec![
                 host("outer", None),
                 host("inner", Some("outer")),
@@ -335,10 +336,12 @@ fn direct_and_proxyjump_routes_are_preserved_without_agent_forwarding() {
         } else {
             vec![host("target", None)]
         };
+        hosts[0].cloudflare_tunnel = chain;
         let f = Fixture::new(hosts);
         let transport = FakeTransport::new(vec![Step::Success]);
         assert!(f.run(&transport).is_ok());
         let routes = transport.routes.lock();
+        assert_eq!(routes[0][0].cloudflare_tunnel, chain);
         let expected = if chain {
             vec!["outer.test", "inner.test", "target.test"]
         } else {

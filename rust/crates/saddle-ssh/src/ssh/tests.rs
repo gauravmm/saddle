@@ -4,6 +4,27 @@ mod agent_forwarding;
 mod directory_confinement;
 mod preview_server;
 
+#[tokio::test]
+async fn invalid_cloudflare_hostname_never_falls_back_to_tcp()
+-> Result<(), Box<dyn std::error::Error>> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let connection = SshConnectionConfig {
+        host: "127.0.0.1".into(),
+        port: listener.local_addr()?.port(),
+        username: "user".into(),
+        credential: SshCredential::Password("test".into()),
+        forward_agent: false,
+        cloudflare_tunnel: true,
+    };
+    tokio::select! {
+        result = connect_inner(&connection, None) => {
+            assert!(matches!(result, Err(TransportError::HostUnreachable(_))));
+        }
+        _ = listener.accept() => panic!("attempted direct SSH"),
+    }
+    Ok(())
+}
+
 #[test]
 fn cancelled_commands_and_stream_opens_release_server_sessions()
 -> Result<(), Box<dyn std::error::Error>> {

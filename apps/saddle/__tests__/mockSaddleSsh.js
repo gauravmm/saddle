@@ -114,7 +114,11 @@ function createMockWhipSshModule() {
       localTerminalScrollback: true,
       herdrBridgeFocus:jest.fn(),
       tailcatEnabled: config.ssh.tailcatAddress !== undefined,
-      matchesSshConfig: value => [...new Set([...Object.keys(config.ssh), ...Object.keys(value)])].every(key => config.ssh[key] === value[key]),
+      matchesSshConfig: (value, jumps) => {
+        const same = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => a[key] === b[key]);
+        return same(config.ssh, value) && jumps.length === config.jumpHosts.length
+          && jumps.every((jump, index) => same(config.jumpHosts[index], jump));
+      },
       controlClient: undefined,
       async connect() {
         await connectChain();

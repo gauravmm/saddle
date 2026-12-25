@@ -110,6 +110,7 @@ impl Host {
                 passphrase: None,
             },
             forward_agent,
+            cloudflare_tunnel: false,
         }
     }
 
