@@ -29,6 +29,16 @@ pub(super) async fn clear_latency_transport(inner: &RuntimeInner) {
     inner.latency_transport.lock().await.take();
 }
 
+pub(super) async fn clear_latency_transport_for_generation(inner: &RuntimeInner, generation: u64) {
+    let mut cached = inner.latency_transport.lock().await;
+    if cached
+        .as_ref()
+        .is_some_and(|transport| transport.generation == generation)
+    {
+        *cached = None;
+    }
+}
+
 async fn isolated_ssh(inner: &RuntimeInner) -> Result<Arc<SshSession>, HostRuntimeError> {
     let mut cancellation = inner.cancellation.subscribe();
     let mut cached = inner.latency_transport.lock().await;

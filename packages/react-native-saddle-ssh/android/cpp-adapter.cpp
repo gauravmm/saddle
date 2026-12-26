@@ -7,6 +7,7 @@
 extern "C" void whip_cancel_background_download(const char *, const char *);
 extern "C" void whip_download_execution_expired(const char *, bool);
 extern "C" void whip_set_background_monitoring_active(bool active);
+extern "C" void whip_notify_network_changed(bool available);
 extern "C" void whip_detach_runtime_ui();
 extern "C" void whip_set_runtime_diagnostic_path(const char *path);
 extern "C" void whip_set_app_data_directory(const char *directory);
@@ -58,6 +59,11 @@ Java_com_whipssh_WhipSshModule_nativeDetachUi(JNIEnv *, jobject) {
 extern "C" JNIEXPORT void JNICALL
 Java_com_whipssh_HostRuntimeMonitoring_setBackgroundActive(JNIEnv *, jclass, jboolean active) {
     whip_set_background_monitoring_active(active == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_whipssh_HostRuntimeMonitoring_notifyNetworkChanged(JNIEnv *, jclass, jboolean available) {
+    whip_notify_network_changed(available == JNI_TRUE);
 }
 
 // Automated testing checks Java_com_whipssh_WhipSshModule and whipssh

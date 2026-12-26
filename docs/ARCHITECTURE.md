@@ -203,8 +203,9 @@ Connection details, notifications, speech, terminal preferences, known hosts, di
 
 - Native activity launch is not proof that JavaScript rendered; visually inspect the expected screen.
 - A stale control-plane connection must be visible and must not silently present old state as live.
-- `HostRuntime` serializes reconnect attempts per host with bounded equal-jitter backoff, an explicit lifecycle state, monotonic epochs, and cancellation on user disconnect. A stale transport, event subscription, or terminal open may not replace a newer generation.
-- During reconnect, retain known-good host state and mark it stale. Rust restarts the event subscription, performs a generation-guarded snapshot sync, and only marks the projection fresh after reconciliation. A failed read never becomes a successful empty snapshot.
+- `HostRuntime` serializes reconnect attempts per host with bounded equal-jitter backoff, an explicit lifecycle state, monotonic epochs, and cancellation on user disconnect. A stale transport, event subscription, or terminal open may not replace a newer generation. Native Android (`ConnectivityManager`) and iOS (`NWPathMonitor`) observers forward deduplicated availability transitions to Rust, which debounces bursts and immediately probes active connections (requiring two consecutive fast-probe failures before replacing a live transport, or interrupting a stalled dial when a new path arrives outside auth/host-key/Access barriers).
+- During reconnect, retain known-good host state and mark it stale. Rust transitions open Herdr terminals to `Restoring`, ends plain SSH shells explicitly (never auto-reopening a fresh shell under the same terminal ID), cancels pending live input permits, restarts the event subscription, and performs a generation-guarded snapshot sync before restoring durable Herdr panes (visible pane first by stable identity, then background panes in separate epoch-fenced tasks). A failed read never becomes a successful empty snapshot.
+- Unsent composer drafts remain preserved across disconnects and fresh-shell creation while live terminal input is disabled during uncertain delivery; ambiguous writes never auto-replay. Plain SSH tabs stay read-only after a disconnect until the user explicitly starts a fresh shell under a new terminal ID.
 - Terminal frames are byte-stream ANSI data carried through the typed UniFFI/JSI path. Do not convert the hot path to JSON strings or reinterpret partial UTF-8 before xterm receives the bytes.
 - Keep control and terminal failures independent. One failed terminal must not disconnect the Herdr dashboard or other terminals.
 - Backgrounding may suspend polling/rendering, but it must not imply that the remote Herdr session stopped.
@@ -219,7 +220,7 @@ Implemented:
 - independent client-socket terminal controller per opened pane;
 - persistent Hosts, Herd, Terminal, and More navigation adapted to Android and iOS conventions;
 - a combined host feed with a remote folder launcher on each host and tab and pane navigation inside the session,
-- multiple mounted, switchable terminal sessions per host with Rust-owned bounded reconnect and same-host restoration using the last native geometry;
+- multiple mounted, switchable terminal sessions per host with Rust-owned bounded reconnect, visible-first durable Herdr restoration by stable identity, and explicit fresh-shell creation for non-resumable plain SSH shells;
 - Rust-owned snapshot/event reconciliation with in-flight event replay, generation-guarded stale-response rejection, monotonic projections, and coalesced repair syncs;
 - typed binary terminal frames through UniFFI/JSI, batched at the WebView boundary;
 - terminal search, clipboard and OSC 52 writes, selection handles, long-press selection/paste, remote viewport swipes, and configurable gestures;

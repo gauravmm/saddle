@@ -424,3 +424,50 @@ fn repeated_unsent_failures_stop_at_the_native_retry_limit() -> Result<(), Box<d
         Ok(())
     })
 }
+
+#[test]
+fn queued_messages_for_an_ended_plain_ssh_shell_never_run_in_a_fresh_shell()
+-> Result<(), Box<dyn Error>> {
+    crate::runtime()?.block_on(async {
+        let wire = Arc::new(Wire::default());
+        let queue = queue(&wire);
+        let platform = Arc::new(Platform::default());
+        queue.clone().attach(platform.clone());
+
+        let old_shell = TerminalSubmissionTarget {
+            key: "host:__whip_ssh_shell__:1".into(),
+            runtime_id: "host".into(),
+            runtime_incarnation: 1,
+            terminal_id: "__whip_ssh_shell__:1".into(),
+            pane_id: "__whip_ssh_shell__:1".into(),
+            ssh: true,
+            online: false,
+        };
+        queue.clone().update_targets(vec![old_shell.clone()]);
+        enqueue(&queue, &old_shell.key, "rm -rf /tmp/old-dir")?;
+        enqueue(&queue, &old_shell.key, "echo second")?;
+
+        // Opening a fresh plain SSH shell uses a new terminal ID; the two
+        // messages queued for the ended shell stay untouched and never dispatch.
+        let fresh_shell = TerminalSubmissionTarget {
+            key: "host:__whip_ssh_shell__:2".into(),
+            runtime_id: "host".into(),
+            runtime_incarnation: 1,
+            terminal_id: "__whip_ssh_shell__:2".into(),
+            pane_id: "__whip_ssh_shell__:2".into(),
+            ssh: true,
+            online: true,
+        };
+        queue
+            .clone()
+            .update_targets(vec![old_shell.clone(), fresh_shell]);
+        queue.clone().start();
+        tokio::time::sleep(Duration::from_millis(40)).await;
+
+        assert!(wire.writes.lock().is_empty());
+        assert!(platform.permits.lock().is_empty());
+        assert_eq!(queue.view(old_shell.key).len(), 2);
+        queue.detach();
+        Ok(())
+    })
+}

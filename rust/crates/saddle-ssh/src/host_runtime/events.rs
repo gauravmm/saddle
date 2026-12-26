@@ -196,9 +196,11 @@ pub(super) fn shared_host_state_sync(
 
 pub(super) async fn refresh_host_state_inner(inner: Arc<RuntimeInner>) -> HostStateSnapshot {
     let requested = inner.state.lock().host_state.projection();
-    let _refresh = inner.host_state_refresh.lock().await;
+    let refresh = inner.host_state_refresh.lock().await;
     let current = inner.state.lock().host_state.projection();
     if shared_host_state_sync(&requested, &current) {
+        drop(refresh);
+        let _ = super::maybe_restore_terminals(inner);
         return current;
     }
     if !inner.config.herdr_enabled {
@@ -228,6 +230,7 @@ pub(super) async fn refresh_host_state_inner(inner: Arc<RuntimeInner>) -> HostSt
     }
     let outcome = request_host_state_snapshot(inner.clone(), token).await;
     reconcile_host_state_subscription(inner.clone(), connection_generation, outcome).await;
+    let _ = super::maybe_restore_terminals(inner.clone());
     inner.state.lock().host_state.projection()
 }
 
@@ -311,11 +314,27 @@ pub(crate) fn terminal_bridge_received_output(
 ) {
     let runtime = runtimes().read().get(client_key).cloned();
     let Some(runtime) = runtime else { return };
-    let mut state = runtime.state.lock();
-    if let Some(terminal) = state.terminals.get_mut(terminal_id)
-        && terminal.bridge_id == Some(bridge_id)
-    {
-        terminal.reconnect_attempt = 0;
+    let first_frame_ms = {
+        let mut state = runtime.state.lock();
+        let mut measured = None;
+        if let Some(terminal) = state.terminals.get_mut(terminal_id)
+            && terminal.bridge_id == Some(bridge_id)
+        {
+            terminal.reconnect_attempt = 0;
+            if let Some(started_at) = state.recovery_started_at.take() {
+                let elapsed = started_at.elapsed().as_secs_f64() * 1000.0;
+                state.last_recovery_first_frame_ms = Some(elapsed);
+                measured = Some(elapsed);
+            }
+        }
+        drop(state);
+        measured
+    };
+    if let Some(duration_ms) = first_frame_ms {
+        super::log_lifecycle(format_args!(
+            "recovery-first-frame runtime={} terminal={} duration_ms={duration_ms:.3}",
+            runtime.id, terminal_id
+        ));
     }
 }
 

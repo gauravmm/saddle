@@ -136,6 +136,7 @@ export function LiveSessionView({
       onComposerDraftConsumed={onComposerDraftConsumed}
       hostId={session.hostId}
       hostSessionId={sessionId}
+      hostReady={session.connectionStatus === 'ready'}
       paneRoutes={session.paneRoutes}
       reopen={reopen}
       visible={visible}

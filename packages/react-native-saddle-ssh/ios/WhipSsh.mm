@@ -2,6 +2,7 @@
 #import "WhipSsh.h"
 #import <React/RCTInvalidating.h>
 #import "WhipTerminalWebViewBridge.h"
+#import "WhipNetworkMonitor.h"
 
 extern "C" void whip_detach_runtime_ui();
 extern "C" void whip_set_app_data_directory(const char *directory);
@@ -44,6 +45,7 @@ namespace uniffi_generated {
         auto jsInvoker = tm.callInvoker;
         configureRecoveryDirectory();
         WhipInstallTerminalWebViewBridge();
+        WhipInstallNetworkMonitor();
         uint8_t result = whipssh::installRustCrate(rt, jsInvoker);
         return facebook::jsi::Value(rt, result);
     }

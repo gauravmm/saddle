@@ -109,6 +109,7 @@ interface Props {
   attentionVisible?: boolean;
   hostId: string;
   hostSessionId: string;
+  hostReady?: boolean;
   paneRoutes?: NonNullable<AppSessionProjection['paneRoutes']>;
   reopen?: TerminalReopen;
   visible: boolean;
@@ -201,6 +202,7 @@ function SessionContent({
   deferRefresh,
   hostId,
   hostSessionId,
+  hostReady = true,
   paneRoutes,
   reopen,
   visible,
@@ -946,6 +948,30 @@ function SessionContent({
     };
   };
 
+  const pendingDraftMoveRef = useRef<{ fromKey: string; text: string; composeExpanded: boolean } | null>(null);
+  const startFreshShell = useCallback((endedTarget: TerminalRenderTarget) => {
+    const draft = composerStore.snapshot(endedTarget.key);
+    if (draft.text.length > 0) {
+      pendingDraftMoveRef.current = {
+        fromKey: endedTarget.key,
+        text: draft.text,
+        composeExpanded: draft.composeExpanded,
+      };
+    }
+    onOpenSshShell(endedTarget.session.title);
+  }, [composerStore, onOpenSshShell]);
+
+  useEffect(() => {
+    const pending = pendingDraftMoveRef.current;
+    if (!pending || !activeTarget || activeTarget.key === pending.fromKey || activeTarget.session.kind !== 'ssh') return;
+    pendingDraftMoveRef.current = null;
+    composerStore.setText(pending.fromKey, '');
+    composerStore.restore(activeTarget.key, {
+      text: pending.text,
+      composeExpanded: pending.composeExpanded,
+    });
+  }, [activeTarget, composerStore]);
+
   const SidebarIcon = sidebar?.width ? PanelLeftClose : PanelLeft;
   const sidebarControl = sidebar && (
     <Button
@@ -1138,6 +1164,8 @@ function SessionContent({
             sidebarControl={activeTarget && sidebarControl}
             activeTarget={activeTarget}
             reopen={reopen}
+            hostReady={hostReady}
+            onStartFreshShell={startFreshShell}
             targets={terminalTargets}
             compact
             onOpenShells={() => setShellMenuOpen(true)}

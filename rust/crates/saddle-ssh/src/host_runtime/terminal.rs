@@ -11,7 +11,7 @@ use super::{
     RuntimeDiagnosticOperation, RuntimeInner, RuntimeState, SshShellRuntime, TerminalRuntime,
     begin_reconnect_for_generation, current_ssh, emit, emit_diagnostic, emit_host_state,
     emit_slow_or_failed_diagnostic, ensure_herdr_server, log_lifecycle, reconnect_delay,
-    runtime_jitter, schedule_event_retry, start_desired_events,
+    runtime_jitter,
 };
 use crate::herdr_api::{HerdrControlError, HerdrControlRequest, HerdrControlResult};
 use crate::herdr_terminal::{
@@ -27,7 +27,9 @@ mod tests;
 
 // Renderer release removes the terminal entry. Its next open must not reuse
 // an epoch still held by a cancelled attach or recovery worker.
-static NEXT_TERMINAL_OPERATION_EPOCH: AtomicU64 = AtomicU64::new(1);
+pub(super) static NEXT_TERMINAL_OPERATION_EPOCH: AtomicU64 = AtomicU64::new(1);
+pub(super) const PLAIN_SSH_ENDED_MESSAGE: &str =
+    "Plain SSH shell ended when the connection dropped. Start a fresh shell to continue.";
 
 fn terminal_scroll_read_is_current(
     state: &RuntimeState,
@@ -565,31 +567,25 @@ pub(super) fn ssh_shell_closed(
     if disposition == SshShellCloseDisposition::Ignored {
         return;
     }
+    if disposition == SshShellCloseDisposition::TransportLost {
+        // begin_reconnect_for_generation is the single owner that ends open
+        // plain SSH shells and emits their close events.
+        begin_reconnect_for_generation(inner, Some(generation), reason, true);
+        return;
+    }
     super::herdr_setup::terminal_interrupted(&inner, &terminal_id, &reason);
     inner.terminal_settled.notify_waiters();
-    if disposition == SshShellCloseDisposition::Restore {
-        emit(HostRuntimeEvent::TerminalStateChanged {
-            runtime_id: inner.id.clone(),
-            terminal_id,
-            state: HostTerminalState::Restoring,
-            reconnect_attempt: 0,
-            retrying: true,
-            error: Some(reason.clone()),
-        });
-        begin_reconnect_for_generation(inner, Some(generation), reason, true);
-    } else {
-        emit(HostRuntimeEvent::SshShellClosed {
-            runtime_id: inner.id.clone(),
-            terminal_id,
-            reason,
-        });
-    }
+    emit(HostRuntimeEvent::SshShellClosed {
+        runtime_id: inner.id.clone(),
+        terminal_id,
+        reason,
+    });
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SshShellCloseDisposition {
     Ignored,
-    Restore,
+    TransportLost,
     Closed,
 }
 
@@ -605,17 +601,15 @@ pub(super) fn apply_ssh_shell_close(
     if shell.operation_epoch != operation_epoch {
         return SshShellCloseDisposition::Ignored;
     }
+    if transport_lost && shell.desired_open {
+        return SshShellCloseDisposition::TransportLost;
+    }
     shell.directory = super::shell_directory::ShellDirectory::default();
     shell.dispatched_geometry = None;
     shell.retry_running = false;
-    if transport_lost && shell.desired_open {
-        shell.state = HostTerminalState::Restoring;
-        SshShellCloseDisposition::Restore
-    } else {
-        shell.desired_open = false;
-        shell.state = HostTerminalState::Closed;
-        SshShellCloseDisposition::Closed
-    }
+    shell.desired_open = false;
+    shell.state = HostTerminalState::Closed;
+    SshShellCloseDisposition::Closed
 }
 
 pub(super) fn ssh_shell_open_is_current(
@@ -926,78 +920,68 @@ pub(super) async fn open_terminal_with_retry(
     Err(error)
 }
 
-pub(super) async fn restore_ssh_shells(inner: Arc<RuntimeInner>, epoch: u64) -> u32 {
-    let (generation, shells) = {
-        let mut state = inner.state.lock();
-        let generation = state.generation;
-        let shells = state
-            .ssh_shells
-            .iter_mut()
-            .filter_map(|(id, shell)| {
-                if !shell.desired_open {
-                    return None;
-                }
-                shell.state = HostTerminalState::Restoring;
-                shell.dispatched_geometry = None;
-                shell.reconnect_attempt = 0;
-                shell.retry_running = true;
-                Some((id.clone(), shell.operation_epoch, shell.geometry))
-            })
-            .collect::<Vec<_>>();
-        drop(state);
-        (generation, shells)
-    };
-    let mut restored = 0;
-    for (terminal_id, operation_epoch, geometry) in shells {
-        emit(HostRuntimeEvent::TerminalStateChanged {
-            runtime_id: inner.id.clone(),
-            terminal_id: terminal_id.clone(),
-            state: HostTerminalState::Restoring,
-            reconnect_attempt: 0,
-            retrying: true,
-            error: None,
-        });
-        match open_ssh_shell_inner(
-            inner.clone(),
-            terminal_id.clone(),
-            epoch,
-            generation,
-            operation_epoch,
-            geometry,
-            true,
-        )
-        .await
-        {
-            Ok(()) => restored += 1,
-            Err(HostRuntimeError::StaleOperation(_)) => {}
-            Err(error) => {
-                if let Some(shell) = inner.state.lock().ssh_shells.get_mut(&terminal_id)
-                    && shell.operation_epoch == operation_epoch
+pub(super) async fn restore_single_terminal(
+    inner: Arc<RuntimeInner>,
+    terminal_id: String,
+    epoch: u64,
+    operation_epoch: u64,
+) -> bool {
+    emit(HostRuntimeEvent::TerminalStateChanged {
+        runtime_id: inner.id.clone(),
+        terminal_id: terminal_id.clone(),
+        state: HostTerminalState::Restoring,
+        reconnect_attempt: 0,
+        retrying: true,
+        error: None,
+    });
+    match open_terminal_inner(inner.clone(), terminal_id.clone(), operation_epoch, true).await {
+        Ok(()) => true,
+        Err(HostRuntimeError::StaleOperation(_)) => false,
+        Err(error) => {
+            let should_retry = {
+                let mut state = inner.state.lock();
+                if state.epoch == epoch
+                    && state.connection == HostConnectionState::Connected
+                    && let Some(terminal) = state.terminals.get_mut(&terminal_id)
+                    && terminal.operation_epoch == operation_epoch
+                    && terminal.state != HostTerminalState::Closed
                 {
-                    shell.retry_running = false;
+                    terminal.retry_running = false;
+                    true
+                } else {
+                    false
                 }
-                schedule_ssh_shell_retry(inner.clone(), terminal_id, error.to_string());
+            };
+            if should_retry {
+                schedule_terminal_retry(inner, terminal_id, None, error.to_string());
             }
+            false
         }
     }
-    restored
 }
 
-pub(super) async fn restore_resources(inner: Arc<RuntimeInner>, epoch: u64) -> u32 {
-    let event_requested = inner.state.lock().event.is_some();
-    if event_requested && let Err(error) = start_desired_events(inner.clone(), epoch).await {
-        emit(HostRuntimeEvent::EventSubscriptionClosed {
-            runtime_id: inner.id.clone(),
-            reason: error.to_string(),
-        });
-        schedule_event_retry(inner.clone(), error.to_string());
-    }
-    // Direct shells depend only on SSH, so do not delay them behind Herdr
-    // readiness or terminal-bridge recovery.
-    let mut restored = restore_ssh_shells(inner.clone(), epoch).await;
-    let terminals = {
+/// Restore Herdr terminals once host state is live (`Connected`, `Fresh`,
+/// `Synced`, and `!needs_resync`), spawning the active visible pane first and
+/// each terminal in its own epoch-fenced task.
+pub(super) fn maybe_restore_terminals(inner: Arc<RuntimeInner>) -> u32 {
+    let active_terminal = inner
+        .route_gate
+        .lock()
+        .clone()
+        .and_then(|gate| gate.active_terminal(inner.incarnation));
+    let (epoch, mut terminals) = {
         let mut state = inner.state.lock();
-        state
+        let projection = state.host_state.projection();
+        let live = state.connection == HostConnectionState::Connected
+            && projection.freshness == crate::host_state::HostFreshness::Fresh
+            && projection.sync_status == crate::host_state::HostSyncStatus::Synced
+            && !projection.needs_resync;
+        if !live || state.restore_pending != Some(state.epoch) {
+            return 0;
+        }
+        state.restore_pending = None;
+        let epoch = state.epoch;
+        let terminals = state
             .terminals
             .iter_mut()
             .filter_map(|(id, terminal)| {
@@ -1011,168 +995,34 @@ pub(super) async fn restore_resources(inner: Arc<RuntimeInner>, epoch: u64) -> u
                     Some((id.clone(), terminal.operation_epoch))
                 }
             })
-            .collect::<Vec<_>>()
-    };
-    for (terminal_id, operation_epoch) in terminals {
-        emit(HostRuntimeEvent::TerminalStateChanged {
-            runtime_id: inner.id.clone(),
-            terminal_id: terminal_id.clone(),
-            state: HostTerminalState::Restoring,
-            reconnect_attempt: 0,
-            retrying: true,
-            error: None,
-        });
-        match open_terminal_inner(inner.clone(), terminal_id.clone(), operation_epoch, true).await {
-            Ok(()) => {
-                restored += 1;
-            }
-            Err(error) => {
-                if let Some(terminal) = inner.state.lock().terminals.get_mut(&terminal_id) {
-                    terminal.retry_running = false;
-                }
-                schedule_terminal_retry(inner.clone(), terminal_id, None, error.to_string());
-            }
-        }
-    }
-    restored
-}
-
-pub(super) fn schedule_ssh_shell_retry(
-    inner: Arc<RuntimeInner>,
-    terminal_id: String,
-    reason: String,
-) {
-    let (epoch, generation, operation_epoch, start_worker) = {
-        let mut state = inner.state.lock();
-        let epoch = state.epoch;
-        let generation = state.generation;
-        let connected = state.connection == HostConnectionState::Connected;
-        let explicit_disconnect = state.explicit_disconnect;
-        let Some(shell) = state.ssh_shells.get_mut(&terminal_id) else {
-            return;
-        };
-        if !connected || explicit_disconnect || !shell.desired_open {
-            return;
-        }
-        shell.state = HostTerminalState::Failed;
-        let start_worker = !shell.retry_running;
-        if start_worker {
-            shell.retry_running = true;
-            shell.reconnect_attempt = 0;
-        }
-        let operation_epoch = shell.operation_epoch;
+            .collect::<Vec<_>>();
         drop(state);
-        (epoch, generation, operation_epoch, start_worker)
+        (epoch, terminals)
     };
-    emit(HostRuntimeEvent::TerminalStateChanged {
-        runtime_id: inner.id.clone(),
-        terminal_id: terminal_id.clone(),
-        state: HostTerminalState::Failed,
-        reconnect_attempt: 0,
-        retrying: true,
-        error: Some(format!("SSH shell restore failed: {reason}")),
-    });
-    if !start_worker {
-        return;
+    if terminals.is_empty() {
+        return 0;
     }
-    if let Ok(runtime) = crate::runtime() {
-        runtime.spawn(async move {
-            let mut cancellation = inner.cancellation.subscribe();
-            let mut last_error = reason;
-            for attempt in 1..=MAX_RECONNECT_ATTEMPTS {
-                let delay_ms = reconnect_delay(attempt, runtime_jitter(&inner, attempt));
-                {
-                    let mut state = inner.state.lock();
-                    let valid_host = state.epoch == epoch
-                        && state.generation == generation
-                        && state.connection == HostConnectionState::Connected
-                        && !state.explicit_disconnect;
-                    let Some(shell) = state.ssh_shells.get_mut(&terminal_id) else {
-                        return;
-                    };
-                    if !valid_host
-                        || !shell.desired_open
-                        || shell.operation_epoch != operation_epoch
-                    {
-                        return;
-                    }
-                    shell.state = HostTerminalState::Restoring;
-                    shell.reconnect_attempt = attempt;
-                    shell.dispatched_geometry = None;
-                    drop(state);
-                }
-                emit(HostRuntimeEvent::TerminalStateChanged {
-                    runtime_id: inner.id.clone(),
-                    terminal_id: terminal_id.clone(),
-                    state: HostTerminalState::Restoring,
-                    reconnect_attempt: attempt,
-                    retrying: true,
-                    error: Some(last_error.clone()),
-                });
-                tokio::select! {
-                    () = tokio::time::sleep(Duration::from_millis(delay_ms)) => {}
-                    changed = cancellation.changed() => {
-                        let _ = changed;
-                        return;
-                    }
-                }
-                let geometry = {
-                    let state = inner.state.lock();
-                    if state.epoch != epoch
-                        || state.generation != generation
-                        || state.connection != HostConnectionState::Connected
-                        || state.explicit_disconnect
-                    {
-                        return;
-                    }
-                    let Some(shell) = state.ssh_shells.get(&terminal_id) else {
-                        return;
-                    };
-                    if !shell.desired_open || shell.operation_epoch != operation_epoch {
-                        return;
-                    }
-                    let geometry = shell.geometry;
-                    drop(state);
-                    geometry
-                };
-                match open_ssh_shell_inner(
-                    inner.clone(),
-                    terminal_id.clone(),
-                    epoch,
-                    generation,
-                    operation_epoch,
-                    geometry,
-                    true,
-                )
-                .await
-                {
-                    Ok(()) | Err(HostRuntimeError::StaleOperation(_)) => return,
-                    Err(error) => last_error = error.to_string(),
-                }
-            }
-            let retry_state = {
-                let mut state = inner.state.lock();
-                state.ssh_shells.get_mut(&terminal_id).and_then(|shell| {
-                    (shell.desired_open && shell.operation_epoch == operation_epoch).then(|| {
-                        shell.state = HostTerminalState::Failed;
-                        shell.retry_running = false;
-                        shell.reconnect_attempt = MAX_RECONNECT_ATTEMPTS;
-                    })
-                })
-            };
-            if retry_state.is_some() {
-                inner.terminal_settled.notify_waiters();
-                emit(HostRuntimeEvent::TerminalStateChanged {
-                    runtime_id: inner.id.clone(),
-                    terminal_id,
-                    state: HostTerminalState::Failed,
-                    reconnect_attempt: MAX_RECONNECT_ATTEMPTS,
-                    retrying: false,
-                    error: Some(format!("SSH shell recovery exhausted: {last_error}")),
-                });
-            }
-        });
+    terminals.sort_by(|(left, _), (right, _)| left.cmp(right));
+    if let Some(index) = active_terminal
+        .as_deref()
+        .and_then(|active| terminals.iter().position(|(id, _)| id == active))
+    {
+        let visible = terminals.remove(index);
+        terminals.insert(0, visible);
     }
+    let Ok(runtime) = crate::runtime() else {
+        return 0;
+    };
+    let count = u32::try_from(terminals.len()).unwrap_or(u32::MAX);
+    for (terminal_id, operation_epoch) in terminals {
+        runtime.spawn(restore_single_terminal(
+            inner.clone(),
+            terminal_id,
+            epoch,
+            operation_epoch,
+        ));
+    }
+    count
 }
 
 pub(super) fn schedule_terminal_retry(
@@ -1690,6 +1540,11 @@ impl HostRuntime {
                     HostTerminalGeometry::normalized(columns, rows, cell_width_px, cell_height_px);
                 let (epoch, generation, operation_epoch, geometry, wait_for_existing) = {
                     let mut state = inner.state.lock();
+                    if state.ended_ssh_shells.contains(&terminal_id) {
+                        return Err(HostRuntimeError::StaleOperation(
+                            PLAIN_SSH_ENDED_MESSAGE.to_owned(),
+                        ));
+                    }
                     if state.connection != HostConnectionState::Connected {
                         return Err(HostRuntimeError::RuntimeDisconnected(
                             "host runtime is not connected".to_owned(),

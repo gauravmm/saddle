@@ -931,8 +931,8 @@ fn input_waits_for_readiness_and_foreground_and_uses_geometry_measured_during_op
             None,
         );
         assert_no_core_connection(&fixture.listener).await;
-        // Ready and foreground, but the host connection is not.
-        runtime.inner.state.lock().connection = HostConnectionState::Reconnecting;
+        // Ready and foreground, while the initial host connection is still connecting.
+        runtime.inner.state.lock().connection = HostConnectionState::Connecting;
         runtime.update_terminal_renderer(
             TERMINAL_ID.into(),
             "r".into(),

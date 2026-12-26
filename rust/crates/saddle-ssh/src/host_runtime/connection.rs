@@ -11,14 +11,15 @@ use zeroize::{Zeroize, Zeroizing};
 use super::{
     HERDR_READINESS_ATTEMPT_TIMEOUT, HERDR_READINESS_TIMEOUT, HostConnectionState, HostRuntime,
     HostRuntimeConfig, HostRuntimeError, HostRuntimeEvent, HostRuntimeStatus, HostSshConfig,
-    HostSshCredential, INITIAL_PERSISTENT_RECONNECT_DELAY_MS, INITIAL_RECONNECT_DELAY_MS,
-    MAX_PERSISTENT_RECONNECT_DELAY_MS, MAX_RECONNECT_ATTEMPTS, MAX_RECONNECT_DELAY_MS,
-    RuntimeDiagnosticOperation, RuntimeInner, agent_identity, begin_host_state_sync,
-    clear_latency_transport, emit, emit_diagnostic, emit_diagnostic_started, emit_host_state,
-    emit_slow_or_failed_diagnostic, invalidate_remote_operations, log_lifecycle,
-    measure_host_latency_inner, publish_lifecycle_status, reconcile_control_result,
-    reconcile_host_state_subscription, refresh_host_state_inner, restore_resources,
-    unregister_runtime,
+    HostSshCredential, HostTerminalState, INITIAL_PERSISTENT_RECONNECT_DELAY_MS,
+    INITIAL_RECONNECT_DELAY_MS, MAX_PERSISTENT_RECONNECT_DELAY_MS, MAX_RECONNECT_ATTEMPTS,
+    MAX_RECONNECT_DELAY_MS, PLAIN_SSH_ENDED_MESSAGE, RuntimeDiagnosticOperation, RuntimeInner,
+    agent_identity, begin_host_state_sync, clear_latency_transport,
+    clear_latency_transport_for_generation, emit, emit_diagnostic, emit_diagnostic_started,
+    emit_host_state, emit_slow_or_failed_diagnostic, invalidate_remote_operations, log_lifecycle,
+    maybe_restore_terminals, measure_host_latency_inner, publish_lifecycle_status,
+    reconcile_control_result, reconcile_host_state_subscription, refresh_host_state_inner,
+    schedule_event_retry, start_desired_events, unregister_runtime,
 };
 use crate::herdr_api::{
     HerdrControlError, HerdrControlRequest, HerdrControlResult, HerdrSessionSnapshot,
@@ -247,6 +248,89 @@ pub(super) async fn connect_chain_until_cancelled(
     })
 }
 
+pub(super) enum ConnectOutcome {
+    Connected(Arc<SshSession>, Vec<Arc<SshSession>>),
+    Failed(HostRuntimeError),
+    Cancelled,
+    Restart,
+}
+
+pub(super) async fn connect_chain_for_reconnect(
+    inner: &RuntimeInner,
+    cancellation: &mut watch::Receiver<u64>,
+    network_restart: &mut watch::Receiver<u64>,
+) -> ConnectOutcome {
+    let mut jumps: Vec<Arc<SshSession>> = Vec::new();
+    for jump in &inner.config.jump_hosts {
+        let jump_config = ssh_config(jump);
+        let connected = tokio::select! {
+            biased;
+            changed = cancellation.changed() => {
+                let _ = changed;
+                disconnect_sessions_detached(jumps);
+                return ConnectOutcome::Cancelled;
+            }
+            restarted = network_restart.changed() => {
+                let _ = restarted;
+                disconnect_sessions_detached(jumps);
+                return ConnectOutcome::Restart;
+            }
+            result = SshSession::connect(&jump_config, jumps.last().map(Arc::as_ref)) => result,
+        };
+        match connected {
+            Ok(session) => jumps.push(session),
+            Err(error) => {
+                disconnect_sessions_detached(jumps);
+                return ConnectOutcome::Failed(error.into());
+            }
+        }
+    }
+    let target_config = ssh_config(&inner.config.ssh);
+    let connected = tokio::select! {
+        biased;
+        changed = cancellation.changed() => {
+            let _ = changed;
+            disconnect_sessions_detached(jumps);
+            return ConnectOutcome::Cancelled;
+        }
+        restarted = network_restart.changed() => {
+            let _ = restarted;
+            disconnect_sessions_detached(jumps);
+            return ConnectOutcome::Restart;
+        }
+        result = SshSession::connect(
+            &target_config,
+            jumps.last().map(Arc::as_ref),
+        ) => result,
+    };
+    match connected {
+        Ok(session) => ConnectOutcome::Connected(session, jumps),
+        Err(error) => {
+            disconnect_sessions_detached(jumps);
+            ConnectOutcome::Failed(error.into())
+        }
+    }
+}
+
+fn disconnect_sessions_detached(sessions: Vec<Arc<SshSession>>) {
+    if sessions.is_empty() {
+        return;
+    }
+    if let Ok(runtime) = crate::runtime() {
+        runtime.spawn(disconnect_sessions(sessions));
+    }
+}
+
+pub(super) fn blocks_fast_restart(error: &HostRuntimeError) -> bool {
+    matches!(
+        error,
+        HostRuntimeError::AuthenticationFailure(_)
+            | HostRuntimeError::HostKeyChanged(_)
+            | HostRuntimeError::HostKeyUnknown(_)
+            | HostRuntimeError::UnsupportedHostCertificate
+    )
+}
+
 pub(super) async fn finish_connection(
     inner: Arc<RuntimeInner>,
     epoch: u64,
@@ -274,9 +358,9 @@ pub(super) async fn finish_connection(
         ));
     };
     if let Some(old_ssh) = old_ssh {
-        old_ssh.disconnect().await;
+        disconnect_sessions_detached(vec![old_ssh]);
     }
-    disconnect_sessions(old_jumps).await;
+    disconnect_sessions_detached(old_jumps);
     let generation = inner.state.lock().generation;
     observe_transport_lifecycle(&inner, generation, ssh);
     for jump in jumps {
@@ -284,12 +368,25 @@ pub(super) async fn finish_connection(
     }
     publish_lifecycle_status(&inner);
     emit_host_state(&inner);
+    if restoring {
+        let event_requested = inner.state.lock().event.is_some();
+        if event_requested && let Err(error) = start_desired_events(inner.clone(), epoch).await {
+            emit(HostRuntimeEvent::EventSubscriptionClosed {
+                runtime_id: inner.id.clone(),
+                reason: error.to_string(),
+            });
+            schedule_event_retry(inner.clone(), error.to_string());
+        }
+    }
+    // Sync authoritative state before attaching Herdr terminals so route
+    // admission sees fresh CoreRoutes immediately; refresh_host_state_inner
+    // triggers maybe_restore_terminals once Connected + Fresh + Synced.
+    let _ = refresh_host_state_inner(inner.clone()).await;
     let restored = if restoring {
-        restore_resources(inner.clone(), epoch).await
+        maybe_restore_terminals(inner.clone())
     } else {
         0
     };
-    let _ = refresh_host_state_inner(inner.clone()).await;
     {
         let state = inner.state.lock();
         if state.epoch != epoch || state.connection != HostConnectionState::Connected {
@@ -484,12 +581,14 @@ pub(super) fn begin_reconnect_for_generation(
     reason: String,
     immediate: bool,
 ) -> bool {
-    let Some((epoch, generation)) = ({
+    let Some(plan) = ({
         let mut state = inner.state.lock();
         state.begin_reconnect(expected_generation, &reason)
     }) else {
         return false;
     };
+    let epoch = plan.epoch;
+    let generation = plan.generation;
     log_lifecycle(format_args!(
         "SSH reconnect: runtime={} incarnation={} generation={} reason={}",
         inner.id, inner.incarnation, generation, reason
@@ -500,15 +599,45 @@ pub(super) fn begin_reconnect_for_generation(
     inner.cancellation.send_replace(epoch);
     publish_lifecycle_status(&inner);
     emit_host_state(&inner);
+    for terminal_id in plan.herdr_terminals {
+        emit(HostRuntimeEvent::TerminalStateChanged {
+            runtime_id: inner.id.clone(),
+            terminal_id,
+            state: HostTerminalState::Restoring,
+            reconnect_attempt: 0,
+            retrying: true,
+            error: Some(reason.clone()),
+        });
+    }
+    for terminal_id in plan.ended_ssh_shells {
+        super::herdr_setup::terminal_interrupted(&inner, &terminal_id, &reason);
+        emit(HostRuntimeEvent::TerminalStateChanged {
+            runtime_id: inner.id.clone(),
+            terminal_id: terminal_id.clone(),
+            state: HostTerminalState::Failed,
+            reconnect_attempt: 0,
+            retrying: false,
+            error: Some(PLAIN_SSH_ENDED_MESSAGE.to_owned()),
+        });
+        emit(HostRuntimeEvent::SshShellClosed {
+            runtime_id: inner.id.clone(),
+            terminal_id,
+            reason: PLAIN_SSH_ENDED_MESSAGE.to_owned(),
+        });
+    }
+    inner.terminal_settled.notify_waiters();
     crate::runtime()
         .ok()
         .map(|runtime| {
+            let teardown_inner = inner.clone();
             runtime.spawn(async move {
                 if let Some(ssh) = ssh {
                     ssh.disconnect().await;
                 }
                 disconnect_sessions(jumps).await;
-                clear_latency_transport(&inner).await;
+                clear_latency_transport_for_generation(&teardown_inner, generation).await;
+            });
+            runtime.spawn(async move {
                 reconnect_loop(inner, epoch, reason, immediate).await;
             });
         })
@@ -545,14 +674,19 @@ pub(super) async fn reconnect_loop(
     let started_at = Instant::now();
     close_all_herdr_terminal_bridges(inner.id.clone());
     let mut cancellation = inner.cancellation.subscribe();
+    let mut network_restart = inner.network_restart.subscribe();
     let mut last_error = initial_reason;
     let mut total_attempt = 1_u32;
+    let mut skip_delay = false;
     loop {
-        let attempt = reconnect_attempt(
+        let mut attempt = reconnect_attempt(
             total_attempt,
             immediate,
             runtime_jitter(&inner, total_attempt),
         );
+        if std::mem::take(&mut skip_delay) {
+            attempt.delay_ms = 0;
+        }
         {
             let mut state = inner.state.lock();
             if state.epoch != epoch || state.explicit_disconnect {
@@ -577,13 +711,16 @@ pub(super) async fn reconnect_loop(
         if !wait_for_reconnect_delay(&inner, attempt.delay_ms, &mut cancellation).await {
             return;
         }
+        // Clear any network restart that arrived before this dial started.
+        let _ = network_restart.borrow_and_update();
         let attempt_started_at = Instant::now();
-        let Some(connection) = connect_chain_until_cancelled(&inner, &mut cancellation).await
-        else {
-            return;
-        };
-        match connection {
-            Ok((ssh, jumps)) => {
+        match connect_chain_for_reconnect(&inner, &mut cancellation, &mut network_restart).await {
+            ConnectOutcome::Cancelled => return,
+            ConnectOutcome::Restart => {
+                skip_delay = true;
+                continue;
+            }
+            ConnectOutcome::Connected(ssh, jumps) => {
                 match finish_connection(inner.clone(), epoch, ssh, jumps, true).await {
                     Ok(restored) => {
                         let generation = inner.state.lock().generation;
@@ -605,11 +742,16 @@ pub(super) async fn reconnect_loop(
                     Err(_) => return,
                 }
             }
-            Err(error) => {
-                if matches!(error, HostRuntimeError::HostKeyChanged(_)) {
+            ConnectOutcome::Failed(error) => {
+                {
                     let mut state = inner.state.lock();
                     if state.epoch == epoch && state.reconnect_running {
-                        state.route_trust_failed = true;
+                        if matches!(error, HostRuntimeError::HostKeyChanged(_)) {
+                            state.route_trust_failed = true;
+                        }
+                        if blocks_fast_restart(&error) {
+                            state.fast_restart_blocked = true;
+                        }
                     }
                 }
                 last_error = error.to_string();
@@ -1118,6 +1260,7 @@ pub(super) async fn complete_herdr_startup_sync(
                 .unwrap_or_else(|| "Herdr startup did not produce host state".to_owned()),
         ));
     }
+    let _ = maybe_restore_terminals(inner);
     Ok(())
 }
 

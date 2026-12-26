@@ -1,5 +1,6 @@
 //! Client-local ownership and ordered input admission. Renderer bindings are
-//! independent of bridge epochs: recovery preserves intent, replacement does not.
+//! independent of bridge epochs: live inputs are cancelled on reconnect so
+//! uncertain delivery never replays onto a replacement transport or shell.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -153,11 +154,17 @@ impl TerminalInputPermit {
             let (turn, ssh, geometry) = {
                 let state = inner.state.lock();
                 let a = self.current(&state)?;
+                if a.ssh && state.ended_ssh_shells.contains(&self.terminal_id) {
+                    return Err(HostRuntimeError::StaleOperation(
+                        super::PLAIN_SSH_ENDED_MESSAGE.into(),
+                    ));
+                }
                 if matches!(
                     state.connection,
                     super::HostConnectionState::Disconnected
                         | super::HostConnectionState::Disconnecting
                         | super::HostConnectionState::Failed
+                        | super::HostConnectionState::Reconnecting
                 ) {
                     return Err(HostRuntimeError::RuntimeDisconnected(
                         "host runtime is not connected".into(),

@@ -39,41 +39,50 @@ fn config() -> WebSocketConfig {
         .max_message_size(Some(1024 * 1024))
 }
 
+pub(super) enum DialError {
+    AccessRefused(String),
+    Transport(String),
+}
+
 pub(super) async fn dial(
     host: &str,
-) -> Result<impl AsyncRead + AsyncWrite + Unpin + Send + 'static, String> {
+) -> Result<impl AsyncRead + AsyncWrite + Unpin + Send + 'static, DialError> {
     if !valid_hostname(host) {
-        return Err(
+        return Err(DialError::Transport(
             "Cloudflare Tunnel requires a DNS hostname without a scheme, port or path".into(),
-        );
+        ));
     }
     // One upgrade only. Never follow a redirect to an Access login page or a different host.
     let connect = connect_async_with_config(format!("wss://{host}/"), Some(config()), true);
     let (socket, _) = tokio::time::timeout(Duration::from_secs(15), connect)
         .await
-        .map_err(|_| "Cloudflare Tunnel connection timed out on port 443")?
+        .map_err(|_| {
+            DialError::Transport("Cloudflare Tunnel connection timed out on port 443".into())
+        })?
         .map_err(|error| dial_error(&error))?;
     Ok(Tunnel::new(socket))
 }
 
-fn dial_error(error: &Error) -> String {
+fn dial_error(error: &Error) -> DialError {
     if let Error::Http(response) = error {
         // Response headers and body can contain Access login tokens.
         let status = response.status();
         if status.is_redirection() || matches!(status.as_u16(), 401 | 403) {
-            return format!(
+            return DialError::AccessRefused(format!(
                 "Cloudflare Tunnel refused the WebSocket upgrade (HTTP {status}). Cloudflare Access login and redirects are unsupported."
-            );
+            ));
         }
-        return format!(
+        return DialError::Transport(format!(
             "Cloudflare Tunnel upgrade failed (HTTP {status}). Check the published SSH route and origin."
-        );
+        ));
     }
     match error {
-        Error::Io(_) | Error::Tls(_) => {
-            format!("Cloudflare Tunnel connection to port 443 failed: {error}")
-        }
-        _ => "Cloudflare Tunnel WebSocket upgrade failed. Check the published SSH route.".into(),
+        Error::Io(_) | Error::Tls(_) => DialError::Transport(format!(
+            "Cloudflare Tunnel connection to port 443 failed: {error}"
+        )),
+        _ => DialError::Transport(
+            "Cloudflare Tunnel WebSocket upgrade failed. Check the published SSH route.".into(),
+        ),
     }
 }
 
@@ -248,7 +257,9 @@ mod tests {
             .status(302)
             .header("Location", "https://example.org/login?token=private")
             .body(Some(b"private".to_vec()))?;
-        let message = dial_error(&Error::Http(Box::new(response)));
+        let DialError::AccessRefused(message) = dial_error(&Error::Http(Box::new(response))) else {
+            panic!("expected AccessRefused");
+        };
         assert!(message.contains("302") && message.contains("Cloudflare Access"));
         assert!(!message.contains("private"));
         Ok(())

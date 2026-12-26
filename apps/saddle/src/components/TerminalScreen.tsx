@@ -99,6 +99,7 @@ import { OfflineTerminalBackend } from '../lib/offlineTerminalBackend';
 import {
   terminalLatestButtonVisible,
   terminalInputPaused,
+  terminalLiveInputDisabled,
   terminalScrollbackMode,
   type TerminalReopen,
   type TerminalRenderTarget,
@@ -170,6 +171,8 @@ const DEFAULT_TERMINAL_PROTOCOL: TerminalProtocolState = { kittyKeyboardReportAl
 interface Props {
   activeTarget: TerminalRenderTarget | null;
   reopen?: TerminalReopen;
+  hostReady?: boolean;
+  onStartFreshShell?: (target: TerminalRenderTarget) => void;
   targets: readonly TerminalRenderTarget[];
   visible: boolean;
   retainCanvas?: boolean;
@@ -374,6 +377,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     {
       activeTarget,
       reopen,
+      hostReady = true,
+      onStartFreshShell,
       targets,
       visible: screenVisible,
       retainCanvas,
@@ -437,6 +442,12 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const sessionTitle = session?.title || '';
     const status = session?.status || 'connecting';
     const inputPaused = terminalInputPaused(activeTarget);
+    const liveInputDisabled = terminalLiveInputDisabled(activeTarget);
+    const sshShellEnded = Boolean(
+      activeTarget
+      && session?.kind === 'ssh'
+      && activeTarget.client.terminal.isSshShellEnded?.(session.terminalId),
+    );
     const reopenLabel = reopen?.via ? t('terminal.reopenVia', { host: reopen.via }) : t('terminal.reopenDirectly');
     const renderer = useRef<TerminalRendererHandle | null>(null);
     const expandedComposerBlurTarget = useRef<ViewInstance | null>(null);
@@ -1744,7 +1755,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             testID="terminal-compose-send"
             accessibilityLabel={sendLabel}
             className="h-10 flex-row gap-2 rounded-full bg-terminal-accent px-4 active:bg-terminal-accent/90"
-            disabled={imagePastePending || inputPaused}
+            disabled={imagePastePending || liveInputDisabled}
             onPress={hapticSend(submitCompose)}
           >
             <SendIcon size={16} color={colors.ink} />
@@ -1998,7 +2009,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           top={0}
           visible={latencyWarningVisible}
         />
-        {terminalViewVisible && session && (status !== 'connected' || inputPaused) && (
+        {terminalViewVisible && session && (status !== 'connected' || inputPaused || sshShellEnded) && (
           <View
             pointerEvents="box-none"
             className="absolute inset-x-2 z-20"
@@ -2006,9 +2017,14 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           >
             <View className="flex-row items-center gap-2 rounded-lg border border-terminal-divider bg-terminal-panel/95 p-2 shadow-lg">
               <View
+                testID="terminal-status-dot"
                 className={cn(
-                  'size-2 rounded-full bg-terminal-success',
-                  status === 'error' && 'bg-terminal-error',
+                  'size-2 rounded-full',
+                  sshShellEnded || status === 'error'
+                    ? 'bg-terminal-error'
+                    : status === 'connecting' || status === 'disconnected' || inputPaused
+                    ? 'bg-terminal-accent'
+                    : 'bg-terminal-success',
                 )}
               />
               <View className="min-w-0 flex-1">
@@ -2016,39 +2032,56 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                   numberOfLines={1}
                   className="text-[12px] font-semibold text-terminal-text"
                 >
-                  {inputPaused && status !== 'connecting'
-                    ? t('terminal.inputPaused')
+                  {sshShellEnded
+                    ? t('terminal.sshShellEnded')
                     : status === 'connecting'
                     ? t('terminal.connecting')
                     : status === 'disconnected'
                     ? t('terminal.reconnecting')
-                    : t('terminal.failed')}
+                    : status === 'error'
+                    ? t('terminal.failed')
+                    : t('terminal.inputPaused')}
                 </Text>
                 <Text
                   className="text-[11px] text-terminal-muted"
                 >
-                  {inputPaused && status !== 'connecting'
-                    ? t('terminal.checkInput')
+                  {sshShellEnded
+                    ? t('terminal.sshShellEndedCopy')
                     : status === 'disconnected' && session.reconnectAttempt > 0
-                    ? t('terminal.attempt', {
+                    ? t('terminal.reconnectingAttempt', {
                         attempt: session.reconnectAttempt,
-                        total: 5,
                       })
-                    : session.error ||
+                    : status !== 'connected'
+                    ? session.error ||
                       error ||
-                      t('terminal.opening', { title })}
+                      t('terminal.opening', { title })
+                    : t('terminal.checkInput')}
                 </Text>
               </View>
-              <Button
-                testID={reopen ? 'terminal-reopen' : undefined}
-                accessibilityLabel={reopen ? reopenLabel : t('terminal.retry')}
-                className="h-8 rounded-full bg-terminal-accent px-3"
-                onPress={reopen?.open ?? retryNow}
-              >
-                <Text className="text-[10px] font-semibold text-terminal-ink">
-                  {reopen ? reopenLabel : t('terminal.retry')}
-                </Text>
-              </Button>
+              {sshShellEnded && onStartFreshShell && activeTarget ? (
+                <Button
+                  testID="terminal-start-fresh-shell"
+                  accessibilityLabel={t('terminal.startFreshShell')}
+                  className="h-8 rounded-full bg-terminal-accent px-3"
+                  disabled={!hostReady}
+                  onPress={() => onStartFreshShell(activeTarget)}
+                >
+                  <Text className="text-[10px] font-semibold text-terminal-ink">
+                    {t('terminal.startFreshShell')}
+                  </Text>
+                </Button>
+              ) : (
+                <Button
+                  testID={reopen ? 'terminal-reopen' : undefined}
+                  accessibilityLabel={reopen ? reopenLabel : t('terminal.retry')}
+                  className="h-8 rounded-full bg-terminal-accent px-3"
+                  onPress={reopen?.open ?? retryNow}
+                >
+                  <Text className="text-[10px] font-semibold text-terminal-ink">
+                    {reopen ? reopenLabel : t('terminal.retry')}
+                  </Text>
+                </Button>
+              )}
               <Button
                 accessibilityLabel={t('terminal.closeSession')}
                 className="size-8 rounded-full px-0"
@@ -2115,7 +2148,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                     onAttach: () => onRequestAttachment?.(),
                     onExpand: () => setComposeExpanded(true),
                     onSend: submitCompose,
-                    sendDisabled: imagePastePending || inputPaused,
+                    sendDisabled: imagePastePending || liveInputDisabled,
                     sendColor: appColors.onPrimary,
                     sendIcon: SendIcon,
                     sendLabel,

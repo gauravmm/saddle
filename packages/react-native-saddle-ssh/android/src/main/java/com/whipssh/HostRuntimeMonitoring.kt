@@ -8,6 +8,7 @@ object HostRuntimeMonitoring {
   }
 
   @JvmStatic external fun setBackgroundActive(active: Boolean)
+  @JvmStatic external fun notifyNetworkChanged(available: Boolean)
   @JvmStatic external fun cancelDownload(runtimeId: String, transferId: String)
   @JvmStatic external fun expireDownload(executionId: String, cancelled: Boolean)
 

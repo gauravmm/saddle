@@ -31,12 +31,12 @@ mod submissions;
 mod terminal;
 pub(crate) use submissions::submission_transport;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{
     Arc, OnceLock,
     atomic::{AtomicU64, Ordering},
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::{Mutex as AsyncMutex, Notify, watch};
@@ -68,11 +68,15 @@ pub(crate) use events::{
     terminal_bridge_received_output,
 };
 use host_latency::{
-    clear_latency_transport, measure_application_latency_inner, measure_host_latency_inner,
+    clear_latency_transport, clear_latency_transport_for_generation,
+    measure_application_latency_inner, measure_host_latency_inner,
 };
 use monitoring::MonitoringState;
 use remote_files::{invalidate_remote_operations, resolved_remote_path};
-use terminal::{close_terminal_intent, restore_resources, schedule_terminal_retry};
+use terminal::{
+    NEXT_TERMINAL_OPERATION_EPOCH, PLAIN_SSH_ENDED_MESSAGE, close_terminal_intent,
+    maybe_restore_terminals, schedule_terminal_retry,
+};
 
 const MAX_RECONNECT_ATTEMPTS: u32 = 5;
 const INITIAL_RECONNECT_DELAY_MS: u64 = 750;
@@ -420,12 +424,24 @@ struct EventSubscriptionRuntime {
 }
 
 #[derive(Debug)]
+struct BeginReconnectPlan {
+    epoch: u64,
+    generation: u64,
+    herdr_terminals: Vec<String>,
+    ended_ssh_shells: Vec<String>,
+}
+
+#[derive(Debug)]
 struct RuntimeState {
     connection: HostConnectionState,
     generation: u64,
     epoch: u64,
     reconnect_attempt: u32,
     reconnect_running: bool,
+    fast_restart_blocked: bool,
+    restore_pending: Option<u64>,
+    recovery_started_at: Option<Instant>,
+    last_recovery_first_frame_ms: Option<f64>,
     herdr_recovery_revision: u64,
     herdr_recovery_error: Option<String>,
     explicit_disconnect: bool,
@@ -438,6 +454,7 @@ struct RuntimeState {
     terminal_dispatched_geometries: HashMap<String, HostTerminalGeometry>,
     terminal_kitty_keyboard_report_all: HashMap<String, bool>,
     ssh_shells: HashMap<String, SshShellRuntime>,
+    ended_ssh_shells: HashSet<String>,
     host_state: HostState,
 }
 
@@ -449,6 +466,10 @@ impl RuntimeState {
             epoch: 0,
             reconnect_attempt: 0,
             reconnect_running: false,
+            fast_restart_blocked: false,
+            restore_pending: None,
+            recovery_started_at: None,
+            last_recovery_first_frame_ms: None,
             herdr_recovery_revision: 0,
             herdr_recovery_error: None,
             explicit_disconnect: false,
@@ -461,6 +482,7 @@ impl RuntimeState {
             terminal_dispatched_geometries: HashMap::new(),
             terminal_kitty_keyboard_report_all: HashMap::new(),
             ssh_shells: HashMap::new(),
+            ended_ssh_shells: HashSet::new(),
             host_state: HostState::default(),
         }
     }
@@ -503,6 +525,7 @@ impl RuntimeState {
         self.generation = self.generation.wrapping_add(1);
         self.connection = HostConnectionState::Connected;
         self.route_trust_failed = false;
+        self.fast_restart_blocked = false;
         self.reconnect_attempt = 0;
         self.reconnect_running = false;
         self.last_error = None;
@@ -514,7 +537,7 @@ impl RuntimeState {
         &mut self,
         expected_generation: Option<u64>,
         reason: &str,
-    ) -> Option<(u64, u64)> {
+    ) -> Option<BeginReconnectPlan> {
         if self.explicit_disconnect || self.reconnect_running {
             return None;
         }
@@ -526,25 +549,54 @@ impl RuntimeState {
         self.epoch = self.epoch.wrapping_add(1);
         self.connection = HostConnectionState::Reconnecting;
         self.reconnect_running = true;
+        self.fast_restart_blocked = false;
         self.reconnect_attempt = 0;
         self.last_error = Some(reason.to_owned());
+        self.recovery_started_at = Some(Instant::now());
         self.host_state.mark_reconnecting(reason.to_owned());
         self.terminal_dispatched_geometries.clear();
-        for terminal_id in self.terminals.keys() {
+        let mut herdr_terminals = Vec::new();
+        for (terminal_id, terminal) in &mut self.terminals {
             self.terminal_kitty_keyboard_report_all
                 .insert(terminal_id.clone(), false);
+            if terminal.state != HostTerminalState::Closed {
+                terminal.operation_epoch =
+                    NEXT_TERMINAL_OPERATION_EPOCH.fetch_add(1, Ordering::Relaxed);
+                terminal.state = HostTerminalState::Restoring;
+                terminal.reconnect_attempt = 0;
+                // No restore worker owns this terminal yet; restore_pending
+                // coordinates restoration once host state syncs live.
+                terminal.retry_running = false;
+                terminal.bridge_id = None;
+                herdr_terminals.push(terminal_id.clone());
+            }
         }
-        for shell in self.ssh_shells.values_mut() {
+        self.restore_pending = (!herdr_terminals.is_empty()).then_some(self.epoch);
+        let mut ended_ssh_shells = Vec::new();
+        for (terminal_id, shell) in &mut self.ssh_shells {
             shell.directory = shell_directory::ShellDirectory::default();
-            if shell.desired_open {
+            if shell.desired_open || shell.state != HostTerminalState::Closed {
+                let newly_ended = self.ended_ssh_shells.insert(terminal_id.clone());
+                shell.desired_open = false;
                 shell.operation_epoch = shell.operation_epoch.wrapping_add(1);
-                shell.state = HostTerminalState::Restoring;
+                shell.state = HostTerminalState::Failed;
                 shell.dispatched_geometry = None;
                 shell.reconnect_attempt = 0;
                 shell.retry_running = false;
+                if newly_ended {
+                    ended_ssh_shells.push(terminal_id.clone());
+                }
             }
         }
-        Some((self.epoch, self.generation))
+        for admission in self.terminal_admission.values_mut() {
+            admission.cancel_inputs();
+        }
+        Some(BeginReconnectPlan {
+            epoch: self.epoch,
+            generation: self.generation,
+            herdr_terminals,
+            ended_ssh_shells,
+        })
     }
 
     fn disconnect(&mut self) -> u64 {
@@ -553,6 +605,9 @@ impl RuntimeState {
         self.connection = HostConnectionState::Disconnecting;
         self.explicit_disconnect = true;
         self.reconnect_running = false;
+        self.fast_restart_blocked = false;
+        self.restore_pending = None;
+        self.recovery_started_at = None;
         self.reconnect_attempt = 0;
         self.event = None;
         for terminal in self.terminals.values_mut() {
@@ -572,6 +627,7 @@ impl RuntimeState {
             shell.reconnect_attempt = 0;
             shell.retry_running = false;
         }
+        self.ended_ssh_shells.clear();
         self.host_state.mark_disconnected();
         self.epoch
     }
@@ -598,6 +654,7 @@ struct RuntimeInner {
     host_state_refresh: AsyncMutex<()>,
     shutdown: AsyncMutex<()>,
     cancellation: watch::Sender<u64>,
+    network_restart: watch::Sender<u64>,
     status_tx: watch::Sender<HostRuntimeStatus>,
     terminal_settled: Notify,
     monitoring: Mutex<MonitoringState>,
@@ -742,6 +799,7 @@ pub fn create_host_runtime(
     let state = RuntimeState::new(&config);
     let incarnation = NEXT_RUNTIME_INCARNATION.fetch_add(1, Ordering::Relaxed);
     let (cancellation, _) = watch::channel(0);
+    let (network_restart, _) = watch::channel(0);
     let (status_tx, _) = watch::channel(state.status());
     let herdr = HerdrConnection::new(
         id.clone(),
@@ -771,6 +829,7 @@ pub fn create_host_runtime(
         shutdown: AsyncMutex::new(()),
         config,
         cancellation,
+        network_restart,
         status_tx,
         terminal_settled: Notify::new(),
         monitoring: Mutex::new(MonitoringState::default()),

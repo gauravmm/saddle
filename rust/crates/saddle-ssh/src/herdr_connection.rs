@@ -195,6 +195,12 @@ impl HerdrConnection {
         Ok(self.snapshot()?.ssh)
     }
 
+    /// Returns the currently installed SSH session handle even if its transport
+    /// has already dropped, or `None` when no transport is installed.
+    pub(crate) fn installed_ssh(&self) -> Option<Arc<SshSession>> {
+        self.state.read().ssh.clone()
+    }
+
     pub(crate) fn resolved_socket_path(&self) -> Option<String> {
         if !self.enabled {
             return None;

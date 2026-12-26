@@ -32,6 +32,7 @@ class MainApplication : Application(), ReactApplication {
       ReleaseLevel.STABLE
     }
     loadReactNative(this)
+    NetworkPathMonitor.register(this)
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
   }
 

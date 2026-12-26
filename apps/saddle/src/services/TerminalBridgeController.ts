@@ -10,6 +10,7 @@ import {
 } from 'react-native-saddle-ssh';
 
 import { type TerminalControlEvent, type TerminalOutput } from '../lib/terminalBridge';
+import { errorCode } from '../lib/connectionErrors';
 import { isSshShellTerminalId } from '../terminalSessions';
 import {
   abandonTerminalResizeTrace,
@@ -72,6 +73,7 @@ const DEFAULT_TERMINAL_SIZE: RuntimeTerminalGeometry = {
 export class TerminalBridgeController {
   private readonly inputRenderers = new Map<string, { identity: string; runtime: HostRuntimeConnection | null }>();
   private readonly attachments = new Map<string, TerminalAttachment>();
+  private readonly endedSshShells = new Set<string>();
   private readonly focusedTerminals = new Set<string>();
   private readonly applicationMouseCapture = new Map<string, boolean>();
   private readonly inputTraces = new Map<string, TerminalInputTrace[]>();
@@ -79,6 +81,14 @@ export class TerminalBridgeController {
 
   constructor(private readonly currentRuntime: () => HostRuntimeConnection | null) {}
   get localScrollback():boolean {return this.currentRuntime()?.localTerminalScrollback ?? false;}
+
+  isSshShellEnded(terminalId: string): boolean {
+    return this.endedSshShells.has(terminalId);
+  }
+
+  markSshShellEnded(terminalId: string): void {
+    this.endedSshShells.add(terminalId);
+  }
 
   registerInputRenderer(terminalId: string, identity: string): void {
     const current = this.inputRenderers.get(terminalId);
@@ -459,6 +469,7 @@ export class TerminalBridgeController {
     for (const terminalId of this.attachments.keys()) {
       if (isSshShellTerminalId(terminalId)) runtime.closeSshShell(terminalId);
     }
+    this.endedSshShells.clear();
     this.clearAllState();
   }
 
@@ -504,6 +515,7 @@ export class TerminalBridgeController {
         {
           data: onData,
           closed: reason => {
+            this.endedSshShells.add(terminalId);
             this.attachments.get(terminalId)?.onClosed?.(reason);
           },
         },
@@ -511,6 +523,12 @@ export class TerminalBridgeController {
       this.pendingResizeTraces.delete(terminalId);
       terminalResizeNativeDispatchEnded(resizeTrace, true);
     } catch (error) {
+      if (
+        (error && typeof error === 'object' && 'tag' in error && error.tag === 'StaleOperation')
+        || errorCode(error) === 'STALE_OPERATION'
+      ) {
+        this.endedSshShells.add(terminalId);
+      }
       this.pendingResizeTraces.delete(terminalId);
       terminalResizeNativeDispatchEnded(resizeTrace, false);
       throw error;

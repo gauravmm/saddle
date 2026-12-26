@@ -543,11 +543,13 @@ impl SshSession {
             .lifecycle
             .mark_disconnected("SSH session closed by application");
         disconnect_key(self.resource_key.clone()).await;
-        let _ = self
-            .inner
-            .handle
-            .disconnect(russh::Disconnect::ByApplication, "", "en")
-            .await;
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_millis(500),
+            self.inner
+                .handle
+                .disconnect(russh::Disconnect::ByApplication, "", "en"),
+        )
+        .await;
     }
 }
 

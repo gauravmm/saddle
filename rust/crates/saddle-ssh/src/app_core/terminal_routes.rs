@@ -23,6 +23,7 @@ struct Slot {
     session: String,
     terminal: String,
     releasing: bool,
+    session_generation: Option<u64>,
 }
 
 impl Slot {
@@ -89,6 +90,26 @@ impl TerminalSlots {
                 .or_insert_with(|| owner.clone());
         }
         true
+    }
+
+    pub(super) fn retire_stale_session_slots(
+        &mut self,
+        session: &str,
+        current_generation: u64,
+    ) -> bool {
+        let before = self.active.len();
+        self.active.retain(|_, slot| {
+            slot.releasing
+                || slot.session != session
+                || slot
+                    .session_generation
+                    .is_none_or(|generation| generation == current_generation)
+        });
+        let changed = self.active.len() != before;
+        if changed {
+            self.epoch = self.epoch.saturating_add(1);
+        }
+        changed
     }
 
     pub(super) fn forget(&mut self, session: &str, terminal: Option<&str>) -> bool {
@@ -246,11 +267,23 @@ impl TerminalSlots {
         select(views);
     }
 
+    #[cfg(test)]
     fn reserve(
         &mut self,
         session: &str,
         terminal: &str,
         route: &AppTerminalRoute,
+        ticket: Option<&str>,
+    ) -> Result<Option<Slot>, ()> {
+        self.reserve_with_generation(session, terminal, route, None, ticket)
+    }
+
+    fn reserve_with_generation(
+        &mut self,
+        session: &str,
+        terminal: &str,
+        route: &AppTerminalRoute,
+        session_generation: Option<u64>,
         ticket: Option<&str>,
     ) -> Result<Option<Slot>, ()> {
         if !route.eligible || !route.selected || ticket.is_some_and(|t| t != route.ticket) {
@@ -286,6 +319,11 @@ impl TerminalSlots {
                 session: session.into(),
                 terminal: terminal.into(),
                 releasing: replacing,
+                session_generation: route
+                    .logical_id
+                    .starts_with("session:")
+                    .then_some(session_generation)
+                    .flatten(),
             },
         ))
     }
@@ -370,9 +408,18 @@ impl AppCoreState {
             .iter_mut()
             .find(|s| s.id == session)
             .ok_or(())?;
-        let previous =
-            self.terminal_slots
-                .reserve(session, &pane.terminal_id, route, Some(ticket))?;
+        let generation = target
+            .view()
+            .host_state
+            .as_ref()
+            .map(|host| host.connection_generation);
+        let previous = self.terminal_slots.reserve_with_generation(
+            session,
+            &pane.terminal_id,
+            route,
+            generation,
+            Some(ticket),
+        )?;
         if target.select_terminal_pane(pane) || !route.attached {
             self.bump_revision();
         }
@@ -393,9 +440,14 @@ impl AppCoreState {
                     .iter()
                     .any(|s| s.id == session && s.last_routes.is_none());
         };
+        let generation = self
+            .sessions
+            .iter()
+            .find(|s| s.id == session)
+            .and_then(|s| s.view().host_state.map(|host| host.connection_generation));
         if self
             .terminal_slots
-            .reserve(session, &target.terminal_id, &route, None)
+            .reserve_with_generation(session, &target.terminal_id, &route, generation, None)
             .is_err()
         {
             return false;
@@ -434,6 +486,22 @@ impl TerminalRouteGate {
                     .is_some_and(|runtime| runtime.runtime_incarnation() == incarnation)
         });
         current && state.admit(&self.session, None, Some(terminal))
+    }
+
+    pub(crate) fn active_terminal(&self, incarnation: u64) -> Option<String> {
+        let state = self.state.upgrade()?;
+        let state = state.lock();
+        state
+            .sessions
+            .iter()
+            .find(|session| {
+                session.id == self.session
+                    && session
+                        .runtime
+                        .as_ref()
+                        .is_some_and(|runtime| runtime.runtime_incarnation() == incarnation)
+            })
+            .and_then(|session| session.terminal_rail.view().active_terminal_id)
     }
 }
 
@@ -762,5 +830,46 @@ mod tests {
         let [paused, next] = projected(&slots, &sessions);
         assert!(paused.attached && !paused.eligible && next.selected);
         assert!(slots.reserve("A", "lab/t1", &next, None).is_err());
+    }
+
+    #[test]
+    fn zero_created_terminal_retires_old_generation_slot_on_reconnect() {
+        let mut sessions = hosts();
+        sessions[0]
+            .last_routes
+            .as_mut()
+            .unwrap()
+            .terminals
+            .insert("t1".into(), 0);
+        let mut slots = TerminalSlots::default();
+        let [gen1, _] = projected(&slots, &sessions);
+        assert!(gen1.logical_id.starts_with("session:"));
+        slots
+            .reserve_with_generation("B", "t1", &gen1, Some(1), None)
+            .unwrap();
+        assert!(slots.owns("B", "t1"));
+
+        // Reconnect advances connection_generation to 2, changing the session-scoped logical_id.
+        let mut gen2 = gen1.clone();
+        gen2.logical_id = format!("{}-gen2", gen1.logical_id);
+        gen2.attached = false;
+        gen2.selected = true;
+        gen2.eligible = true;
+        // Without retiring the old generation slot, reservation would be blocked.
+        assert!(
+            slots
+                .reserve_with_generation("B", "t1", &gen2, Some(2), None)
+                .is_err()
+        );
+        assert!(slots.retire_stale_session_slots("B", 2));
+        slots
+            .reserve_with_generation("B", "t1", &gen2, Some(2), None)
+            .unwrap();
+        assert!(slots.owns("B", "t1"));
+
+        // A releasing slot must not be retired mid-handoff.
+        slots.active.get_mut(&gen2.logical_id).unwrap().releasing = true;
+        assert!(!slots.retire_stale_session_slots("B", 3));
+        assert!(slots.owns("B", "t1"));
     }
 }

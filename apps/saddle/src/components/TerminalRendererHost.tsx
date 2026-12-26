@@ -27,7 +27,7 @@ import { arrayBufferToBase64 } from '../lib/base64';
 import { agentStatusPriority } from '../lib/agentStatusPriority';
 import {
   isOfflineTerminalNavigationInput,
-  terminalInputPaused,
+  terminalLiveInputDisabled,
   nativeTerminalInputWrites,
   TerminalRendererContentState,
   terminalScrollbackMode,
@@ -742,6 +742,10 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
 
   const connectEntry = useCallback((entry: RendererEntry, showConnecting = true) => {
     if (entries.current.get(entry.target.key) !== entry) return;
+    if (
+      entry.target.session.kind === 'ssh'
+      && entry.target.client.terminal.isSshShellEnded?.(entry.target.session.terminalId)
+    ) return;
     entry.target.client.terminal.registerInputRenderer(entry.target.session.terminalId, entry.identity);
     updateInputFacts(entry);
     // Herdr's direct attachment holds the pane's resize lock until released.
@@ -926,7 +930,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     newUserInput = true,
   ): Promise<void> => {
     if (entries.current.get(entry.target.key) !== entry) return Promise.reject(new Error('Terminal renderer was disposed'));
-    if (terminalInputPaused(entry.target)) throw new Error('Terminal input is paused');
+    if (terminalLiveInputDisabled(entry.target)) throw new Error('Terminal input is paused');
     const ticket = entry.target.route?.ticket;
     if (newUserInput) cancelResumeScroll(entry);
     updateInputFacts(entry);
@@ -938,7 +942,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       await permit.prepare();
       endAppPerformanceTrace(coldWaitTrace);
       if (entries.current.get(entry.target.key) !== entry || entry.identity !== identity) throw new Error('Terminal renderer was replaced');
-      if (terminalInputPaused(entry.target) || ticket !== entry.target.route?.ticket) throw new Error('Terminal route changed');
+      if (terminalLiveInputDisabled(entry.target) || ticket !== entry.target.route?.ticket) throw new Error('Terminal route changed');
       permit.checkActive();
       await operation(permit);
     } finally {
@@ -1097,6 +1101,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         activeCall('herdrOfflineInput', [data]);
         return true;
       }
+      if (terminalLiveInputDisabled(entry.target)) return false;
       afterNativeInput(() => enqueueInput(entry, inputPermit => reportQueuedInput(entry, data, inputPermit))).catch(
         reason => reportError(entry.target, String(reason)),
       );
@@ -1106,6 +1111,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       const key = activeKey.current;
       const entry = key ? entries.current.get(key) : null;
       if (!entry) return;
+      if (terminalLiveInputDisabled(entry.target)) return;
       if (
         entry.target.session.status !== 'connected'
         && entry.target.session.kind === 'ssh'
@@ -1484,8 +1490,17 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
         );
         resume.restoring = false;
       }
-      for (const entry of entries.current.values()) {
+      const orderedEntries = [...entries.current.values()].sort((left, right) => {
+        const leftActive = left.target.key === activeKey.current ? 0 : 1;
+        const rightActive = right.target.key === activeKey.current ? 0 : 1;
+        return leftActive - rightActive;
+      });
+      for (const entry of orderedEntries) {
         if (entry.connecting) continue;
+        if (
+          entry.target.session.kind === 'ssh'
+          && entry.target.client.terminal.isSshShellEnded?.(entry.target.session.terminalId)
+        ) continue;
         if (
           !entry.controllerAttached
           || !entry.target.client.terminal.isTerminalBridgeRetained(entry.target.session.terminalId)

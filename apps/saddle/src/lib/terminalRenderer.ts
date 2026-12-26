@@ -63,6 +63,16 @@ export function terminalInputPaused(target: TerminalRenderTarget | null): boolea
   return !!target?.route && (!target.route.eligible || !target.route.attached || target.session.status !== 'connected');
 }
 
+/**
+ * Disables live terminal writes during uncertain delivery or after a shell ends,
+ * while preserving type-ahead during initial `connecting` and local scrollback.
+ */
+export function terminalLiveInputDisabled(target: TerminalRenderTarget | null): boolean {
+  if (!target) return true;
+  if (terminalInputPaused(target)) return true;
+  return target.session.status === 'disconnected' || target.session.status === 'error';
+}
+
 export interface TerminalReopen {
   via?: string;
   open: () => void;

@@ -224,6 +224,8 @@ pub(crate) enum TransportError {
     UnknownClient,
     #[error("authentication failed")]
     AuthenticationFailed,
+    #[error("{0}")]
+    AccessRefused(String),
     #[error("RSA keys must be at least {minimum} bits")]
     WeakRsaKey { minimum: u32 },
     #[error("The SSH server must support RSA SHA-256 or SHA-512 signatures")]
@@ -381,7 +383,9 @@ fn transport_error_code(error: &TransportError) -> SshErrorCode {
         TransportError::UnknownClient | TransportError::SessionClosed(_) => {
             SshErrorCode::SessionClosed
         }
-        TransportError::AuthenticationFailed => SshErrorCode::AuthenticationFailed,
+        TransportError::AuthenticationFailed | TransportError::AccessRefused(_) => {
+            SshErrorCode::AuthenticationFailed
+        }
         TransportError::ChannelUnavailable(_) => SshErrorCode::ChannelUnavailable,
         TransportError::HostUnreachable(_) => SshErrorCode::HostUnreachable,
         TransportError::HostKeyUnknown(_) => SshErrorCode::HostKeyUnknown,
@@ -1197,50 +1201,68 @@ async fn connect_inner_guarded(
             ));
         }
         // The SSH identity above remains the logical host and port, independent of HTTPS.
-        let stream = cloudflare::dial(&host)
-            .await
-            .map_err(TransportError::HostUnreachable)?;
+        let stream = cloudflare::dial(&host).await.map_err(|error| match error {
+            cloudflare::DialError::AccessRefused(message) => TransportError::AccessRefused(message),
+            cloudflare::DialError::Transport(message) => TransportError::HostUnreachable(message),
+        })?;
         tokio::time::timeout(
             Duration::from_secs(15),
             client::connect_stream(config, stream, handler),
         )
         .await
-        .map_err(|_| {
-            TransportError::HostUnreachable("Cloudflare Tunnel SSH handshake timed out".into())
-        })??
+        .map_err(|_| russh::Error::ConnectionTimeout)??
     } else if let Some(jump) = jump {
-        let channel = jump.open_tcpip(&host, port, 0).await?;
-        client::connect_stream(config, channel.into_stream(), handler).await?
+        let channel =
+            tokio::time::timeout(Duration::from_secs(15), jump.open_tcpip(&host, port, 0))
+                .await
+                .map_err(|_| russh::Error::ConnectionTimeout)??;
+        tokio::time::timeout(
+            Duration::from_secs(15),
+            client::connect_stream(config, channel.into_stream(), handler),
+        )
+        .await
+        .map_err(|_| russh::Error::ConnectionTimeout)??
     } else {
-        client::connect(config, (host.as_str(), port), handler)
-            .await
-            .map_err(classify_direct_connect_error)?
+        tokio::time::timeout(
+            Duration::from_secs(15),
+            client::connect(config, (host.as_str(), port), handler),
+        )
+        .await
+        .map_err(|_| russh::Error::ConnectionTimeout)?
+        .map_err(classify_direct_connect_error)?
     };
 
     check_workflow_control(control)?;
     let mut forwarding_key = None;
-    let authenticated = match &connection.credential {
-        SshCredential::None => handle.authenticate_none(&username).await?.success(),
-        SshCredential::Password(password) => {
-            authenticate_password(&mut handle, &username, password, control).await?
-        }
-        SshCredential::Key {
-            private_key,
-            passphrase,
-        } => {
-            let key_pair = Arc::new(russh::keys::decode_secret_key(
-                private_key,
-                passphrase.as_deref(),
-            )?);
-            check_workflow_control(control)?;
-            let result =
-                authenticate_private_key(&mut handle, &username, key_pair.clone(), control).await?;
-            if result {
-                forwarding_key = Some(key_pair);
+    let authenticated = tokio::time::timeout(Duration::from_secs(15), async {
+        match &connection.credential {
+            SshCredential::None => {
+                Ok::<_, TransportError>(handle.authenticate_none(&username).await?.success())
             }
-            result
+            SshCredential::Password(password) => {
+                authenticate_password(&mut handle, &username, password, control).await
+            }
+            SshCredential::Key {
+                private_key,
+                passphrase,
+            } => {
+                let key_pair = Arc::new(russh::keys::decode_secret_key(
+                    private_key,
+                    passphrase.as_deref(),
+                )?);
+                check_workflow_control(control)?;
+                let result =
+                    authenticate_private_key(&mut handle, &username, key_pair.clone(), control)
+                        .await?;
+                if result {
+                    forwarding_key = Some(key_pair);
+                }
+                Ok(result)
+            }
         }
-    };
+    })
+    .await
+    .map_err(|_| russh::Error::ConnectionTimeout)??;
     if !authenticated {
         return Err(TransportError::AuthenticationFailed);
     }

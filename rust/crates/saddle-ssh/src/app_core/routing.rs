@@ -152,6 +152,13 @@ fn observe(session: &mut AppSession, view: &AppSessionView, slots: &mut Terminal
         // Remember the verified identity while cached panes survive a disconnect.
         changed = session.last_routes.as_ref() != Some(&route);
         session.last_routes = Some(route);
+        if let Some(generation) = view
+            .host_state
+            .as_ref()
+            .map(|host| host.connection_generation)
+        {
+            changed |= slots.retire_stale_session_slots(&session.id, generation);
+        }
         live = true;
     }
     if session

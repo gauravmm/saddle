@@ -1,5 +1,8 @@
 //! Host runtime lifecycle and behavior tests.
 
+#[path = "recovery_tests.rs"]
+mod recovery_tests;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
@@ -228,6 +231,7 @@ pub(super) fn runtime_inner_with_state(
     state: RuntimeState,
 ) -> Arc<RuntimeInner> {
     let (cancellation, _) = watch::channel(0);
+    let (network_restart, _) = watch::channel(0);
     let (status_tx, _) = watch::channel(state.status());
     let herdr = HerdrConnection::new(
         id.to_owned(),
@@ -256,6 +260,7 @@ pub(super) fn runtime_inner_with_state(
         host_state_refresh: AsyncMutex::new(()),
         shutdown: AsyncMutex::new(()),
         cancellation,
+        network_restart,
         status_tx,
         terminal_settled: Notify::new(),
         monitoring: Mutex::new(MonitoringState::default()),
@@ -1877,11 +1882,12 @@ fn app_readiness_waits_for_each_connection_initial_sync() {
     install_agent_snapshot(&inner, batch_test_snapshot());
     assert_status(AppConnectionStatus::Ready);
 
-    let (epoch, _) = inner
+    let epoch = inner
         .state
         .lock()
         .begin_reconnect(Some(1), "connection lost")
-        .unwrap();
+        .unwrap()
+        .epoch;
     assert_status(AppConnectionStatus::Reconnecting);
     assert!(inner.state.lock().install_connection(epoch));
     assert_status(AppConnectionStatus::Connected);
@@ -2488,7 +2494,7 @@ fn reconnect_waiter_cannot_miss_fast_connected_transition() {
             .lock()
             .begin_reconnect(None, "transport closed")
             .expect("connected runtime starts reconnect")
-            .0;
+            .epoch;
         publish_lifecycle_status(&inner);
         let status_rx = inner.status_tx.subscribe();
 
@@ -2573,7 +2579,7 @@ fn simultaneous_recovery_waiters_observe_one_reconnect_lifecycle() {
             .lock()
             .begin_reconnect(None, "transport closed")
             .expect("connected runtime starts reconnect")
-            .0;
+            .epoch;
         publish_lifecycle_status(&inner);
         let waiter_one = tokio::spawn(wait_for_reconnect(inner.status_tx.subscribe()));
         let waiter_two = tokio::spawn(wait_for_reconnect(inner.status_tx.subscribe()));
@@ -2890,7 +2896,7 @@ fn herdr_timeout_with_dead_ssh_starts_exactly_one_host_reconnect() {
     let reconnect_epoch = state
         .begin_reconnect(Some(1), "confirmed SSH transport failure")
         .expect("dead SSH starts reconnect")
-        .0;
+        .epoch;
     assert!(
         state
             .begin_reconnect(Some(1), "duplicate timeout")
@@ -2933,7 +2939,7 @@ fn persistent_failures_keep_runtime_reconnecting_and_worker_owned() {
         .lock()
         .begin_reconnect(None, "transport lost")
         .expect("connected runtime starts reconnect")
-        .0;
+        .epoch;
     for attempt in 1..=8 {
         assert!(record_reconnect_failure(
             &inner,
@@ -2957,7 +2963,7 @@ fn persistent_reconnect_success_installs_one_new_generation_and_stops_worker() {
         .lock()
         .begin_reconnect(None, "transport lost")
         .expect("connected runtime starts reconnect")
-        .0;
+        .epoch;
     for attempt in 1..=7 {
         assert!(record_reconnect_failure(
             &inner,
@@ -2982,7 +2988,7 @@ fn explicit_disconnect_cancels_persistent_failure_updates() {
         .lock()
         .begin_reconnect(None, "transport lost")
         .expect("connected runtime starts reconnect")
-        .0;
+        .epoch;
     assert!(record_reconnect_failure(
         &inner,
         epoch,
@@ -3045,7 +3051,7 @@ fn lifecycle_epoch_change_cancels_a_persistent_reconnect_delay() {
 }
 
 #[test]
-fn ssh_transport_loss_retains_direct_shell_intent_and_geometry() {
+fn ssh_transport_loss_delegates_shell_end_to_reconnect_without_auto_restore() {
     let mut state = RuntimeState::new(&config());
     let epoch = state.begin_connect().unwrap();
     assert!(state.install_connection(epoch));
@@ -3057,13 +3063,17 @@ fn ssh_transport_loss_retains_direct_shell_intent_and_geometry() {
 
     assert_eq!(
         apply_ssh_shell_close(&mut state, "ssh-shell-1", 4, true),
-        SshShellCloseDisposition::Restore
+        SshShellCloseDisposition::TransportLost
     );
+    let plan = state
+        .begin_reconnect(Some(1), "SSH transport disconnected")
+        .expect("transport loss starts reconnect");
+    assert_eq!(plan.ended_ssh_shells, vec!["ssh-shell-1".to_owned()]);
     let shell = &state.ssh_shells["ssh-shell-1"];
-    assert!(shell.desired_open);
-    assert_eq!(shell.state, HostTerminalState::Restoring);
-    assert_eq!(shell.geometry, geometry);
+    assert!(!shell.desired_open);
+    assert_eq!(shell.state, HostTerminalState::Failed);
     assert_eq!(shell.dispatched_geometry, None);
+    assert!(state.ended_ssh_shells.contains("ssh-shell-1"));
 }
 
 #[test]
@@ -3116,7 +3126,7 @@ fn stale_ssh_shell_open_cannot_resurrect_a_newer_lifecycle() {
 }
 
 #[test]
-fn multiple_desired_ssh_shells_restore_independently() {
+fn multiple_plain_ssh_shells_end_explicitly_on_reconnect() {
     let mut state = RuntimeState::new(&config());
     let epoch = state.begin_connect().unwrap();
     assert!(state.install_connection(epoch));
@@ -3130,18 +3140,23 @@ fn multiple_desired_ssh_shells_restore_independently() {
         "ssh-shell-2".to_owned(),
         desired_ssh_shell(HostTerminalState::Attached, second_geometry, 7),
     );
-    state
+    let mut plan = state
         .begin_reconnect(Some(1), "SSH transport disconnected")
         .expect("transport loss starts reconnect");
-    state.ssh_shells.get_mut("ssh-shell-1").unwrap().state = HostTerminalState::Failed;
+    plan.ended_ssh_shells.sort();
 
-    assert!(state.ssh_shells["ssh-shell-1"].desired_open);
-    assert!(state.ssh_shells["ssh-shell-2"].desired_open);
+    assert_eq!(
+        plan.ended_ssh_shells,
+        vec!["ssh-shell-1".to_owned(), "ssh-shell-2".to_owned()]
+    );
+    assert!(!state.ssh_shells["ssh-shell-1"].desired_open);
+    assert!(!state.ssh_shells["ssh-shell-2"].desired_open);
     assert_eq!(
         state.ssh_shells["ssh-shell-2"].state,
-        HostTerminalState::Restoring
+        HostTerminalState::Failed
     );
-    assert_eq!(state.ssh_shells["ssh-shell-2"].geometry, second_geometry);
+    assert!(state.ended_ssh_shells.contains("ssh-shell-1"));
+    assert!(state.ended_ssh_shells.contains("ssh-shell-2"));
 }
 
 #[test]
@@ -3623,7 +3638,7 @@ fn adopting_an_inflight_connection_waits_without_starting_a_second_connect() {
             .lock()
             .begin_reconnect(None, "network transition")
             .unwrap()
-            .0;
+            .epoch;
         publish_lifecycle_status(&inner);
         let waiter_inner = inner.clone();
         let waiter = tokio::spawn(initial_connect(waiter_inner));

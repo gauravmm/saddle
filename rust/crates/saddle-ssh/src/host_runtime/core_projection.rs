@@ -87,6 +87,7 @@ pub(super) fn schedule(inner: &Arc<RuntimeInner>, machines_changed: bool) {
                     match outcome {
                         (ApplyResult::Applied, _) | (ApplyResult::IgnoredStale, true) => {
                             emit_host_state(&inner);
+                            let _ = super::maybe_restore_terminals(inner.clone());
                         }
                         (ApplyResult::NeedsResync(reason), _) => {
                             super::events::schedule_state_resync(inner.clone(), reason);
