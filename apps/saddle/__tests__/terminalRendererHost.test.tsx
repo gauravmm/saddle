@@ -2270,4 +2270,48 @@ describe('TerminalRendererHost lifecycle', () => {
     expect(client.scrollTerminal).toHaveBeenCalledWith('term-1', 'up', 120);
     expect(client.scrollTerminal).toHaveBeenCalledWith('term-2', 'up', 340);
   });
+
+  test('direct key mode delivers immediate backspace and survives AppState listener-order race on resume', async () => {
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
+    const { handle, eventCallbacks } = await mountReadyHost(target);
+    const nativeInput = renderer.root.find(node => typeof node.props.onTerminalInput === 'function');
+    const binding = nativeInput.props.binding as string;
+
+    // Switch into direct key mode and immediately send Backspace with zero prior typing.
+    act(() => {
+      handle.current!.setKeyboardEnabled(true);
+      handle.current!.focus();
+    });
+    expect(mockNativeInput.setEnabled).toHaveBeenCalledWith(true);
+    expect(mockNativeInput.focus).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      nativeInput.props.onTerminalInput({ nativeEvent: { binding, data: '\u007f' } });
+    });
+    expect(eventCallbacks.onInput).toHaveBeenCalledWith(target, '\u007f', expect.anything());
+
+    // Emulate Android 'focus'-before-'change' or iOS listener re-subscription where
+    // TerminalScreen calls focus() right after AppState.currentState becomes 'active'
+    // before TerminalRendererHost's own 'change' listener runs.
+    await emitAppState('inactive');
+    expect(mockNativeInput.blur).toHaveBeenCalledTimes(1);
+    mockNativeInput.focus.mockClear();
+    eventCallbacks.onInput.mockClear();
+
+    mockAppState.currentState = 'active';
+    act(() => { handle.current!.focus(); });
+    expect(mockNativeInput.focus).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      nativeInput.props.onTerminalInput({ nativeEvent: { binding, data: '\u007f' } });
+    });
+    expect(eventCallbacks.onInput).toHaveBeenCalledWith(target, '\u007f', expect.anything());
+
+    // Now finish the AppState 'change' notification and verify Backspace still works.
+    await emitAppState('active');
+    await act(async () => {
+      nativeInput.props.onTerminalInput({ nativeEvent: { binding, data: '\u007f' } });
+    });
+    expect(eventCallbacks.onInput).toHaveBeenCalledTimes(2);
+  });
 });

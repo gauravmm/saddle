@@ -285,4 +285,115 @@ class TerminalInputConnectionTest {
     assertEquals(listOf("/", "\r"), writes)
     assertEquals(0, input.editable.length)
   }
+
+  @Test fun initialVirtualOffsetAllowsImmediateBackspaceAndNeverReachesZero() {
+    val offsetConnection = TerminalInputConnection(
+      View(RuntimeEnvironment.getApplication()), { acceptsInput }, writes::add,
+      { start, end, composingStart, composingEnd -> selections.add(listOf(start, end, composingStart, composingEnd)) },
+      { events.add(it); true }, { overflows++ },
+      { token, text -> extractedUpdates.add(token to text) },
+      initialContextOffset = TerminalInputConnection.INITIAL_CONTEXT_OFFSET,
+    )
+    assertEquals(TerminalInputConnection.INITIAL_CONTEXT_OFFSET, offsetConnection.surroundingTextOffset())
+    // Immediate backspace on an untouched empty editor emits DEL right away.
+    assertTrue(offsetConnection.deleteSurroundingText(1, 0))
+    assertTrue(offsetConnection.deleteSurroundingTextInCodePoints(1, 0))
+    assertTrue(offsetConnection.deleteBackwardKey())
+    assertEquals(listOf("\u007f", "\u007f", "\u007f"), writes)
+    assertEquals(TerminalInputConnection.INITIAL_CONTEXT_OFFSET - 3, offsetConnection.surroundingTextOffset())
+
+    // Deleting past the entire virtual offset re-anchors above zero so IMEs never see cursor 0.
+    val extraDeletes = TerminalInputConnection.INITIAL_CONTEXT_OFFSET + 32
+    repeat(extraDeletes) {
+      assertTrue(offsetConnection.deleteSurroundingText(1, 0))
+      val offset = offsetConnection.surroundingTextOffset()!!
+      assertTrue("contextOffset must remain positive for IME backspace", offset >= 1)
+      assertTrue(selections.last()[0] >= 1)
+    }
+    assertEquals(3 + extraDeletes, writes.size)
+    assertTrue(offsetConnection.getExtractedText(ExtractedTextRequest(), 0)!!.startOffset >= 1)
+  }
+
+  @Test fun batchAutocompleteAfterFinishComposingTextDoesNotReplicateWord() {
+    // Pattern 1: finishComposingText -> setComposingRegion -> commitText inside a batch.
+    input.setComposingText("word", 1)
+    input.beginBatchEdit()
+    assertTrue(input.finishComposingText())
+    assertTrue(input.setComposingRegion(0, 4))
+    assertTrue(input.commitText("word ", 1))
+    assertFalse(input.endBatchEdit())
+    assertEquals("word ", writes.joinToString(""))
+    assertEquals("", input.editable.toString())
+
+    // Pattern 2: finishComposingText -> setSelection -> commitText inside a batch.
+    writes.clear()
+    val selectionBase = input.surroundingTextOffset()!!
+    input.setComposingText("analuz", 1)
+    input.beginBatchEdit()
+    assertTrue(input.finishComposingText())
+    assertTrue(input.setSelection(selectionBase, selectionBase + 6))
+    assertTrue(input.commitText("analyze ", 1))
+    assertFalse(input.endBatchEdit())
+    assertEquals(listOf("analuz", "\u007f\u007fyze "), writes)
+
+    // Pattern 3: finishComposingText -> API 34 replaceText inside a batch.
+    writes.clear()
+    val replaceBase = input.surroundingTextOffset()!!
+    val modern = TerminalInputConnectionApi34(input)
+    modern.setComposingText("teh", 1)
+    modern.beginBatchEdit()
+    assertTrue(modern.finishComposingText())
+    assertTrue(modern.replaceText(replaceBase, replaceBase + 3, "the ", 1, null))
+    assertFalse(modern.endBatchEdit())
+    assertEquals(listOf("teh", "\u007f\u007fhe "), writes)
+  }
+
+  @Test fun rejectedAutocompleteReTargetFallbackCommitDoesNotReplicateWord() {
+    // Out-of-batch Samsung/Gboard/SwiftKey autocomplete: word already committed,
+    // IME tries setComposingRegion/replaceText on committed range (rejected),
+    // ignores false return, and calls commitText with the full word + suffix.
+    input.setComposingText("hello", 1)
+    input.finishComposingText()
+    assertFalse(input.setComposingRegion(0, 5))
+    assertTrue(input.commitText("hello ", 1))
+    assertEquals("hello ", writes.joinToString(""))
+
+    writes.clear()
+    val base = input.surroundingTextOffset()!!
+    val modern = TerminalInputConnectionApi34(input)
+    modern.commitText("world", 1)
+    assertFalse(modern.replaceText(base, base + 5, "worlds", 1, null))
+    assertTrue(modern.commitText("worlds", 1))
+    assertEquals("worlds", writes.joinToString(""))
+
+    // Legitimate repeated typing without a rejected re-target is never suppressed.
+    writes.clear()
+    assertTrue(input.commitText("echo", 1))
+    assertTrue(input.commitText("echo", 1))
+    assertEquals(listOf("echo", "echo"), writes)
+  }
+
+  @Test fun composingTextWithNewlineRetiresConnectionSoLateCommitCannotDuplicate() {
+    assertTrue(input.setComposingText("ls\n", 1))
+    assertEquals(1, overflows)
+    assertFalse(input.isOpen)
+    assertFalse(input.commitText("ls\n", 1))
+    assertEquals(listOf("ls\r"), writes)
+  }
+
+  @Test fun deleteBackwardKeyDeletesSelectionAndRecoversFromInvalidSurrogate() {
+    input.setComposingText("abcd", 1)
+    input.setSelection(1, 3)
+    assertTrue(input.deleteBackwardKey())
+    assertEquals("ad", input.editable.toString())
+    assertEquals(listOf("abcd", "\u001b[D", "\u007f\u007f"), writes)
+
+    writes.clear()
+    input.finishComposingText()
+    input.setComposingText("\uD800", 1)
+    writes.clear()
+    assertTrue(input.deleteBackwardKey())
+    assertEquals("", input.editable.toString())
+    assertEquals(listOf("\u007f"), writes)
+  }
 }

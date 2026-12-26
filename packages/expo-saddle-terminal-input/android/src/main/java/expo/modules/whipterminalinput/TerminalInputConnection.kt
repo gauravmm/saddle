@@ -24,15 +24,21 @@ internal class TerminalInputConnection(
   private val keyEvent: (KeyEvent) -> Boolean,
   private val overflow: () -> Unit,
   private val extractedTextChanged: (Int, ExtractedText) -> Unit = { _, _ -> },
+  private val onClosed: () -> Unit = {},
+  private val initialContextOffset: Int = 0,
 ) : BaseInputConnection(view, true) {
   private val buffer = SpannableStringBuilder()
   private var open = true
   private var batchDepth = 0
   private var mutationDepth = 0
   private var selectionDirty = false
+  private var discardPending = false
   private var terminalCursor = 0
-  private var contextOffset = 0
+  private var contextOffset = initialContextOffset
+  private var committedTail = ""
+  private var rejectedCommittedPrefix: String? = null
   private var extractedRequest: ExtractedTextRequest? = null
+  val isOpen: Boolean get() = open
   private val active: Boolean get() = open && acceptsInput()
 
   init { Selection.setSelection(buffer, 0) }
@@ -46,11 +52,17 @@ internal class TerminalInputConnection(
   fun retire() {
     open = false
     batchDepth = 0
+    discardPending = false
+    committedTail = ""
+    rejectedCommittedPrefix = null
     extractedRequest = null
     forgetText()
   }
 
-  override fun closeConnection() { retire() }
+  override fun closeConnection() {
+    retire()
+    onClosed()
+  }
 
   override fun beginBatchEdit(): Boolean {
     if (!active) return false
@@ -61,34 +73,61 @@ internal class TerminalInputConnection(
   override fun endBatchEdit(): Boolean {
     if (!active || batchDepth == 0) return false
     batchDepth--
+    if (batchDepth == 0 && discardPending) {
+      discardPending = false
+      discardFinishedText()
+    }
     reportSelection()
     return batchDepth > 0
   }
 
-  override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean = mutate {
-    super.commitText(terminalText(text), newCursorPosition)
+  override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+    val value = stripRejectedCommittedPrefix(terminalText(text))
+    return mutate { super.commitText(value, newCursorPosition) }
   }
 
-  override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean = mutate {
-    val value = terminalText(text)
-    super.setComposingText(value, newCursorPosition).also {
-      if ('\r' in value) super.finishComposingText()
+  override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+    val value = stripRejectedCommittedPrefix(terminalText(text))
+    val hasNewline = '\r' in value
+    val result = mutate {
+      super.setComposingText(value, newCursorPosition).also {
+        if (hasNewline) super.finishComposingText()
+      }
     }
+    if (result && hasNewline) {
+      retire()
+      overflow()
+    }
+    return result
   }
 
-  override fun setComposingRegion(start: Int, end: Int): Boolean = mutate {
+  override fun setComposingRegion(start: Int, end: Int): Boolean {
+    if (!active) return false
     val localStart = start - contextOffset
     val localEnd = end - contextOffset
-    if (!validRange(localStart, localEnd)) false else super.setComposingRegion(localStart, localEnd)
+    if (!validRange(localStart, localEnd)) {
+      recordRejectedCommittedRange(start, end)
+      return false
+    }
+    rejectedCommittedPrefix = null
+    return mutate { super.setComposingRegion(localStart, localEnd) }
   }
 
-  override fun finishComposingText(): Boolean = mutate { super.finishComposingText() }
+  override fun finishComposingText(): Boolean {
+    rejectedCommittedPrefix = null
+    return mutate(discardImmediately = batchDepth == 0) { super.finishComposingText() }
+  }
 
   /** API 34 range replacements may revise only the live preedit. */
   fun replaceTextRange(start: Int, end: Int, text: CharSequence, newCursorPosition: Int): Boolean {
+    if (!active) return false
     val localStart = start - contextOffset
     val localEnd = end - contextOffset
-    if (!active || buffer.isEmpty() || !validRange(localStart, localEnd)) return false
+    if (buffer.isEmpty() || !validRange(localStart, localEnd)) {
+      recordRejectedCommittedRange(start, end)
+      return false
+    }
+    rejectedCommittedPrefix = null
     return mutate {
       // Call the base operations inside one mutation. Calling our public finish
       // operation here would discard the preedit before the range is replaced.
@@ -99,10 +138,15 @@ internal class TerminalInputConnection(
   }
 
   override fun setSelection(start: Int, end: Int): Boolean {
+    if (!active) return false
     val localStart = start - contextOffset
     val localEnd = end - contextOffset
-    if (!active || !validRange(localStart, localEnd)) return false
-    return mutate { super.setSelection(localStart, localEnd) }
+    if (!validRange(localStart, localEnd)) {
+      recordRejectedCommittedRange(start, end)
+      return false
+    }
+    rejectedCommittedPrefix = null
+    return mutate(discardImmediately = batchDepth == 0) { super.setSelection(localStart, localEnd) }
   }
 
   private fun validRange(start: Int, end: Int) = start in 0..buffer.length && end in 0..buffer.length &&
@@ -140,8 +184,31 @@ internal class TerminalInputConnection(
   override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
     deleteAroundSelection(beforeLength, afterLength, true)
 
+  fun deleteBackwardKey(): Boolean {
+    if (!active) return false
+    rejectedCommittedPrefix = null
+    val start = minOf(Selection.getSelectionStart(buffer), Selection.getSelectionEnd(buffer))
+    val end = maxOf(Selection.getSelectionStart(buffer), Selection.getSelectionEnd(buffer))
+    if (start != end) {
+      return mutate {
+        buffer.delete(start, end)
+        true
+      }
+    }
+    val loneSurrogateBefore = start > 0 && Character.isSurrogate(buffer[start - 1]) &&
+      !(start >= 2 && Character.isHighSurrogate(buffer[start - 2]) && Character.isLowSurrogate(buffer[start - 1]))
+    if (loneSurrogateBefore) {
+      return mutate {
+        buffer.delete(start - 1, start)
+        true
+      }
+    }
+    return deleteSurroundingTextInCodePoints(1, 0)
+  }
+
   private fun deleteAroundSelection(beforeLength: Int, afterLength: Int, codePoints: Boolean): Boolean {
     if (!active || beforeLength < 0 || afterLength < 0) return false
+    rejectedCommittedPrefix = null
     val start = minOf(Selection.getSelectionStart(buffer), Selection.getSelectionEnd(buffer))
     val end = maxOf(Selection.getSelectionStart(buffer), Selection.getSelectionEnd(buffer))
     val before = beforeLength.coerceAtMost(MAX_PREEDIT)
@@ -165,9 +232,15 @@ internal class TerminalInputConnection(
       val data = StringBuilder()
       if (before > knownBefore) {
         val remoteDeletes = before - knownBefore
-        // Keep the reported caret moving back through discarded commits.
-        // At zero the remote shell still owns whatever preceded this session.
-        contextOffset = (contextOffset - remoteDeletes).coerceAtLeast(0)
+        // Keep the reported caret moving back through discarded commits without
+        // hitting index 0, where Android IMEs can suppress further Backspace.
+        contextOffset = if (initialContextOffset > 0) {
+          val remaining = contextOffset - remoteDeletes
+          if (remaining >= 1) remaining else initialContextOffset
+        } else {
+          (contextOffset - remoteDeletes).coerceAtLeast(0)
+        }
+        committedTail = dropLastCodePoints(committedTail, remoteDeletes)
         data.append(moveCursor(0)).append(BACKSPACE.repeat(remoteDeletes))
       }
       if (after > knownAfter) {
@@ -180,7 +253,11 @@ internal class TerminalInputConnection(
     }
   }
 
-  override fun sendKeyEvent(event: KeyEvent): Boolean = active && keyEvent(event)
+  override fun sendKeyEvent(event: KeyEvent): Boolean {
+    if (!active) return false
+    rejectedCommittedPrefix = null
+    return keyEvent(event)
+  }
 
   override fun performEditorAction(actionCode: Int): Boolean {
     if (!active || actionCode == EditorInfo.IME_ACTION_NONE) return false
@@ -192,13 +269,18 @@ internal class TerminalInputConnection(
   private fun terminalText(text: CharSequence?): String =
     text?.toString()?.replace("\r\n", "\r")?.replace('\n', '\r') ?: ""
 
-  private inline fun mutate(operation: () -> Boolean): Boolean {
+  private inline fun mutate(discardImmediately: Boolean = true, operation: () -> Boolean): Boolean {
     if (!active) return false
     mutationDepth++
     try {
       val result = operation()
       reconcileText()
-      discardFinishedText()
+      if (discardImmediately) {
+        discardPending = false
+        discardFinishedText()
+      } else if (buffer.isNotEmpty() && getComposingSpanStart(buffer) < 0) {
+        discardPending = true
+      }
       selectionDirty = true
       return result
     } finally {
@@ -246,9 +328,46 @@ internal class TerminalInputConnection(
 
   private fun discardFinishedText() {
     if (buffer.isEmpty() || getComposingSpanStart(buffer) >= 0) return
+    val finished = buffer.toString()
+    committedTail = if ('\r' in finished) {
+      ""
+    } else {
+      (committedTail + finished).takeLast(MAX_COMMITTED_TAIL)
+    }
     // Keep absolute IME positions so committed ranges stay outside the preedit.
     contextOffset += buffer.length
     forgetText()
+  }
+
+  private fun recordRejectedCommittedRange(start: Int, end: Int) {
+    val low = minOf(start, end)
+    val high = maxOf(start, end)
+    val span = high - low
+    rejectedCommittedPrefix = if (buffer.isEmpty() && high == contextOffset && span in 1..committedTail.length) {
+      committedTail.substring(committedTail.length - span)
+    } else {
+      null
+    }
+  }
+
+  private fun stripRejectedCommittedPrefix(text: String): String {
+    val prefix = rejectedCommittedPrefix.also { rejectedCommittedPrefix = null }
+    return if (prefix != null && buffer.isEmpty() && text.startsWith(prefix)) {
+      text.removePrefix(prefix)
+    } else {
+      text
+    }
+  }
+
+  private fun dropLastCodePoints(text: String, count: Int): String {
+    if (text.isEmpty() || count <= 0) return text
+    var end = text.length
+    var remaining = count
+    while (end > 0 && remaining > 0) {
+      end = Character.offsetByCodePoints(text, end, -1)
+      remaining--
+    }
+    return text.substring(0, end)
   }
 
   private fun reportSelection() {
@@ -279,6 +398,8 @@ internal class TerminalInputConnection(
   }
 
   companion object {
+    const val INITIAL_CONTEXT_OFFSET = 1024
+    const val MAX_COMMITTED_TAIL = 64
     const val MAX_PREEDIT = 1024
     const val BACKSPACE = "\u007f"
     const val DELETE = "\u001b[3~"

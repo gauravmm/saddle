@@ -1027,9 +1027,18 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     });
   }), [afterNativeInput, encodePastes, enqueueInput, inject, reportQueuedInput]);
 
+  const isAppActive = useCallback(() => {
+    const liveState = AppState.currentState;
+    if (liveState) {
+      appState.current = liveState;
+      return liveState === 'active';
+    }
+    return appState.current === 'active';
+  }, []);
+
   const focusInput = useCallback(() => {
     if (usesNativeTerminalInput) {
-      if (keyboardEnabled.current && visible && renderingEnabled && appState.current === 'active') {
+      if (keyboardEnabled.current && visible && renderingEnabled && isAppActive()) {
         nativeInput.current?.focus();
         activeCall('herdrFocus');
       }
@@ -1037,12 +1046,12 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       webView.current?.requestFocus();
       activeCall('herdrFocus');
     }
-  }, [activeCall, renderingEnabled, visible]);
+  }, [activeCall, isAppActive, renderingEnabled, visible]);
 
   const handleNativeInput = ({ binding, data, commandId, back }: NativeTerminalInputEvent) => {
     if (binding !== nativeBinding) return;
     if (back) {
-      if (visible && renderingEnabled && appState.current === 'active') onInputBack?.();
+      if (visible && renderingEnabled && isAppActive()) onInputBack?.();
       return;
     }
     if (typeof commandId === 'number') {
@@ -1051,7 +1060,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       if (command?.binding === binding) command.run();
       return;
     }
-    if (!visible || !renderingEnabled || !keyboardEnabled.current || appState.current !== 'active') return;
+    if (!visible || !renderingEnabled || !keyboardEnabled.current || !isAppActive()) return;
     const entry = activeKey.current ? entries.current.get(activeKey.current) : null;
     if (!entry || typeof data !== 'string' || !data) return;
     enqueueInput(entry, async inputPermit => {

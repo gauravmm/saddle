@@ -367,6 +367,41 @@ class Typing(Scenario):
         self.phone.type("qiuck teh \n")
         self.backend.expect("t1", mark, b"qiuck teh \r", settle=True)
 
+    def test_keys_can_begin_by_backspacing_directly_after_mode_switch(self) -> None:
+        # From hidden -> keys: immediately tap the IME Backspace key with zero prior typing.
+        self.app.enter("keys")
+        mark = self.backend.mark()
+        self.phone.backspace(3)
+        self.backend.expect("t1", mark, b"\x7f" * 3, settle=True)
+
+        # From compose (focused editor hand-over) -> keys: immediately tap IME Backspace.
+        self.app.enter("compose")
+        self.phone.type("draft")
+        self.app.typed_draft("draft")
+        self.app.enter("keys")
+        mark = self.backend.mark()
+        self.phone.backspace(2)
+        self.backend.expect("t1", mark, b"\x7f" * 2, settle=True)
+
+    def test_keys_backspace_survives_enter_rail_and_background_without_word_replication(self) -> None:
+        self.app.enter("keys")
+        mark = self.backend.mark()
+        self.phone.type("hello \n")
+        self.phone.backspace(3)
+        self.phone.tap(self.phone.by_label("Tab"))
+        self.phone.backspace(2)
+        self.phone.home()
+        self.phone.launch()
+        self.phone.expect_keyboard(True)
+        self.phone.backspace(2)
+        self.phone.type("ok")
+        self.backend.expect(
+            "t1",
+            mark,
+            b"hello \r" + b"\x7f" * 3 + b"\t" + b"\x7f" * 4 + b"ok",
+            settle=True,
+        )
+
     def test_compose_empty_sends_only_enter(self) -> None:
         self.app.enter("compose")
         mark = self.backend.mark()

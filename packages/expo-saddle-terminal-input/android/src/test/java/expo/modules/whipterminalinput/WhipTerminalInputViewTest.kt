@@ -71,12 +71,15 @@ class WhipTerminalInputViewTest {
   }
 
   @Test fun frameworkSuggestionReplacementUsesTheNativeEditorAndRejectsLateCalls() {
-    val editor = connection()
+    val info = EditorInfo()
+    val editor = view.onCreateInputConnection(info)!!
+    val base = info.initialSelStart
+    assertTrue(base > 0)
     assertTrue(editor.setComposingText("teh", 1))
-    assertTrue(editor.replaceText(0, 3, "the", 1, null))
+    assertTrue(editor.replaceText(base, base + 3, "the", 1, null))
     assertEquals("", editor.getTextBeforeCursor(100, 0).toString())
     view.barrier(view.binding, 1)
-    assertFalse(editor.replaceText(0, 0, "late", 1, null))
+    assertFalse(editor.replaceText(base, base, "late", 1, null))
     assertTrue(connection().setComposingText("fresh", 1))
   }
 
@@ -157,7 +160,7 @@ class WhipTerminalInputViewTest {
       assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL)))
     }
     assertEquals("", editor.getTextBeforeCursor(100, 0).toString())
-    assertEquals(0, editor.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)!!.startOffset)
+    assertTrue(editor.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)!!.startOffset > 0)
     assertTrue(editor.commitText("z", 1))
     assertEquals("abc😀" + "\u007f".repeat(73) + "z", writes.joinToString(""))
   }
@@ -387,6 +390,96 @@ class WhipTerminalInputViewTest {
     view.interceptBack = false
     callback.onBackInvoked()
     assertTrue(events.isEmpty())
+  }
+
+  @Test fun enteringDirectKeyModeAllowsImmediateBackspaceWithPositiveInitialCursor() {
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { writes.add(it["data"] as String) }
+    val info = EditorInfo()
+    val editor = view.onCreateInputConnection(info)!!
+    assertEquals(TerminalInputConnection.INITIAL_CONTEXT_OFFSET, info.initialSelStart)
+    assertEquals(TerminalInputConnection.INITIAL_CONTEXT_OFFSET, info.initialSelEnd)
+    val surrounding = editor.getSurroundingText(100, 100, 0)!!
+    assertEquals(TerminalInputConnection.INITIAL_CONTEXT_OFFSET, surrounding.offset)
+    assertEquals("", surrounding.text.toString())
+
+    // Immediate backspace before any typing via both deleteSurroundingText and KEYCODE_DEL.
+    assertTrue(editor.deleteSurroundingText(1, 0))
+    assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
+    assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL)))
+    assertEquals(listOf("\u007f", "\u007f"), writes)
+  }
+
+  @Test fun closeConnectionAndNullConnectionDoNotBreakBackspaceKeyEvents() {
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { writes.add(it["data"] as String) }
+    val editor = connection()
+    // Android 12+ may close the InputConnection (e.g. IME overlay) while view keeps focus.
+    editor.closeConnection()
+    val restartsBefore = RecordingInputMethodManager.restarts
+    assertTrue(view.onKeyDown(KeyEvent.KEYCODE_DEL, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
+    assertTrue(view.onKeyUp(KeyEvent.KEYCODE_DEL, KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL)))
+    // Also verify DEL right after resetEditor() (connection == null) emits without restart spam.
+    view.resetEditor()
+    val restartsAfterReset = RecordingInputMethodManager.restarts
+    assertTrue(view.onKeyDown(KeyEvent.KEYCODE_DEL, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
+    assertTrue(view.onKeyUp(KeyEvent.KEYCODE_DEL, KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL)))
+    assertEquals(listOf("\u007f", "\u007f"), writes)
+    assertEquals(restartsBefore, restartsAfterReset - 1)
+    assertEquals(restartsAfterReset, RecordingInputMethodManager.restarts)
+  }
+
+  @Test fun fullAndroidDirectKeyLifecycleFromComposeThroughAutocompleteAndFocusLoss() {
+    val activity = view.context as Activity
+    val layout = FrameLayout(activity)
+    activity.setContentView(layout)
+    val composer = EditText(activity)
+    layout.addView(composer)
+    layout.addView(view)
+
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { if (it["data"] is String) writes.add(it["data"] as String) }
+
+    // 1. Start in Compose (EditText focused, native terminal input disabled).
+    view.inputEnabled = false
+    composer.requestFocus()
+    assertTrue(composer.isFocused)
+
+    // 2. Switch to Keys (state 2) and immediately tap Backspace before typing anything.
+    view.inputEnabled = true
+    view.focusInput()
+    shadowOf(Looper.getMainLooper()).idle()
+    assertTrue(view.isFocused)
+    val info1 = EditorInfo()
+    val editor1 = view.onCreateInputConnection(info1)!!
+    val base1 = info1.initialSelStart
+    assertTrue(base1 > 0)
+    assertTrue(editor1.deleteSurroundingText(1, 0))
+
+    // 3. Adversarial autocomplete batch edit inside Keys mode (must not replicate word).
+    assertTrue(editor1.setComposingText("hello", 1))
+    assertTrue(editor1.beginBatchEdit())
+    assertTrue(editor1.finishComposingText())
+    assertTrue(editor1.setComposingRegion(base1 - 1, base1 - 1 + 5))
+    assertTrue(editor1.commitText("hello ", 1))
+    assertFalse(editor1.endBatchEdit())
+
+    // 4. Press Enter (retires editor) and immediately backspace before onCreateInputConnection runs.
+    assertTrue(editor1.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)))
+    assertTrue(view.onKeyUp(KeyEvent.KEYCODE_ENTER, KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)))
+    assertTrue(view.onKeyDown(KeyEvent.KEYCODE_DEL, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
+    assertTrue(view.onKeyUp(KeyEvent.KEYCODE_DEL, KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL)))
+
+    // 5. Recreate connection, simulate Android closeConnection() + window focus bounce, then backspace.
+    val editor2 = connection()
+    editor2.closeConnection()
+    assertTrue(view.onKeyDown(KeyEvent.KEYCODE_DEL, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
+    view.onWindowFocusChanged(false)
+    view.onWindowFocusChanged(true)
+    val editor3 = connection()
+    assertTrue(editor3.deleteSurroundingText(1, 0))
+
+    assertEquals("\u007fhello \r\u007f\u007f\u007f", writes.joinToString(""))
   }
 
   /** Replaces the view with one whose window records back callbacks, as on Android 16. */

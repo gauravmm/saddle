@@ -41,6 +41,7 @@ static NSString *WhipTerminalText(NSString *text) {
 @property(nonatomic, weak) WhipTerminalInputView *owner;
 @property(nonatomic, strong) id<UITextViewDelegate> terminalDelegate;
 @property(nonatomic, copy) NSString *sentComposition;
+@property(nonatomic, copy) NSString *lastCommittedMarkedText;
 @property(nonatomic) NSInteger terminalCursor;
 @property(nonatomic) NSUInteger mutationDepth;
 @property(nonatomic) BOOL suppressChanges;
@@ -69,6 +70,7 @@ static NSString *WhipTerminalText(NSString *text) {
   if ((self = [super initWithFrame:CGRectMake(0, 0, 1, 1) textContainer:nil])) {
     _owner = owner;
     _sentComposition = @"";
+    _lastCommittedMarkedText = @"";
     _terminalDelegate = [WhipTerminalTextViewDelegate new];
     self.delegate = _terminalDelegate;
     self.backgroundColor = UIColor.clearColor;
@@ -120,12 +122,21 @@ static NSString *WhipTerminalText(NSString *text) {
   }
   NSUInteger selection = MIN(NSMaxRange(self.selectedRange), next.length);
   [data appendString:[self moveCursor:WhipScalars([next substringToIndex:selection]).count]];
-  BOOL composing = self.markedTextRange != nil;
+  BOOL hadMarked = self.markedTextRange != nil;
+  BOOL hasNewline = [next rangeOfString:@"\n"].location != NSNotFound ||
+    [next rangeOfString:@"\r"].location != NSNotFound;
+  BOOL composing = hadMarked && next.length > 0 && !hasNewline;
   BOOL oversized = composing && next.length > WhipMaximumCompositionLength;
-  if (!composing) [self clearInputContext];
-  else if (!oversized) self.sentComposition = next;
+  if (!composing) {
+    NSString *committed = (!hasNewline && next.length > 0) ? [next copy] : @"";
+    [self clearInputContext];
+    self.lastCommittedMarkedText = committed;
+  } else if (!oversized) {
+    self.sentComposition = next;
+    self.lastCommittedMarkedText = @"";
+  }
   if (data.length) [self.owner emit:data];
-  if (oversized) [self.owner resetEditor];
+  if (oversized || (hasNewline && hadMarked)) [self.owner resetEditor];
 }
 
 - (void)clearInputContext {
@@ -134,6 +145,7 @@ static NSString *WhipTerminalText(NSString *text) {
   if (self.markedTextRange) [super unmarkText];
   if (self.text.length) self.text = @"";
   self.sentComposition = @"";
+  self.lastCommittedMarkedText = @"";
   self.terminalCursor = 0;
   [self.undoManager removeAllActions];
   self.suppressChanges = NO;
@@ -142,8 +154,13 @@ static NSString *WhipTerminalText(NSString *text) {
 - (void)insertText:(NSString *)text {
   if (!self.active || self.suppressChanges) return;
   if (!self.mutationDepth) {
+    self.lastCommittedMarkedText = @"";
     if ([text isEqual:@"\t"]) { [self.owner sendControl:text]; return; }
-    if (!self.markedTextRange) { [self.owner emit:WhipTerminalText(text)]; return; }
+    if (!self.markedTextRange || self.text.length == 0) {
+      if (self.markedTextRange) [self clearInputContext];
+      [self.owner emit:WhipTerminalText(text)];
+      return;
+    }
   }
   self.mutationDepth++;
   [super insertText:text];
@@ -153,6 +170,7 @@ static NSString *WhipTerminalText(NSString *text) {
 
 - (void)setMarkedText:(NSString *)markedText selectedRange:(NSRange)selectedRange {
   if (!self.active || self.suppressChanges) return;
+  self.lastCommittedMarkedText = @"";
   self.mutationDepth++;
   [super setMarkedText:markedText selectedRange:selectedRange];
   self.mutationDepth--;
@@ -176,7 +194,15 @@ static NSString *WhipTerminalText(NSString *text) {
     NSInteger start = [self offsetFromPosition:beginning toPosition:range.start];
     NSInteger end = [self offsetFromPosition:beginning toPosition:range.end];
     if (!marked) {
-      if (start == 0 && end == 0) [self insertText:text];
+      if (start == 0 && end == 0) {
+        NSString *committed = self.lastCommittedMarkedText;
+        self.lastCommittedMarkedText = @"";
+        NSString *replacement = text ?: @"";
+        if (committed.length > 0 && [replacement hasPrefix:committed]) {
+          replacement = [replacement substringFromIndex:committed.length];
+        }
+        if (replacement.length > 0) [self insertText:replacement];
+      }
       return;
     }
     NSInteger markStart = [self offsetFromPosition:beginning toPosition:marked.start];
@@ -191,7 +217,9 @@ static NSString *WhipTerminalText(NSString *text) {
 
 - (void)deleteBackward {
   if (!self.active || self.suppressChanges) return;
-  if (!self.markedTextRange && !self.mutationDepth) {
+  if ((!self.markedTextRange || self.text.length == 0) && !self.mutationDepth) {
+    if (self.markedTextRange) [self clearInputContext];
+    else self.lastCommittedMarkedText = @"";
     [self.owner emit:WhipBackspace];
     return;
   }

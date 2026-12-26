@@ -65,15 +65,28 @@ internal class WhipTerminalInputView(
       InputType.TYPE_TEXT_VARIATION_FILTER or InputType.TYPE_TEXT_FLAG_MULTI_LINE
     outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION or
       EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
-    outAttrs.initialSelStart = 0
-    outAttrs.initialSelEnd = 0
-    val editor = TerminalInputConnection(this, { acceptsInput }, {
-      if (modifiedInput) resetEditor()
-      emit(data = it)
-    },
-      { start, end, composingStart, composingEnd -> imm.updateSelection(this, start, end, composingStart, composingEnd) },
-      ::handleKey, ::resetEditor,
-      { token, text -> imm.updateExtractedText(this, token, text) }).also { connection = it }
+    outAttrs.initialSelStart = TerminalInputConnection.INITIAL_CONTEXT_OFFSET
+    outAttrs.initialSelEnd = TerminalInputConnection.INITIAL_CONTEXT_OFFSET
+    var created: TerminalInputConnection? = null
+    val editor = TerminalInputConnection(
+      view = this,
+      acceptsInput = { acceptsInput },
+      emit = {
+        if (modifiedInput) resetEditor()
+        emit(data = it)
+      },
+      selectionChanged = { start, end, composingStart, composingEnd ->
+        imm.updateSelection(this, start, end, composingStart, composingEnd)
+      },
+      keyEvent = ::handleKey,
+      overflow = ::resetEditor,
+      extractedTextChanged = { token, text -> imm.updateExtractedText(this, token, text) },
+      onClosed = { if (connection === created) connection = null },
+      initialContextOffset = TerminalInputConnection.INITIAL_CONTEXT_OFFSET,
+    ).also {
+      created = it
+      connection = it
+    }
     return when {
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> TerminalInputConnectionApi34(editor)
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> TerminalInputConnectionApi31(editor)
@@ -153,14 +166,16 @@ internal class WhipTerminalInputView(
     val data = keys.encode(event) ?: return false
     pressedKeys.add(event.keyCode)
     if (data.isEmpty()) return true // A hardware dead key waits for its next key.
-    // A keyboard may switch from composing text to DEL events mid-word.
+    // A keyboard may switch from composing text to DEL events mid-word, or
+    // send DEL after closeConnection()/resetEditor() before a new connection opens.
     // Keep the connection alive for repeats, even past the local boundary.
-    val editor = connection
-    if (editor != null && event.keyCode == KeyEvent.KEYCODE_DEL && data == TerminalInputConnection.BACKSPACE) {
-      return editor.deleteSurroundingTextInCodePoints(1, 0)
+    val editor = connection?.takeIf { it.isOpen }
+    if (event.keyCode == KeyEvent.KEYCODE_DEL && data == TerminalInputConnection.BACKSPACE) {
+      if (editor != null) return editor.deleteBackwardKey()
+      emit(data = data)
+      return true
     }
-    if ((event.keyCode == KeyEvent.KEYCODE_DEL || event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL)
-      && connection?.editable?.isEmpty() == true) {
+    if (event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL && (editor == null || editor.editable.isEmpty())) {
       emit(data = data)
       return true
     }

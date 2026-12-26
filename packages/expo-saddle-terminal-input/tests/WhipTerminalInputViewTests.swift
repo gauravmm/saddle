@@ -88,4 +88,70 @@ final class WhipTerminalInputViewTests: XCTestCase {
 
     XCTAssertEqual(data, [oversized, "fresh"])
   }
+
+  @MainActor
+  func testEnteringKeysModeAllowsImmediateBackspaceOnEmptyEditor() {
+    let view = WhipTerminalInputView(frame: .zero)
+    view.inputEnabled = true
+    var data: [String] = []
+    view.onTerminalInput = { if let text = $0["data"] as? String { data.append(text) } }
+
+    let editor = view.editor
+    XCTAssertEqual(editor.text, "")
+    XCTAssertTrue(editor.hasText)
+    for _ in 0..<5 { editor.deleteBackward() }
+
+    XCTAssertEqual(data, Array(repeating: "\u{7F}", count: 5))
+  }
+
+  @MainActor
+  func testMarkedTextWithNewlineResetsEditorSoLateCommitCannotReplicateWord() {
+    let view = WhipTerminalInputView(frame: .zero)
+    view.inputEnabled = true
+    var data: [String] = []
+    view.onTerminalInput = { if let text = $0["data"] as? String { data.append(text) } }
+
+    let oldEditor = view.editor
+    oldEditor.setMarkedText("ls\n", selectedRange: NSRange(location: 3, length: 0))
+    XCTAssertFalse(oldEditor === view.editor)
+    oldEditor.insertText("ls\n")
+    view.editor.deleteBackward()
+
+    XCTAssertEqual(data, ["ls\r", "\u{7F}"])
+  }
+
+  @MainActor
+  func testCollapsedReplaceRangeAfterUnmarkStripsDuplicatedAutocompleteWord() throws {
+    let view = WhipTerminalInputView(frame: .zero)
+    view.inputEnabled = true
+    var data: [String] = []
+    view.onTerminalInput = { if let text = $0["data"] as? String { data.append(text) } }
+
+    let editor = view.editor
+    editor.setMarkedText("hello", selectedRange: NSRange(location: 5, length: 0))
+    editor.unmarkText()
+    let zeroRange = try XCTUnwrap(editor.textRange(from: editor.beginningOfDocument, to: editor.beginningOfDocument))
+    editor.replace(zeroRange, withText: "hello ")
+    // Legitimate repeated typing via insertText is still preserved.
+    editor.insertText("hello")
+
+    XCTAssertEqual(data, ["hello", " ", "hello"])
+  }
+
+  @MainActor
+  func testEmptyMarkedRangeAndResignActiveRecoveryDoNotFreezeBackspace() {
+    let view = WhipTerminalInputView(frame: .zero)
+    view.inputEnabled = true
+    var data: [String] = []
+    view.onTerminalInput = { if let text = $0["data"] as? String { data.append(text) } }
+
+    let editor = view.editor
+    editor.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+    editor.deleteBackward()
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    view.focusInput()
+    view.editor.deleteBackward()
+
+    XCTAssertEqual(data, ["\u{7F}", "\u{7F}"])
+  }
 }
