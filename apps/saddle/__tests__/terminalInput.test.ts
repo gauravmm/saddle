@@ -207,3 +207,9 @@ test('preserves already encoded terminal protocols in Kitty report-all mode', ()
     '\u001b[200~pasted\u001b[201~',
   );
 });
+
+test('Kitty report-all preserves toolbar chords and merges pending modifiers', () => {
+  expect(applyTerminalModifiers(`${ESC}[1;2D`, 'off', 'off', 'off', true)).toBe(`${ESC}[1;2:1D`);
+  expect(applyTerminalModifiers(`${ESC}[1;2D`, 'armed', 'off', 'locked', true)).toBe(`${ESC}[1;6:1D`);
+  expect(applyTerminalModifiers(`${ESC}m`, 'off', 'off', 'off', true)).toBe(`${ESC}[109;3:1u`);
+});

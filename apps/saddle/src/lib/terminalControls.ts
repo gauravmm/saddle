@@ -1,38 +1,17 @@
 import type { TerminalInputMode } from './terminalInputMode';
 import { APP_GLASS_FLOATING_CONTROL_CLASS } from './appGlass';
 
-export const defaultTerminalControlOrder = [
-  'ctrl',
-  'shift',
-  'esc',
-  'tab',
-  'backspace',
-  'ctrl-c-x2',
-  'shift-right',
-  'alt-m',
-  'paste',
-  'history',
-  'attach',
-  'files',
-  'github',
-  'links',
-  'up',
-  'left',
-  'right',
-  'down',
-  'enter',
-  'slash',
-  'pipe',
-  'tilde',
-  'end',
-  'page-up',
-  'page-down',
-  'alt',
-  'find',
-  'home',
+const keyGroups = [
+  ['esc', 'tab', 'backspace', 'enter'],
+  ['ctrl', 'shift', 'alt'],
+  ['ctrl-c-x2', 'shift-left', 'alt-m'],
+  ['up', 'left', 'right', 'down'],
+  ['home', 'end', 'page-up', 'page-down'],
+  ['slash', 'pipe', 'tilde'],
 ] as const;
+const featureControls = ['paste', 'history', 'attach', 'files', 'github', 'links', 'find'] as const;
 
-export type TerminalControlId = typeof defaultTerminalControlOrder[number];
+export type TerminalControlId = typeof keyGroups[number][number] | typeof featureControls[number];
 export type TerminalControlUsage = Partial<Record<TerminalControlId, number>>;
 
 export const TERMINAL_CONTROL_HIT_SLOP = { top: 4, bottom: 4 } as const;
@@ -41,16 +20,12 @@ export const TERMINAL_ICON_CONTROL_CLASS =
 export const TERMINAL_TEXT_CONTROL_CLASS =
   `h-9 min-h-0 min-w-11 items-center justify-center rounded-sm border border-border px-2.5 py-0 ${APP_GLASS_FLOATING_CONTROL_CLASS}`;
 
-const terminalControlIds = new Set<string>(defaultTerminalControlOrder);
-const sharedInputControls = new Set<TerminalControlId>([
-  'esc',
-  'paste',
-  'history',
-  'files',
-  'github',
-  'links',
-  'find',
-]);
+const terminalControlIds = new Set<string>([...keyGroups.flat(), ...featureControls]);
+const hiddenModeKeys: readonly TerminalControlId[] = ['esc', 'up', 'down', 'enter', 'page-up', 'page-down'];
+const agentShortcuts: Partial<Record<TerminalControlId, string>> = {
+  'shift-left': 'codex',
+  'alt-m': 'agy',
+};
 const terminalControlSwapTargets: Partial<
   Record<TerminalControlId, TerminalControlId>
 > = {
@@ -61,11 +36,26 @@ const terminalControlSwapTargets: Partial<
 };
 const MAX_USAGE_COUNT = 1_000_000;
 
-export function orderTerminalControls(usage: TerminalControlUsage): TerminalControlId[] {
-  return [...defaultTerminalControlOrder].sort((left, right) => (
-    (usage[right] || 0) - (usage[left] || 0)
-      || defaultTerminalControlOrder.indexOf(left) - defaultTerminalControlOrder.indexOf(right)
-  ));
+export function orderTerminalControls(usage: TerminalControlUsage) {
+  const byUsage = (group: readonly TerminalControlId[]) =>
+    [...group].sort((left, right) => (usage[right] ?? 0) - (usage[left] ?? 0));
+  return { keys: keyGroups.flatMap(byUsage), features: byUsage(featureControls) };
+}
+
+export function visibleTerminalControls(
+  order: ReturnType<typeof orderTerminalControls>,
+  mode: TerminalInputMode,
+  agent?: string | null,
+) {
+  if (mode === 'hidden') return { keys: hiddenModeKeys, features: order.features };
+  if (mode === 'compose') {
+    // The composer has its own attachment button.
+    return { keys: ['esc'] as const, features: order.features.filter(id => id !== 'attach') };
+  }
+  return {
+    keys: order.keys.filter(id => !agentShortcuts[id] || agentShortcuts[id] === agent),
+    features: order.features,
+  };
 }
 
 export function swapTerminalArrowControls(
@@ -87,16 +77,6 @@ export function terminalArrowControlCanSwap(
   control: TerminalControlId,
 ): boolean {
   return Boolean(terminalControlSwapTargets[control]);
-}
-
-/** Which keys the row holds. The buttons that change the mode are not part of it. */
-export function terminalControlIsVisible(
-  control: TerminalControlId,
-  mode: TerminalInputMode,
-): boolean {
-  if (mode === 'keys') return true;
-  if (mode === 'compose') return sharedInputControls.has(control);
-  return false;
 }
 
 export function incrementTerminalControlUsage(

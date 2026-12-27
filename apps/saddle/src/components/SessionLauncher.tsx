@@ -100,7 +100,9 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
   const picking = 'pick' in onCreate;
   const { selected, select, available, checking, failed } = useAgentChoice(host.profileId ?? host.id, picking ? undefined : remote, preferred);
   const name = (value: LauncherChoice) => value === 'shell' ? t('launcher.shell') : agentNames[value];
-  const missing = (value: LauncherChoice) => value !== 'shell' && available && !available.includes(value);
+  const missing = (value: LauncherChoice) => value !== 'shell' && available !== undefined && !available.includes(value);
+  const choices: LauncherChoice[] = ['shell', ...agentKinds];
+  choices.sort((a, b) => Number(missing(a)) - Number(missing(b)));
   // Keep the sheet mounted through UIKit dismissal. Navigating first can
   // leave an empty modal intercepting all touches on the new terminal.
   const [pendingLaunch, setPendingLaunch] = useState<{ choice: LauncherChoice; path?: string }>();
@@ -152,7 +154,7 @@ export function SessionLauncher({ host, remote, preferred, busy, onClose, onCrea
           </Button>
           {failed && <Text className="px-3 py-2 text-sm text-muted-foreground">{t('launcher.checkFailed')}</Text>}
           {expanded && <ScrollView className="mt-1 rounded-xl border border-border ios:border-0 bg-card py-1">
-            {(['shell', ...agentKinds] as const).map(value => (
+            {choices.map(value => (
               <Button key={value} accessibilityLabel={name(value)} accessibilityState={{ selected: selected === value }}
                 accessibilityHint={missing(value) ? t('launcher.checkAgain') : undefined}
                 variant="ghost" className="h-12 justify-start gap-3" onPress={() => { select(value); setExpanded(false); }}>

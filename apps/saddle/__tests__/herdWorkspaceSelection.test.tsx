@@ -483,6 +483,21 @@ describe('Herd feed and new sessions', () => {
     expect(screen.onRenameSpace).not.toHaveBeenCalled();
   });
 
+  test('the launcher keeps shell first and groups undetected agents last in catalog order', async () => {
+    const remote = remoteHost();
+    remote.execute.mockResolvedValue('saddle-agent:pi\nsaddle-agent:claude\nsaddle-probe-complete');
+    const screen = props({ getLauncherRemote: () => remote });
+    act(() => { renderer = create(<HerdScreen {...screen} />); });
+    await openLauncher();
+    act(() => { button('launcher.choose').props.onPress(); });
+    const rows = button('launcher.shell').parent!.findAll(node => String(node.type) === 'Button');
+    expect(rows.map(row => row.props.accessibilityLabel)).toEqual([
+      'launcher.shell', 'Claude Code', 'Pi', 'Codex', 'OpenCode', 'Antigravity',
+    ]);
+    await act(async () => button('Pi').props.onPress());
+    expect(choice()).toBe('Pi');
+  });
+
   test('New session opens remote folders and changing agents preserves the directory', async () => {
     const remote = remoteHost();
     const screenProps = props({ getLauncherRemote: () => remote });

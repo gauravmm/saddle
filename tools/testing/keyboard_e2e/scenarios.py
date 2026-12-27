@@ -282,6 +282,11 @@ class ModeButtons(Scenario):
         self.app.enter("keys")
         with self.phone.transitions("hide", settle=True):
             self.app.enter("hidden")
+            mark = self.backend.mark()
+            for label in ("Up arrow key", "Down arrow key", "Enter key"):
+                self.phone.tap(self.phone.by_label(label))
+            self.backend.expect("t1", mark, b"\x1b[A\x1b[B\r", settle=True)
+            self.app.expect_mode("hidden")
 
     def test_keys_to_compose(self) -> None:
         self.app.enter("keys")

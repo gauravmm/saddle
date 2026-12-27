@@ -47,13 +47,16 @@ function encodeLegacyModifiedSequence(
   const tilde = escapeBody.match(/^\[([1345678])(?:;(\d+))?~$/);
   if (!cursor && !tilde) return null;
   if (modifiers === 0) return data;
-  const existing = Number(cursor ? cursor[1] || 1 : tilde![2] || 1) - 1;
-  // Modifier fields are bit sets offset by one, so repeated modifiers merge.
-  // eslint-disable-next-line no-bitwise
-  const combined = 1 + (existing | modifiers);
+  const combined = mergeModifiers(cursor ? cursor[1] : tilde![2], modifiers);
   return cursor
     ? `\u001b[1;${combined}${cursor[2]}`
     : `\u001b[${tilde![1]};${combined}~`;
+}
+
+// Modifier fields encode a bit set offset by one. Repeated modifiers merge.
+function mergeModifiers(encoded: string | undefined, virtualBits: number) {
+  // eslint-disable-next-line no-bitwise
+  return 1 + ((Number(encoded ?? 1) - 1) | virtualBits);
 }
 
 function applyKittyKeyboardReportAll(
@@ -62,16 +65,17 @@ function applyKittyKeyboardReportAll(
   alt: TerminalModifierState,
   shift: TerminalModifierState,
 ): string {
-  const modifiers = 1
-    + (shift === 'off' ? 0 : 1)
+  // The Alt+m toolbar shortcut arrives as a legacy Meta sequence.
+  if (data === '\u001bm') return applyKittyKeyboardReportAll('m', ctrl, 'armed', shift);
+  const modifiers = (shift === 'off' ? 0 : 1)
     + (alt === 'off' ? 0 : 2)
     + (ctrl === 'off' ? 0 : 4);
-  const modifierField = `${modifiers}:1`;
   const csiBody = data.startsWith('\u001b[') ? data.slice(2) : '';
-  const csiKey = csiBody.match(/^(?:1;\d+)?([ABCDHF])$/);
-  if (csiKey) return `\u001b[1;${modifierField}${csiKey[1]}`;
-  const pageKey = csiBody.match(/^([56])(?:;\d+)?~$/);
-  if (pageKey) return `\u001b[${pageKey[1]};${modifierField}~`;
+  const csiKey = csiBody.match(/^(?:1;(\d+))?([ABCDHF])$/);
+  if (csiKey) return `\u001b[1;${mergeModifiers(csiKey[1], modifiers)}:1${csiKey[2]}`;
+  const pageKey = csiBody.match(/^([56])(?:;(\d+))?~$/);
+  if (pageKey) return `\u001b[${pageKey[1]};${mergeModifiers(pageKey[2], modifiers)}:1~`;
+  const modifierField = `${1 + modifiers}:1`;
   if (data === '\u001b[Z') return `\u001b[9;${modifierField}u`;
 
   const controlCode = data === '\r' ? 13

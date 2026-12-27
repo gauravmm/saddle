@@ -1674,13 +1674,33 @@ describe('input modes', () => {
       mockComposerHandle.focus, mockComposerHandle.blur, Keyboard.dismiss]) expect(command).not.toHaveBeenCalled();
   };
 
+  test('switching agents replaces the shortcut and sends the matching terminal sequence', async () => {
+    mount({ composerAgent: 'codex' }, 'keys');
+    const shortcut = (label: string) => renderer.root.findAll(node => String(node.type) === 'Button'
+      && node.findAll(child => child.props.label === label).length > 0);
+    expect(shortcut('ALT+M')).toHaveLength(0);
+    await act(async () => shortcut('⇧←')[0].props.onPress());
+    expect(terminalHandle.input).toHaveBeenLastCalledWith('\u001b[1;2D');
+    act(() => renderer.update(<TerminalScreen {...props} composerAgent="agy" />));
+    expect(shortcut('⇧←')).toHaveLength(0);
+    await act(async () => shortcut('ALT+M')[0].props.onPress());
+    expect(terminalHandle.input).toHaveBeenLastCalledWith('\u001bm');
+  });
+
   test('each mode shows exactly its own controls', async () => {
     const onOpenShells = jest.fn();
     mount({ onOpenShells });
     expect(shownMode()).toBe('hidden');
     const bar = () => byTestID(`terminal-input-${shownMode()}`)[0];
     const buttons = () => bar().findAll(node => String(node.type) === 'Button');
-    expect(buttons().map(node => node.props.testID)).toEqual(['terminal-mode-hidden', 'terminal-mode-keys', 'terminal-mode-compose']);
+    expect(buttons().slice(0, 3).map(node => node.props.testID)).toEqual(['terminal-mode-hidden', 'terminal-mode-keys', 'terminal-mode-compose']);
+    expect(buttons().slice(3).map(node => node.props.accessibilityLabel)).toEqual([
+      'terminal.escapeKey', 'terminal.upKey', 'terminal.downKey', 'terminal.enterKey', undefined, undefined,
+      'terminal.paste', 'terminal.history', 'terminal.attach', 'terminal.openFiles', 'terminal.scanLinks', 'terminal.find',
+    ]);
+    await press('downKey');
+    expect(terminalHandle.input).toHaveBeenLastCalledWith('\u001b[B');
+    expect(shownMode()).toBe('hidden');
     act(() => { buttons()[0].props.onLongPress(); });
     expect(onOpenShells).toHaveBeenCalledTimes(1);
     expect(byTestID('terminal-key-row')).toHaveLength(0);

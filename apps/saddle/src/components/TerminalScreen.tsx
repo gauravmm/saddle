@@ -87,7 +87,7 @@ import {
   orderTerminalControls,
   swapTerminalArrowControls,
   terminalArrowControlCanSwap,
-  terminalControlIsVisible,
+  visibleTerminalControls,
   TERMINAL_CONTROL_HIT_SLOP,
   TERMINAL_ICON_CONTROL_CLASS,
   TERMINAL_TEXT_CONTROL_CLASS,
@@ -270,7 +270,7 @@ const TERMINAL_KEYS: Partial<Record<TerminalControlId, TerminalKeyDefinition>> =
     esc: ['ESC', '\u001b', 'text'],
     tab: ['TAB', '\t', 'text'],
     'ctrl-c-x2': ['^C×2', '\u0003\u0003', 'text'],
-    'shift-right': ['⇧→', '\u001b[1;2C', 'text'],
+    'shift-left': ['⇧←', '\u001b[1;2D', 'text'],
     'alt-m': ['ALT+M', '\u001bm', 'text'],
     up: ['↑', '\u001b[A', 'symbol'],
     left: ['←', '\u001b[D', 'symbol'],
@@ -577,6 +577,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const [controlOrder, setControlOrder] = useState(() =>
       orderTerminalControls(controlUsage),
     );
+    const controls = visibleTerminalControls(controlOrder, inputMode, composerAgent);
     const { canScrollRight, ...controlScroll } = useHorizontalScrollBounds();
     const scrollThumb = alternateScreen
       ? null
@@ -1362,7 +1363,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     }, [composerStore, onImagePasteBlocked]);
 
     const swapArrowControls = (control: TerminalControlId) => {
-      setControlOrder(order => swapTerminalArrowControls(order, control));
+      setControlOrder(order => ({ ...order, keys: swapTerminalArrowControls(order.keys, control) }));
     };
 
     const renderTerminalControl = (control: TerminalControlId) => {
@@ -1399,7 +1400,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             }
             symbolic={!icon && key[2] === 'symbol'}
             onLongPress={
-              terminalArrowControlCanSwap(control)
+              inputMode === 'keys' && terminalArrowControlCanSwap(control)
                 ? () => swapArrowControls(control)
                 : undefined
             }
@@ -2214,11 +2215,15 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
                   {modeButton('compose', MessageCircle, t('terminal.modeCompose'))}
                 </View>
               )}
-              {inputMode === 'hidden' && sessionControls}
               {!xr?.calibrated && calibrationKey}
-              {controlOrder
-                .filter(control => terminalControlIsVisible(control, inputMode))
-                .map(renderTerminalControl)}
+              {activeTarget && (
+                <>
+                  {controls.keys.map(renderTerminalControl)}
+                  <View className="mx-1 h-6 w-px bg-border" />
+                  {controls.features.map(renderTerminalControl)}
+                  {inputMode === 'hidden' && sessionControls}
+                </>
+              )}
               {xr?.calibrated && calibrationKey}
             </ScrollView>
             {canScrollRight && (
