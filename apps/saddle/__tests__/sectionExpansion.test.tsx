@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { useSectionExpansion } from '../src/hooks/useSectionExpansion';
+import { PersistSectionExpansion, useSectionExpansion } from '../src/hooks/useSectionExpansion';
 import { appStorage } from '../src/services/appStorage';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
@@ -29,5 +29,22 @@ test('a late settings read cannot undo a tap, and the next visit restores that c
   expect(section.expanded).toBe(false);
   act(() => section.toggleExpanded());
   expect(section.expanded).toBe(true);
+  act(() => renderer.unmount());
+});
+
+test('independent recordings can expand sections without reading or changing device preferences', () => {
+  jest.clearAllMocks();
+  let section!: ReturnType<typeof useSectionExpansion>;
+  function Terminal() {
+    section = useSectionExpansion('terminal');
+    return null;
+  }
+  let renderer!: ReactTestRenderer;
+  act(() => { renderer = create(<PersistSectionExpansion.Provider value={false}><Terminal /></PersistSectionExpansion.Provider>); });
+  expect(section.expanded).toBe(false);
+  act(() => section.toggleExpanded());
+  expect(section.expanded).toBe(true);
+  expect(appStorage.getItem).not.toHaveBeenCalled();
+  expect(appStorage.setItem).not.toHaveBeenCalled();
   act(() => renderer.unmount());
 });

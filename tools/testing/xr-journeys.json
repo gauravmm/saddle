@@ -472,6 +472,77 @@
     ]
   },
   {
+    "id": "toolbar",
+    "title": "Customize the terminal toolbar",
+    "goal": "Arrange keys for one keyboard layout, add a divider and restore the defaults.",
+    "steps": [
+      {
+        "action": "Open Terminal settings",
+        "tap": "Terminal, 11px · 5000 lines",
+        "expect": "Terminal toolbar",
+        "description": "The toolbar editor is the first action in Terminal.",
+        "id": "toolbar-01"
+      },
+      {
+        "action": "Review the layout",
+        "tap": "Terminal toolbar",
+        "expect": "Edit Esc",
+        "description": "Choose a keyboard layout and preview the controls for a particular agent.",
+        "id": "toolbar-02"
+      },
+      {
+        "action": "Move Esc after Tab",
+        "drag": "toolbar-handle-full-0",
+        "to": "toolbar-handle-full-1",
+        "expect": "Edit Tab",
+        "description": "Drag the handle to reorder a key. The live preview follows the list.",
+        "id": "toolbar-03"
+      },
+      {
+        "action": "Edit Tab",
+        "tap": "Edit Tab",
+        "expect": "Remove",
+        "description": "Regular keys can be changed or removed.",
+        "id": "toolbar-04"
+      },
+      {
+        "action": "Remove Tab",
+        "tap": "Remove",
+        "expect": "Edit Esc",
+        "description": "The remaining keys keep their order.",
+        "id": "toolbar-05"
+      },
+      {
+        "action": "Switch layouts",
+        "tap": "Keyboard hidden",
+        "expect": "Edit Esc",
+        "description": "Hidden keyboard shortcuts have their own order.",
+        "id": "toolbar-06"
+      },
+      {
+        "action": "Add a divider",
+        "tap": "Add divider",
+        "expect": "Edit Divider",
+        "description": "A divider can be dragged or removed like a key.",
+        "id": "toolbar-07"
+      },
+      {
+        "action": "Review the reset",
+        "tap": "Reset both layouts",
+        "expect": "Reset terminal toolbar?",
+        "description": "Reset affects both layouts, shared tools and agent assignments.",
+        "id": "toolbar-08"
+      },
+      {
+        "action": "Restore defaults",
+        "tap": "Reset",
+        "expect": "Add key",
+        "description": "Confirm to discard the custom layouts.",
+        "id": "toolbar-09"
+      }
+    ]
+  },
+  {
     "id": "empty",
     "nav": "Empty states",
     "title": "Find where to start a session",

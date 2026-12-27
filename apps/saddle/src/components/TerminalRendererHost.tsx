@@ -1,3 +1,4 @@
+import { applyTerminalModifiers, type TerminalKeyInput } from '../lib/terminalInput';
 import { parseTerminalSearchResult, type TerminalSearchResult } from '../lib/terminalSearch';
 import {
   forwardRef,
@@ -210,7 +211,7 @@ export interface TerminalRendererHandle {
   clearSearch: () => void;
   fit: () => void;
   focus: () => void;
-  input: (data: string) => boolean;
+  input: (data: TerminalKeyInput) => boolean;
   paste: (data: string) => void;
   readContext: () => Promise<string>;
   retry: () => void;
@@ -248,7 +249,7 @@ interface Props {
   offlineScroll?: PaneScrollInfo;
   style?: StyleProp<ViewStyle>;
   onReady?: () => void;
-  onInput: (target: TerminalRenderTarget, data: string, permit?: TerminalInputPermitLike) => void | Promise<void>;
+  onInput: (target: TerminalRenderTarget, data: TerminalKeyInput, permit?: TerminalInputPermitLike) => void | Promise<void>;
   onScroll: (target: TerminalRenderTarget, direction: 'up' | 'down', lines: number) => void;
   onScrollActivity?: (target: TerminalRenderTarget, scrolling: boolean) => void;
   onOfflineScroll: (target: TerminalRenderTarget, scroll: PaneScrollInfo) => void;
@@ -951,7 +952,7 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
     }
   }, [cancelResumeScroll, connectEntry, updateInputFacts]);
 
-  const reportQueuedInput = useCallback((entry: RendererEntry, data: string, permit: TerminalInputPermitLike) => {
+  const reportQueuedInput = useCallback((entry: RendererEntry, data: TerminalKeyInput, permit: TerminalInputPermitLike) => {
     const target = entry.target.session.status === 'connected'
       ? entry.target
       : {
@@ -1103,12 +1104,12 @@ export const TerminalRendererHost = forwardRef<TerminalRendererHandle, Props>(fu
       const key = activeKey.current;
       const entry = key ? entries.current.get(key) : null;
       if (!entry) return false;
-      if (
-        entry.target.session.status !== 'connected'
-        && isOfflineTerminalNavigationInput(data)
-      ) {
-        activeCall('herdrOfflineInput', [data]);
-        return true;
+      if (entry.target.session.status !== 'connected') {
+        const navigation = typeof data === 'string' ? data : applyTerminalModifiers(data, 'off', 'off');
+        if (isOfflineTerminalNavigationInput(navigation)) {
+          activeCall('herdrOfflineInput', [navigation]);
+          return true;
+        }
       }
       if (terminalLiveInputDisabled(entry.target)) return false;
       afterNativeInput(() => enqueueInput(entry, inputPermit => reportQueuedInput(entry, data, inputPermit))).catch(

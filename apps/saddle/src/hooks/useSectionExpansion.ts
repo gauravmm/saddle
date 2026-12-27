@@ -1,7 +1,10 @@
 import { appStorage } from '../services/appStorage';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { reportBackgroundFailure } from '../services/backgroundOperations';
+
+// A recorder journey must start independently of previous interactions.
+export const PersistSectionExpansion = createContext(true);
 
 /** Persists presentation state independently from the settings inside a section. */
 export function useSectionExpansion(
@@ -16,12 +19,14 @@ export function useSectionExpansion(
     | 'terminal',
   defaultExpanded = false,
 ) {
+  const persist = useContext(PersistSectionExpansion);
   const storageKey = `whip.${section}.expanded.v1`;
   const [expanded, setExpanded] = useState(defaultExpanded);
   const expandedRef = useRef(defaultExpanded);
   const expansionChanged = useRef(false);
 
   useEffect(() => {
+    if (!persist) return;
     let active = true;
     reportBackgroundFailure(
       appStorage.getItem(storageKey).then(value => {
@@ -36,18 +41,19 @@ export function useSectionExpansion(
     return () => {
       active = false;
     };
-  }, [defaultExpanded, section, storageKey]);
+  }, [defaultExpanded, persist, section, storageKey]);
 
   const toggleExpanded = useCallback(() => {
     const next = !expandedRef.current;
     expansionChanged.current = true;
     expandedRef.current = next;
     setExpanded(next);
+    if (!persist) return;
     reportBackgroundFailure(
       appStorage.setItem(storageKey, String(next)),
       `${section}-expansion-persist`,
     );
-  }, [section, storageKey]);
+  }, [persist, section, storageKey]);
 
   return { expanded, toggleExpanded };
 }

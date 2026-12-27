@@ -5,6 +5,7 @@ import { FloatingWarningBanner } from './FloatingWarningBanner';
 import { GitHubMark } from './GitHubMark';
 import { EMPTY_TERMINAL_SEARCH } from '../lib/terminalSearch';
 import {
+  Fragment,
   forwardRef,
   useCallback,
   useEffect,
@@ -84,6 +85,7 @@ import { shouldDisplayLatencyWarning } from '@/src/lib/latencyWarning';
 import { cn } from '@/src/lib/utils';
 import { APP_FROSTED_GLASS_SURFACE_PROPS } from '../lib/appGlass';
 import {
+  isTerminalControlId,
   orderTerminalControls,
   swapTerminalArrowControls,
   terminalArrowControlCanSwap,
@@ -94,6 +96,7 @@ import {
   type TerminalControlId,
   type TerminalControlUsage,
 } from '../lib/terminalControls';
+import { toolbarLabel, visibleToolbar, type ToolbarItem } from '../lib/terminalToolbar';
 import { presentedTerminalInputMode, type TerminalInputEvent, type TerminalInputMode } from '../lib/terminalInputMode';
 import { OfflineTerminalBackend } from '../lib/offlineTerminalBackend';
 import {
@@ -123,6 +126,7 @@ import Animated, { useAnimatedRef, useAnimatedStyle, useDerivedValue } from 'rea
 import { recordTerminalKeyboardDiagnostic } from '../services/terminalKeyboardDiagnostics';
 import {
   applyTerminalModifiers,
+  type TerminalKeyInput,
   type TerminalModifierState,
 } from '../lib/terminalInput';
 import {
@@ -395,7 +399,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       onControlBarHeightChange,
       latencyMs = null,
       latencyWarningActive = false,
-      onControlUse,
+      onControlUse: recordControlUse,
       onHistoryEntry,
       composerStore,
       composerDraftRequest,
@@ -577,7 +581,24 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     const [controlOrder, setControlOrder] = useState(() =>
       orderTerminalControls(controlUsage),
     );
+    const { toolbar } = preferences;
+    useEffect(() => {
+      // A reset replaces usage with an empty record. Keep the row stable
+      // while ordinary key presses are still accumulating usage.
+      if (!Object.keys(controlUsage).length) setControlOrder(orderTerminalControls(controlUsage));
+    }, [controlUsage]);
+    const onControlUse = (id: TerminalControlId) => {
+      if (!toolbar) recordControlUse(id);
+    };
     const controls = visibleTerminalControls(controlOrder, inputMode, composerAgent);
+    const toolbarItems = toolbar ? visibleToolbar(toolbar, inputMode, composerAgent) : null;
+    const visibleKeys: readonly string[] = toolbarItems?.map(item => item.key) ?? controls.keys;
+    // Clear armed and locked modifiers as soon as their toggles disappear.
+    useLayoutEffect(() => {
+      if (ctrl !== 'off' && !visibleKeys.includes('ctrl')) setCtrl('off');
+      if (shift !== 'off' && !visibleKeys.includes('shift')) setShift('off');
+      if (alt !== 'off' && !visibleKeys.includes('alt')) setAlt('off');
+    }, [alt, ctrl, shift, setAlt, setCtrl, setShift, visibleKeys]);
     const { canScrollRight, ...controlScroll } = useHorizontalScrollBounds();
     const scrollThumb = alternateScreen
       ? null
@@ -919,7 +940,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     };
 
     const sendInput = async (
-      data: string,
+      data: TerminalKeyInput,
       target: TerminalRenderTarget | null = activeTargetRef.current,
       fromRenderer = false,
       permit?: TerminalInputPermitLike,
@@ -932,7 +953,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
       )
         return true;
       if (target.key !== activeTargetRef.current?.key)
-        return writeInput(data, target, permit);
+        return writeInput(applyTerminalModifiers(data, 'off', 'off'), target, permit);
       const value = applyTerminalModifiers(
         data,
         ctrlRef.current,
@@ -994,6 +1015,8 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     // Ask for the keyboard once on entering keys and once on each return to the
     // window. In between, a keyboard the system hid stays hidden until a tap.
     const keysOwnInput = keysActive && !searchOpen && !historyOpen;
+    const backspaceEnabled = ready && terminalViewVisible && !searchOpen && !historyOpen
+      && (inputMode === 'keys' || inputMode === 'hidden');
     useEffect(() => {
       if (!ready || !keysOwnInput) return;
       renderer.current?.focus();
@@ -1372,7 +1395,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
           <BackspaceKey
             key={`backspace-${activeTargetKey}`}
             label={t('terminal.backspaceKey')}
-            enabled={ready && keysOwnInput}
+            enabled={backspaceEnabled}
             onUse={() => onControlUse(control)}
             send={() => reportBackgroundFailure(sendInput('\u007f'), TERMINAL_INPUT_CONTEXT)}
           />
@@ -1400,7 +1423,7 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             }
             symbolic={!icon && key[2] === 'symbol'}
             onLongPress={
-              inputMode === 'keys' && terminalArrowControlCanSwap(control)
+              !toolbar && inputMode === 'keys' && terminalArrowControlCanSwap(control)
                 ? () => swapArrowControls(control)
                 : undefined
             }
@@ -1632,6 +1655,32 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
             />
           )}
         </TerminalControlButton>
+      );
+    };
+
+    const renderToolbarItem = (item: ToolbarItem) => {
+      const { key, mods, id } = item;
+      if (key === 'divider') return <View key={id} className="mx-1 h-6 w-px bg-border" />;
+      if (!mods.length && isTerminalControlId(key)) {
+        return <Fragment key={id}>{renderTerminalControl(key)}</Fragment>;
+      }
+      const data = key === 'delete' ? '\u001b[3~'
+        : key === 'backspace' ? '\u007f'
+        : key === 'space' ? ' '
+        : isTerminalControlId(key) ? TERMINAL_KEYS[key]?.[1]
+        : key.length === 1 ? key : undefined;
+      if (!data) return null;
+      const label = toolbarLabel(item);
+      return (
+        <TerminalKey
+          key={id}
+          label={label}
+          accessibilityLabel={label}
+          onPress={() => reportBackgroundFailure(
+            sendInput(mods.length ? { data, mods } : data),
+            TERMINAL_INPUT_CONTEXT,
+          )}
+        />
       );
     };
 
@@ -2218,9 +2267,13 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
               {!xr?.calibrated && calibrationKey}
               {activeTarget && (
                 <>
-                  {controls.keys.map(renderTerminalControl)}
-                  <View className="mx-1 h-6 w-px bg-border" />
-                  {controls.features.map(renderTerminalControl)}
+                  {toolbarItems ? toolbarItems.map(renderToolbarItem) : (
+                    <>
+                      {controls.keys.map(renderTerminalControl)}
+                      <View className="mx-1 h-6 w-px bg-border" />
+                      {controls.features.map(renderTerminalControl)}
+                    </>
+                  )}
                   {inputMode === 'hidden' && sessionControls}
                 </>
               )}

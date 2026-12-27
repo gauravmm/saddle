@@ -6,14 +6,16 @@ import { XrPresentation } from './XrPresentationJourney';
 
 export default function JourneyApp({ flow }: { flow: string }) {
   switch (flow) {
+    case 'toolbar':
     case 'settings':
       return <MainJourneys initialSettings />;
     case 'empty':
       return <MainJourneys empty />;
     case 'pins':
       return <MainJourneys pins />;
-    case 'main':
     case 'search':
+      return <MainJourneys initialClosed={['cherusci/docs']} />;
+    case 'main':
     case 'add':
     case 'notification':
       return <MainJourneys />;

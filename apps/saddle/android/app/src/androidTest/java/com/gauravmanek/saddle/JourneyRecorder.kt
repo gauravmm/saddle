@@ -114,6 +114,14 @@ class JourneyRecorder {
           }
           when {
             step.has("start") -> find(step.getString("start"))
+            step.has("drag") -> {
+              val start = Rect().also { find(step.getString("drag")).getBoundsInScreen(it) }
+              val end = Rect().also { find(step.getString("to")).getBoundsInScreen(it) }
+              val drag = instrumentation.uiAutomation.executeShellCommand(
+                "input swipe ${start.centerX()} ${start.centerY()} ${end.centerX()} ${end.centerY()} 600"
+              )
+              android.os.ParcelFileDescriptor.AutoCloseInputStream(drag).use { it.readBytes() }
+            }
             step.has("swipeLeft") -> {
               val bounds = Rect()
               find(step.getString("swipeLeft")).getBoundsInScreen(bounds)
@@ -347,7 +355,7 @@ class JourneyRecorder {
         // A modal backdrop may share the Cancel button's label. Its center
         // is covered by the dialog, so prefer the smaller visible target.
         root.flatten().filter { node ->
-          node.isVisibleToUser && (!editable || node.isEditable) && listOf(node.text, node.contentDescription).any {
+          node.isVisibleToUser && (!editable || node.isEditable) && listOf(node.text, node.contentDescription, node.viewIdResourceName).any {
             it?.toString()?.trim()?.removeSuffix(",") == label
           }
         }.minByOrNull { node ->

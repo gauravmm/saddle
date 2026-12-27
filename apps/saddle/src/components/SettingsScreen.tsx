@@ -78,6 +78,8 @@ import { removeAppBackgroundImage, selectAppBackgroundImage } from '@/src/servic
 import { openNotificationSettings } from '@/src/services/notificationSettings';
 import { removeTerminalBackgroundImage, selectTerminalBackgroundImage } from '@/src/services/terminalBackground';
 import { hapticPress, IconButton } from './app-ui';
+import type { TerminalControlUsage } from '../lib/terminalControls';
+import { TerminalToolbarEditor } from './deferredScreens';
 import { ConfirmationPopup } from './ConfirmationPopup';
 import { DeviceBackupDetails } from './DeviceBackupDetails';
 import { GlassSurface, useAppGlassEnabled } from './GlassSurface';
@@ -138,6 +140,8 @@ export interface SettingsSectionProps {
   onAgentCommandChange: (value: string) => void;
   onDeleteTerminalHistory: (entries: readonly string[]) => void;
   terminalPreferences: TerminalPreferences;
+  terminalControlUsage?: TerminalControlUsage;
+  onToolbarChange: (layout: TerminalPreferences['toolbar']) => void;
   onTerminalPreferencesChange: (value: TerminalPreferences) => void;
 }
 
@@ -283,10 +287,11 @@ export function SettingsSection(props: SettingsSectionProps) {
   const { expanded: securityExpanded, toggleExpanded: toggleSecurity } = useSectionExpansion('security');
   const { expanded: appearanceExpanded, toggleExpanded: toggleAppearance } = useSectionExpansion('appearance');
   const preferredAgent = agentKinds.find(kind => kind === props.agentCommand.trim().split(/\s+/)[0]);
-  const { expanded: herdExpanded, toggleExpanded: toggleHerd } = useSectionExpansion('herd');
+  const { expanded: agentsExpanded, toggleExpanded: toggleAgents } = useSectionExpansion('herd');
   const { expanded: terminalExpanded, toggleExpanded: toggleTerminal } = useSectionExpansion('terminal');
   const [doubleTapExpanded, setDoubleTapExpanded] = useState(false);
   const [volumeKeyEditor, setVolumeKeyEditor] = useState<TerminalVolumeKey | null>(null);
+  const [toolbarOpen, setToolbarOpen] = useState(false);
   const [historyManagerOpen, setHistoryManagerOpen] = useState(false);
   const { t } = useTranslation();
   const appBackground = useBackgroundImageActions({
@@ -423,7 +428,13 @@ export function SettingsSection(props: SettingsSectionProps) {
         iconTint="ios:bg-settings-terminal"
         expanded={terminalExpanded}
         onToggle={toggleTerminal}>
-        <SettingRow
+        <ActionRow
+          title={t('toolbar.title')}
+          copy={t('toolbar.copy')}
+          icon={SquareTerminal}
+          onPress={() => setToolbarOpen(true)}
+        />
+        <SettingRow divided
           title={t('settings.fullscreenTerminal')}
           copy={t('settings.fullscreenTerminalCopy')}
           value={props.terminalPreferences.fullscreen}
@@ -592,12 +603,12 @@ export function SettingsSection(props: SettingsSectionProps) {
       </CollapsibleSectionCard>
 
       <CollapsibleSectionCard
-        title={t('settings.herd')}
+        title={t('settings.agents')}
         description={preferredAgent ? agentNames[preferredAgent] : t('launcher.shell')}
         icon={Bot}
         iconTint="ios:bg-settings-agents"
-        expanded={herdExpanded}
-        onToggle={toggleHerd}>
+        expanded={agentsExpanded}
+        onToggle={toggleAgents}>
         <View className="p-3.5">
           <DetailsTitle
             title={t('settings.agentCommand')}
@@ -633,6 +644,14 @@ export function SettingsSection(props: SettingsSectionProps) {
           setVolumeKeyEditor(null);
         }}
       /> : null}
+      {toolbarOpen && (
+        <TerminalToolbarEditor
+          layout={props.terminalPreferences.toolbar}
+          usage={props.terminalControlUsage}
+          onChange={props.onToolbarChange}
+          onClose={() => setToolbarOpen(false)}
+        />
+      )}
       <TerminalHistoryManager
         entries={props.terminalHistory}
         visible={historyManagerOpen}

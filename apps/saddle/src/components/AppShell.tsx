@@ -410,6 +410,7 @@ export function AppShell({
                           agentCommand={agentCommand}
                           terminalHistory={history.entries}
                           terminalPreferences={storedPreferences.terminal}
+                          terminalControlUsage={terminalControlUsage}
                           onAlertsChange={value =>
                             preferences.setPreference('alertsEnabled', value)
                           }
@@ -520,6 +521,7 @@ export function AppShell({
                             preferences.setPreference('agentCommand', value)
                           }
                           onDeleteTerminalHistory={history.remove}
+                          onToolbarChange={preferences.setTerminalToolbar}
                           onTerminalPreferencesChange={
                             preferences.setTerminalPreferences
                           }

@@ -11,6 +11,7 @@
   "Close a space": ["hold:space", "tap:Close space", "tap:confirm-close-space", "verified:space-closed", "verified:bytes:t1"],
   "Return to the feed and reopen a terminal": ["see:terminal-surface", "back", "see:herd-new-session", "see:terminal-surface"],
   "Select all input modes": ["tap:terminal-mode-keys", "mode:keys", "tap:terminal-mode-compose", "mode:compose", "tap:terminal-mode-hidden", "mode:hidden"],
+  "Reorder, use and reset terminal shortcuts": ["tap:toolbar-hidden", "tap:toolbar-edit-hidden-0", "tap:toolbar-mod-shift", "tap:toolbar-save", "verified:modified-toolbar-key", "tap:toolbar-reset", "tap:toolbar-reset", "verified:toolbar-reset"],
   "Direct typing reaches SSH": ["mode:keys", "type:keys", "verified:bytes:t1"],
   "Delete beyond the local buffer": ["mode:keys", "type:keys", "delete:73", "type:keys", "verified:bytes:t1"],
   "Send a composed message": ["mode:compose", "type:compose", "tap:terminal-compose-send", "verified:bytes:t1"],

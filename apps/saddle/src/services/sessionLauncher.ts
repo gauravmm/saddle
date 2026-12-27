@@ -1,19 +1,13 @@
 import type { HostRuntimeConnection, RuntimeAgentKind } from 'react-native-saddle-ssh';
+import { agentKinds } from '../lib/agentKinds';
 import { appStorage } from './appStorage';
 import { reportBackgroundFailure } from './backgroundOperations';
 
 export type LauncherRemote = Pick<HostRuntimeConnection, 'execute' | 'listDirectory'>;
 export type LauncherChoice = RuntimeAgentKind | 'shell';
 
-export const agentNames = {
-  codex: 'Codex',
-  claude: 'Claude Code',
-  opencode: 'OpenCode',
-  pi: 'Pi',
-  agy: 'Antigravity',
-} satisfies Record<RuntimeAgentKind, string>;
+export { agentNames, agentKinds } from '../lib/agentKinds';
 
-export const agentKinds = Object.keys(agentNames) as RuntimeAgentKind[];
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const prefix = 'whip.launcher.v1.';
 

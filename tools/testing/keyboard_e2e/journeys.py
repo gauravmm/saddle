@@ -335,6 +335,53 @@ def journeys() -> list[dict[str, Any]]:
             ],
         },
         {
+            "id": "toolbar",
+            "title": "Customize the terminal toolbar",
+            "goal": "Arrange keys for one keyboard layout, add a divider and restore the defaults.",
+            "steps": [
+                step(
+                    "Open Terminal settings",
+                    "The toolbar editor is the first action in Terminal.",
+                    tap="Terminal, 11px · 5000 lines",
+                    expect="Terminal toolbar",
+                ),
+                step(
+                    "Review the layout",
+                    "Choose a keyboard layout and preview the controls for a particular agent.",
+                    tap="Terminal toolbar",
+                    expect="Edit Esc",
+                ),
+                step(
+                    "Move Esc after Tab",
+                    "Drag the handle to reorder a key. The live preview follows the list.",
+                    drag="toolbar-handle-full-0",
+                    to="toolbar-handle-full-1",
+                    expect="Edit Tab",
+                ),
+                step("Edit Tab", "Regular keys can be changed or removed.", tap="Edit Tab", expect="Remove"),
+                step("Remove Tab", "The remaining keys keep their order.", tap="Remove", expect="Edit Esc"),
+                step(
+                    "Switch layouts",
+                    "Hidden keyboard shortcuts have their own order.",
+                    tap="Keyboard hidden",
+                    expect="Edit Esc",
+                ),
+                step(
+                    "Add a divider",
+                    "A divider can be dragged or removed like a key.",
+                    tap="Add divider",
+                    expect="Edit Divider",
+                ),
+                step(
+                    "Review the reset",
+                    "Reset affects both layouts, shared tools and agent assignments.",
+                    tap="Reset both layouts",
+                    expect="Reset terminal toolbar?",
+                ),
+                step("Restore defaults", "Confirm to discard the custom layouts.", tap="Reset", expect="Add key"),
+            ],
+        },
+        {
             "id": "empty",
             "nav": "Empty states",
             "title": "Find where to start a session",

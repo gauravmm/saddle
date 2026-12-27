@@ -89,7 +89,8 @@ import { HerdHostSetup } from './HerdHostSetup';
 const HERD_AGENT_LABEL_SEPARATOR = ' · ';
 const SEARCH_BAR_SLOT_HEIGHT = 60;
 const TARGET_HEIGHT = feedTargetHeight(Platform.OS);
-const MACHINE_GAP = 8;
+const CARD_GAP = 8;
+const MACHINE_GAP = 16;
 
 type GroupPos = 'only' | 'first' | 'middle' | 'last';
 type PaneLayout = 'single' | 'grouped' | 'pinned';
@@ -550,17 +551,25 @@ const HerdScreenContent = memo(function HerdContent({
     [feedItems],
   );
 
+  // A machine and its panes share the same sticky inset. Only the first
+  // machine can follow pinned shortcuts instead of another machine.
+  const machineGap = useCallback((index: number) => {
+    const [first, second] = stickyHeaderIndices;
+    if (second !== undefined && index + 1 >= second) return MACHINE_GAP;
+    return first > 1 ? CARD_GAP : 0;
+  }, [stickyHeaderIndices]);
+
   const scrollToFeedIndex = useCallback((index: number) => {
     const target = feedItems[index];
-    const headerHasGap = stickyHeaderIndices.some(header => header > 1 && header <= index);
+    const gap = machineGap(index);
     flatListRef.current?.scrollToIndex({
       index,
       animated: true,
       // Keep the target visible below the sticky server header.
       viewOffset: target?.kind === 'agent' && target.layout !== 'pinned'
-        ? headerHeight + (headerHasGap ? MACHINE_GAP : 0) : 0,
+        ? headerHeight + gap : 0,
     });
-  }, [feedItems, headerHeight, stickyHeaderIndices]);
+  }, [feedItems, headerHeight, machineGap]);
 
   const [revealBlocked, setRevealBlocked] = useState(false);
   useEffect(() => {
@@ -630,6 +639,7 @@ const HerdScreenContent = memo(function HerdContent({
       }
       if (item.kind === 'space') {
         const { hostId, spaceId } = item;
+        const followsMachine = feedItems[index - 1]?.kind === 'host-header';
         const title = item.title || t('herd.untitledSpace');
         const canCollapse = !normalizedSearch;
         const disabled = !canCollapse && !item.editable;
@@ -671,7 +681,7 @@ const HerdScreenContent = memo(function HerdContent({
               } : undefined}
               className="min-w-0 flex-1 px-1"
             >
-              <View className="flex-row items-end gap-2 pb-2" style={{ minHeight: lineHeight }}>
+              <View className={`flex-row gap-2 ${followsMachine ? 'items-center' : 'items-end pb-2'}`} style={{ minHeight: lineHeight }}>
                 <Text className={`shrink ${listStyles.group} text-muted-foreground`} numberOfLines={1} ellipsizeMode="head">{title}</Text>
                 <Text className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.count}</Text>
                 <View className="flex-1" />
@@ -683,7 +693,7 @@ const HerdScreenContent = memo(function HerdContent({
             {item.editable && (
               <Pressable accessibilityRole="button" accessibilityLabel={t('herd.addPaneTo', { space: title, host: item.host })}
                 style={{ height: lineHeight }}
-                className="w-12 items-center justify-end pb-2"
+                className={`w-12 items-center ${followsMachine ? 'justify-center' : 'justify-end pb-2'}`}
                 onPress={hapticPress(() => setSpaceAction({ kind: 'launch', hostId, spaceId }))}>
                 <Icon as={Plus} size={18} color={colors.link} />
               </Pressable>
@@ -706,7 +716,7 @@ const HerdScreenContent = memo(function HerdContent({
         } : undefined;
         const connect = !pending && host && onConnectSavedHost ? hapticPress(() => onConnectSavedHost(host)) : undefined;
         return (
-          <SwipeableMachineHeader gap={index ? MACHINE_GAP : 0} edit={edit} editLabel={editLabel}>
+          <SwipeableMachineHeader gap={machineGap(index)} edit={edit} editLabel={editLabel}>
             <View className={stackHeader ? 'flex-col' : 'flex-row'} style={{
               height: headerHeight,
               backgroundColor: queue?.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30'),
@@ -794,6 +804,8 @@ const HerdScreenContent = memo(function HerdContent({
     },
     [
       agentActionKey,
+      feedItems,
+      machineGap,
       headerHeight,
       lineHeight,
       stackHeader,
@@ -871,7 +883,7 @@ const HerdScreenContent = memo(function HerdContent({
         className="flex-1"
         contentContainerClassName="px-4"
         contentContainerStyle={{
-          paddingBottom: Math.max(bottom, MACHINE_GAP),
+          paddingBottom: Math.max(bottom, CARD_GAP),
           minHeight:
             listViewportHeight > 0
               ? listViewportHeight + SEARCH_BAR_SLOT_HEIGHT
@@ -1648,7 +1660,7 @@ const AgentRow = memo(
 
     return (
         <View className="relative overflow-hidden" style={layout !== 'grouped' && (position === 'first' || position === 'only')
-          ? { ...radiusStyle, marginTop: MACHINE_GAP } : radiusStyle}>
+          ? { ...radiusStyle, marginTop: CARD_GAP } : radiusStyle}>
           <Animated.View
             className="absolute inset-y-0 right-0 overflow-hidden"
             style={revealStyle}

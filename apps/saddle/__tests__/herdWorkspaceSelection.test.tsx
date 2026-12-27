@@ -848,7 +848,7 @@ describe('Herd feed and new sessions', () => {
     expect(screen.onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  test('multi-pane headers add no gap after machines, panes or collapsed spaces', () => {
+  test('only multi-pane headers directly below a machine center their controls through folding and filtering', () => {
     const tray = multiTray();
     const second = tray.agents.map(item => ({ ...item, hostId: 'other', hostLabel: 'Orchard' }));
     const nextSpace = tray.agents.map(item => ({
@@ -864,10 +864,12 @@ describe('Herd feed and new sessions', () => {
     const titles = () => renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' });
     const checkMargins = () => {
       expect(titles()).toHaveLength(3);
-      for (const title of titles()) {
+      for (const [index, title] of titles().entries()) {
         expect(title.parent!.props.className).not.toMatch(/mt-/);
         const row = title.find(node => node.props.style?.minHeight !== undefined);
-        expect(row.props.className).toContain('pb-2');
+        expect(row.props.className).toContain(index === 1 ? 'items-end' : 'items-center');
+        const add = title.parent!.findAllByProps({ accessibilityLabel: 'herd.addPaneTo' })[0];
+        if (add) expect(add.props.className).toContain(index === 1 ? 'justify-end' : 'justify-center');
         expect(row.props.style.minHeight).toBeGreaterThanOrEqual(48);
       }
     };
@@ -892,11 +894,11 @@ describe('Herd feed and new sessions', () => {
     const sticky = () => findHost(renderer.root, 'FlatList').props.stickyHeaderIndices;
     // Search occupies index zero. The first server has two panes, the second one.
     const machineInsets = () => ['Orchard', 'Other'].map(label => button(label).parent!.parent!.parent!.props.style.paddingTop);
-    expect(machineInsets()).toEqual([8, 8]);
+    expect(machineInsets()).toEqual([16, 16]);
     expect(sticky()).toEqual([1, 5, 7]);
     act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.onPress(); });
     expect(sticky()).toEqual([1, 3, 5]);
-    expect(machineInsets()).toEqual([8, 8]);
+    expect(machineInsets()).toEqual([16, 16]);
     act(() => { button('herd.searchAgents').props.onChangeText('Second task'); });
     expect(feedAgents(renderer.root)).toEqual([second]);
     expect(renderer.root.findAllByProps({ accessibilityLabel: 'Jump to All · 1' })).toHaveLength(0);

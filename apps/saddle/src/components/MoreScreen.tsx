@@ -101,6 +101,7 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
           agentCommand={props.agentCommand}
           terminalHistory={props.terminalHistory}
           terminalPreferences={props.terminalPreferences}
+          terminalControlUsage={props.terminalControlUsage}
           onAlertsChange={props.onAlertsChange}
           onAgentAlertLevelChange={props.onAgentAlertLevelChange}
           onBackgroundMonitoringChange={props.onBackgroundMonitoringChange}
@@ -122,6 +123,7 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
           onReopenTerminalOnLaunchChange={props.onReopenTerminalOnLaunchChange}
           onAgentCommandChange={props.onAgentCommandChange}
           onDeleteTerminalHistory={props.onDeleteTerminalHistory}
+          onToolbarChange={props.onToolbarChange}
           onTerminalPreferencesChange={props.onTerminalPreferencesChange}
         />
         <AboutSection onOpenLicenses={props.onOpenLicenses}>

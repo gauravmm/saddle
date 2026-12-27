@@ -78,6 +78,7 @@ function settingsProps(): SettingsSectionProps {
     onReopenTerminalOnLaunchChange: jest.fn(),
     onAgentCommandChange: jest.fn(),
     onDeleteTerminalHistory: jest.fn(),
+    onToolbarChange: jest.fn(),
     onTerminalPreferencesChange: jest.fn(),
   };
 }
@@ -91,6 +92,7 @@ test('phone settings lead with summaries and a connected display promotes the XR
     const sections = () => renderer.root.findAllByType('Section' as never).map(node => node.props);
     expect(sections().map(section => section.title).slice(0, 2)).toEqual(['settings.notifications', 'settings.terminal']);
     expect(sections().map(section => section.title)).not.toContain('settings.developer');
+    expect(sections().map(section => section.title)).toContain('settings.agents');
     expect(sections().every(section => section.description && !section.expanded)).toBe(true);
     expect(sections()[0].description).toBe('settings.off');
     expect(sections()[1].description).toContain(`${props.terminalPreferences.fontSize}px`);

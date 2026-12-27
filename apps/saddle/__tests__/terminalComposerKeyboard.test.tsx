@@ -192,7 +192,7 @@ function MockMessageComposer(composerProps: ComponentProps<typeof MessageCompose
 const submitPastes = async (_target: unknown, parts: readonly string[], _first: boolean, permit: TerminalSubmissionPermitLike): Promise<void> => { await permit.dispatch([...parts]); };
 const terminalHandle = {
   paste: jest.fn(),
-  input: jest.fn(() => true),
+  input: jest.fn((_data: unknown) => true),
   submitPastes: jest.fn(submitPastes),
   fit: jest.fn(),
   focus: jest.fn(),
@@ -476,6 +476,69 @@ test('terminal keys and modifier locking give selection feedback while composer 
   await enter('compose');
   act(() => { ui('MessageComposer').props.onChangeText('hello'); });
   expect(Haptics.selectionAsync).toHaveBeenCalledTimes(3);
+});
+
+test('custom keys retain manual order and combine queued shortcuts with sticky modifiers', async () => {
+  const writeToTerminal = jest.fn();
+  const activeTarget = { ...target, client: { ...target.client, terminal: { writeToTerminal } } } as unknown as typeof target;
+  mount({
+    activeTarget,
+    targets: [activeTarget],
+    preferences: {
+      ...props.preferences,
+      toolbar: {
+        full: [
+          { id: '1', key: 'ctrl', mods: [], pins: [] },
+          { id: '2', key: 'up', mods: ['shift'], pins: [] },
+          { id: '3', key: 'up', mods: [], pins: [] },
+          { id: '4', key: 'm', mods: ['alt'], pins: ['agy'] },
+        ],
+        hidden: [],
+        tools: [{ id: '5', key: 'history', mods: [], pins: [] }],
+      },
+    },
+  }, 'keys');
+  const buttons = byTestID('terminal-input-keys')[0].findAll(node => String(node.type) === 'Button').slice(3);
+  expect(buttons.map(node => node.props.accessibilityLabel)).toEqual([
+    'terminal.ctrlModifier', 'Shift+↑', 'terminal.upKey', 'terminal.history',
+  ]);
+  expect(button('upKey').props.onLongPress).toBeUndefined();
+  act(() => { ui('TerminalRendererHost').props.onProtocolStateChange(activeTarget, { kittyKeyboardReportAll: true }); });
+  await press('ctrlModifier');
+  await act(async () => buttons[1].props.onPress());
+  const [queued] = terminalHandle.input.mock.calls[0];
+  await act(async () => ui('TerminalRendererHost').props.onInput(activeTarget, queued));
+  expect(writeToTerminal.mock.calls[0][1]).toBe('\u001b[1;6:1A');
+  expect(button('ctrlModifier').props.accessibilityState.selected).toBe(false);
+  expect(props.onControlUse).not.toHaveBeenCalled();
+});
+
+test('only modifiers still visible after agent and mode changes stay locked', async () => {
+  const ctrl = { id: 'ctrl', key: 'ctrl', mods: [], pins: ['codex'] };
+  const shift = { id: 'shift', key: 'shift', mods: [], pins: [] };
+  const preferences = { ...props.preferences, toolbar: { full: [ctrl, shift], hidden: [], tools: [] } };
+  mount({ preferences, composerAgent: 'codex' }, 'keys');
+  act(() => {
+    button('ctrlModifier').props.onLongPress();
+    button('shiftModifier').props.onLongPress();
+  });
+  act(() => renderer.update(<TerminalScreen {...props} preferences={preferences} composerAgent="agy" />));
+  act(() => renderer.update(<TerminalScreen {...props} preferences={preferences} composerAgent="codex" />));
+  expect(button('ctrlModifier').props.accessibilityState.selected).toBe(false);
+  expect(button('shiftModifier').props.accessibilityState.selected).toBe(true);
+  await enter('hidden');
+  expect(terminalHandle.setInputModifiers).toHaveBeenLastCalledWith(false);
+});
+
+test('reset clears the mounted learned order without reordering on each use', () => {
+  mount({ controlUsage: { enter: 1 } }, 'keys');
+  const first = () => byTestID('terminal-input-keys')[0]
+    .findAll(node => String(node.type) === 'Button')[3].props.accessibilityLabel;
+  expect(first()).toBe('terminal.enterKey');
+  act(() => renderer.update(<TerminalScreen {...props} controlUsage={{ enter: 1, esc: 2 }} />));
+  expect(first()).toBe('terminal.enterKey');
+  act(() => renderer.update(<TerminalScreen {...props} controlUsage={{}} />));
+  expect(first()).toBe('terminal.escapeKey');
 });
 
 test('Backspace repeats only while held in the active terminal', async () => {

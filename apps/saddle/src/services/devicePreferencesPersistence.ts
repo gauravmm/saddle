@@ -33,6 +33,11 @@ export class DevicePreferencesPersistence {
     this.dirty = true;
   }
 
+  resetTerminalControlUsage(): void {
+    this.usage = {};
+    this.dirty = true;
+  }
+
   recordTerminalControlUse(control: TerminalControlId): void {
     if (!this.preferences) return;
     this.usage = incrementTerminalControlUsage(this.usage, control);

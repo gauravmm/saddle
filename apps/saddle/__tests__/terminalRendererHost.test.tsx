@@ -905,6 +905,17 @@ describe('TerminalRendererHost lifecycle', () => {
     expect(eventCallbacks.onInput).not.toHaveBeenCalled();
   });
 
+  test('a custom Ctrl+Up shortcut navigates offline scrollback without reserving live input', async () => {
+    const client = createClient({ 'term-1': latestScroll });
+    const target = createTarget('term-1', client, latestScroll);
+    const { handle, injected } = await mountReadyHost({
+      ...target, session: { ...target.session, status: 'disconnected' },
+    });
+    act(() => { handle.current!.input({ data: '\u001b[A', mods: ['ctrl'] }); });
+    expect(injected).toContain(`window.herdrOfflineInput("${target.key}", ${JSON.stringify('\u001b[1;5A')}); true;`);
+    expect(client.terminal.reserveInput).not.toHaveBeenCalled();
+  });
+
   test('a disconnected downstream terminal rejects IME input even when its gateway is connected', async () => {
     const client = createClient({ 'term-1': latestScroll });
     const target = {

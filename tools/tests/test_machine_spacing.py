@@ -15,7 +15,17 @@ class MachineSpacingTest(unittest.TestCase):
             height = 44 if ios else 48
             border = 0 if ios else 1
             scale = 1 if ios else 2.625
-            for shifted in ("", "main-01 after Open", "main-01", "main-02", "empty-01", "empty-02", "launcher-02"):
+            for shifted in (
+                "",
+                "main-01 after Open",
+                "main-01",
+                "main-02",
+                "empty-01",
+                "empty-02",
+                "launcher-02",
+                "search-01 after New",
+                "search-01 after Open",
+            ):
                 with self.subTest(ios=ios, shifted=shifted):
 
                     def frame(
@@ -39,21 +49,38 @@ class MachineSpacingTest(unittest.TestCase):
                             "Open Update quick start guide terminal on Cherusci, Idle": (0, single, 300),
                             "whip-xr on Cherusci, 2 windows": (0, group, 250),
                             "Open Compare XR pitch dead-zone terminal on Cherusci": (0, 320, 300),
-                            "Orchard": (0, 320 + height + (12 if shifted == "main-01" else 8) + border, 300),
+                            "Orchard": (0, 320 + height + (12 if shifted == "main-01" else 16) + border, 300),
                         },
                     )
                     frame(
                         "main-02",
                         {
                             "whip-xr on Cherusci": (0, group, 250),
-                            "Orchard": (0, group + height + (12 if shifted == "main-02" else 8), 300),
+                            "Orchard": (0, group + height + (12 if shifted == "main-02" else 16), 300),
+                        },
+                    )
+                    frame(
+                        "search-01",
+                        {
+                            "New session or add pane on Cherusci": (0, host, 300),
+                            "whip-xr on Cherusci": (
+                                0,
+                                host + height + (8 if shifted == "search-01 after New" else 0),
+                                250,
+                            ),
+                            "Open Compare XR pitch dead-zone terminal on Cherusci": (0, 320, 300),
+                            "Orchard": (
+                                0,
+                                320 + height + (8 if shifted == "search-01 after Open" else 16) + border,
+                                300,
+                            ),
                         },
                     )
                     frame(
                         "empty-01",
                         {
                             "Connect to Build": (0, 250, 300),
-                            "Connect to Workshop": (0, 250 + height + (12 if shifted == "empty-01" else 8), 300),
+                            "Connect to Workshop": (0, 250 + height + (12 if shifted == "empty-01" else 16), 300),
                         },
                     )
                     frame(

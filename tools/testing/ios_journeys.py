@@ -27,6 +27,18 @@ def ios_flows() -> list[dict[str, Any]]:
     return shared
 
 
+def fill_field(driver: IOSDriver, field: str, text: str) -> None:
+    # XCUITest typeText can outrun the results list while it rerenders.
+    # Use actual key taps for single words on the visible alphabetic layout.
+    if text.isascii() and text.isalpha() and text.islower():
+        driver.tap(field)
+        driver.expect("ios-keyboard")
+        driver.call("keys", text)
+    else:
+        driver.fill(field, text)
+    driver.expect(text)
+
+
 def perform(driver: IOSDriver, step: dict[str, Any]) -> None:
     if "start" in step:
         driver.expect(step["start"])
@@ -36,7 +48,9 @@ def perform(driver: IOSDriver, step: dict[str, Any]) -> None:
         driver.scroll_to_start()
     if step.get("scrollToEnd"):
         driver.scroll_to_end()
-    if "swipeLeft" in step:
+    if "drag" in step:
+        driver.call("swipe", *driver.expect(step["drag"]).center, *driver.expect(step["to"]).center)
+    elif "swipeLeft" in step:
         driver.swipe_left(step["swipeLeft"])
     elif "longPress" in step:
         driver.call("hold", *driver.expect(step["longPress"]).center, 0.8)
@@ -46,16 +60,7 @@ def perform(driver: IOSDriver, step: dict[str, Any]) -> None:
         driver.expect("ios-keyboard")
         driver.call("keys", step["type"])
     elif "field" in step:
-        # XCUITest typeText can outrun the results list while it rerenders.
-        # Use actual key taps for single words on the visible alphabetic layout.
-        text = step["text"]
-        if text.isascii() and text.isalpha() and text.islower():
-            driver.tap(step["field"])
-            driver.expect("ios-keyboard")
-            driver.call("keys", text)
-        else:
-            driver.fill(step["field"], text)
-        driver.expect(text)
+        fill_field(driver, step["field"], step["text"])
     # Allow iOS scroll indicators and the home indicator to fade after each gesture.
     time.sleep(max(2000, step.get("settle", 0)) / 1000)
     if "expect" in step:

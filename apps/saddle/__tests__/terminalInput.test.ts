@@ -213,3 +213,11 @@ test('Kitty report-all preserves toolbar chords and merges pending modifiers', (
   expect(applyTerminalModifiers(`${ESC}[1;2D`, 'armed', 'off', 'locked', true)).toBe(`${ESC}[1;6:1D`);
   expect(applyTerminalModifiers(`${ESC}m`, 'off', 'off', 'off', true)).toBe(`${ESC}[109;3:1u`);
 });
+
+test('shortcut modifiers merge with locked keys once in both keyboard protocols', () => {
+  const chord = { data: 'c', mods: ['ctrl', 'alt'] } as const;
+  expect(applyTerminalModifiers(chord, 'off', 'locked')).toBe(ESC + '\u0003');
+  expect(applyTerminalModifiers(chord, 'off', 'locked', 'armed', true)).toBe(ESC + '[99:67;8:1u');
+  expect(applyTerminalModifiers({ data: ESC + '[3~', mods: ['ctrl'] }, 'off', 'off', 'off', true))
+    .toBe(ESC + '[3;5:1~');
+});

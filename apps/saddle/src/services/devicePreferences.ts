@@ -10,6 +10,7 @@ import {
   parseTerminalDoubleTapAction,
   type TerminalDoubleTapAction,
 } from '../lib/terminalDoubleTap';
+import { parseToolbar, type ToolbarLayout } from '../lib/terminalToolbar';
 import { parseTerminalControlUsage, type TerminalControlUsage } from '../lib/terminalControls';
 import {
   parseTerminalVolumeKeyAction,
@@ -52,6 +53,7 @@ export const agentAlertLevels = ['regular', 'persistent'] as const;
 export type AgentAlertLevel = (typeof agentAlertLevels)[number];
 
 export interface TerminalPreferences {
+  toolbar?: ToolbarLayout;
   fullscreen: boolean;
   useModifierKeyIcons: boolean;
   volumeUpAction: TerminalVolumeKeyAction;
@@ -280,6 +282,7 @@ function parseDevicePreferences(
       lastTab: isAppTab(parsed.lastTab) ? parsed.lastTab : defaultDevicePreferences.lastTab,
       terminalControlUsage: parseTerminalControlUsage(parsed.terminalControlUsage),
       terminal: {
+        toolbar: parseToolbar(terminal.toolbar),
         fullscreen: typeof terminal.fullscreen === 'boolean'
           ? terminal.fullscreen
           : defaultDevicePreferences.terminal.fullscreen,

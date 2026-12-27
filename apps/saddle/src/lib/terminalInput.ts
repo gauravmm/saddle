@@ -2,13 +2,30 @@ import { legacyControlCharacter } from './terminalControlCharacter.cjs';
 
 export type TerminalModifierState = 'off' | 'armed' | 'locked';
 
+// Keep a shortcut intact through the renderer queue. Encoding before native
+// input drains would consume one-shot modifiers on the wrong keystroke.
+export type TerminalKeyInput = string | {
+  data: string;
+  mods: readonly ('ctrl' | 'alt' | 'shift')[];
+};
+
 export function applyTerminalModifiers(
-  data: string,
+  input: TerminalKeyInput,
   ctrl: TerminalModifierState,
   alt: TerminalModifierState,
   shift: TerminalModifierState = 'off',
   kittyKeyboardReportAll = false,
 ): string {
+  if (typeof input !== 'string') {
+    return applyTerminalModifiers(
+      input.data,
+      input.mods.includes('ctrl') ? 'armed' : ctrl,
+      input.mods.includes('alt') ? 'armed' : alt,
+      input.mods.includes('shift') ? 'armed' : shift,
+      kittyKeyboardReportAll,
+    );
+  }
+  const data = input;
   if (kittyKeyboardReportAll) {
     return applyKittyKeyboardReportAll(data, ctrl, alt, shift);
   }
@@ -73,8 +90,8 @@ function applyKittyKeyboardReportAll(
   const csiBody = data.startsWith('\u001b[') ? data.slice(2) : '';
   const csiKey = csiBody.match(/^(?:1;(\d+))?([ABCDHF])$/);
   if (csiKey) return `\u001b[1;${mergeModifiers(csiKey[1], modifiers)}:1${csiKey[2]}`;
-  const pageKey = csiBody.match(/^([56])(?:;(\d+))?~$/);
-  if (pageKey) return `\u001b[${pageKey[1]};${mergeModifiers(pageKey[2], modifiers)}:1~`;
+  const tildeKey = csiBody.match(/^([356])(?:;(\d+))?~$/);
+  if (tildeKey) return `\u001b[${tildeKey[1]};${mergeModifiers(tildeKey[2], modifiers)}:1~`;
   const modifierField = `${1 + modifiers}:1`;
   if (data === '\u001b[Z') return `\u001b[9;${modifierField}u`;
 

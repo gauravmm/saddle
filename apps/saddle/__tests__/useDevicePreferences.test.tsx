@@ -254,3 +254,19 @@ test('never writes defaults when preference hydration fails', async () => {
   expect(mockSetItem).not.toHaveBeenCalled();
   consoleError.mockRestore();
 });
+
+test('toolbar edits persist and a reset also forgets learned key order without losing other settings', async () => {
+  await mount();
+  await act(async () => controller.setTerminalPreferences(current => ({ ...current, fontSize: 17 })));
+  const layout = { full: [{ id: 'one', key: 'divider', mods: [], pins: [] }], hidden: [], tools: [] };
+  await act(async () => controller.setTerminalToolbar(layout));
+  expect(savedPreferences().terminal.toolbar).toEqual(layout);
+  await act(async () => controller.setTerminalToolbar(undefined));
+  expect(controller.value.terminalControlUsage).toEqual({});
+  expect(savedPreferences().terminalControlUsage).toEqual({});
+  expect(savedPreferences().terminal.toolbar).toBeUndefined();
+  expect(savedPreferences().terminal.fontSize).toBe(17);
+  act(() => controller.recordTerminalControlUse('tab'));
+  await act(async () => controller.setTerminalToolbar(undefined));
+  expect(savedPreferences().terminalControlUsage).toEqual({});
+});

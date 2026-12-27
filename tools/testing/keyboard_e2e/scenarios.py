@@ -1202,3 +1202,58 @@ class Browser(Scenario):
         self.phone.by_label("Open parent directory")
         self.phone.tap(self.phone.by_label("Close remote files"))
         self.phone.by_id("terminal-surface")
+
+
+class Toolbar(Scenario):
+    """Edit an actual toolbar and verify the result at the remote end of SSH."""
+
+    def open_editor(self) -> None:
+        self.app.to_herd()
+        phone = self.phone
+        phone.tap(phone.by_label("Settings"))
+        terminal = phone.wait_for(
+            "Terminal settings", lambda n: n.label == "Terminal" or n.label.startswith("Terminal, ")
+        )
+        if not any(n.visible and n.label == "Terminal toolbar" for n in phone.nodes()):
+            phone.tap(terminal)
+        phone.tap(phone.by_label("Terminal toolbar"))
+        phone.tap(phone.by_id("toolbar-hidden"))
+        phone.by_id("toolbar-handle-hidden-0")
+
+    def close_editor(self) -> None:
+        phone = self.phone
+        phone.tap(phone.by_id("toolbar-close"))
+        phone.tap(phone.by_label("Back to Spaces"))
+        self.app.open_terminal()
+        self.app.open_tab("t1")
+        self.app.expect_mode("hidden")
+
+    def test_drag_modify_and_reset(self) -> None:
+        self.open_editor()
+        phone = self.phone
+        start = phone.by_id("toolbar-handle-hidden-0")
+        end = phone.by_id("toolbar-handle-hidden-1")
+        phone.swipe(*start.center, *end.center)
+        up = phone.wait_for("Up moved above Esc", lambda n: n.id == "toolbar-edit-hidden-0" and "↑" in n.label)
+        phone.tap(up)
+        phone.tap(phone.by_id("toolbar-mod-shift"))
+        phone.tap(phone.by_id("toolbar-save"))
+        phone.by_label("Edit Shift+↑")
+        self.close_editor()
+        shortcut = phone.by_label("Shift+↑")
+        self.assertLess(shortcut.center[0], phone.by_label("Escape key").center[0])
+        mark = self.backend.mark()
+        phone.tap(shortcut)
+        self.backend.expect("t1", mark, b"\x1b[1;2A", settle=True)
+        phone.trace.append("verified:modified-toolbar-key")
+
+        self.open_editor()
+        phone.tap(phone.by_id("toolbar-reset"))
+        phone.tap(phone.by_label("Cancel"))
+        phone.by_label("Edit Shift+↑")
+        phone.tap(phone.by_id("toolbar-reset"))
+        phone.tap(phone.by_label("Reset"))
+        phone.by_label("Edit ↑")
+        self.close_editor()
+        self.assertLess(phone.by_label("Escape key").center[0], phone.by_label("Up arrow key").center[0])
+        phone.trace.append("verified:toolbar-reset")

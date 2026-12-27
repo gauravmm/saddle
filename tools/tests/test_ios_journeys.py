@@ -62,6 +62,8 @@ class IOSJourneysTest(unittest.TestCase):
             self.assertEqual(driver.scroll_to_end.call_count, 3)
             driver.swipe_left.assert_any_call("New session or add pane on Cherusci")
             driver.tap.assert_any_call("Edit Cherusci")
+            driver.call.assert_any_call("swipe", 20, 40, 20, 40)
+            driver.tap.assert_any_call("Reset both layouts")
             driver.tap.assert_any_call("30 days")
             driver.expect.assert_any_call("Clear download history?")
             driver.call.assert_any_call("keys", "pwd\n")

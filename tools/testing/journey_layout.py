@@ -86,9 +86,12 @@ def check_machine_spacing(output: Path, ios: bool, *, unfolded: bool = False) ->
     for frame, previous, following, inset, expected in (
         ("main-01", "New session or add pane on Cherusci", single, border, 8),
         ("main-01", single, "whip-xr on Cherusci", border, 0),
-        ("main-01", "Open Compare XR pitch dead-zone terminal on Cherusci", "Orchard", border, 8),
-        ("main-02", "whip-xr on Cherusci", "Orchard", 0, 8),
-        ("empty-01", "Connect to Build", "Connect to Workshop", 0, 8),
+        ("main-01", "Open Compare XR pitch dead-zone terminal on Cherusci", "Orchard", border, 16),
+        ("main-02", "whip-xr on Cherusci", "Orchard", 0, 16),
+        ("empty-01", "Connect to Build", "Connect to Workshop", 0, 16),
+        # Search begins with a machine whose only space has two panes.
+        ("search-01", "New session or add pane on Cherusci", "whip-xr on Cherusci", 0, 0),
+        ("search-01", "Open Compare XR pitch dead-zone terminal on Cherusci", "Orchard", border, 16),
     ):
         gap = box(frame, following)[0] - box(frame, previous)[1] - inset
         check(f"{frame} after {previous}", gap, expected)

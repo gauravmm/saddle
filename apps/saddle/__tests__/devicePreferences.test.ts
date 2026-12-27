@@ -15,6 +15,7 @@ jest.mock('../src/services/latencyDiagnostics', () => ({
   setLatencyDiagnosticsEnabled: jest.fn(() => Promise.resolve()),
 }));
 
+import { defaultToolbar } from '../src/lib/terminalToolbar';
 import { shouldPersistDevicePreferences } from '../src/hooks/useDevicePreferences';
 jest.mock('../src/services/appStorage', () => ({
   __esModule: true,
@@ -589,4 +590,23 @@ test('moves an existing app background into its own backed-up storage', async ()
 test('a saved 8pt phone terminal stays at 8pt when the initial size changes', async () => {
   mockGetItem.mockResolvedValueOnce(JSON.stringify({ terminal: { fontSize: 8 } }));
   expect((await loadDevicePreferences()).terminal.fontSize).toBe(8);
+});
+
+test('custom toolbar persists intentional empty rows and rejects invalid actions independently', async () => {
+  const toolbar = defaultToolbar();
+  toolbar.hidden = [];
+  toolbar.full.unshift({ id: 'custom', key: 'a', mods: ['ctrl', 'alt'], pins: ['shell', 'pi'] });
+  toolbar.tools.reverse();
+  await saveDevicePreferences({
+    ...defaultDevicePreferences,
+    terminal: { ...defaultDevicePreferences.terminal, toolbar },
+  });
+  mockGetItem.mockResolvedValueOnce(mockSetItem.mock.calls.at(-1)![1]);
+  expect((await loadDevicePreferences()).terminal.toolbar).toEqual(toolbar);
+
+  toolbar.full[0].key = 'arbitrary input';
+  mockGetItem.mockResolvedValueOnce(JSON.stringify({ terminal: { fontSize: 17, toolbar } }));
+  const { terminal } = await loadDevicePreferences();
+  expect(terminal.toolbar).toBeUndefined();
+  expect(terminal.fontSize).toBe(17);
 });

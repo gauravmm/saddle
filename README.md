@@ -7,7 +7,7 @@
 Saddle is an SSH client for Android, Android XR and iOS. **Saddle works with Herdr Core and the Herdr app.** Connect to the machine running Herdr Core to pick up the same sessions you use on your desktop, check which agents need input and reply from your phone. You can also open an ordinary SSH shell without Herdr.
 
 <p align="center">
-  <img src="docs/assets/screenshots/herd.png" width="19%" alt="Herd groups running and blocked tasks by machine and directory" />
+  <img src="docs/assets/screenshots/herd.png" width="19%" alt="Running and blocked tasks grouped by machine and Herdr space" />
   <img src="docs/assets/screenshots/terminal.png" width="23%" alt="Remote shell above the full-width command composer and terminal controls" />
   <img src="docs/assets/screenshots/glasses.png" width="23%" alt="Glasses preview with controls for the resting angle and pan sensitivity" />
 </p>
@@ -18,7 +18,7 @@ Open **Settings → Add host** and enter the SSH address, username and password 
 
 For an SSH service published through **Cloudflare Tunnel**, enter the public hostname (for example, `ssh.example.com`) and enable **Advanced → Cloudflare Tunnel**. Saddle uses a secure WebSocket on port 443 with normal SSH authentication and host key verification. Leave the SSH port at 22 unless you use a different port for the host key. The server connector selects the destination. You can use a tunnel as your first jump host. Routes requiring Cloudflare Access sign-in are unsupported.
 
-Open a regular SSH shell, or use **Herd** to browse running Herdr sessions. The feed and jump bar list machines in the order you added them, even when they disconnect. Tap **Needs you** to find blocked work, or search by project path or task name.
+Open a regular SSH shell, or use **Spaces** to browse running Herdr sessions. The feed and jump bar list machines in the order you added them, even when they disconnect. Tap **Needs you** to find blocked work, or search by project path or task name.
 
 On Herdr Core, press and hold a pane and turn on **Pin pane** or **Pin agent**. A shortcut labeled with its machine and path, such as `Cherusci:docs`, appears above the machines. The original pane stays in its space. When a pane needs attention, the dot replaces its pin until the request clears.
 
@@ -39,6 +39,7 @@ To keep receiving agent alerts while using other apps on Android, allow notifica
 The terminal follows your device’s light or dark mode by default. Choose **Settings → Appearance → Color theme** to set a fixed theme. Open terminals switch in place. Some remote programs choose their own colors or check the background only at startup. The XR terminal stays dark.
 
 - **Switch shells** by holding the keyboard-off button. The menu also has **Back to Spaces**.
+- **Customize the key row** in **Settings → Terminal → Terminal toolbar**. Choose the keyboard shown or hidden layout. Drag a handle to reorder a key or divider. Tap a row to remove it, change modifiers or pin it to specific agents. Shared tools appear in both layouts. **Reset both layouts** asks for confirmation before clearing your changes and learned order.
 - **Type directly** for commands, tab completion and interactive programs. Keystrokes go straight to the terminal. Hold Backspace on the key row to delete through a command recalled from shell history.
 - **Compose a draft** when you want to edit a longer command or prompt. The full-width editor keeps the draft local until you tap Send. Expand it for multiline messages.
 - **Inspect the result** with the SFTP file browser, Git diff viewer and in-app browser. Open a link from terminal output or preview a service running on the remote machine through SSH.

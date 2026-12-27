@@ -49,6 +49,7 @@ export interface DevicePreferencesController {
       | TerminalPreferences
       | ((current: TerminalPreferences) => TerminalPreferences),
   ) => void;
+  setTerminalToolbar: (layout: TerminalPreferences['toolbar']) => void;
   recordTerminalControlUse: (control: TerminalControlId) => void;
   recordLastTab: (tab: AppTab) => void;
 }
@@ -206,6 +207,13 @@ export function useDevicePreferences(
     [mutate],
   );
 
+  const setTerminalToolbar = useCallback((toolbar: TerminalPreferences['toolbar']) => {
+    // The adaptive order lives outside React. Reset it even if the user
+    // hasn't customized either layout yet.
+    if (!toolbar) persistence.resetTerminalControlUsage();
+    setTerminalPreferences(current => ({ ...current, toolbar }));
+  }, [persistence, setTerminalPreferences]);
+
   const recordTerminalControlUse = useCallback(
     (control: TerminalControlId) => {
       persistence.recordTerminalControlUse(control);
@@ -225,6 +233,7 @@ export function useDevicePreferences(
     hydration: state.hydration,
     setPreference,
     setTerminalPreferences,
+    setTerminalToolbar,
     recordTerminalControlUse,
     recordLastTab,
   };

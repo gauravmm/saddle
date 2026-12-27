@@ -21,10 +21,15 @@ export const TERMINAL_TEXT_CONTROL_CLASS =
   `h-9 min-h-0 min-w-11 items-center justify-center rounded-sm border border-border px-2.5 py-0 ${APP_GLASS_FLOATING_CONTROL_CLASS}`;
 
 const terminalControlIds = new Set<string>([...keyGroups.flat(), ...featureControls]);
-const hiddenModeKeys: readonly TerminalControlId[] = ['esc', 'up', 'down', 'enter', 'page-up', 'page-down'];
-const agentShortcuts: Partial<Record<TerminalControlId, string>> = {
-  'shift-left': 'codex',
-  'alt-m': 'agy',
+export const hiddenModeKeys: readonly TerminalControlId[] = ['esc', 'up', 'down', 'enter', 'page-up', 'page-down'];
+interface AgentShortcut {
+  agent: string;
+  modifier: 'shift' | 'alt';
+  key: string;
+}
+export const agentShortcuts: Partial<Record<TerminalControlId, AgentShortcut>> = {
+  'shift-left': { agent: 'codex', modifier: 'shift', key: 'left' },
+  'alt-m': { agent: 'agy', modifier: 'alt', key: 'm' },
 };
 const terminalControlSwapTargets: Partial<
   Record<TerminalControlId, TerminalControlId>
@@ -35,6 +40,10 @@ const terminalControlSwapTargets: Partial<
   down: 'up',
 };
 const MAX_USAGE_COUNT = 1_000_000;
+
+export function isTerminalControlId(key: string): key is TerminalControlId {
+  return terminalControlIds.has(key);
+}
 
 export function orderTerminalControls(usage: TerminalControlUsage) {
   const byUsage = (group: readonly TerminalControlId[]) =>
@@ -53,7 +62,7 @@ export function visibleTerminalControls(
     return { keys: ['esc'] as const, features: order.features.filter(id => id !== 'attach') };
   }
   return {
-    keys: order.keys.filter(id => !agentShortcuts[id] || agentShortcuts[id] === agent),
+    keys: order.keys.filter(id => !agentShortcuts[id] || agentShortcuts[id].agent === agent),
     features: order.features,
   };
 }
@@ -93,8 +102,8 @@ export function parseTerminalControlUsage(value: unknown): TerminalControlUsage 
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const usage: TerminalControlUsage = {};
   for (const [control, count] of Object.entries(value)) {
-    if (!terminalControlIds.has(control) || typeof count !== 'number' || !Number.isFinite(count) || count <= 0) continue;
-    usage[control as TerminalControlId] = Math.min(MAX_USAGE_COUNT, Math.round(count));
+    if (!isTerminalControlId(control) || typeof count !== 'number' || !Number.isFinite(count) || count <= 0) continue;
+    usage[control] = Math.min(MAX_USAGE_COUNT, Math.round(count));
   }
   return usage;
 }

@@ -2,7 +2,7 @@ Saddle works with Herdr Core and the Herdr app. Connect over SSH to the machine 
 
 See which agents need you
 
-One agent is waiting for approval while another is running tests. The Herd feed groups their sessions by machine and project. Tap Needs you to open the blocked agent’s terminal, or turn on background monitoring to receive alerts while you use other apps.
+One agent is waiting for approval while another is running tests. The Spaces feed groups their sessions by machine and Herdr space. Tap Needs you to open the blocked agent’s terminal, or turn on background monitoring to receive alerts while you use other apps.
 
 Search by name or path, pin a session for quick access, or choose a remote folder to start a new agent. On a wide display, keep the session list beside your terminal or hide it for more room.
 

@@ -12,6 +12,8 @@ export const HerdScreen = deferredScreen(() =>
   (require('./HerdScreen') as typeof import('./HerdScreen')).HerdScreen);
 export const LiveSessionView = deferredScreen(() =>
   (require('./LiveSessionView') as typeof import('./LiveSessionView')).LiveSessionView);
+export const TerminalToolbarEditor = deferredScreen(() =>
+  (require('./TerminalToolbarEditor') as typeof import('./TerminalToolbarEditor')).TerminalToolbarEditor);
 export const MoreScreen = deferredScreen(() =>
   (require('./MoreScreen') as typeof import('./MoreScreen')).MoreScreen);
 export const ConnectionScreen = deferredScreen(() =>

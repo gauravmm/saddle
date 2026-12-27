@@ -130,8 +130,9 @@ const demoTelemetry = new Map(Object.entries({
 
 // Render the unified M3 Tonal Feed with local state in place of host storage and SSH.
 export function MainJourneys({
-  empty = false, pins = false, singleHost = false, initialSettings = false, initialTerminal = false, onOpenBrowser = ignore,
+  initialClosed = [], empty = false, pins = false, singleHost = false, initialSettings = false, initialTerminal = false, onOpenBrowser = ignore,
 }: {
+  initialClosed?: string[];
   empty?: boolean;
   pins?: boolean;
   singleHost?: boolean;
@@ -144,7 +145,7 @@ export function MainJourneys({
     host.id === 'build' ? { ...host, lastConnectedAt: new Date(Date.now() - 83 * 60_000).toISOString() } : host,
   ));
   const [connectedIds, setConnectedIds] = useState<string[]>(singleHost ? ['cherusci'] : ['cherusci', 'orchard']);
-  const [closed, setClosed] = useState<string[]>([]);
+  const [closed, setClosed] = useState(initialClosed);
   const [pinned, setPinned] = useState<string[]>(pins ? ['cherusci-terminal-0'] : []);
   const [names, setNames] = useState<Record<string, string>>({});
   const [lastSeen] = useState(() => Date.now() - 67 * 60_000);
