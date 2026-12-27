@@ -34,6 +34,7 @@ import { cn } from '../lib/utils';
 import { hapticPress, IconButton } from './app-ui';
 import { GlassBackdrop, GlassSurface, useAppGlassEnabled } from './GlassSurface';
 import { GlassIconBadge } from './GlassControls';
+import { SettingRow } from './SettingsScreen';
 import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
@@ -66,15 +67,35 @@ const levelFilters: readonly AppLogLevelFilter[] = [
 ];
 const COPY_CONFIRMATION_MS = 2_000;
 
-export function AppLogsSection() {
+export function AppLogsSection({ enabled, onChange, visualHints, onVisualHintsChange }: {
+  enabled: boolean;
+  onChange: (value: boolean) => void;
+  visualHints?: boolean;
+  onVisualHintsChange?: (value: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View className="mt-8">
+      <Text className="mb-3 px-1 text-sm font-semibold text-muted-foreground">
+        {t('appLogs.diagnostics')}
+      </Text>
+      <SettingRow divided title={t('appLogs.capture')} copy={t('appLogs.captureCopy')}
+        value={enabled} onChange={onChange} />
+      {__DEV__ && enabled && onVisualHintsChange ? (
+        <SettingRow divided title={t('settings.terminalVisualHints')} copy={t('settings.terminalVisualHintsCopy')}
+          value={visualHints === true} onChange={onVisualHintsChange} />
+      ) : null}
+      {enabled ? <AppLogsButton /> : null}
+    </View>
+  );
+}
+
+function AppLogsButton() {
   const [visible, setVisible] = useState(false);
   const { t } = useTranslation();
 
   return (
-    <View className="border-t border-border px-4 py-5">
-      <Text className="mb-3 px-1 text-sm font-semibold text-muted-foreground">
-        {t('appLogs.diagnostics')}
-      </Text>
+    <>
       <Button
         accessibilityLabel={t('appLogs.open')}
         className="min-h-[72px] w-full justify-start overflow-hidden rounded-lg border border-white/30 bg-transparent px-4 py-3 dark:border-white/10"
@@ -99,7 +120,7 @@ export function AppLogsSection() {
       {visible ? (
         <AppLogsModal visible onClose={() => setVisible(false)} />
       ) : null}
-    </View>
+    </>
   );
 }
 

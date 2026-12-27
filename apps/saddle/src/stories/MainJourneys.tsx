@@ -149,6 +149,11 @@ export function MainJourneys({
   const [names, setNames] = useState<Record<string, string>>({});
   const [lastSeen] = useState(() => Date.now() - 67 * 60_000);
   const [page, setPage] = useState<'feed' | 'settings' | 'add'>(initialSettings ? 'settings' : 'feed');
+  const [editing, setEditing] = useState<HostProfile>();
+  const editHost = (host: HostProfile) => {
+    setEditing(host);
+    setPage('add');
+  };
   const [terminalTab, setTerminalTab] = useState<{
     tab: string; hostId: string; cwd?: string; terminalId?: string; paneId?: string;
   } | null>(initialTerminal ? { tab: 'Shell', hostId: 'orchard' } : null);
@@ -159,17 +164,18 @@ export function MainJourneys({
   };
 
   if (page === 'settings') {
-    return <SettingsJourney onBack={() => setPage('feed')} onNewHost={() => setPage('add')} />;
+    return <SettingsJourney savedHosts={hosts} onEditHost={editHost} onBack={() => setPage('feed')} onNewHost={() => setPage('add')} />;
   }
   if (page === 'add') {
     return (
       <ConnectionScreen
-        initialProfile={draft}
+        initialProfile={editing ? { ...editing, secret: '', passphrase: '' } : draft}
         hosts={hosts}
         connecting={false}
         error={null}
-        onCancel={() => setPage('feed')}
+        onCancel={() => { setEditing(undefined); setPage('feed'); }}
         onSave={host => {
+          setEditing(undefined);
           setHosts([host, ...hosts.filter(item => item.id !== host.id)]);
           setPage('feed');
         }}
@@ -229,6 +235,7 @@ export function MainJourneys({
           telemetry={demoTelemetry}
           agentCommand="codex"
           getLauncherRemote={() => demoRemote}
+          onEditHost={editHost}
           onConnectSavedHost={connect}
           onOpenBrowser={onOpenBrowser}
           onOpenSettings={() => setPage('settings')}

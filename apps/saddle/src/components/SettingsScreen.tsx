@@ -6,7 +6,6 @@ import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
-import Code2 from 'lucide-react-native/icons/code-xml';
 import Fingerprint from 'lucide-react-native/icons/fingerprint-pattern';
 import History from 'lucide-react-native/icons/rotate-ccw-clock';
 import ImageIcon from 'lucide-react-native/icons/image';
@@ -114,7 +113,6 @@ export interface SettingsSectionProps {
   appBackgroundImageUri: string | null;
   appBackgroundDimming: number;
   appGlassEnabled: boolean;
-  developerOptionsEnabled: boolean;
   language: LanguagePreference;
   keepScreenOn: boolean;
   reopenTerminalOnLaunch: boolean;
@@ -134,7 +132,6 @@ export interface SettingsSectionProps {
   onAppBackgroundImageChange: (value: string | null) => void;
   onAppBackgroundDimmingChange: (value: number) => void;
   onAppGlassEnabledChange: (value: boolean) => void;
-  onDeveloperOptionsEnabledChange: (value: boolean) => void;
   onLanguageChange: (value: LanguagePreference) => void;
   onKeepScreenOnChange: (value: boolean) => void;
   onReopenTerminalOnLaunchChange: (value: boolean) => void;
@@ -288,7 +285,6 @@ export function SettingsSection(props: SettingsSectionProps) {
   const preferredAgent = agentKinds.find(kind => kind === props.agentCommand.trim().split(/\s+/)[0]);
   const { expanded: herdExpanded, toggleExpanded: toggleHerd } = useSectionExpansion('herd');
   const { expanded: terminalExpanded, toggleExpanded: toggleTerminal } = useSectionExpansion('terminal');
-  const { expanded: developerExpanded, toggleExpanded: toggleDeveloper } = useSectionExpansion('developer');
   const [doubleTapExpanded, setDoubleTapExpanded] = useState(false);
   const [volumeKeyEditor, setVolumeKeyEditor] = useState<TerminalVolumeKey | null>(null);
   const [historyManagerOpen, setHistoryManagerOpen] = useState(false);
@@ -622,32 +618,6 @@ export function SettingsSection(props: SettingsSectionProps) {
       </CollapsibleSectionCard>
 
       {!displayConnected && xrSettings}
-      <CollapsibleSectionCard
-        title={t('settings.developer')}
-        description={t(props.developerOptionsEnabled ? 'settings.on' : 'settings.off')}
-        icon={Code2}
-        iconTint="ios:bg-settings-developer"
-        expanded={developerExpanded}
-        onToggle={toggleDeveloper}>
-        <SettingRow
-          title={t('settings.developerOptions')}
-          copy={t('settings.developerOptionsCopy')}
-          value={props.developerOptionsEnabled}
-          onChange={props.onDeveloperOptionsEnabledChange}
-        />
-        {props.developerOptionsEnabled ? (
-          <SettingRow
-            title={t('settings.terminalVisualHints')}
-            copy={t('settings.terminalVisualHintsCopy')}
-            value={props.terminalPreferences.visualHints}
-            onChange={value => props.onTerminalPreferencesChange({
-              ...props.terminalPreferences,
-              visualHints: value,
-            })}
-            divided
-          />
-        ) : null}
-      </CollapsibleSectionCard>
       </View>
 
       {Platform.OS === 'android' ? <VolumeKeyActionSheet
@@ -1239,7 +1209,7 @@ function BackgroundImageRow({ busy, uri, dimming, variant, onChoose, onRemove }:
   );
 }
 
-function SettingRow({ title, icon, copy, value, onChange, onDetailsPress, divided = false, disabled = false }: { title: string; icon?: LucideIcon; copy: string; value: boolean; onChange: (value: boolean) => void; onDetailsPress?: () => void; divided?: boolean; disabled?: boolean }) {
+export function SettingRow({ title, icon, copy, value, onChange, onDetailsPress, divided = false, disabled = false }: { title: string; icon?: LucideIcon; copy: string; value: boolean; onChange: (value: boolean) => void; onDetailsPress?: () => void; divided?: boolean; disabled?: boolean }) {
   return (
     <View className={cn('justify-center', divided && 'border-t border-border')}>
       <Switch

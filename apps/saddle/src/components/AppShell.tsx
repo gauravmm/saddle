@@ -386,9 +386,11 @@ export function AppShell({
                           }
                           biometricForKeys={biometricForKeys}
                           globalKeyCount={hosts.globalSshKeys.length}
-                          knownHostCount={
+                          savedHosts={hosts.hosts}
+                          onEditHost={hosts.openEditor}
+                          knownHosts={
                             hosts.knownHostsState.status === 'loaded'
-                              ? hosts.knownHosts.length
+                              ? hosts.knownHosts
                               : null
                           }
                           appearance={appearance}

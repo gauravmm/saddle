@@ -9,6 +9,7 @@ import { downloadExecution, subscribeDownloadExpiration } from './downloadExecut
 import { revealSavedRemoteDestination } from './savedRemoteDestination';
 
 const SNAPSHOT_INTERVAL_MS = 250;
+const DEFAULT_RETENTION_DAYS = 7;
 type StoredDestination = { uri: string; directoryUri: string; isDirectory: boolean };
 interface NativeOperation {
   executionId: string;
@@ -34,12 +35,15 @@ interface Effect {
   kind: 'select' | 'begin' | 'save' | 'end' | 'delete';
   job: RemoteDownload;
 }
-interface Snapshot { revision: number; items: RemoteDownload[]; effects: Effect[]; accepted: boolean; createdId?: string }
+interface Snapshot { retentionDays: number; revision: number; items: RemoteDownload[]; effects: Effect[]; accepted: boolean; createdId?: string }
 type Command = Record<string, unknown> & { type: string };
 const nativePath = (uri: string) => decodeURIComponent(uri.replace(/^file:\/\//, ''));
 let adapterSequence = 0;
 export const isActiveDownload = (item: Pick<RemoteDownload, 'phase'>) =>
   item.phase === 'selecting' || item.phase === 'queued' || item.phase === 'downloading' || item.phase === 'saving';
+
+export const canRemoveDownload = (item: RemoteDownload) =>
+  !item.busy && !isActiveDownload(item) && item.phase !== 'paused';
 
 /** A native snapshot subscription and OS effect adapter. All job decisions,
  * admission, generations, progress, checkpointing and recovery belong to Rust.
@@ -49,12 +53,14 @@ export class RemoteDownloads {
   private projection: readonly RemoteDownload[] = [];
   private projectionJson = '[]';
   private revision = -1;
+  private retention = DEFAULT_RETENTION_DAYS;
   private listeners = new Set<() => void>();
   private loading?: Promise<void>;
   private polling?: ReturnType<typeof setTimeout>;
   private readonly owner = `downloads-${Date.now()}-${++adapterSequence}`;
 
   snapshot = () => this.projection;
+  retentionDays = () => this.retention;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
@@ -65,9 +71,14 @@ export class RemoteDownloads {
     if (snapshot.revision >= this.revision) {
       this.revision = snapshot.revision;
       const json = JSON.stringify(snapshot.items);
-      if (json !== this.projectionJson) {
+      const retention = snapshot.retentionDays ?? DEFAULT_RETENTION_DAYS;
+      const changed = json !== this.projectionJson;
+      if (changed) {
         this.projectionJson = json;
         this.projection = snapshot.items;
+      }
+      if (changed || retention !== this.retention) {
+        this.retention = retention;
         for (const listener of this.listeners) listener();
       }
     }
@@ -255,6 +266,18 @@ export class RemoteDownloads {
     if (item?.phase !== 'completed') return;
     try { await revealSavedRemoteDestination(await this.destination(item)); }
     finally { if (item.saved) await downloadExecution.releaseDownloadDestination(item.saved.directoryUri); }
+  }
+  async refreshHistory(): Promise<void> {
+    await this.initialize();
+    await this.command({ type: 'snapshot' });
+  }
+  async setRetentionDays(days: number): Promise<void> {
+    await this.initialize();
+    await this.command({ type: 'setRetentionDays', days });
+  }
+  async clearHistory(): Promise<void> {
+    await this.initialize();
+    await this.command({ type: 'clearHistory' });
   }
   async removeFromHistory(id: string): Promise<void> {
     await this.initialize();

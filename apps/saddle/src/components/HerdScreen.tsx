@@ -9,7 +9,7 @@ import SettingsIcon from 'lucide-react-native/icons/settings';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import TerminalIcon from 'lucide-react-native/icons/terminal';
 import X from 'lucide-react-native/icons/x';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -697,15 +697,16 @@ const HerdScreenContent = memo(function HerdContent({
         const latency = samples?.latencyMs ?? null;
         const pending = queue?.pending ?? (host && connectingHostIds?.has(host.id) ? 'connecting' : undefined);
         const edit = host && onEditHost ? hapticPress(() => onEditHost(host)) : undefined;
+        const editLabel = t('hosts.edit', { host: label });
         const editAction = edit ? {
-          accessibilityActions: [{ name: 'edit-host', label: t('hosts.edit', { host: label }) }],
+          accessibilityActions: [{ name: 'edit-host', label: editLabel }],
           onAccessibilityAction: ({ nativeEvent }: AccessibilityActionEvent) => {
             if (nativeEvent.actionName === 'edit-host') edit();
           },
         } : undefined;
         const connect = !pending && host && onConnectSavedHost ? hapticPress(() => onConnectSavedHost(host)) : undefined;
         return (
-          <View className="-mx-4 bg-background" style={{ paddingTop: index ? MACHINE_GAP : 0 }}>
+          <SwipeableMachineHeader gap={index ? MACHINE_GAP : 0} edit={edit} editLabel={editLabel}>
             <View className={stackHeader ? 'flex-col' : 'flex-row'} style={{
               height: headerHeight,
               backgroundColor: queue?.connected ? colors.surfaceRaised : colorWithAlpha(colors.warning, '30'),
@@ -714,12 +715,11 @@ const HerdScreenContent = memo(function HerdContent({
                 className={stackHeader ? 'min-w-0 flex-1 px-5' : 'min-w-0 flex-1 flex-row items-center justify-between px-5'}
                 testID={queue?.connected ? 'herd-new-session' : undefined}
                 accessibilityRole="button"
-                accessibilityLabel={queue?.connected ? t('launcher.machine', { host: label }) : queue ? t('hosts.edit', { host: label }) : label}
-                {...(queue?.connected || !queue && !pending ? editAction : undefined)}
-                accessibilityHint={(!queue || queue.connected) && edit ? t('hosts.editHint') : undefined}
-                disabled={!queue && !connect}
-                onPress={queue?.connected ? hapticPress(() => openLauncher(queue)) : queue ? edit : connect}
-                onLongPress={edit}
+                accessibilityLabel={queue?.connected ? t('launcher.machine', { host: label }) : label}
+                {...editAction}
+                accessibilityHint={edit ? t('hosts.editHint') : undefined}
+                disabled={!queue?.connected && !connect && !edit}
+                onPress={queue?.connected ? hapticPress(() => openLauncher(queue)) : connect}
               >
                 <View className="min-w-0 flex-1 flex-row items-center gap-2">
                   {queue?.connected ? <MachineIcon value={host?.machineIcon} /> : <Icon as={WifiOff} size={16} color={colors.textSecondary} />}
@@ -755,7 +755,6 @@ const HerdScreenContent = memo(function HerdContent({
                       accessibilityLabel={t('hosts.connectTo', { host: label })}
                       {...editAction}
                       className="ml-auto flex-row items-center self-stretch gap-1"
-                      onLongPress={edit}
                       onPress={connect}
                     >
                       <Text className="shrink-0 text-sm font-semibold">{t('common.connect')}</Text>
@@ -765,7 +764,7 @@ const HerdScreenContent = memo(function HerdContent({
                 </View>
               )}
             </View>
-          </View>
+          </SwipeableMachineHeader>
         );
       }
       const machineId = herdMachineId(item.item);
@@ -1481,6 +1480,84 @@ function JumpButton({ color, label, onPress }: {
   );
 }
 
+function useFeedSwipe(actionWidth: number, gestureDisabled: boolean) {
+  const translateX = useSharedValue(0);
+  const [revealed, setRevealed] = useState(false);
+  const contentStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+  const settle = useCallback((open: boolean) => {
+    setRevealed(open);
+    translateX.value = withSpring(open ? -actionWidth : 0, DEFAULT_SPRING_CONFIG);
+  }, [actionWidth, translateX]);
+
+  useEffect(() => {
+    if (gestureDisabled) settle(false);
+  }, [gestureDisabled, settle]);
+
+  const panResponder = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+      !gestureDisabled && shouldClaimHerdTabSwipe(gesture.dx, gesture.dy, revealed),
+    onPanResponderGrant: () => cancelAnimation(translateX),
+    onPanResponderMove: (_event, gesture) => {
+      translateX.value = herdTabSwipeOffset(gesture.dx, revealed, actionWidth);
+    },
+    onPanResponderRelease: (_event, gesture) => {
+      settle(shouldRevealHerdTabAction(gesture.dx, gesture.vx, revealed, actionWidth));
+    },
+    onPanResponderTerminate: () => settle(false),
+    onPanResponderTerminationRequest: () => false,
+  }), [actionWidth, gestureDisabled, revealed, settle, translateX]);
+
+  return { translateX, contentStyle, revealed, settle, panResponder };
+}
+
+function SwipeableMachineHeader({ children, gap, edit, editLabel }: {
+  children: ReactNode;
+  gap: number;
+  edit?: () => void;
+  editLabel: string;
+}) {
+  const { colors } = useTheme();
+  const { translateX, contentStyle, revealed, settle, panResponder } = useFeedSwipe(TARGET_HEIGHT, !edit);
+  const revealStyle = useAnimatedStyle(() => ({ width: Math.max(0, -translateX.value) }));
+
+  return (
+    <View className="-mx-4 overflow-hidden bg-background" style={{ paddingTop: gap }} {...panResponder.panHandlers}>
+      <Animated.View style={contentStyle}>
+        {children}
+        {revealed && (
+          <Pressable accessible={false} className="absolute inset-0" onPress={() => settle(false)} />
+        )}
+      </Animated.View>
+      {edit && (
+        <Animated.View
+          className="absolute bottom-0 right-0 overflow-hidden bg-primary"
+          style={[{ top: gap }, revealStyle]}
+          pointerEvents={revealed ? 'auto' : 'none'}
+          accessibilityElementsHidden={!revealed}
+          importantForAccessibility={revealed ? 'auto' : 'no-hide-descendants'}
+        >
+          <View className="absolute inset-y-0 right-0 items-center justify-center" style={{ width: TARGET_HEIGHT }}>
+            <Icon as={SettingsIcon} size={20} color={colors.onPrimary} />
+            {revealed && (
+              <Pressable
+                className="absolute inset-0"
+                accessibilityRole="button"
+                accessibilityLabel={editLabel}
+                onPress={() => {
+                  settle(false);
+                  edit();
+                }}
+              />
+            )}
+          </View>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
 const AgentRow = memo(
   function AgentRowComponent({
     selected,
@@ -1522,8 +1599,6 @@ const AgentRow = memo(
         : git.changedFiles ? t('herd.gitChanges', { count: git.changedFiles }) : t('herd.gitClean'),
     ].filter(Boolean).join(HERD_AGENT_LABEL_SEPARATOR);
     const rowLabel = herdAgentLabel(item);
-    const translateX = useSharedValue(0);
-    const [revealed, setRevealed] = useState(false);
     const delegated = item.coreHierarchy?.delegated ?? false;
     const gestureDisabled = readOnly || actionPending || delegated;
     const agentLabel =
@@ -1555,37 +1630,12 @@ const AgentRow = memo(
     const addWidth = onSpaceAction && !delegated ? TARGET_HEIGHT : 0;
     const actionWidth = TARGET_HEIGHT + addWidth;
     const addLabel = t('herd.addPaneTo', { space: spaceName, host: item.hostLabel });
-    const contentStyle = useAnimatedStyle(() => ({
-      transform: [{ translateX: translateX.value }],
-    }));
+    const { translateX, contentStyle, revealed, settle, panResponder } = useFeedSwipe(actionWidth, gestureDisabled);
     const revealStyle = useAnimatedStyle(() => ({
       // Extend the red backing under the moving corners, keeping the
       // actual Close button fixed at the right edge.
       width: translateX.value < 0 ? radii.md - translateX.value : 0,
     }));
-    const settle = useCallback((open: boolean) => {
-      setRevealed(open);
-      translateX.value = withSpring(open ? -actionWidth : 0, DEFAULT_SPRING_CONFIG);
-    }, [actionWidth, translateX]);
-
-    useEffect(() => {
-      if (gestureDisabled) settle(false);
-    }, [gestureDisabled, settle]);
-
-    const panResponder = useMemo(() => PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_event, gesture) =>
-        !gestureDisabled && shouldClaimHerdTabSwipe(gesture.dx, gesture.dy, revealed),
-      onPanResponderGrant: () => cancelAnimation(translateX),
-      onPanResponderMove: (_event, gesture) => {
-        translateX.value = herdTabSwipeOffset(gesture.dx, revealed, actionWidth);
-      },
-      onPanResponderRelease: (_event, gesture) => {
-        settle(shouldRevealHerdTabAction(gesture.dx, gesture.vx, revealed, actionWidth));
-      },
-      onPanResponderTerminate: () => settle(false),
-      onPanResponderTerminationRequest: () => false,
-    }), [actionWidth, gestureDisabled, revealed, settle, translateX]);
-
     const requestAdd = () => {
       settle(false);
       if (!gestureDisabled) onSpaceAction?.(item, 'add');

@@ -329,7 +329,7 @@ describe('Herd feed and new sessions', () => {
   const button = (accessibilityLabel: string) => renderer.root.findByProps({ accessibilityLabel });
   const choice = () => renderer.root.findByProps({ testID: 'launcher-agent' }).props.accessibilityValue.text;
 
-  test('the connected host strip opens the launcher on tap and edits the saved profile on hold', () => {
+  test('the connected host strip opens the launcher on tap and reveals profile settings on swipe', () => {
     const host = { id: 'profile', name: 'Host 1' };
     const onEditHost = jest.fn();
     const screenProps = props({
@@ -339,7 +339,13 @@ describe('Herd feed and new sessions', () => {
     act(() => { renderer = create(<HerdScreen {...screenProps} />); });
     const strip = renderer.root.findByProps({ testID: 'herd-new-session' });
     expect(strip.findByProps({ children: host.name })).toBeDefined();
-    act(() => { strip.props.onLongPress(); });
+    expect(strip.props.onLongPress).toBeUndefined();
+    const bar = strip.parent!.parent!.parent!;
+    expect(bar.findAllByProps({ accessibilityLabel: 'hosts.edit' })).toHaveLength(0);
+    act(() => { bar.props.onPanResponderRelease(null, { dx: -60, vx: 0 }); });
+    expect(onEditHost).not.toHaveBeenCalled();
+    act(() => { button('hosts.edit').props.onPress(); });
+    expect(bar.findAllByProps({ accessibilityLabel: 'hosts.edit' })).toHaveLength(0);
     expect(onEditHost).toHaveBeenCalledWith(host);
     expect(strip.props.accessibilityActions).toEqual([{ name: 'edit-host', label: 'hosts.edit' }]);
     act(() => { strip.props.onAccessibilityAction({ nativeEvent: { actionName: 'edit-host' } }); });
@@ -647,7 +653,7 @@ describe('Herd feed and new sessions', () => {
     })} />;
     act(() => { renderer = create(render(host)); });
     const height = renderer.root.findByProps({ testID: 'herd-new-session' }).parent!.props.style.height;
-    const offlineBar = () => button('hosts.edit').parent!;
+    const offlineBar = () => button(host.label).parent!;
     expect(height).toBe(48);
     act(() => renderer.update(render({ ...host, connected: false, pending: 'reconnecting' })));
     expect(offlineBar().props.style.height).toBe(height);
@@ -683,12 +689,13 @@ describe('Herd feed and new sessions', () => {
       expect(action.parent!.parent!.findByProps({ as: 'WifiOff' })).toBeDefined();
     }
     expect(renderer.root.findAllByProps({ testID: 'herd-no-spaces' })).toHaveLength(0);
-    act(() => { button('hosts.edit').props.onLongPress(); });
-    expect(onEditHost).toHaveBeenCalledWith(host);
-    act(() => { connect[1].props.onLongPress(); });
-    expect(onEditHost).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'other' }));
-    expect(onConnectSavedHost).not.toHaveBeenCalled();
-    expect(renderer.root.findByProps({ children: 'Last seen <1m ago' })).toBeDefined();
+    act(() => { button(host.name).props.onPress(); });
+    expect(onEditHost).not.toHaveBeenCalled();
+    expect(onConnectSavedHost).toHaveBeenCalledWith(host);
+    const savedBar = button('Other').parent!.parent!.parent!;
+    act(() => { savedBar.props.onPanResponderRelease(null, { dx: -60, vx: 0 }); });
+    act(() => { button('hosts.edit').props.onPress(); });
+    expect(onEditHost).toHaveBeenCalledWith(expect.objectContaining({ id: 'other' }));
     act(() => { connect[0].props.onPress(); });
     expect(onConnectSavedHost).toHaveBeenCalledWith(host);
     act(() => { button('Other').props.onPress(); });
@@ -884,7 +891,7 @@ describe('Herd feed and new sessions', () => {
     act(() => { renderer = create(<HerdScreen {...screen} />); });
     const sticky = () => findHost(renderer.root, 'FlatList').props.stickyHeaderIndices;
     // Search occupies index zero. The first server has two panes, the second one.
-    const machineInsets = () => ['hosts.edit', 'Other'].map(label => button(label).parent!.parent!.props.style.paddingTop);
+    const machineInsets = () => ['Orchard', 'Other'].map(label => button(label).parent!.parent!.parent!.props.style.paddingTop);
     expect(machineInsets()).toEqual([8, 8]);
     expect(sticky()).toEqual([1, 5, 7]);
     act(() => { renderer.root.findAllByProps({ accessibilityLabel: 'herd.spaceOnHost' })[0].props.onPress(); });

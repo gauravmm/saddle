@@ -44,18 +44,19 @@ let commands: Array<Record<string, unknown>>;
 let manager: RemoteDownloads;
 let revision: number;
 let accepted: boolean;
+let retentionDays: number;
 let handle: (command: Record<string, unknown>) => void;
 const emit = (kind: string, job = row()) => { effects.push({ id: job.id, effectId: 'effect-unique', kind, job }); };
 beforeEach(() => {
   jest.resetAllMocks(); jest.useFakeTimers();
-  items = []; effects = []; commands = []; revision = 0; accepted = true; handle = () => {};
+  items = []; effects = []; commands = []; revision = 0; retentionDays = 7; accepted = true; handle = () => {};
   manager = new RemoteDownloads();
   jest.mocked(appStorage.initialize).mockResolvedValue(undefined);
   jest.mocked(downloadManagerCommand).mockImplementation(async json => {
     const command = JSON.parse(json) as Record<string, unknown>;
     commands.push(command); handle(command);
     const claimed = command.type === 'claim' ? effects.splice(0) : [];
-    return JSON.stringify({ revision: ++revision, items, effects: claimed, accepted, ...(command.type === 'start' ? { createdId: 'job' } : {}) });
+    return JSON.stringify({ revision: ++revision, retentionDays, items, effects: claimed, accepted, ...(command.type === 'start' ? { createdId: 'job' } : {}) });
   });
   jest.mocked(downloadExecution.downloadCancellations).mockResolvedValue([]);
   jest.mocked(downloadExecution.resolveDownloadDestination).mockImplementation(async uri => uri);
@@ -202,4 +203,19 @@ it('retries a failed save acknowledgement without copying the file a second time
   expect(saveDownloadedEntry).toHaveBeenCalledTimes(1);
   expect(commands.filter(command => command.type === 'ack')).toHaveLength(2);
   expect(commands).toContainEqual(expect.objectContaining({ type: 'receipt', effectId: 'effect-unique' }));
+});
+
+it('notifies subscribers of retention changes even when history is unchanged', async () => {
+  await manager.initialize();
+  const listener = jest.fn();
+  manager.subscribe(listener);
+  const snapshot = manager.snapshot();
+  handle = command => {
+    if (command.type === 'setRetentionDays') retentionDays = Number(command.days);
+  };
+  expect(manager.retentionDays()).toBe(7);
+  await manager.setRetentionDays(0);
+  expect(manager.retentionDays()).toBe(0);
+  expect(manager.snapshot()).toBe(snapshot);
+  expect(listener).toHaveBeenCalledTimes(1);
 });

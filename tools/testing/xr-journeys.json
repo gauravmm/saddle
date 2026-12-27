@@ -138,6 +138,20 @@
         "expect": "Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?",
         "description": "The blocked task remains in the search results.",
         "id": "search-05"
+      },
+      {
+        "action": "Reveal host settings",
+        "swipeLeft": "New session or add pane on Cherusci",
+        "expect": "Edit Cherusci",
+        "description": "Swipe the machine header left to show the gear.",
+        "id": "search-06"
+      },
+      {
+        "action": "Edit the saved host",
+        "tap": "Edit Cherusci",
+        "expect": "Edit host",
+        "description": "The gear opens the saved connection.",
+        "id": "search-07"
       }
     ]
   },
@@ -414,7 +428,7 @@
         "start": "Settings",
         "fullHeight": true,
         "settle": 1800,
-        "description": "Each section shows its current preferences. Notifications and Terminal come first on the phone.",
+        "description": "Each section shows its current preferences. Hosts lists the saved connections.",
         "id": "settings-01"
       },
       {
@@ -424,6 +438,36 @@
         "settle": 1000,
         "description": "Expand Notifications to check alert preferences, test a notification or open system settings.",
         "id": "settings-02"
+      },
+      {
+        "action": "Review saved hosts",
+        "tap": "Hosts, 4 servers on this device",
+        "fullHeight": true,
+        "description": "Each row opens the connection editor and shows how many SSH host keys are trusted.",
+        "id": "settings-03"
+      },
+      {
+        "action": "Open Downloads",
+        "scrollToEnd": true,
+        "tap": "Downloads",
+        "fullHeight": true,
+        "description": "Expand Downloads to see the history controls and a completed transfer.",
+        "id": "settings-04"
+      },
+      {
+        "action": "Keep history for 30 days",
+        "scrollToEnd": true,
+        "tap": "30 days",
+        "expect": "Clear history",
+        "description": "Choose how long to keep finished transfers in the list.",
+        "id": "settings-05"
+      },
+      {
+        "action": "Review what clearing history removes",
+        "tap": "Clear history",
+        "expect": "Clear download history?",
+        "description": "Check that saved files and active or paused transfers will stay on the device.",
+        "id": "settings-06"
       }
     ]
   },

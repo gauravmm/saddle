@@ -5,6 +5,7 @@ fn manager() -> Manager {
     Manager {
         ledger: Ledger {
             version: 2,
+            retention_days: default_retention_days(),
             jobs: vec![],
         },
         revision: 0,
@@ -385,6 +386,7 @@ fn legacy_migration_preserves_completed_paths_bookmarks_and_retains_its_source()
         .unwrap();
     let mut manager = Manager::load(&store).unwrap();
     manager.save(&mut store).unwrap();
+    assert_eq!(manager.ledger.retention_days, 7);
     let job = row(&manager, "old");
     assert_eq!(job.phase, Phase::Completed);
     assert_eq!(job.permission.as_deref(), Some("bookmark"));
@@ -773,4 +775,90 @@ fn a_dropped_bridge_request_cannot_discard_a_committed_native_start() {
         .unwrap();
     drop(database);
     assert_eq!(phase, Phase::Downloading);
+}
+
+#[test]
+fn history_pruning_preserves_busy_and_resumable_jobs_without_file_effects() {
+    let mut manager = manager();
+    let active = start(&mut manager, "active");
+    for (id, phase) in [
+        ("paused", Phase::Paused),
+        ("old", Phase::Completed),
+        ("recent", Phase::Failed),
+        ("busy", Phase::Cancelled),
+    ] {
+        let mut job = row(&manager, &active).clone();
+        job.id = id.into();
+        job.created_at = 1;
+        job.phase = phase;
+        job.operation.step = if id == "busy" { Step::End } else { Step::Idle };
+        job.operation.settled_at = (id == "recent").then(now_ms);
+        job.saved = (id == "old").then(saved);
+        manager.ledger.jobs.push(job);
+    }
+    let (response, actions, _) = manager
+        .apply(Command::SetRetentionDays { days: 7 })
+        .unwrap();
+    assert!(actions.is_empty() && response.effects.is_empty());
+    assert_eq!(response.items.len(), 4);
+    assert!(!manager.ledger.jobs.iter().any(|job| job.id == "old"));
+    let (response, actions, _) = manager.apply(Command::ClearHistory).unwrap();
+    assert!(actions.is_empty() && response.effects.is_empty());
+    assert_eq!(response.items.len(), 3);
+    assert!(!manager.ledger.jobs.iter().any(|job| job.id == "recent"));
+}
+
+#[test]
+fn persisted_retention_prunes_on_snapshot_after_reopen() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("db");
+    {
+        let mut store = store(&path);
+        let mut manager = manager();
+        manager
+            .apply(Command::SetRetentionDays { days: 1 })
+            .unwrap();
+        start(&mut manager, "host");
+        let job = &mut manager.ledger.jobs[0];
+        job.phase = Phase::Completed;
+        job.operation.step = Step::Idle;
+        job.operation.staging = None;
+        job.created_at = 1;
+        job.saved = Some(saved());
+        manager.save(&mut store).unwrap();
+    }
+    let mut reopened = Store::open(&path, crate::runtime().unwrap()).unwrap();
+    let (response, actions) = transact(&mut reopened, Command::Snapshot).unwrap();
+    assert_eq!(response.retention_days, 1);
+    assert!(response.items.is_empty() && actions.is_empty());
+    assert!(Manager::load(&reopened).unwrap().ledger.jobs.is_empty());
+}
+
+#[test]
+fn missing_retention_defaults_to_a_week_but_explicit_never_survives_restart() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("db");
+    {
+        let mut store = store(&path);
+        assert_eq!(Manager::load(&store).unwrap().ledger.retention_days, 7);
+        let legacy = r#"{"version":2,"jobs":[{"id":"old","hostId":"host","remotePath":"/archive","name":"archive","createdAt":1,"phase":"completed","bytesTransferred":42}]}"#;
+        store
+            .write(
+                vec![AppStorageEntry {
+                    key: KEY.into(),
+                    value: Some(legacy.into()),
+                }],
+                false,
+            )
+            .unwrap();
+        let mut manager = Manager::load(&store).unwrap();
+        let (response, _, _) = manager.apply(Command::Snapshot).unwrap();
+        assert_eq!(response.retention_days, 7);
+        assert!(response.items.is_empty());
+        transact(&mut store, Command::SetRetentionDays { days: 0 }).unwrap();
+    }
+    let mut reopened = Store::open(&path, crate::runtime().unwrap()).unwrap();
+    let (response, _) = transact(&mut reopened, Command::Snapshot).unwrap();
+    assert_eq!(response.retention_days, 0);
+    assert_eq!(response.items[0]["id"], "old");
 }

@@ -9,6 +9,8 @@ import { Platform, Pressable, View } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 
+import type { HostProfile, KnownHost } from '../types';
+import { HostsSetting } from './HostsSetting';
 import { AboutSection } from './AboutScreen';
 import { DownloadsSetting } from './DownloadsSetting';
 import { AppLogsSection } from './AppLogsScreen';
@@ -21,7 +23,12 @@ import { GlassSurface } from './GlassSurface';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
 
-type Props = Omit<SettingsSectionProps, 'backgroundMonitoringActive'> & {
+type Props = Omit<SettingsSectionProps, 'backgroundMonitoringActive' | 'knownHostCount'> & {
+  savedHosts: readonly HostProfile[];
+  knownHosts: readonly KnownHost[] | null;
+  onEditHost: (host: HostProfile) => void;
+  developerOptionsEnabled: boolean;
+  onDeveloperOptionsEnabledChange: (value: boolean) => void;
   onOpenLicenses: () => void;
   onNewHost: () => void;
   onBack?: () => void;
@@ -68,6 +75,10 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
     <SettingsDetailsProvider>
       <ScrollView className="flex-1">
         <SettingsHeader onBack={props.onBack} onNewHost={props.onNewHost} />
+        <View className="px-4 pt-2">
+          <HostsSetting savedHosts={props.savedHosts} knownHosts={props.knownHosts}
+            onEditHost={props.onEditHost} onManageKnownHosts={props.onManageKnownHosts} />
+        </View>
         <SettingsSection
           notificationsAllowed={props.notificationsAllowed}
           alertsEnabled={props.alertsEnabled}
@@ -77,14 +88,13 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
           persistentAlertDurationSeconds={props.persistentAlertDurationSeconds}
           biometricForKeys={props.biometricForKeys}
           globalKeyCount={props.globalKeyCount}
-          knownHostCount={props.knownHostCount}
+          knownHostCount={props.knownHosts?.length ?? null}
           appearance={props.appearance}
           appFontSizePercent={props.appFontSizePercent}
           fullscreenApp={props.fullscreenApp}
           appBackgroundImageUri={props.appBackgroundImageUri}
           appBackgroundDimming={props.appBackgroundDimming}
           appGlassEnabled={props.appGlassEnabled}
-          developerOptionsEnabled={props.developerOptionsEnabled}
           language={props.language}
           keepScreenOn={props.keepScreenOn}
           reopenTerminalOnLaunch={props.reopenTerminalOnLaunch}
@@ -107,9 +117,6 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
           onAppBackgroundImageChange={props.onAppBackgroundImageChange}
           onAppBackgroundDimmingChange={props.onAppBackgroundDimmingChange}
           onAppGlassEnabledChange={props.onAppGlassEnabledChange}
-          onDeveloperOptionsEnabledChange={
-            props.onDeveloperOptionsEnabledChange
-          }
           onLanguageChange={props.onLanguageChange}
           onKeepScreenOnChange={props.onKeepScreenOnChange}
           onReopenTerminalOnLaunchChange={props.onReopenTerminalOnLaunchChange}
@@ -117,11 +124,19 @@ const MoreScreenContent = memo(function MoreContent(props: Props) {
           onDeleteTerminalHistory={props.onDeleteTerminalHistory}
           onTerminalPreferencesChange={props.onTerminalPreferencesChange}
         />
-        <AboutSection onOpenLicenses={props.onOpenLicenses} />
+        <AboutSection onOpenLicenses={props.onOpenLicenses}>
+          <AppLogsSection
+            enabled={props.developerOptionsEnabled}
+            onChange={props.onDeveloperOptionsEnabledChange}
+            visualHints={props.terminalPreferences.visualHints}
+            onVisualHintsChange={visualHints => props.onTerminalPreferencesChange({
+              ...props.terminalPreferences, visualHints,
+            })}
+          />
+        </AboutSection>
         <View className="px-4 py-2">
           <DownloadsSetting />
         </View>
-        {props.developerOptionsEnabled ? <AppLogsSection /> : null}
       </ScrollView>
     </SettingsDetailsProvider>
   );

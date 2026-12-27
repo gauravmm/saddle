@@ -88,6 +88,7 @@ struct Operation {
     remove: bool,
     delete_local: bool,
     uncertain_save: bool,
+    settled_at: Option<u64>,
     resume_cache: Option<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -146,6 +147,9 @@ impl Job {
         self.phase.active() || self.operation.step != Step::Idle
     }
     fn schedule(&mut self, step: Step) {
+        if step == Step::Idle {
+            self.operation.settled_at = Some(now_ms());
+        }
         self.operation.step = step;
         self.operation.effect_id = token();
         self.operation.owner = None;
@@ -192,9 +196,14 @@ impl Job {
         }
     }
 }
+fn default_retention_days() -> u8 {
+    7
+}
 #[derive(Clone, Serialize, Deserialize)]
 struct Ledger {
     version: u32,
+    #[serde(default = "default_retention_days")]
+    retention_days: u8,
     jobs: Vec<Job>,
 }
 #[derive(Clone)]
@@ -257,6 +266,10 @@ pub(super) enum Command {
         id: String,
         delete_local: bool,
     },
+    ClearHistory,
+    SetRetentionDays {
+        days: u8,
+    },
     RemoveFromHistory {
         id: String,
     },
@@ -313,6 +326,7 @@ struct Effect {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Response {
+    retention_days: u8,
     revision: u64,
     items: Vec<serde_json::Value>,
     effects: Vec<Effect>,
@@ -346,7 +360,11 @@ impl Manager {
                     invalid("Downloads history could not be migrated; data was preserved")
                 })?
                 .unwrap_or_default();
-            Ledger { version: 2, jobs }
+            Ledger {
+                version: 2,
+                retention_days: default_retention_days(),
+                jobs,
+            }
         };
         let mut ids = std::collections::HashSet::new();
         for job in &mut ledger.jobs {
@@ -410,6 +428,7 @@ impl Manager {
             })
             .collect::<Result<_>>()?;
         Ok(Response {
+            retention_days: self.ledger.retention_days,
             revision: self.revision,
             items,
             effects: Vec::new(),
@@ -750,6 +769,17 @@ impl Manager {
         }
         self.owner = Some(owner);
     }
+    // History operations never schedule OS effects or remove resumable work.
+    fn prune_history(&mut self, cutoff: u64) -> bool {
+        let jobs = &mut self.ledger.jobs;
+        let before = jobs.len();
+        jobs.retain(|job| {
+            job.busy()
+                || job.phase == Phase::Paused
+                || job.operation.settled_at.unwrap_or(job.created_at) > cutoff
+        });
+        jobs.len() != before
+    }
     fn remove_from_history(&mut self, id: &str) -> Result<()> {
         if let Some(index) = self.ledger.jobs.iter().position(|job| job.id == id) {
             if self.ledger.jobs[index].busy() {
@@ -767,6 +797,14 @@ impl Manager {
         let mut created_id = None;
         let mut durable = true;
         let mut claimed = Vec::new();
+        let check_history = matches!(
+            command,
+            Command::Snapshot
+                | Command::Attach { .. }
+                | Command::Resume { .. }
+                | Command::Start { .. }
+                | Command::SetRetentionDays { .. }
+        );
         match command {
             Command::Snapshot => durable = false,
             Command::Attach { owner } => self.attach(owner),
@@ -863,6 +901,15 @@ impl Manager {
                     }
                 }
             }
+            Command::ClearHistory => {
+                self.prune_history(u64::MAX);
+            }
+            Command::SetRetentionDays { days } => {
+                if !matches!(days, 0 | 1 | 7 | 30 | 90) {
+                    return Err(invalid("Invalid download history retention period"));
+                }
+                self.ledger.retention_days = days;
+            }
             Command::RemoveFromHistory { id } => {
                 self.remove_from_history(&id)?;
             }
@@ -958,6 +1005,10 @@ impl Manager {
                     accepted = false;
                 }
             }
+        }
+        if check_history && self.ledger.retention_days > 0 {
+            let age = u64::from(self.ledger.retention_days) * 86_400_000;
+            durable |= self.prune_history(now_ms().saturating_sub(age));
         }
         let (resumed, changed) = self.resume_ready();
         durable |= changed;

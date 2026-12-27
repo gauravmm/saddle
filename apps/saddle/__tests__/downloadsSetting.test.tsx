@@ -8,8 +8,10 @@ let mockItems: readonly RemoteDownload[] = [];
 jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support/cssInteropJsxRuntime'));
 jest.mock('react-native-css-interop', () => ({ createInteropElement: jest.requireActual('react').createElement }));
 jest.mock('../src/services/remoteDownloads', () => ({
-  remoteDownloads: { snapshot: () => mockItems, subscribe: jest.fn(() => () => {}), initialize: jest.fn(),
+  remoteDownloads: { snapshot: () => mockItems, subscribe: jest.fn(() => () => {}), refreshHistory: jest.fn(),
+    retentionDays: jest.fn(() => 7), setRetentionDays: jest.fn(), clearHistory: jest.fn(),
     open: jest.fn(), removeFromHistory: jest.fn(), retry: jest.fn(), cancel: jest.fn() },
+  canRemoveDownload: (item: RemoteDownload) => ['completed', 'failed', 'cancelled'].includes(item.phase) && !item.busy,
   isActiveDownload: (item: RemoteDownload) => ['selecting', 'downloading', 'saving'].includes(item.phase),
 }));
 jest.mock('../src/hooks/useSectionExpansion', () => ({ useSectionExpansion: () => {
@@ -24,7 +26,7 @@ jest.mock('../src/components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('../src/components/ui/icon', () => ({ Icon: 'Icon' }));
 jest.mock('../src/components/app-ui', () => ({ hapticPress: (fn: () => void) => fn }));
 jest.mock('../src/theme', () => ({ useTheme: () => ({ colors: { primary: '#123' } }) }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: { name?: string }) => values?.name ? `${key}:${values.name}` : key }) }));
+jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, values?: { name?: string; count?: number }) => values?.count ? `${key}:${values.count}` : values?.name ? `${key}:${values.name}` : key }) }));
 jest.mock('lucide-react-native/icons/download', () => 'Download');
 jest.mock('lucide-react-native/icons/list-x', () => 'ListX');
 jest.mock('lucide-react-native/icons/trash', () => 'Trash');
@@ -40,7 +42,10 @@ const item = (id: string, phase: RemoteDownload['phase']): RemoteDownload => ({ 
   ...(phase === 'completed' ? { saved: { uri: 'file:///saved', directoryUri: 'file:///folder', isDirectory: false } } : {}) });
 beforeEach(() => {
   jest.clearAllMocks(); mockItems = [item('complete', 'completed'), item('active', 'downloading'), item('failed', 'failed')];
-  jest.mocked(remoteDownloads.initialize).mockResolvedValue(undefined);
+  jest.mocked(remoteDownloads.retentionDays).mockReturnValue(7);
+  jest.mocked(remoteDownloads.refreshHistory).mockResolvedValue(undefined);
+  jest.mocked(remoteDownloads.setRetentionDays).mockResolvedValue(undefined);
+  jest.mocked(remoteDownloads.clearHistory).mockResolvedValue(undefined);
   jest.mocked(remoteDownloads.open).mockResolvedValue(undefined);
   jest.mocked(remoteDownloads.removeFromHistory).mockResolvedValue(undefined);
   jest.mocked(remoteDownloads.cancel).mockResolvedValue(undefined);
@@ -66,7 +71,8 @@ it('unmounts the list and releases its live subscription while collapsed, then r
   act(() => { section().props.onToggle(); });
   expect(section().props.expanded).toBe(false);
   expect(tree.root.findAllByProps({ accessibilityLabel: 'complete, host' })).toHaveLength(0);
-  expect(unsubscribe).toHaveBeenCalledTimes(1);
+  expect(remoteDownloads.subscribe).toHaveBeenCalled();
+  expect(unsubscribe).toHaveBeenCalledTimes(jest.mocked(remoteDownloads.subscribe).mock.calls.length);
   mockItems = [item('finished while collapsed', 'completed')];
   act(() => { section().props.onToggle(); });
   expect(section().props.expanded).toBe(true);
@@ -92,4 +98,31 @@ it('keeps an active download in history with a cancellation action', async () =>
   await act(async () => { button('files.cancelDownload').props.onPress(); });
   expect(remoteDownloads.cancel).toHaveBeenCalledWith('active');
   expect(remoteDownloads.removeFromHistory).not.toHaveBeenCalled();
+});
+
+it('requires confirmation before clearing history and hides the action for active or paused transfers alone', async () => {
+  await act(async () => { tree = create(<DownloadsSetting />); });
+  act(() => { button('downloads.clear').props.onPress(); });
+  act(() => { confirmation().props.onCancel(); });
+  act(() => { button('downloads.clear').props.onPress(); });
+  expect(remoteDownloads.clearHistory).not.toHaveBeenCalled();
+  await act(async () => { confirmation().props.onConfirm(); });
+  expect(remoteDownloads.clearHistory).toHaveBeenCalledTimes(1);
+  expect(remoteDownloads.removeFromHistory).not.toHaveBeenCalled();
+  mockItems = [item('active', 'downloading'), item('paused', 'paused')];
+  act(() => { tree.update(<DownloadsSetting />); });
+  expect(button('downloads.clear')).toBeUndefined();
+});
+
+it('lets users change retention with empty history and turn it back off', async () => {
+  mockItems = [];
+  await act(async () => { tree = create(<DownloadsSetting />); });
+  expect(button('downloads.days:7').props.accessibilityState.checked).toBe(true);
+  await act(async () => { button('downloads.days:30').props.onPress(); });
+  expect(remoteDownloads.setRetentionDays).toHaveBeenCalledWith(30);
+  jest.mocked(remoteDownloads.retentionDays).mockReturnValue(30);
+  act(() => { tree.update(<DownloadsSetting />); });
+  expect(button('downloads.days:30').props.accessibilityState.checked).toBe(true);
+  await act(async () => { button('downloads.never').props.onPress(); });
+  expect(remoteDownloads.setRetentionDays).toHaveBeenLastCalledWith(0);
 });

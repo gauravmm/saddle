@@ -137,6 +137,18 @@ def journeys() -> list[dict[str, Any]]:
                     tap="Cancel",
                     expect="Open Check keyboard & XR viewport terminal on Cherusci, Blocked, Approve npm test -- viewport?",
                 ),
+                step(
+                    "Reveal host settings",
+                    "Swipe the machine header left to show the gear.",
+                    swipeLeft="New session or add pane on Cherusci",
+                    expect="Edit Cherusci",
+                ),
+                step(
+                    "Edit the saved host",
+                    "The gear opens the saved connection.",
+                    tap="Edit Cherusci",
+                    expect="Edit host",
+                ),
             ],
         },
         {
@@ -282,7 +294,7 @@ def journeys() -> list[dict[str, Any]]:
             "steps": [
                 step(
                     "Settings overview",
-                    "Each section shows its current preferences. Notifications and Terminal come first on the phone.",
+                    "Each section shows its current preferences. Hosts lists the saved connections.",
                     start="Settings",
                     fullHeight=True,
                     settle=1800,
@@ -293,6 +305,32 @@ def journeys() -> list[dict[str, Any]]:
                     tap="Notifications, Persistent",
                     fullHeight=True,
                     settle=1000,
+                ),
+                step(
+                    "Review saved hosts",
+                    "Each row opens the connection editor and shows how many SSH host keys are trusted.",
+                    tap="Hosts, 4 servers on this device",
+                    fullHeight=True,
+                ),
+                step(
+                    "Open Downloads",
+                    "Expand Downloads to see the history controls and a completed transfer.",
+                    scrollToEnd=True,
+                    tap="Downloads",
+                    fullHeight=True,
+                ),
+                step(
+                    "Keep history for 30 days",
+                    "Choose how long to keep finished transfers in the list.",
+                    scrollToEnd=True,
+                    tap="30 days",
+                    expect="Clear history",
+                ),
+                step(
+                    "Review what clearing history removes",
+                    "Check that saved files and active or paused transfers will stay on the device.",
+                    tap="Clear history",
+                    expect="Clear download history?",
                 ),
             ],
         },

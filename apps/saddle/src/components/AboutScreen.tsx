@@ -36,7 +36,7 @@ const ABOUT_EXPAND_DURATION = 340;
 const ABOUT_COLLAPSE_DURATION = 260;
 const ANDROID_PRIVACY_POLICY_URL = 'https://artifacts.manek.sg/89d547c7-5577-4c76-a9c6-dfa5da3f11f5/';
 
-export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void }) {
+export function AboutSection({ onOpenLicenses, children }: { onOpenLicenses: () => void; children: React.ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const [contentMounted, setContentMounted] = useState(false);
   const [contentMeasured, setContentMeasured] = useState(false);
@@ -245,6 +245,8 @@ export function AboutSection({ onOpenLicenses }: { onOpenLicenses: () => void })
             </View>
             <Icon as={ChevronRight} className="text-muted-foreground" size={20} />
           </Button>
+
+          {children}
 
           <Text className="mb-3 mt-9 px-1 text-sm font-semibold text-muted-foreground">{t('about.compatibility')}</Text>
           <View className="border-t border-border">

@@ -66,7 +66,6 @@ module.exports = {
           security: '#146BD3',
           appearance: '#7851C9',
           agents: '#087F6F',
-          developer: '#5F6873',
         },
         terminal: Object.fromEntries(terminalRoles.map(role => [
           role, `rgb(var(--terminal-${role}) / <alpha-value>)`,

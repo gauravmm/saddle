@@ -10,10 +10,10 @@ export function useSectionExpansion(
     | 'security'
     | 'appearance'
     | 'herd'
+    | 'hosts'
     | 'downloads'
     | 'xr'
-    | 'terminal'
-    | 'developer',
+    | 'terminal',
   defaultExpanded = false,
 ) {
   const storageKey = `whip.${section}.expanded.v1`;

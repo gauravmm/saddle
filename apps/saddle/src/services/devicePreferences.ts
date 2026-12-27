@@ -306,7 +306,7 @@ function parseDevicePreferences(
         afkMode: typeof terminal.afkMode === 'boolean'
           ? terminal.afkMode
           : defaultDevicePreferences.terminal.afkMode,
-        visualHints: parsed.developerOptionsEnabled === true && terminal.visualHints === true,
+        visualHints: __DEV__ && parsed.developerOptionsEnabled === true && terminal.visualHints === true,
         backgroundImageUri: typeof terminal.backgroundImageUri === 'string' && terminal.backgroundImageUri
           ? terminal.backgroundImageUri
           : null,

@@ -39,14 +39,14 @@ class MachineSpacingTest(unittest.TestCase):
                             "Open Update quick start guide terminal on Cherusci, Idle": (0, single, 300),
                             "whip-xr on Cherusci, 2 windows": (0, group, 250),
                             "Open Compare XR pitch dead-zone terminal on Cherusci": (0, 320, 300),
-                            "Edit Orchard": (0, 320 + height + (12 if shifted == "main-01" else 8) + border, 300),
+                            "Orchard": (0, 320 + height + (12 if shifted == "main-01" else 8) + border, 300),
                         },
                     )
                     frame(
                         "main-02",
                         {
                             "whip-xr on Cherusci": (0, group, 250),
-                            "Edit Orchard": (0, group + height + (12 if shifted == "main-02" else 8), 300),
+                            "Orchard": (0, group + height + (12 if shifted == "main-02" else 8), 300),
                         },
                     )
                     frame(
