@@ -19851,6 +19851,7 @@ export enum HostRuntimeEvent_Tags {
   PreviewStateChanged = 'PreviewStateChanged',
   Diagnostic = 'Diagnostic',
   FatalError = 'FatalError',
+  TerminalExited = 'TerminalExited',
 }
 export const HostRuntimeEvent = (() => {
   type ConnectionStateChanged__interface = {
@@ -20434,6 +20435,51 @@ export const HostRuntimeEvent = (() => {
     }
   }
 
+  type TerminalExited__interface = {
+    tag: HostRuntimeEvent_Tags.TerminalExited;
+    inner: Readonly<{
+      runtimeId: string;
+      terminalId: string;
+      generation: bigint;
+    }>;
+  };
+  class TerminalExited_
+    extends UniffiEnum
+    implements TerminalExited__interface
+  {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'HostRuntimeEvent';
+    readonly tag = HostRuntimeEvent_Tags.TerminalExited;
+    readonly inner: Readonly<{
+      runtimeId: string;
+      terminalId: string;
+      generation: bigint;
+    }>;
+    constructor(inner: {
+      runtimeId: string;
+      terminalId: string;
+      generation: bigint;
+    }) {
+      super('HostRuntimeEvent', 'TerminalExited');
+
+      this.inner = Object.freeze(inner);
+    }
+    static new(inner: {
+      runtimeId: string;
+      terminalId: string;
+      generation: bigint;
+    }): TerminalExited_ {
+      return new TerminalExited_(inner);
+    }
+
+    static instanceOf(obj: any): obj is TerminalExited_ {
+      return obj.tag === HostRuntimeEvent_Tags.TerminalExited;
+    }
+  }
+
   function instanceOf(obj: any): obj is HostRuntimeEvent {
     return obj[uniffiTypeNameSymbol] === 'HostRuntimeEvent';
   }
@@ -20455,6 +20501,7 @@ export const HostRuntimeEvent = (() => {
     PreviewStateChanged: PreviewStateChanged_,
     Diagnostic: Diagnostic_,
     FatalError: FatalError_,
+    TerminalExited: TerminalExited_,
   });
 })();
 export type HostRuntimeEvent = InstanceType<
@@ -20473,7 +20520,8 @@ export type HostRuntimeEvent = InstanceType<
     | 'TransferProgressChanged'
     | 'PreviewStateChanged'
     | 'Diagnostic'
-    | 'FatalError']
+    | 'FatalError'
+    | 'TerminalExited']
 >;
 
 // FfiConverter for enum HostRuntimeEvent
@@ -20570,6 +20618,12 @@ const FfiConverterTypeHostRuntimeEvent = (() => {
           return new HostRuntimeEvent.FatalError({
             runtimeId: FfiConverterString.readFromCursor(c),
             message: FfiConverterString.readFromCursor(c),
+          });
+        case 16:
+          return new HostRuntimeEvent.TerminalExited({
+            runtimeId: FfiConverterString.readFromCursor(c),
+            terminalId: FfiConverterString.readFromCursor(c),
+            generation: FfiConverterUInt64.readFromCursor(c),
           });
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -20701,6 +20755,14 @@ const FfiConverterTypeHostRuntimeEvent = (() => {
           const inner = value.inner;
           FfiConverterString.writeIntoCursor(inner.runtimeId, c);
           FfiConverterString.writeIntoCursor(inner.message, c);
+          return;
+        }
+        case HostRuntimeEvent_Tags.TerminalExited: {
+          c.writeI32(16);
+          const inner = value.inner;
+          FfiConverterString.writeIntoCursor(inner.runtimeId, c);
+          FfiConverterString.writeIntoCursor(inner.terminalId, c);
+          FfiConverterUInt64.writeIntoCursor(inner.generation, c);
           return;
         }
         default:
@@ -20835,6 +20897,14 @@ const FfiConverterTypeHostRuntimeEvent = (() => {
           let size = 4;
           size += FfiConverterString.allocationSize(inner.runtimeId);
           size += FfiConverterString.allocationSize(inner.message);
+          return size;
+        }
+        case HostRuntimeEvent_Tags.TerminalExited: {
+          const inner = value.inner;
+          let size = 4;
+          size += FfiConverterString.allocationSize(inner.runtimeId);
+          size += FfiConverterString.allocationSize(inner.terminalId);
+          size += FfiConverterUInt64.allocationSize(inner.generation);
           return size;
         }
         default:

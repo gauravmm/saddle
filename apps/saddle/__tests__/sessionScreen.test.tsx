@@ -534,6 +534,24 @@ test('shell navigation is only shown on demand and reserves no terminal space', 
 });
 
 
+test('Shells skips a focused empty tab left behind by an exited terminal', () => {
+  const host = setup('codex');
+  const live = { ...host.props.snapshot.tabs[0], pane_count: 1, focused: false };
+  const exited = { ...live, tab_id: 'exited', pane_count: 0, focused: true };
+  const snapshot = {
+    ...host.props.snapshot,
+    tabs: [exited, live],
+    workspaces: [{ ...host.props.snapshot.workspaces[0], active_tab_id: exited.tab_id }],
+  };
+  host.props.snapshot = snapshot;
+  host.setSnapshot(snapshot);
+  act(() => { renderer = create(<SessionScreen {...host.props} />); });
+  act(() => { ui('TerminalScreen').props.onOpenShells(); });
+  const rail = renderer.root.findByType(TerminalTabRail);
+  expect(rail.props.tabs).toEqual([expect.objectContaining({ id: live.tab_id })]);
+  expect(rail.props.selectedTabId).toBe(live.tab_id);
+});
+
 test('volume key tab navigation uses the current action after settings change', async () => {
   const host = setup('codex');
   const nextPane = {

@@ -298,7 +298,7 @@ describe('native HostRuntime adapter', () => {
         method: 'agent.start', params: { pane_id: 'p1', kind: 'codex' },
       })).resolves.toMatchObject({ type: 'agent_started', argv: ['codex'] });
       expect(controlRequest).toHaveBeenCalledWith({
-        tag: 'AgentStart', inner: { paneId: 'p1', name: 'codex', args: [], kind: mockGenerated.HerdrAgentKind.Codex },
+        tag: 'AgentStart', inner: { paneId: 'p1', name: '', args: [], kind: mockGenerated.HerdrAgentKind.Codex },
       });
     } finally {
       runtime.detach();

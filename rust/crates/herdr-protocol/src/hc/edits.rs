@@ -16,6 +16,7 @@ pub enum Change {
     AddSpace {
         id: String,
         name: String,
+        folder: Option<String>,
         tab: Value,
     },
     RenameSpace {
@@ -69,14 +70,23 @@ impl Edit {
             .and_then(Value::as_array_mut)
             .ok_or(Error::Unsupported("editing this desktop document shape"))?;
         match &self.change {
-            Change::AddSpace { id, name, tab } => {
+            Change::AddSpace {
+                id,
+                name,
+                folder,
+                tab,
+            } => {
                 if spaces
                     .iter()
                     .any(|s| s.get("id").and_then(Value::as_str) == Some(id))
                 {
                     return Err(Error::DocumentConflict);
                 }
-                spaces.push(json!({"id":id,"name":name,"tabs":[tab]}));
+                let mut space = json!({"id":id,"name":name,"tabs":[tab]});
+                if let Some(folder) = folder {
+                    space["folder"] = json!(folder);
+                }
+                spaces.push(space);
             }
             Change::RenameSpace { space, name } => {
                 space_mut(spaces, space)?

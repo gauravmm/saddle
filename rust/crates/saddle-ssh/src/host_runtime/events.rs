@@ -295,12 +295,35 @@ pub(crate) fn terminal_bridge_closed(
     terminal_id: &str,
     bridge_id: HerdrBridgeId,
     reason: String,
+    exited: bool,
 ) -> bool {
     let runtime = runtimes().read().get(client_key).cloned();
     let Some(runtime) = runtime else { return false };
-    if runtime.state.lock().connection != HostConnectionState::Connected {
+    let mut state = runtime.state.lock();
+    if state.connection != HostConnectionState::Connected {
         return true;
     }
+    if exited {
+        // CLOSE belongs to this attachment only. A late frame must never
+        // retire a replacement bridge at the same terminal address.
+        if state.terminals.get(terminal_id).and_then(|t| t.bridge_id) != Some(bridge_id) {
+            return true;
+        }
+        let generation = state.generation;
+        state.terminals.remove(terminal_id);
+        state.terminal_admission.remove(terminal_id);
+        state.terminal_dispatched_geometries.remove(terminal_id);
+        state.terminal_kitty_keyboard_report_all.remove(terminal_id);
+        drop(state);
+        runtime.terminal_settled.notify_waiters();
+        emit(HostRuntimeEvent::TerminalExited {
+            runtime_id: runtime.id.clone(),
+            terminal_id: terminal_id.to_owned(),
+            generation,
+        });
+        return true;
+    }
+    drop(state);
     schedule_terminal_retry(runtime, terminal_id.to_owned(), Some(bridge_id), reason);
     true
 }

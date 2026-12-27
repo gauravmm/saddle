@@ -312,6 +312,7 @@ export type RuntimeLifecycleEvent =
       reason: string;
     }
   | { type: 'reconnected'; generation: number; restoredTerminals: number }
+  | { type: 'terminal-exited'; terminalId: string; generation: number }
   | {
       type: 'terminal-state';
       terminalId: string;
@@ -1392,7 +1393,8 @@ function controlRequest(request: RuntimeHerdrRequest): HerdrControlRequest {
     case 'agent.start':
       return HerdrControlRequest.AgentStart.new({
         paneId: request.params.pane_id,
-        name: request.params.kind,
+        // Empty means no globally unique hc handle was requested.
+        name: '',
         kind: runtimeAgentKind(request.params.kind),
         args: [],
       });
@@ -2076,6 +2078,13 @@ const hostRuntimeEventSink = {
           type: 'reconnected',
           generation: Number(inner.generation),
           restoredTerminals: inner.restoredTerminals,
+        });
+        break;
+      case HostRuntimeEvent_Tags.TerminalExited:
+        handler({
+          type: 'terminal-exited',
+          terminalId: inner.terminalId,
+          generation: Number(inner.generation),
         });
         break;
       case HostRuntimeEvent_Tags.TerminalStateChanged:

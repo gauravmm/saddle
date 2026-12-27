@@ -575,6 +575,14 @@ pub(super) fn ssh_shell_closed(
     }
     super::herdr_setup::terminal_interrupted(&inner, &terminal_id, &reason);
     inner.terminal_settled.notify_waiters();
+    if matches!(close, SshShellClose::Exited(_)) {
+        emit(HostRuntimeEvent::TerminalExited {
+            runtime_id: inner.id.clone(),
+            terminal_id,
+            generation,
+        });
+        return;
+    }
     emit(HostRuntimeEvent::SshShellClosed {
         runtime_id: inner.id.clone(),
         terminal_id,

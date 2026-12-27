@@ -20,6 +20,8 @@ import type {
 import type { AppNavigationController } from './useAppNavigation';
 import type { HostManagementController } from './useHostManagement';
 import type { useApplicationSecurity } from './useApplicationSecurity';
+import { useCommittedCallbacks } from './useCommittedCallbacks';
+import { closeSessionTerminal } from './useSessionTerminalLifecycle';
 import type { useTerminalSessions } from './useTerminalSessions';
 import type {
   ConnectOptions,
@@ -39,6 +41,7 @@ import {
   detachRuntimeMap,
   waitForRuntimeDestruction,
 } from '../lib/sessionRuntimePolicy';
+import { terminalRendererKey } from '../lib/terminalRenderer';
 import { HerdrClient } from '../services/HerdrClient';
 import { herdrSnapshotCache } from '../services/herdrSnapshotCache';
 import {
@@ -175,6 +178,23 @@ export function useSessionConnectionLifecycle({
     [hosts, runtimesRef, getState],
   );
 
+  const { handleTerminalExit } = useCommittedCallbacks({
+    handleTerminalExit: (runtime: LiveRuntime, sessionId: string, terminalId: string, generation: number) => {
+      const { native, terminal } = runtime.client;
+      if (Number(native.status().generation) !== generation ||
+          terminal.isTerminalBridgeRetained(terminalId) || terminal.isTerminalBridgeOpening(terminalId)) return;
+
+      const view = getState();
+      const rail = findLiveHostSession(view, sessionId)?.terminalRail;
+      if (!rail?.terminals.some(entry => entry.terminalId === terminalId)) return;
+      const visible = navigation.state.tab === 'terminal' &&
+        view.activeSessionId === sessionId && rail.activeTerminalId === terminalId;
+      if (visible) terminals.composerStore.dismissInput(terminalRendererKey(sessionId, terminalId));
+      closeSessionTerminal(runtime, terminals, sessionId, terminalId);
+      if (visible) navigation.showHerd();
+    },
+  });
+
   const createRuntime = useCallback(
     (sessionId: string, profile: HostProfile): LiveRuntime => {
       const runtime = {
@@ -270,6 +290,10 @@ export function useSessionConnectionLifecycle({
           handleLatencyMeasurement(sessionId, runtime, event.measurement);
           return;
         }
+        if (event.type === 'terminal-exited') {
+          handleTerminalExit(runtime, sessionId, event.terminalId, event.generation);
+          return;
+        }
         if (event.type === 'terminal-state') {
           if (event.state === 'attached') notificationTerminalReady(sessionId, event.terminalId, String(runtime.client.native.runtimeIncarnation));
           terminals.updateLifecycle(
@@ -338,6 +362,7 @@ export function useSessionConnectionLifecycle({
       handleLatencyMeasurement,
       handleReconnectRecovered,
       handleRuntimeDiagnostic,
+      handleTerminalExit,
       hosts,
       runtimesRef,
       scheduleEventReconnect,

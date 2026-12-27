@@ -797,26 +797,6 @@ fn empty_ready_snapshot() -> ReadyHerdrSnapshot {
 }
 
 #[test]
-fn managed_agent_names_are_native_owned_and_stable() {
-    assert_eq!(
-        managed_agent_name("  42 Review / Fix  ", HerdrAgentKind::Codex, 2.0),
-        "review-fix"
-    );
-    assert_eq!(
-        managed_agent_name("---", HerdrAgentKind::OpenCode, 3.0),
-        "opencode-3"
-    );
-    assert_eq!(
-        managed_agent_name(
-            "A very long tab label whose agent name must be bounded",
-            HerdrAgentKind::Claude,
-            1.0,
-        ),
-        "a-very-long-tab-label-whose-agen"
-    );
-}
-
-#[test]
 fn readiness_retries_transient_socket_failures_until_snapshot_is_ready() {
     crate::runtime().unwrap().block_on(async {
         let attempts = Arc::new(AtomicU64::new(0));
@@ -1125,13 +1105,11 @@ fn already_ready_and_duplicate_start_requests_do_not_duplicate_launches() {
 #[test]
 fn typed_launch_intent_selects_exactly_one_native_second_step() {
     let snapshot = batch_test_snapshot();
-    let tab = &snapshot.tabs[0];
     let root_pane = &snapshot.panes[0];
 
-    assert!(launch_request(tab, root_pane, HerdrTabLaunch::Shell).is_none());
+    assert!(launch_request(root_pane, HerdrTabLaunch::Shell).is_none());
     assert!(matches!(
         launch_request(
-            tab,
             root_pane,
             HerdrTabLaunch::Agent {
                 kind: HerdrAgentKind::Codex,
@@ -1142,13 +1120,13 @@ fn typed_launch_intent_selects_exactly_one_native_second_step() {
             HerdrTabLaunchStage::AgentStart,
             HerdrControlRequest::AgentStart {
                 kind: HerdrAgentKind::Codex,
+                name,
                 ..
             }
-        ))
+        )) if name.is_empty()
     ));
     assert!(matches!(
         launch_request(
-            tab,
             root_pane,
             HerdrTabLaunch::Agent {
                 kind: HerdrAgentKind::OpenCode,
@@ -1165,7 +1143,6 @@ fn typed_launch_intent_selects_exactly_one_native_second_step() {
     ));
     assert_eq!(
         launch_request(
-            tab,
             root_pane,
             HerdrTabLaunch::Command {
                 command: "echo codex is installed".to_owned(),
@@ -1192,7 +1169,7 @@ fn new_tab_agent_launch_retries_busy_shell_without_recreating_tab() {
             kind: HerdrAgentKind::Codex,
             args: vec!["--profile".to_owned(), "work".to_owned()],
         };
-        let (_, expected_start) = launch_request(&tab, &root_pane, launch.clone()).unwrap();
+        let (_, expected_start) = launch_request(&root_pane, launch.clone()).unwrap();
         let created = HerdrControlResult::TabCreated {
             tab: tab.clone(),
             root_pane: root_pane.clone(),
@@ -1272,7 +1249,7 @@ fn new_tab_launch_does_not_replay_other_errors_or_command_input() {
             ),
         ];
         for (launch, error) in cases {
-            let (stage, _) = launch_request(&tab, &root_pane, launch.clone()).unwrap();
+            let (stage, _) = launch_request(&root_pane, launch.clone()).unwrap();
             let mut requests = Vec::new();
             let result = create_tab_with_launch_using(
                 tab.workspace_id.clone(),

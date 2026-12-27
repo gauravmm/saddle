@@ -326,7 +326,8 @@ function SessionContent({
   );
   const tabs = orderByAgentStatusPriority(
     selectableResources.tabs.filter(
-      item => item.workspace_id === workspace?.workspace_id,
+      // Herdr keeps empty layout tabs after the last shell exits.
+      item => item.workspace_id === workspace?.workspace_id && item.pane_count !== 0,
     ),
     item => item.agent_status,
     item => tabAgentStateChangeSequence(item, snapshot.agents),

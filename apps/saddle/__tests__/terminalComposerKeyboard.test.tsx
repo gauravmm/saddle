@@ -1114,6 +1114,20 @@ test('motion mode crops the shell only and offers bottom calibration', () => {
   }
 });
 
+test('an exiting terminal releases native input before unmount without changing the saved mode', () => {
+  mount({}, 'keys');
+  terminalHandle.blur.mockClear();
+  terminalHandle.setKeyboardEnabled.mockClear();
+  jest.mocked(Keyboard.dismiss).mockClear();
+  props.composerStore.dismissInput('other-terminal');
+  expect(terminalHandle.blur).not.toHaveBeenCalled();
+  props.composerStore.dismissInput(target.key);
+  expect(terminalHandle.setKeyboardEnabled).toHaveBeenCalledWith(false);
+  expect(terminalHandle.blur).toHaveBeenCalledTimes(1);
+  expect(Keyboard.dismiss).toHaveBeenCalledTimes(1);
+  expect(props.composerStore.inputMode.snapshot().mode).toBe('keys');
+});
+
 test('XR Back dismisses the IME and exits to Herd without closing the terminal', () => {
   const onXrExit = jest.fn();
   const onClose = jest.fn();

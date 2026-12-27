@@ -7,7 +7,7 @@ import type { TFunction } from 'i18next';
 
 import type { AppNavigationController } from './useAppNavigation';
 import type { useTerminalSessions } from './useTerminalSessions';
-import type { SessionRuntimeStore } from './sessionRuntimeTypes';
+import type { LiveRuntime, SessionRuntimeStore } from './sessionRuntimeTypes';
 import { findLiveHostSession, sessionSnapshot } from '../liveHostSessions';
 import { admitPane } from '../lib/terminalAdmission';
 import { launchFolder } from '../lib/herdrCreationFlows';
@@ -18,6 +18,17 @@ import {
 import type { AgentInfo, PaneInfo } from '../types';
 import { AgentPreferencesStorage } from '../services/agentPreferences';
 import { reportBackgroundFailure } from '../services/backgroundOperations';
+
+export function closeSessionTerminal(
+  runtime: LiveRuntime | undefined,
+  terminals: ReturnType<typeof useTerminalSessions>,
+  sessionId: string,
+  terminalId: string,
+) {
+  bestEffortCleanup(browserRegistry.closeTerminal(sessionId, terminalId));
+  runtime?.client.terminal.closeTerminalBridge(terminalId);
+  terminals.close(sessionId, terminalId);
+}
 
 export function useSessionTerminalLifecycle({
   state,
@@ -278,10 +289,7 @@ export function useSessionTerminalLifecycle({
 
   const closeTerminal = useCallback(
     (sessionId: string, terminalId: string) => {
-      const client = runtimesRef.current.get(sessionId)?.client;
-      bestEffortCleanup(browserRegistry.closeTerminal(sessionId, terminalId));
-      client?.terminal.closeTerminalBridge(terminalId);
-      terminals.close(sessionId, terminalId);
+      closeSessionTerminal(runtimesRef.current.get(sessionId), terminals, sessionId, terminalId);
     },
     [runtimesRef, terminals],
   );

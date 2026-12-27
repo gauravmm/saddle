@@ -7,6 +7,7 @@ import type {
   HostRuntimeState,
 } from 'react-native-saddle-ssh';
 
+import { terminalRendererKey } from '../src/lib/terminalRenderer';
 import { useSessionConnectionLifecycle } from '../src/hooks/useSessionConnectionLifecycle';
 import { createEmptyHerdrSnapshot as mockEmptySnapshot } from '../src/liveHostSessions';
 import type { LiveRuntime } from '../src/hooks/sessionRuntimeTypes';
@@ -18,6 +19,9 @@ jest.mock('react-native-css-interop/jsx-runtime', () => require('../test-support
 jest.mock('react-native-saddle-ssh', () =>
   require('./mockSaddleSsh').createMockWhipSshModule(),
 );
+jest.mock('../src/browser/registry', () => ({
+  browserRegistry: { closeTerminal: jest.fn(async () => {}) },
+}));
 jest.mock('../src/services/sessionConnections', () => ({
   runSessionConnection: jest.fn(async () => true),
   sessionConnectionPlatform: jest.fn(() => ({})),
@@ -37,13 +41,18 @@ jest.mock('../src/services/networkDiagnostics', () => ({
 jest.mock('../src/services/HerdrClient', () => ({
   HerdrClient: jest.fn(() => {
     const client = {
-      native: { runtimeIncarnation: 1, hostState: () => mockHostState, exportOfflineCache: jest.fn() },
+      native: { status: () => ({ generation: 2n }), runtimeIncarnation: 1, hostState: () => mockHostState, exportOfflineCache: jest.fn() },
       connect: jest.fn(mockConnect),
       disconnect: jest.fn(async () => {
         mockNativeHosts.delete('thinker');
       }),
       detach: jest.fn(),
-      terminal: { releaseAllTerminals: jest.fn() },
+      terminal: {
+        releaseAllTerminals: jest.fn(),
+        closeTerminalBridge: jest.fn(),
+        isTerminalBridgeRetained: jest.fn(() => false),
+        isTerminalBridgeOpening: jest.fn(() => false),
+      },
       setRuntimeEventHandler: jest.fn(),
       snapshotFromHostState: (state: HostRuntimeState) => ({ ...mockEmptySnapshot(), panes: state.snapshot?.panes ?? [] }),
     };
@@ -199,6 +208,7 @@ function setup() {
       markDisconnected: jest.fn(),
     },
     navigation: {
+      state: { tab: 'terminal' },
       clearSessionView: jest.fn(),
       selectPane: jest.fn(),
       selectTab: navigate,
@@ -206,7 +216,10 @@ function setup() {
       showTerminal: navigate,
     },
     security: { isKeyProtectionEnabled: () => false },
-    terminals: { restore, openSshShell, remove: jest.fn() },
+    terminals: {
+      restore, openSshShell, remove: jest.fn(), close: jest.fn(),
+      composerStore: { dismissInput: jest.fn() },
+    },
     clearLatency: jest.fn(),
     recordLatencyOutage: jest.fn(),
     handleAgentStateChange: jest.fn(),
@@ -224,6 +237,8 @@ function setup() {
   return {
     stateRef,
     hosts: options.hosts,
+    close: options.terminals.close,
+    dismissInput: options.terminals.composerStore.dismissInput,
     runtimesRef,
     core,
     restore,
@@ -285,6 +300,38 @@ test('projects native connecting changes and cancels admission on unmount', () =
   act(() => renderer.unmount());
   expect(cancel).toHaveBeenCalled();
 });
+test('a current process exit closes its terminal and only leaves the visible terminal', () => {
+  const { core, close, dismissInput, navigate, runtimesRef } = setup();
+  const adapter = jest.mocked(sessionConnectionPlatform).mock.calls.at(-1)![0];
+  const runtime = adapter.createRuntime(profile.id, profile);
+  runtimesRef.current.set(profile.id, runtime);
+  const rail = core.openSession(profile.id, profile.id).sessions[0].terminalRail;
+  rail.activeTerminalId = 'front';
+  rail.terminals = ['front', 'back'].map(terminalId => ({
+    terminalId, paneId: terminalId, title: terminalId, kind: 'herdr', status: 'connected', reconnectAttempt: 0,
+  }));
+  const handler = mockClients[0].setRuntimeEventHandler.mock.calls[0][0] as (
+    event: HostRuntimeLifecycleEvent,
+  ) => void;
+  const exit = { type: 'terminal-exited', terminalId: 'front', generation: 2 } as const;
+  handler({ ...exit, generation: 1 });
+  jest.mocked(runtime.client.terminal.isTerminalBridgeRetained).mockReturnValueOnce(true);
+  handler(exit);
+  expect(close).not.toHaveBeenCalled();
+  handler({ ...exit, terminalId: 'back' });
+  expect(close).toHaveBeenCalledWith(profile.id, 'back');
+  expect(navigate).not.toHaveBeenCalled();
+  expect(dismissInput).not.toHaveBeenCalled();
+  handler(exit);
+  expect(dismissInput).toHaveBeenCalledWith(terminalRendererKey(profile.id, 'front'));
+  expect(jest.mocked(dismissInput).mock.invocationCallOrder[0])
+    .toBeLessThan(jest.mocked(close).mock.invocationCallOrder[1]);
+  expect(runtime.client.terminal.closeTerminalBridge).toHaveBeenCalledWith('front');
+  expect(close).toHaveBeenLastCalledWith(profile.id, 'front');
+  expect(navigate).toHaveBeenCalledTimes(1);
+  act(() => renderer.unmount());
+});
+
 test('fresh updates export cache and stale updates invalidate queued alert speech', async () => {
   mockHostState = {
     revision: 0,

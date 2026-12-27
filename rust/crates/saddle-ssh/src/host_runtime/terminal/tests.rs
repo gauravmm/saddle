@@ -525,6 +525,55 @@ impl CoreTerminalFixture {
 }
 
 #[test]
+fn process_exit_retires_only_the_current_attachment_without_recovery() -> TestResult {
+    let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
+    clear_host_runtime_event_sink();
+    crate::runtime()?.block_on(async {
+        let fixture = CoreTerminalFixture::new("core-terminal-exit").await?;
+        let (mut core, channel) = fixture.attached(None).await?;
+        let inner = &fixture.runtime.inner;
+        let bridge = live_terminal_bridge_id(inner, TERMINAL_ID).ok_or("no bridge")?;
+        let sink = Arc::new(super::super::tests::RecordingRuntimeSink {
+            events: parking_lot::Mutex::new(Vec::new()),
+        });
+        set_host_runtime_event_sink(sink.clone());
+        crate::host_runtime::terminal_bridge_closed(
+            &inner.id,
+            TERMINAL_ID,
+            bridge + 1,
+            String::new(),
+            true,
+        );
+        assert!(fixture.runtime.has_terminal(TERMINAL_ID.into()));
+        core.send(
+            channel,
+            herdr_protocol::hc::wire::Kind::Close,
+            br#"{"reason":"exited","exit_code":0}"#.to_vec(),
+        )
+        .await?;
+        fixture
+            .wait_until(|_| {
+                sink.events.lock().iter().any(|e| matches!(
+            e, HostRuntimeEvent::TerminalExited { terminal_id, .. } if terminal_id == TERMINAL_ID
+        ))
+            })
+            .await?;
+        clear_host_runtime_event_sink();
+        assert!(!inner.state.lock().terminals.contains_key(TERMINAL_ID));
+        assert!(
+            !inner
+                .state
+                .lock()
+                .terminal_admission
+                .contains_key(TERMINAL_ID)
+        );
+        assert!(fixture.ssh.ssh.is_alive());
+        fixture.runtime.disconnect().await?;
+        Ok(())
+    })
+}
+
+#[test]
 fn reopening_a_retained_bridge_republishes_readiness_without_reattaching() -> TestResult {
     let _guard = super::super::tests::EVENT_SINK_TEST_LOCK.lock();
     clear_host_runtime_event_sink();
@@ -1005,6 +1054,7 @@ fn input_queued_across_a_lost_bridge_is_written_in_order_after_reattach() -> Tes
             TERMINAL_ID,
             bridge,
             "connection lost".to_owned(),
+            false,
         ));
         let input = runtime.reserve_terminal_input(TERMINAL_ID.into(), "renderer".into())?;
         let later = runtime.reserve_terminal_input(TERMINAL_ID.into(), "renderer".into())?;

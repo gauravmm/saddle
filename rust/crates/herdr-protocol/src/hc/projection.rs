@@ -52,6 +52,7 @@ pub struct PaneLocation {
 pub struct Projection {
     pub snapshot: HerdrSessionSnapshot,
     pub spaces: BTreeMap<String, SpaceLocation>,
+    pub(crate) folders: BTreeMap<String, String>,
     pub tabs: BTreeMap<String, TabLocation>,
     pub panes: BTreeMap<String, PaneLocation>,
     pub warnings: Vec<String>,
@@ -156,6 +157,7 @@ pub fn project(
                 layouts: Vec::new(),
             },
             spaces: BTreeMap::new(),
+            folders: BTreeMap::new(),
             tabs: BTreeMap::new(),
             panes: BTreeMap::new(),
             warnings: Vec::new(),
@@ -191,12 +193,15 @@ pub fn project(
                 space: raw_id,
                 virtual_space: false,
             };
-            let space_name = display_name(space, "name").or_else(|| {
-                space
-                    .get("folder")
-                    .and_then(Value::as_str)
-                    .and_then(folder_name)
-            });
+            let folder = nonempty(space.get("folder").and_then(Value::as_str));
+            let space_name =
+                display_name(space, "name").or_else(|| folder.as_deref().and_then(folder_name));
+            if let Some(folder) = folder {
+                builder
+                    .projection
+                    .folders
+                    .insert(space_id(&location), folder);
+            }
             builder.add_space(location.clone(), space_name.as_deref().unwrap_or(""));
             if let Some(tabs) = space.get("tabs").and_then(Value::as_array) {
                 for (tab_index, tab) in tabs.iter().enumerate() {

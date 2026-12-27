@@ -1005,6 +1005,18 @@ export const TerminalScreen = forwardRef<TerminalScreenHandle, Props>(
     }, [activeTarget?.key, keysOwnInput, ready]);
 
     const activeKey = activeTarget?.key;
+    useLayoutEffect(() => {
+      if (!visible || !activeKey) return;
+      // The native terminal owns its own IME. Release it while the view
+      // still has its window token, before removing the exiting terminal.
+      return composerStore.attachInput(activeKey, () => {
+        renderer.current?.setKeyboardEnabled(false);
+        renderer.current?.blur();
+        composeInput()?.blur();
+        Keyboard.dismiss();
+      });
+    }, [activeKey, composerStore, composeInput, visible]);
+
     const setComposeExpanded = useCallback((expanded: boolean) => {
       if (activeKey) composerStore.setExpanded(activeKey, expanded);
     }, [activeKey, composerStore]);

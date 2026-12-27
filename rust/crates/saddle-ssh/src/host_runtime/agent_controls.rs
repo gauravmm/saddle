@@ -284,11 +284,10 @@ async fn start_in_pane(
     inner: &Arc<RuntimeInner>,
     generation: u64,
     pane: &HerdrPaneInfo,
-    tab: &crate::herdr_api::HerdrTabInfo,
     launch: HerdrTabLaunch,
     agent_name: Option<&str>,
 ) -> Result<(), HerdrControlError> {
-    start_in_pane_using(pane, tab, launch, agent_name, |request| {
+    start_in_pane_using(pane, launch, agent_name, |request| {
         request_in_generation(inner, generation, request)
     })
     .await
@@ -296,7 +295,6 @@ async fn start_in_pane(
 
 async fn start_in_pane_using<F, Fut>(
     pane: &HerdrPaneInfo,
-    tab: &crate::herdr_api::HerdrTabInfo,
     launch: HerdrTabLaunch,
     agent_name: Option<&str>,
     send: F,
@@ -305,8 +303,8 @@ where
     F: Fn(HerdrControlRequest) -> Fut,
     Fut: std::future::Future<Output = Result<HerdrControlResult, HerdrControlError>>,
 {
-    let (_, mut request) = agents::launch_request(tab, pane, launch)
-        .ok_or_else(|| invalid("Agent launch is missing"))?;
+    let (_, mut request) =
+        agents::launch_request(pane, launch).ok_or_else(|| invalid("Agent launch is missing"))?;
     if let HerdrControlRequest::AgentStart { name, kind, .. } = &mut request {
         // Preserve the original agent's handle on restart. New agents receive
         // a distinct name that remains stable across shell-readiness retries.
@@ -688,7 +686,7 @@ impl HostRuntime {
         let pane = selected_pane(&initial, &terminal_id)?;
         let preference = self.inner.agent_preferences.lock().for_pane(&pane)?;
         let launch = resume_launch(&preference)?;
-        let tab = initial
+        initial
             .tabs
             .iter()
             .find(|tab| tab.tab_id == pane.tab_id)
@@ -706,7 +704,7 @@ impl HostRuntime {
             change_directory(&self.inner, generation, &pane, cwd).await?;
         }
         let report_missing_identity = matches!(launch, HerdrTabLaunch::Command { .. });
-        start_in_pane(&self.inner, generation, &pane, tab, launch, agent_name).await?;
+        start_in_pane(&self.inner, generation, &pane, launch, agent_name).await?;
         verify_resume(
             &self.inner,
             generation,
@@ -750,15 +748,7 @@ impl HostRuntime {
         };
         let result: Result<(), HerdrControlError> = async {
             change_directory(&self.inner, generation, &root_pane, cwd).await?;
-            start_in_pane(
-                &self.inner,
-                generation,
-                &root_pane,
-                &tab,
-                launch.clone(),
-                None,
-            )
-            .await?;
+            start_in_pane(&self.inner, generation, &root_pane, launch.clone(), None).await?;
             self.inner
                 .agent_preferences
                 .lock()
@@ -878,7 +868,6 @@ mod tests {
             let attempts = std::cell::Cell::new(0);
             crate::runtime()?.block_on(start_in_pane_using(
                 pane,
-                &snapshot.tabs[0],
                 launch,
                 Some("original-agent"),
                 |request| {
@@ -959,7 +948,6 @@ mod tests {
             let preference = AgentPreferences::default().for_pane(original)?;
             let result = crate::runtime()?.block_on(start_in_pane_using(
                 original,
-                &initial.tabs[0],
                 resume_launch(&preference)?,
                 Some("original-agent"),
                 |request| {

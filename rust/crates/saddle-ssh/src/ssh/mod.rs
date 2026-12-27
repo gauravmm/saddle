@@ -701,6 +701,7 @@ struct ShellHandle {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SshShellClose {
+    Exited(String),
     TransportDisconnected(String),
     ChannelClosed(String),
 }
@@ -708,7 +709,9 @@ pub(crate) enum SshShellClose {
 impl SshShellClose {
     pub(crate) fn reason(&self) -> &str {
         match self {
-            Self::TransportDisconnected(reason) | Self::ChannelClosed(reason) => reason,
+            Self::Exited(reason)
+            | Self::TransportDisconnected(reason)
+            | Self::ChannelClosed(reason) => reason,
         }
     }
 }
@@ -1608,8 +1611,19 @@ async fn start_shell_on(
         let read_key = key.clone();
         let read_loop = async move {
             let mut close_reason = "remote shell closed".to_owned();
+            let mut exited = false;
+            let mut eof_deadline = None;
             loop {
-                match reader.wait().await {
+                // OpenSSH can send the exit status after EOF. A peer that
+                // never sends the final status or close must not pin the PTY.
+                let message = match eof_deadline {
+                    Some(deadline) => tokio::time::timeout_at(deadline, reader.wait())
+                        .await
+                        .ok()
+                        .flatten(),
+                    None => reader.wait().await,
+                };
+                match message {
                     Some(
                         russh::ChannelMsg::Data { data }
                         | russh::ChannelMsg::ExtendedData { data, .. },
@@ -1634,17 +1648,37 @@ async fn start_shell_on(
                         }
                     },
                     Some(russh::ChannelMsg::ExitStatus { exit_status }) => {
+                        exited = true;
                         close_reason = format!("remote shell exited with status {exit_status}");
+                        if eof_deadline.is_some() {
+                            break;
+                        }
+                    }
+                    Some(russh::ChannelMsg::ExitSignal { signal_name, .. }) => {
+                        exited = true;
+                        close_reason = format!("remote shell exited on signal {signal_name:?}");
+                        if eof_deadline.is_some() {
+                            break;
+                        }
                     }
                     Some(russh::ChannelMsg::Eof) => {
+                        if exited {
+                            break;
+                        }
                         close_reason = shell_eof_reason(&close_reason);
-                        break;
+                        eof_deadline.get_or_insert_with(|| {
+                            tokio::time::Instant::now() + STREAM_SHUTDOWN_TIMEOUT
+                        });
                     }
                     Some(russh::ChannelMsg::Close) | None => break,
                     _ => {}
                 }
             }
-            SshShellClose::ChannelClosed(close_reason)
+            if exited {
+                SshShellClose::Exited(close_reason)
+            } else {
+                SshShellClose::ChannelClosed(close_reason)
+            }
         };
         let write_loop = async {
             loop {

@@ -71,6 +71,19 @@ export class TerminalComposerStore {
   private readonly queuedAttachments = new Map<string, readonly ComposeAttachment[]>();
   private readonly handoffs = new Map<string, { key: string; draft: PersistedComposerState }>();
   private attachmentSequence = 0;
+  private activeInput?: { key: string; dismiss: () => void };
+
+  attachInput(key: string, dismiss: () => void): () => void {
+    const binding = { key, dismiss };
+    this.activeInput = binding;
+    return () => {
+      if (this.activeInput === binding) this.activeInput = undefined;
+    };
+  }
+
+  dismissInput(key: string): void {
+    if (this.activeInput?.key === key) this.activeInput.dismiss();
+  }
 
   attachSubmissions(
     submit: TerminalSubmissionPlatform['submit'],

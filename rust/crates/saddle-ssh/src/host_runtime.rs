@@ -325,6 +325,11 @@ pub enum HostRuntimeEvent {
         runtime_id: String,
         message: String,
     },
+    TerminalExited {
+        runtime_id: String,
+        terminal_id: String,
+        generation: u64,
+    },
 }
 
 #[uniffi::export(with_foreign)]

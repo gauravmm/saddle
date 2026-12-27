@@ -66,12 +66,28 @@ impl Client {
                     .get(&workspace_id)
                     .cloned()
                     .ok_or(Error::NotFound("workspace"))?;
+                // Older spaces lack a folder. Their first local pane is the
+                // best record of where the space started, even if focus moved.
+                let cwd = p.folders.get(&workspace_id).cloned().or_else(|| {
+                    p.snapshot
+                        .panes
+                        .iter()
+                        .filter(|pane| {
+                            pane.workspace_id == workspace_id
+                                && pane
+                                    .terminal_id
+                                    .rsplit_once('/')
+                                    .map(|(machine, _)| machine)
+                                    == space.key.machine.as_deref()
+                        })
+                        .find_map(|pane| pane.cwd.clone().filter(|path| !path.is_empty()))
+                });
                 self.create(
                     io,
                     view,
                     space,
                     label,
-                    None,
+                    cwd,
                     Some(workspace_id),
                     operation_id,
                 )
@@ -366,7 +382,8 @@ impl Client {
                         io,
                         api::TerminalRunParams {
                             argv: Some(argv.clone()),
-                            name: Some(name),
+                            // The control ABI uses an empty string for unnamed launches.
+                            name: (!name.is_empty()).then_some(name),
                             cwd: Some(self.terminal(&old.terminal)?.cwd),
                             on: old.tab.space.key.machine.clone(),
                             no_parent: Some(true),
@@ -453,7 +470,7 @@ impl Client {
         existing: Option<String>,
         nonce: &str,
     ) -> Result<ResultValue, CallError<T::Failure>> {
-        let terminal = self.run(io, space.key.machine.clone(), cwd).await?;
+        let terminal = self.run(io, space.key.machine.clone(), cwd.clone()).await?;
         let tab = TabLocation {
             space: space.clone(),
             tab: format!("whip-tab-{nonce}"),
@@ -482,6 +499,7 @@ impl Client {
             Change::AddSpace {
                 id: space.space.clone(),
                 name: title,
+                folder: cwd,
                 tab: value,
             }
         };

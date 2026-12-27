@@ -45,6 +45,10 @@ def main() -> int:
         os.execv("/bin/bash", ["bash", "-c", sys.argv[2]])  # noqa: S606
     if not sys.stdin.isatty():
         os.execv("/bin/bash", ["bash"])  # noqa: S606
+    if os.path.exists("/record/bash"):
+        # Keep the PID so the test can check that the shell itself exited.
+        append({"event": "bash", "program": os.path.basename(sys.argv[0])})
+        os.execv("/bin/bash", ["bash", "--norc", "-i"])  # noqa: S606
     saved = termios.tcgetattr(0)
     tty.setraw(0)
     # Bracketed paste on, as readline has it.

@@ -14,35 +14,6 @@ const AGENT_SHELL_READINESS_INTERVAL: Duration = Duration::from_millis(100);
 const BRACKETED_PASTE_END: &str = "\u{1b}[201~";
 const PASTE_SETTLE: Duration = Duration::from_millis(200);
 
-pub(super) fn managed_agent_name(label: &str, kind: HerdrAgentKind, tab_number: f64) -> String {
-    let mut normalized = String::new();
-    let mut previous_was_dash = false;
-    for character in label.to_lowercase().chars() {
-        if character.is_ascii_lowercase() || character.is_ascii_digit() || character == '_' {
-            normalized.push(character);
-            previous_was_dash = false;
-        } else if character == '-' {
-            normalized.push(character);
-            previous_was_dash = true;
-        } else if !previous_was_dash {
-            normalized.push('-');
-            previous_was_dash = true;
-        }
-    }
-    let first_letter = normalized
-        .char_indices()
-        .find_map(|(index, character)| character.is_ascii_lowercase().then_some(index));
-    normalized = first_letter.map_or_else(String::new, |index| normalized[index..].to_owned());
-    while normalized.ends_with('-') {
-        normalized.pop();
-    }
-    if normalized.is_empty() {
-        normalized = format!("{}-{tab_number}", kind.as_str());
-    }
-    normalized.truncate(normalized.len().min(32));
-    normalized
-}
-
 pub(super) fn has_shell_command_semantics(command: &str) -> bool {
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum Quote {
@@ -109,7 +80,6 @@ pub(super) fn normalize_tab_launch(
 }
 
 pub(super) fn launch_request(
-    tab: &crate::herdr_api::HerdrTabInfo,
     root_pane: &crate::herdr_api::HerdrPaneInfo,
     launch: HerdrTabLaunch,
 ) -> Option<(HerdrTabLaunchStage, HerdrControlRequest)> {
@@ -118,7 +88,8 @@ pub(super) fn launch_request(
         HerdrTabLaunch::Agent { kind, args } => Some((
             HerdrTabLaunchStage::AgentStart,
             HerdrControlRequest::AgentStart {
-                name: managed_agent_name(&tab.label, kind, tab.number),
+                // Tab labels can repeat, so let hc assign the terminal identity.
+                name: String::new(),
                 kind,
                 pane_id: root_pane.pane_id.clone(),
                 args,
@@ -196,7 +167,7 @@ where
             "tab.create returned a non-tab result".to_owned(),
         ));
     };
-    let Some((stage, request)) = launch_request(&tab, &root_pane, launch) else {
+    let Some((stage, request)) = launch_request(&root_pane, launch) else {
         return Ok(HerdrTabLaunchResult::Created { tab, root_pane });
     };
     let result = launch_when_shell_ready(request, AGENT_SHELL_READINESS_TIMEOUT, &mut send).await;

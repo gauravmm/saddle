@@ -351,6 +351,10 @@ fn rapid_tab_creates_and_late_document_echoes_need_no_snapshot_or_refetch() {
     assert!(!client.needs_refresh());
     let after = client.projection(&view).unwrap().snapshot;
     assert_eq!(after.tabs.len(), 3);
+    // This older layout has no space folder. Inherit its original terminal directory.
+    assert!(
+        matches!(&io.calls.lock().unwrap()[2], Request::TerminalRun(params) if params.cwd.as_deref() == Some("/tmp"))
+    );
     assert_eq!(after.panes[0].terminal_id, before.panes[0].terminal_id);
     assert_eq!(
         io.calls
@@ -632,4 +636,122 @@ fn silent_downstream_loss_and_return_require_new_membership_and_document_proof()
     assert_eq!(restored.documents["branch"], 2);
     assert!(restored.machine_epoch > live.machine_epoch);
     assert!(io.replies.lock().unwrap().is_empty());
+}
+
+#[test]
+fn agent_launch_only_reserves_an_explicit_terminal_name() {
+    for name in [None, Some("original-agent")] {
+        let client = client();
+        let mut replies = prime(layout(), 1);
+        let mut new = terminal();
+        new["address"] = json!("t2");
+        new["name"] = json!(name);
+        new["argv"] = json!(["codex"]);
+        replies.extend([
+            ("terminal.run", Ok(new)),
+            ("doc.set", Ok(json!({"version":2}))),
+            ("terminal.kill", Ok(terminal())),
+        ]);
+        let io = Fake::new(replies);
+        let mut view = View::default();
+        complete(client.refresh(&io)).unwrap();
+        let pane_id = client.projection(&view).unwrap().snapshot.panes[0]
+            .pane_id
+            .clone();
+        complete(client.control(
+            &io,
+            Command::AgentStart {
+                name: name.unwrap_or_default().into(),
+                kind: herdr_protocol::control::HerdrAgentKind::Codex,
+                pane_id,
+                args: vec![],
+            },
+            &mut view,
+            "start",
+        ))
+        .unwrap();
+        let call = io.calls.lock().unwrap()[2].clone();
+        let Request::TerminalRun(params) = call else {
+            panic!("expected terminal.run")
+        };
+        assert_eq!(params.name.as_deref(), name);
+    }
+}
+
+#[test]
+fn new_tabs_keep_the_selected_space_folder_after_codex_changes_directory() {
+    let client = client();
+    let folder = "/work/second project";
+    let mut shell = terminal();
+    shell["address"] = json!("t2");
+    shell["cwd"] = json!(folder);
+    let mut codex = terminal();
+    codex["address"] = json!("t3");
+    codex["argv"] = json!(["codex"]);
+    codex["cwd"] = json!("/work/elsewhere");
+    let mut next = shell.clone();
+    next["address"] = json!("t4");
+    let mut replies = prime(layout(), 1);
+    replies.extend([
+        ("terminal.run", Ok(shell.clone())),
+        ("doc.set", Ok(json!({"version":2}))),
+        ("terminal.run", Ok(codex)),
+        ("doc.set", Ok(json!({"version":3}))),
+        ("terminal.kill", Ok(shell)),
+        ("terminal.run", Ok(next)),
+        ("doc.set", Ok(json!({"version":4}))),
+    ]);
+    let io = Fake::new(replies);
+    let mut view = View::default();
+    let created = complete(client.control(
+        &io,
+        Command::WorkspaceCreate {
+            label: Some("Second".into()),
+            cwd: Some(folder.into()),
+        },
+        &mut view,
+        "second",
+    ))
+    .unwrap();
+    let herdr_protocol::control::HerdrControlResult::WorkspaceCreated {
+        workspace,
+        root_pane,
+        ..
+    } = created
+    else {
+        panic!("expected new space")
+    };
+    complete(client.control(
+        &io,
+        Command::AgentStart {
+            name: String::new(),
+            kind: herdr_protocol::control::HerdrAgentKind::Codex,
+            pane_id: root_pane.pane_id,
+            args: vec![],
+        },
+        &mut view,
+        "codex",
+    ))
+    .unwrap();
+    complete(client.control(
+        &io,
+        Command::TabCreate {
+            workspace_id: workspace.workspace_id,
+            label: None,
+        },
+        &mut view,
+        "another",
+    ))
+    .unwrap();
+    let directories: Vec<_> = io
+        .calls
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|call| match call {
+            Request::TerminalRun(params) => Some(params.cwd.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(directories, vec![Some(folder.to_owned()); 3]);
 }

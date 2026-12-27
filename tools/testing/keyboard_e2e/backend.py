@@ -176,6 +176,18 @@ class Backend:
         wait_until(f"terminal {name} is recording", lambda: len(self._opened()) == count, 20)
         self.sessions[name] = self._opened()[-1]
 
+    def install_codex_recorder(self) -> None:
+        docker("exec", self.container, "ln", "-s", "/usr/local/bin/recorder", "/usr/local/bin/codex")
+
+    @contextmanager
+    def interactive_bash(self) -> Iterator[None]:
+        """Use real shells for new panes while the seeded recorders keep running."""
+        self._run("touch", "/record/bash")
+        try:
+            yield
+        finally:
+            self._run("unlink", "/record/bash")
+
     def _opened(self) -> list[int]:
         return [event["session"] for event in self.events() if event["event"] == "open"]
 
@@ -241,6 +253,10 @@ class Backend:
         if actual != expected:
             raise AssertionError(f"{terminal} received {actual!r}, expected exactly {expected!r}")
         self.trace.append(f"verified:bytes:{terminal}")
+
+    def hang_up(self, terminal: str) -> None:
+        self._run("sh", "-c", 'kill -HUP "$1"', "sh", str(self.sessions[terminal]))
+        self.expect_stopped(terminal)
 
     def expect_stopped(self, *terminals: str) -> None:
         """A killed recorder may never write a close event. Check its actual PID in the test container."""

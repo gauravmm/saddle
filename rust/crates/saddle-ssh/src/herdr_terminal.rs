@@ -220,7 +220,7 @@ impl Bridge {
         );
     }
 
-    fn transport_closed(&self, reason: String) {
+    fn transport_closed(&self, reason: String, exited: bool) {
         let previous = {
             let mut state = self.state.lock();
             std::mem::replace(&mut *state, ProtocolState::Closed)
@@ -236,7 +236,7 @@ impl Bridge {
             reason
         };
         if let ProtocolState::Attached(terminal_id) = previous {
-            if was_active {
+            if was_active && !exited {
                 self.emit_closed(&terminal_id, Some(reason.clone()));
             }
             crate::host_runtime::terminal_bridge_closed(
@@ -244,6 +244,7 @@ impl Bridge {
                 &terminal_id,
                 self.id,
                 reason,
+                exited,
             );
         }
     }
@@ -352,7 +353,7 @@ where
             let items = match items {
                 Ok(items) => items,
                 Err(error) => {
-                    bridge.transport_closed(error.to_string());
+                    bridge.transport_closed(error.to_string(), false);
                     bridge.close_stream();
                     return;
                 }
@@ -391,9 +392,13 @@ where
                         }
                     }
                     StreamItem::Closed(reason) => {
-                        bridge.transport_closed(format!(
-                            "core terminal attachment closed: {reason:?}"
-                        ));
+                        let exited = reason
+                            .as_ref()
+                            .is_some_and(|close| close.reason == "exited");
+                        bridge.transport_closed(
+                            format!("core terminal attachment closed: {reason:?}"),
+                            exited,
+                        );
                         bridge.close_stream();
                         return;
                     }

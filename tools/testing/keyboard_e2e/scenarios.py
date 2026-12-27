@@ -14,7 +14,7 @@ from typing import ClassVar, Literal
 import unittest
 
 from .app import CONNECT_TIMEOUT, CONTAINER, MODE_BUTTON, App, Mode
-from .backend import Backend
+from .backend import Backend, Mark
 from .journeys import journey
 from .launcher_journey import live_launcher_steps
 from .phone import PACKAGE, UI_TIMEOUT, HardwareKeyboard, Phone
@@ -93,6 +93,30 @@ class Scenario(unittest.TestCase):
             if not self.captured_before_cleanup:
                 self.capture()
         return outcome
+
+    def launch_session(self, folder: str, agent: str, *, add_pane: bool) -> Mark:
+        self.phone.tap(self.phone.by_id("herd-new-session"))
+        if add_pane:
+            # Only the modal picker includes a pane count. Android appends it
+            # to the label, while XCUI exposes it separately from the label.
+            prefix = f"Add pane to {Path(folder).name} on "
+            android = hasattr(self.phone, "device")
+            target = self.phone.wait_for(
+                f"add pane to {folder}",
+                lambda n: n.label.startswith(prefix) and (", " in n.label if android else n.id == "launcher-add-pane"),
+            )
+            self.phone.tap(target)
+        else:
+            self.phone.tap(self.phone.by_id("launcher-new-session"))
+        self.phone.tap(self.phone.by_id("launcher-agent"))
+        self.phone.tap(self.phone.by_label(agent))
+        if not add_pane:
+            for part in folder.split("/"):
+                self.phone.tap(self.phone.by_label(part))
+        mark = self.backend.mark()
+        self.phone.tap(self.phone.by_label(f"Start {agent} here"))
+        self.phone.by_id("terminal-surface")
+        return mark
 
     def checkpoint(self, step_id: str) -> None:
         self.phone.trace.append(f"journey:{step_id}")
@@ -388,7 +412,7 @@ class Typing(Scenario):
         mark = self.backend.mark()
         self.phone.type("hello \n")
         self.phone.backspace(3)
-        self.phone.tap(self.phone.by_label("Tab"))
+        self.phone.tap(self.phone.by_label("Tab key"))
         self.phone.backspace(2)
         self.phone.home()
         self.phone.launch()
@@ -835,6 +859,64 @@ class MachineRoutes(Scenario):
         self.phone.trace.append("verified:downstream-recovery")
 
 
+class ShellExit(Scenario):
+    def start_shell(self, name: str, *, add_pane: bool = False, agent: str = "Shell") -> None:
+        mark = self.launch_session("test projects", agent, add_pane=add_pane)
+        self.wait_for_shell(mark, name, agent)
+
+    def wait_for_shell(self, mark: Mark, name: str, agent: str) -> None:
+
+        def started() -> bool:
+            for event in self.backend.events()[mark.line :]:
+                if event["event"] == "bash" and event["program"] == ("pi" if agent == "Pi" else "recorder"):
+                    self.backend.sessions[name] = event["session"]
+                    return True
+            return False
+
+        wait_until(f"{name} started Bash", started, 15)
+
+    def exit_shell(self, name: str) -> None:
+        self.app.enter("keys")
+        self.phone.expect_keyboard(True)
+        self.phone.type("exit\n")
+        self.backend.expect_stopped(name)
+        self.app.expect_herd()
+        self.phone.expect_keyboard(False)
+
+    def test_exit_and_relaunch_with_another_terminal_in_the_space(self) -> None:
+        self.app.to_herd()
+        with self.backend.interactive_bash():
+            self.start_shell("original")
+            self.app.enter("hidden")
+            self.app.to_herd()
+            # Both launches request the same agent while the first one is still live.
+            self.start_shell("first-pi", add_pane=True, agent="Pi")
+            self.app.enter("hidden")
+            self.app.to_herd()
+            self.start_shell("second-pi", add_pane=True, agent="Pi")
+            self.exit_shell("second-pi")
+            # hc keeps a signalled agent alive by replacing it with a fresh shell.
+            mark = self.backend.mark()
+            self.backend.hang_up("first-pi")
+            self.wait_for_shell(mark, "recovered", "Shell")
+            self.start_shell("second", add_pane=True)
+            self.exit_shell("second")
+            self.phone.wait_for(
+                "only original and recovered shells",
+                lambda n: n.label.startswith("test projects on ") and n.label.endswith(", 2 windows"),
+            )
+            recovered = self.phone.wait_for(
+                "replacement shell", lambda n: n.label.startswith("Open Terminal terminal on ")
+            )
+            self.phone.tap(recovered)
+            self.phone.by_id("terminal-surface")
+            self.exit_shell("recovered")
+            self.phone.tap(self.phone.by_id("herd-single-test projects"))
+            self.phone.by_id("terminal-surface")
+            self.exit_shell("original")
+        self.app.open_terminal()
+
+
 class WorkspaceLauncher(Scenario):
     """Use the recorder as a local Pi stand-in and verify the actual process directory."""
 
@@ -981,6 +1063,48 @@ class WorkspaceLauncher(Scenario):
         self.phone.tap(self.phone.by_label("Edit space"))
         self.phone.by_label("Space name")
         self.phone.trace.append("hold:space")
+
+
+class WorkspaceWorkingDirectory(Scenario):
+    """Each space starts its own Codex and supplies the directory for later agents."""
+
+    def setUp(self) -> None:
+        # Isolate both the installed agents and the resulting spaces from the shard.
+        Scenario.seeded = False
+        type(self).backend = self.enterContext(Backend())
+        self.backend.install_codex_recorder()
+        self.backend.trace = self.phone.trace
+        type(self).app = type(self.app)(self.phone, self.backend)
+        if hasattr(self.phone, "device"):
+            self.addCleanup(self.phone.device.run, "reverse", "--remove", f"tcp:{self.backend.port}")
+        super().setUp()
+        Scenario.seeded = False
+
+    def launch(self, folder: str, agent: str, *, add: bool = False) -> None:
+        mark = self.launch_session(folder, agent, add_pane=add)
+        name = f"{folder}-{agent}"
+
+        def started() -> bool:
+            for event in self.backend.events()[mark.line :]:
+                if event["event"] == "open" and event["program"] == agent.lower():
+                    self.backend.sessions[name] = event["session"]
+                    self.assertEqual(event["cwd"], f"/home/saddle/{folder}", name)
+                    return True
+            return False
+
+        wait_until(f"{name} started", started, 15)
+        # A correct spawn alone would miss a client attaching to the first Codex again.
+        self.app.enter("keys")
+        self.phone.type("ok")
+        self.backend.expect(name, mark, b"ok")
+        self.app.enter("hidden")
+        self.app.to_herd()
+
+    def test_codex_and_added_agent_use_the_selected_space_directory(self) -> None:
+        self.app.to_herd()
+        self.launch("test projects", "Codex")
+        self.launch("test projects/docs", "Codex")
+        self.launch("test projects/docs", "Pi", add=True)
 
 
 class WorkspacePins(Scenario):
