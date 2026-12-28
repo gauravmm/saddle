@@ -1,0 +1,8 @@
+# Keep rust/target small. Cargo never deletes old output there; `cargo clean` does.
+# Backtraces still name files and lines. For a debugger, set CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+[profile.dev.package."*"]
+debug = false
