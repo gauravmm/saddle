@@ -46,7 +46,10 @@ UI_CHECK = ROOT / "tools/governance/check-ui-journeys.cjs"
 RECORDED = "recorded.json"  # flow ID to the UI hash its frames show
 REVIEWED = "reviewed.json"  # the stamp that check-ui-journeys.cjs reads
 # Two recordings of the same build must give the same pixels, so pin whatever the system draws or times.
+# A few seconds after its first boot SystemUI clears icon_blacklist, leaves demo mode and then stores
+# sysui_demo_allowed=0. Wait for that, or it undoes the settings below.
 PIN_SYSTEM = """
+i=0; while [ "$(settings get global sysui_demo_allowed)" = null ] && [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done
 settings put global window_animation_scale 0
 settings put global transition_animation_scale 0
 settings put global animator_duration_scale 0

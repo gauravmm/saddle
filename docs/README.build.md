@@ -211,7 +211,7 @@ tools/testing/run-keyboard-e2e.py       # add -k NAME to select scenarios
 tools/testing/e2e-emulator.sh stop
 ```
 
-Build before booting; both are heavy. The scenarios are split over `SADDLE_E2E_SHARDS` emulators, fewer if memory is short. `SADDLE_E2E_CORES` and `SADDLE_E2E_MEMORY` (MB) size each one, and `SADDLE_E2E_PORT` moves the first. If your account is in the `kvm` group but the current shell predates that, the script enters the group itself. Logs and screenshots of failures go to `artifacts/keyboard-e2e/`, one directory for each emulator.
+Build before booting; both are heavy. The scenarios are split over `SADDLE_E2E_SHARDS` emulators, fewer if memory is short. `start` checks the free memory itself, and stops with an error if even one does not fit. `SADDLE_E2E_CORES` and `SADDLE_E2E_MEMORY` (MB) size each one, and `SADDLE_E2E_PORT` moves the first. If your account is in the `kvm` group but the current shell predates that, the script enters the group itself. Logs and screenshots of failures go to `artifacts/keyboard-e2e/`, one directory for each emulator.
 
 To run them on an Apple Silicon Mac instead, build with `SADDLE_ANDROID_ABI=arm64-v8a` and set `SADDLE_E2E_HOST` to its ssh name for the other three commands. The Mac needs `~/saddle-e2e/env.sh`, which puts the Android SDK, `docker`, `uv` and a Lima VM named `docker` on the `PATH`; [`tools/testing/e2e-remote.sh`](../tools/testing/e2e-remote.sh) copies the rest. Four emulators is the default there.
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Boot the headless emulators the end-to-end tests use: here or on SADDLE_E2E_HOST.
 #   tools/testing/e2e-emulator.sh start   install the image if needed, boot, wait until usable, print the serials
+#                                         fails with the amounts if there is not enough free memory
 #   tools/testing/e2e-emulator.sh list    print the serials of the running ones
 #   tools/testing/e2e-emulator.sh stop    shut down the emulators this script started
 # SADDLE_E2E_SHARDS sets how many, memory permitting. Other running emulators are left alone.
@@ -55,6 +56,17 @@ available_gb() {
       END {print int(pages * size / 1024 / 1024 / 1024)}'
   else
     awk '/^MemAvailable:/ {print int($2 / 1024 / 1024)}' /proc/meminfo
+  fi
+}
+
+# One emulator needs 6 GB, and the container VM on a Mac up to 2 GB more. Refuse to start without it.
+require_memory() {
+  local needed=6 available
+  if [[ "$system" == Darwin && "$suite" == keyboard ]]; then needed=8; fi
+  available="$(available_gb)"
+  if ((available < needed)); then
+    echo "error: not enough memory on $(hostname -s) for an emulator: $available GB available, $needed GB needed" >&2
+    exit 1
   fi
 }
 
@@ -187,6 +199,7 @@ start() {
 
 start_all() {
   local shards jobs=() job failed=0
+  require_memory
   # The visual recorder uses a single serial even when SSH tests are sharded.
   shards=1
   if [[ "$suite" == keyboard ]]; then
@@ -227,7 +240,7 @@ case "${1:-}" in
   list) running_ports | sed 's/^/emulator-/' ;;
   stop) stop_all ;;
   *)
-    sed -n '2,6p' "$0" >&2
+    sed -n '2,7p' "$0" >&2
     exit 2
     ;;
 esac
