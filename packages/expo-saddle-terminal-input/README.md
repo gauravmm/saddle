@@ -2,7 +2,7 @@
 
 A standalone React Native package for native terminal keyboard input on Android and iOS, implemented with Expo Modules. This package requires Expo Modules Core; a bare React Native app must install Expo modules. Saddle consumes it as a local package. It is not published to npm.
 
-Android uses a custom `InputConnection` and iOS uses UIKit’s `UITextView`. Both request that the keyboard disable autocorrection for direct input. Every edit reaches the terminal immediately, including updates while the keyboard is composing text. Typing `/resume` opens a matching menu without waiting for Enter.
+Android uses a custom `InputConnection` and iOS uses UIKit’s `UITextView`. Both request that the keyboard disable automatic capitals and autocorrection for direct input. Android presents the editor as a visible password field because some keyboards ignore the weaker no-suggestions flag; keyboards may also turn off glide typing there. Every edit reaches the terminal immediately, including updates while the keyboard is composing text. Typing `/resume` opens a matching menu without waiting for Enter.
 
 The component is a nonvisual keyboard owner. Your terminal renderer remains responsible for output, cursor drawing, selection and paste encoding. Disable its own hidden input element to prevent duplicate keyboard input.
 
@@ -36,7 +36,7 @@ The package has no SSH, Rust, WebView or Herdr dependency. Its event payload is 
 
 `NativeTerminalInputHandle` exposes `setEnabled`, `focus`, `blur`, `reset`, `barrier(binding, commandId)`, `cursorKeys(application)`, `modifiedInput(active)` and `kittyKeyboard(reportAll)`. Commands execute on the native UI thread. Calling `barrier` clears active composition before emitting its acknowledgment in the input event stream. Wait for that event before queuing external keys or pastes; returning from a method is not a transport barrier. Command failures are delivered to `onCommandError`; the app should reject pending barriers and report the error. Without a handler the error is logged.
 
-The editor retains only unfinished composition. It discards committed text immediately. Backspace still sends DEL when the editor is empty, so the remote application can edit text recalled from history. Never populate this editor from terminal output or remote shell history. External navigation, paste and session changes must retire context with a barrier or reset.
+The editor retains only unfinished composition. It discards committed text immediately. On Android it reports a few short stand-in words before the cursor, because SwiftKey sends nothing for Backspace when it sees no text to delete. The stand-in text never reaches the terminal. Backspace still sends DEL when the editor is empty, so the remote application can edit text recalled from history. Never populate this editor from terminal output or remote shell history. External navigation, paste and session changes must retire context with a barrier or reset.
 
 Expo autolinking registers the package on both platforms using `expo-module.config.json`. Rebuild the native app after installation. There is no manual React Native view-manager registration or platform config plugin.
 

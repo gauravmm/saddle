@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.os.Build
 import android.text.InputType
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -40,7 +41,9 @@ internal class WhipTerminalInputView(
       field = value
       resetEditor()
     }
+  /** The connection the keyboard used last, or the newest one. */
   private var connection: TerminalInputConnection? = null
+  private val openConnections = mutableSetOf<TerminalInputConnection>()
   private val pressedKeys = mutableSetOf<Int>()
   private val imm get() = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
   private val acceptsInput get() = inputEnabled && binding.isNotEmpty() && isFocused &&
@@ -59,10 +62,13 @@ internal class WhipTerminalInputView(
 
   override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
     if (!acceptsInput) return null
-    connection?.retire()
+    // Android 17 can ask for a connection and keep using the previous one, so
+    // that one lives until Android closes it or an editor reset retires them all.
     // Commands, not prose: the composer is where the keyboard may correct text.
+    // Some keyboards ignore NO_SUGGESTIONS and still capitalize or correct. They
+    // treat a visible password literally, at the cost of glide typing.
     outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
-      InputType.TYPE_TEXT_VARIATION_FILTER or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+      InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_MULTI_LINE
     outAttrs.imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION or
       EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
     outAttrs.initialSelStart = TerminalInputConnection.INITIAL_CONTEXT_OFFSET
@@ -78,14 +84,21 @@ internal class WhipTerminalInputView(
       selectionChanged = { start, end, composingStart, composingEnd ->
         imm.updateSelection(this, start, end, composingStart, composingEnd)
       },
-      keyEvent = ::handleKey,
+      keyEvent = {
+        connection = created
+        handleKey(it)
+      },
       overflow = ::resetEditor,
       extractedTextChanged = { token, text -> imm.updateExtractedText(this, token, text) },
-      onClosed = { if (connection === created) connection = null },
+      onClosed = {
+        openConnections.remove(created)
+        if (connection === created) connection = openConnections.lastOrNull()
+      },
       initialContextOffset = TerminalInputConnection.INITIAL_CONTEXT_OFFSET,
     ).also {
       created = it
       connection = it
+      openConnections.add(it)
     }
     return when {
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> TerminalInputConnectionApi34(editor)
@@ -108,9 +121,14 @@ internal class WhipTerminalInputView(
     }
   }
 
-  private fun retireInput() {
-    connection?.retire()
+  private fun retireConnections() {
+    openConnections.forEach { it.retire() }
+    openConnections.clear()
     connection = null
+  }
+
+  private fun retireInput() {
+    retireConnections()
     keys.reset()
     pressedKeys.clear()
   }
@@ -147,8 +165,7 @@ internal class WhipTerminalInputView(
   }
 
   fun resetEditor() {
-    connection?.retire()
-    connection = null
+    retireConnections()
     keys.reset()
     if (isFocused) imm.restartInput(this)
   }
@@ -170,17 +187,25 @@ internal class WhipTerminalInputView(
     // send DEL after closeConnection()/resetEditor() before a new connection opens.
     // Keep the connection alive for repeats, even past the local boundary.
     val editor = connection?.takeIf { it.isOpen }
-    if (event.keyCode == KeyEvent.KEYCODE_DEL && data == TerminalInputConnection.BACKSPACE) {
+    // The app encodes a plain DEL for the Kitty protocol, so it needs no restart either.
+    val plainBackspace = data == TerminalInputConnection.BACKSPACE || keys.kittyKeyboardReportAll && event.hasNoModifiers()
+    if (event.keyCode == KeyEvent.KEYCODE_DEL && plainBackspace) {
       if (editor != null) return editor.deleteBackwardKey()
-      emit(data = data)
+      emit(data = TerminalInputConnection.BACKSPACE)
       return true
     }
     if (event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL && (editor == null || editor.editable.isEmpty())) {
       emit(data = data)
       return true
     }
-    connection?.retire()
-    connection = null
+    // Gboard forwards physical keys here for a visible password. A restart would lose
+    // the keys right behind this one, and without a preedit there is nothing to end.
+    if (event.deviceId != KeyCharacterMap.VIRTUAL_KEYBOARD && editor != null && editor.editable.isEmpty()) {
+      editor.forgetCommitted()
+      emit(data = data)
+      return true
+    }
+    retireConnections()
     // Preserve hardware dead-key state until the encoder has consumed it.
     imm.restartInput(this)
     emit(data = data)

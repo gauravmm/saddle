@@ -59,6 +59,12 @@ internal class TerminalInputConnection(
     forgetText()
   }
 
+  /** A key went to the terminal directly, so committed text no longer ends at the cursor. */
+  fun forgetCommitted() {
+    committedTail = ""
+    rejectedCommittedPrefix = null
+  }
+
   override fun closeConnection() {
     retire()
     onClosed()
@@ -82,12 +88,12 @@ internal class TerminalInputConnection(
   }
 
   override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
-    val value = stripRejectedCommittedPrefix(terminalText(text))
+    val value = resolveRejectedRange(terminalText(text))
     return mutate { super.commitText(value, newCursorPosition) }
   }
 
   override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
-    val value = stripRejectedCommittedPrefix(terminalText(text))
+    val value = resolveRejectedRange(terminalText(text))
     val hasNewline = '\r' in value
     val result = mutate {
       super.setComposingText(value, newCursorPosition).also {
@@ -154,8 +160,20 @@ internal class TerminalInputConnection(
 
   fun surroundingTextOffset(): Int? = if (active) contextOffset else null
 
-  override fun getTextBeforeCursor(length: Int, flags: Int): CharSequence? =
-    if (active && length >= 0) super.getTextBeforeCursor(length, flags) else null
+  /**
+   * Stand-in text reported before the preedit, up to [room] long. SwiftKey sends
+   * nothing for Backspace when it sees no text to delete, but the remote line may
+   * have some. It ends mid-sentence so that no keyboard capitalizes what follows.
+   */
+  fun contextPadding(room: Int = PADDING_LENGTH): String =
+    if (initialContextOffset == 0) "" else CONTEXT_PADDING.takeLast(minOf(room, contextOffset).coerceAtLeast(0))
+
+  override fun getTextBeforeCursor(length: Int, flags: Int): CharSequence? {
+    if (!active || length < 0) return null
+    val text = super.getTextBeforeCursor(length, flags) ?: return null
+    val padding = contextPadding(length - text.length)
+    return if (padding.isEmpty()) text else SpannableStringBuilder(padding).append(text)
+  }
 
   override fun getTextAfterCursor(length: Int, flags: Int): CharSequence? =
     if (active && length >= 0) super.getTextAfterCursor(length, flags) else null
@@ -170,12 +188,14 @@ internal class TerminalInputConnection(
   }
 
   private fun extractText(flags: Int) = ExtractedText().apply {
-    text = if (flags and GET_TEXT_WITH_STYLES != 0) SpannedString(buffer) else buffer.toString()
-    startOffset = contextOffset
+    val padding = contextPadding()
+    val padded = SpannableStringBuilder(padding).append(buffer)
+    text = if (flags and GET_TEXT_WITH_STYLES != 0) SpannedString(padded) else padded.toString()
+    startOffset = contextOffset - padding.length
     partialStartOffset = -1
     partialEndOffset = -1
-    selectionStart = Selection.getSelectionStart(buffer)
-    selectionEnd = Selection.getSelectionEnd(buffer)
+    selectionStart = padding.length + Selection.getSelectionStart(buffer)
+    selectionEnd = padding.length + Selection.getSelectionEnd(buffer)
   }
 
   override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean =
@@ -350,13 +370,27 @@ internal class TerminalInputConnection(
     }
   }
 
-  private fun stripRejectedCommittedPrefix(text: String): String {
+  /** Text that follows a rejected range replaces that range, whatever the IME was told. */
+  private fun resolveRejectedRange(text: String): String {
     val prefix = rejectedCommittedPrefix.also { rejectedCommittedPrefix = null }
-    return if (prefix != null && buffer.isEmpty() && text.startsWith(prefix)) {
-      text.removePrefix(prefix)
-    } else {
-      text
+    if (!active || prefix == null || buffer.isNotEmpty()) return text
+    if (prefix.startsWith(text)) {
+      // Some IMEs implement Backspace by composing a shorter copy of the word.
+      reclaimCommitted(prefix)
+      return text
     }
+    return text.removePrefix(prefix)
+  }
+
+  /** Make text that was already sent the live preedit again, without sending it. */
+  private fun reclaimCommitted(text: String) {
+    contextOffset -= text.length
+    committedTail = committedTail.removeSuffix(text)
+    buffer.append(text)
+    Selection.setSelection(buffer, buffer.length)
+    setComposingSpans(buffer)
+    sentText = text
+    terminalCursor = codePointCount(0, buffer.length)
   }
 
   private fun dropLastCodePoints(text: String, count: Int): String {
@@ -399,6 +433,9 @@ internal class TerminalInputConnection(
 
   companion object {
     const val INITIAL_CONTEXT_OFFSET = 1024
+    private const val PADDING_LENGTH = 64
+    // Short words, because a held Backspace deletes a whole word at a time.
+    val CONTEXT_PADDING = "x ".repeat(PADDING_LENGTH / 2)
     const val MAX_COMMITTED_TAIL = 64
     const val MAX_PREEDIT = 1024
     const val BACKSPACE = "\u007f"

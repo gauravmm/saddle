@@ -373,6 +373,30 @@ class TerminalInputConnectionTest {
     assertEquals(listOf("echo", "echo"), writes)
   }
 
+  @Test fun backspaceThatShortensARejectedCommittedRangeDeletesInsteadOfRetyping() {
+    // An IME may delete by marking the committed word again and composing a shorter one.
+    for (letter in listOf("h", "e", "y")) input.commitText(letter, 1)
+    writes.clear()
+    val end = input.surroundingTextOffset()!!
+    assertFalse(input.setComposingRegion(end - 3, end))
+    assertTrue(input.setComposingText("he", 1))
+    assertTrue(input.setComposingText("h", 1)) // The word stays marked for the next tap.
+    assertTrue(input.setComposingText("", 1))
+    assertEquals(listOf("\u007f", "\u007f", "\u007f"), writes)
+    assertEquals(end - 3, input.surroundingTextOffset())
+    assertTrue(input.commitText("x", 1))
+    assertEquals("x", writes.last())
+  }
+
+  @Test fun backspaceThatReplacesTheLastCommittedLetterWithNothingDeletesIt() {
+    input.commitText("a", 1)
+    writes.clear()
+    val end = input.surroundingTextOffset()!!
+    assertFalse(input.setComposingRegion(end - 1, end))
+    assertTrue(input.commitText("", 1))
+    assertEquals(listOf("\u007f"), writes)
+  }
+
   @Test fun composingTextWithNewlineRetiresConnectionSoLateCommitCannotDuplicate() {
     assertTrue(input.setComposingText("ls\n", 1))
     assertEquals(1, overflows)

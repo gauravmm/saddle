@@ -45,6 +45,10 @@ class WhipTerminalInputViewTest {
 
   private fun connection(): InputConnection = view.onCreateInputConnection(EditorInfo())!!
 
+  /** The text being composed, without the stand-in text reported before it. */
+  private fun InputConnection.preedit() =
+    getTextBeforeCursor(100, 0).toString().removePrefix(TerminalInputConnection.CONTEXT_PADDING)
+
   @Test fun editsAndBarrierAcknowledgmentsKeepTheSameOrderedEventStream() {
     val events = mutableListOf<Map<String, Any>>()
     view.onTerminalInput = { events.add(it) }
@@ -58,12 +62,16 @@ class WhipTerminalInputViewTest {
     assertEquals(4, events.size)
   }
 
-  @Test fun editorAsksForNoSuggestionsOrCorrectionButStillComposes() {
+  @Test fun editorAsksForLiteralTypingWithoutCapitalsOrCorrection() {
     val info = EditorInfo()
     assertNotNull(view.onCreateInputConnection(info))
     assertEquals(InputType.TYPE_CLASS_TEXT, info.inputType and InputType.TYPE_MASK_CLASS)
-    assertEquals(InputType.TYPE_TEXT_VARIATION_FILTER, info.inputType and InputType.TYPE_MASK_VARIATION)
+    assertEquals(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, info.inputType and InputType.TYPE_MASK_VARIATION)
     assertEquals(0, info.inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+    val caps = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or
+      InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    assertEquals(0, info.inputType and caps)
+    assertEquals(0, info.initialCapsMode)
     assertTrue(info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0)
     assertTrue(info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
     assertEquals(0, info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
@@ -77,7 +85,7 @@ class WhipTerminalInputViewTest {
     assertTrue(base > 0)
     assertTrue(editor.setComposingText("teh", 1))
     assertTrue(editor.replaceText(base, base + 3, "the", 1, null))
-    assertEquals("", editor.getTextBeforeCursor(100, 0).toString())
+    assertEquals("", editor.preedit())
     view.barrier(view.binding, 1)
     assertFalse(editor.replaceText(base, base, "late", 1, null))
     assertTrue(connection().setComposingText("fresh", 1))
@@ -89,11 +97,11 @@ class WhipTerminalInputViewTest {
     view.barrier(view.binding, 1)
     assertFalse(beforeTab.commitText("git change", 1))
     val next = connection()
-    assertEquals("", next.getTextBeforeCursor(100, 0).toString())
+    assertEquals("", next.preedit())
     assertTrue(next.setComposingText("fresh", 1))
     view.binding = "pane-2:2"
     assertFalse(next.deleteSurroundingText(5, 0))
-    assertEquals("", connection().getTextBeforeCursor(100, 0).toString())
+    assertEquals("", connection().preedit())
   }
 
   @Test fun disabledAndBlurredEditorsCannotAcceptLateImeInput() {
@@ -105,9 +113,39 @@ class WhipTerminalInputViewTest {
     assertFalse(view.isFocused)
   }
 
-  @Test fun editorRecreationAndWindowFocusLossInvalidateTheOldConnection() {
+  @Test fun connectionThatAndroidRequestsAndDiscardsLeavesTheOneInUseAlive() {
+    // Android 17 asks for another connection after a restart and keeps the previous one.
+    val used = connection()
+    connection()
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { writes.add(it["data"] as String) }
+    assertTrue(used.commitText("a", 1))
+    assertTrue(used.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
+    assertEquals(listOf("a", "\u007f"), writes)
+    view.resetEditor()
+    assertFalse(used.commitText("stale", 1))
+  }
+
+  @Test fun emptyEditorShowsTextToDeleteSoThatSwiftKeySendsBackspace() {
+    val editor = connection()
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { writes.add(it["data"] as String) }
+    repeat(1100) {
+      // Past the initial offset, where the reported position starts over.
+      val text = editor.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)!!
+      assertTrue(text.selectionStart > 0)
+      assertTrue(text.startOffset >= 0)
+      assertEquals(text.text.length, text.selectionStart)
+      assertEquals(" ", editor.getTextBeforeCursor(1, 0).toString())
+      assertTrue(editor.deleteSurroundingText(1, 0))
+    }
+    assertEquals("\u007f".repeat(1100), writes.joinToString(""))
+  }
+
+  @Test fun closingAnEditorAndWindowFocusLossInvalidateTheOldConnection() {
     val first = connection()
     val replacement = connection()
+    first.closeConnection()
     assertFalse(first.commitText("late", 1))
     assertTrue(replacement.setComposingText("live", 1))
     view.onWindowFocusChanged(false)
@@ -122,7 +160,7 @@ class WhipTerminalInputViewTest {
     val modified = connection()
     assertTrue(modified.setComposingText("c", 1))
     assertFalse(modified.setComposingText("cc", 1))
-    assertEquals("", connection().getTextBeforeCursor(100, 0).toString())
+    assertEquals("", connection().preedit())
   }
 
   @Test fun backspaceKeyEventsKeepTheEmptyConnectionAliveAcrossRepeats() {
@@ -136,6 +174,35 @@ class WhipTerminalInputViewTest {
     }
     assertTrue(editor.commitText("z", 1))
     assertEquals("x" + "\u007f".repeat(8) + "z", writes.joinToString(""))
+  }
+
+  @Test fun kittyBackspaceKeyEventsKeepTheConnectionAliveAcrossRepeats() {
+    view.keys.kittyKeyboardReportAll = true
+    val editor = connection()
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { writes.add(it["data"] as String) }
+    assertTrue(editor.setComposingText("ab", 1))
+    repeat(8) {
+      assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
+      assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL)))
+    }
+    // The app encodes a plain DEL for the Kitty protocol, as it does for deleteSurroundingText.
+    assertEquals("ab" + "\u007f".repeat(8), writes.joinToString(""))
+    assertEquals("", editor.preedit())
+  }
+
+  @Test fun physicalKeysForwardedByTheKeyboardKeepTheConnectionForTheKeysBehindThem() {
+    val editor = connection()
+    val writes = mutableListOf<String>()
+    view.onTerminalInput = { writes.add(it["data"] as String) }
+    val restarts = RecordingInputMethodManager.restarts
+    for (code in listOf(KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_ENTER)) {
+      for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+        assertTrue(editor.sendKeyEvent(KeyEvent(0, 0, action, code, 0, 0, 5, 0)))
+      }
+    }
+    assertEquals("ls\r", writes.joinToString(""))
+    assertEquals(restarts, RecordingInputMethodManager.restarts)
   }
 
   @Test fun directTypingNeverRequestsCapsAndPreservesExplicitShift() {
@@ -159,7 +226,7 @@ class WhipTerminalInputViewTest {
       assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)))
       assertTrue(editor.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL)))
     }
-    assertEquals("", editor.getTextBeforeCursor(100, 0).toString())
+    assertEquals("", editor.preedit())
     assertTrue(editor.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)!!.startOffset > 0)
     assertTrue(editor.commitText("z", 1))
     assertEquals("abc😀" + "\u007f".repeat(73) + "z", writes.joinToString(""))
@@ -176,7 +243,7 @@ class WhipTerminalInputViewTest {
       previous.setComposingText("word", 1)
       assertTrue(previous.sendKeyEvent(event))
       assertFalse(previous.commitText("stale", 1))
-      assertEquals("", connection().getTextBeforeCursor(100, 0).toString())
+      assertEquals("", connection().preedit())
     }
   }
 
@@ -400,8 +467,9 @@ class WhipTerminalInputViewTest {
     assertEquals(TerminalInputConnection.INITIAL_CONTEXT_OFFSET, info.initialSelStart)
     assertEquals(TerminalInputConnection.INITIAL_CONTEXT_OFFSET, info.initialSelEnd)
     val surrounding = editor.getSurroundingText(100, 100, 0)!!
-    assertEquals(TerminalInputConnection.INITIAL_CONTEXT_OFFSET, surrounding.offset)
-    assertEquals("", surrounding.text.toString())
+    assertEquals(TerminalInputConnection.CONTEXT_PADDING, surrounding.text.toString())
+    assertEquals(surrounding.text.length, surrounding.selectionStart)
+    assertEquals(TerminalInputConnection.INITIAL_CONTEXT_OFFSET, surrounding.offset + surrounding.selectionStart)
 
     // Immediate backspace before any typing via both deleteSurroundingText and KEYCODE_DEL.
     assertTrue(editor.deleteSurroundingText(1, 0))
