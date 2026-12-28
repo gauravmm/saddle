@@ -88,6 +88,8 @@ import { HerdHostSetup } from './HerdHostSetup';
 
 const HERD_AGENT_LABEL_SEPARATOR = ' · ';
 const SEARCH_BAR_SLOT_HEIGHT = 60;
+const TUCK_RETRY_MS = 50;
+const TUCK_ATTEMPTS = 40;
 const TARGET_HEIGHT = feedTargetHeight(Platform.OS);
 const CARD_GAP = 8;
 const MACHINE_GAP = 16;
@@ -241,9 +243,14 @@ const HerdScreenContent = memo(function HerdContent({
   const flatListRef = useRef<FlatListInstance | null>(null);
   const [listViewportHeight, setListViewportHeight] = useState(0);
   const contentHeightRef = useRef(0);
-  const hasInitializedSearchFoldRef = useRef(false);
+  // Growing the viewport clamps the scroll offset, so tuck the search bar
+  // again for each viewport height until the user moves the list.
+  const tuckedViewportRef = useRef(0);
+  const feedMovedRef = useRef(false);
   const searchFocusedRef = useRef(false);
-  const scrollOffsetRef = useRef(SEARCH_BAR_SLOT_HEIGHT);
+  // Where the list really is: only iOS starts at the fold, through contentOffset.
+  const scrollOffsetRef = useRef(Platform.OS === 'ios' ? SEARCH_BAR_SLOT_HEIGHT : 0);
+  const tuckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const snapFoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
@@ -280,6 +287,7 @@ const HerdScreenContent = memo(function HerdContent({
 
   useEffect(
     () => () => {
+      if (tuckTimerRef.current) clearTimeout(tuckTimerRef.current);
       if (snapFoldTimerRef.current) clearTimeout(snapFoldTimerRef.current);
       if (scrollRetryTimerRef.current) clearTimeout(scrollRetryTimerRef.current);
     },
@@ -289,20 +297,34 @@ const HerdScreenContent = memo(function HerdContent({
   const tuckSearchAboveFoldIfReady = useCallback(
     (viewportHeight: number, contentHeight: number) => {
       if (
-        hasInitializedSearchFoldRef.current ||
+        feedMovedRef.current ||
         viewportHeight <= 0 ||
+        tuckedViewportRef.current === viewportHeight ||
         contentHeight < viewportHeight + SEARCH_BAR_SLOT_HEIGHT ||
         searchQuery.length > 0 ||
         searchFocusedRef.current
       ) {
         return;
       }
-      hasInitializedSearchFoldRef.current = true;
-      scrollOffsetRef.current = SEARCH_BAR_SLOT_HEIGHT;
-      flatListRef.current?.scrollToOffset({
-        offset: SEARCH_BAR_SLOT_HEIGHT,
-        animated: false,
-      });
+      tuckedViewportRef.current = viewportHeight;
+      if (tuckTimerRef.current) clearTimeout(tuckTimerRef.current);
+      // Android can run the scroll before it mounts the taller content, and
+      // then stays at the top. Repeat it until the list reports that it moved.
+      const tuck = (attemptsLeft: number) => {
+        tuckTimerRef.current = null;
+        if (feedMovedRef.current) return;
+        flatListRef.current?.scrollToOffset({
+          offset: SEARCH_BAR_SLOT_HEIGHT,
+          animated: false,
+        });
+        if (attemptsLeft <= 1) return;
+        tuckTimerRef.current = setTimeout(() => {
+          tuckTimerRef.current = null;
+          // Pixel rounding can land just short of the fold.
+          if (scrollOffsetRef.current < SEARCH_BAR_SLOT_HEIGHT - 1) tuck(attemptsLeft - 1);
+        }, TUCK_RETRY_MS);
+      };
+      tuck(TUCK_ATTEMPTS);
     },
     [searchQuery],
   );
@@ -562,6 +584,7 @@ const HerdScreenContent = memo(function HerdContent({
   const scrollToFeedIndex = useCallback((index: number) => {
     const target = feedItems[index];
     const gap = machineGap(index);
+    feedMovedRef.current = true;
     flatListRef.current?.scrollToIndex({
       index,
       animated: true,
@@ -921,6 +944,7 @@ const HerdScreenContent = memo(function HerdContent({
           scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
         }}
         onScrollBeginDrag={() => {
+          feedMovedRef.current = true;
           if (snapFoldTimerRef.current) {
             clearTimeout(snapFoldTimerRef.current);
             snapFoldTimerRef.current = null;
@@ -992,6 +1016,7 @@ const HerdScreenContent = memo(function HerdContent({
                   value={searchQuery}
                   onFocus={() => {
                     searchFocusedRef.current = true;
+                    feedMovedRef.current = true;
                   }}
                   onBlur={() => {
                     searchFocusedRef.current = false;

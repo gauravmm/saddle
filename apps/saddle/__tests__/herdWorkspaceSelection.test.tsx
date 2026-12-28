@@ -735,6 +735,80 @@ describe('Herd feed and new sessions', () => {
     expectOrder();
   });
 
+  test('search stays tucked as the viewport settles, until the user moves the list', () => {
+    const scrollToOffset = jest.fn();
+    act(() => {
+      renderer = create(<HerdScreen {...props()} />, {
+        createNodeMock: element => element.type === 'FlatList' ? { scrollToOffset } : null,
+      });
+    });
+    const list = () => findHost(renderer.root, 'FlatList').props;
+    const resize = (height: number) => {
+      act(() => { list().onLayout({ nativeEvent: { layout: { height } } }); });
+      act(() => { list().onContentSizeChange(400, list().contentContainerStyle.minHeight); });
+    };
+    resize(700);
+    expect(scrollToOffset).toHaveBeenCalledTimes(1);
+    resize(740);
+    expect(scrollToOffset).toHaveBeenCalledTimes(2);
+    expect(scrollToOffset).toHaveBeenLastCalledWith({ offset: 60, animated: false });
+    // New rows must not hide a search bar that an accessibility service revealed.
+    act(() => { list().onContentSizeChange(400, 1200); });
+    expect(scrollToOffset).toHaveBeenCalledTimes(2);
+    act(() => { list().onScrollBeginDrag(); });
+    resize(780);
+    expect(scrollToOffset).toHaveBeenCalledTimes(2);
+  });
+
+  test('search is tucked again until the list reports that it moved', () => {
+    jest.useFakeTimers();
+    try {
+      const scrollToOffset = jest.fn();
+      const mount = () => {
+        act(() => {
+          renderer = create(<HerdScreen {...props()} />, {
+            createNodeMock: element => element.type === 'FlatList' ? { scrollToOffset } : null,
+          });
+        });
+        act(() => { list().onLayout({ nativeEvent: { layout: { height: 700 } } }); });
+        scrollToOffset.mockClear();
+        act(() => { list().onContentSizeChange(400, 760); });
+      };
+      const list = () => findHost(renderer.root, 'FlatList').props;
+      const scrolled = (y: number) => act(() => { list().onScroll({ nativeEvent: { contentOffset: { y } } }); });
+      const wait = (ms: number) => act(() => { jest.advanceTimersByTime(ms); });
+
+      mount();
+      scrolled(0);
+      expect(scrollToOffset).toHaveBeenCalledTimes(1);
+      wait(100);
+      expect(scrollToOffset).toHaveBeenCalledTimes(3);
+      scrolled(59.8);
+      wait(5000);
+      expect(scrollToOffset).toHaveBeenCalledTimes(3);
+      act(() => renderer.unmount());
+
+      // A drag wins over a pending retry.
+      mount();
+      scrolled(0);
+      act(() => { list().onScrollBeginDrag(); });
+      wait(5000);
+      expect(scrollToOffset).toHaveBeenCalledTimes(1);
+      act(() => renderer.unmount());
+
+      // A list that never moves is left alone in the end.
+      mount();
+      scrolled(0);
+      wait(60000);
+      const attempts = scrollToOffset.mock.calls.length;
+      expect(attempts).toBeLessThanOrEqual(40);
+      wait(60000);
+      expect(scrollToOffset).toHaveBeenCalledTimes(attempts);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('host actions jump without claiming to filter the list', () => {
     const screenProps = props({
       queues: [
