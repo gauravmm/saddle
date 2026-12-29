@@ -31,6 +31,9 @@ yarn-error.log
 /coverage
 /artifacts/
 
+# Generated store listing and review videos
+/marketing/
+
 # Rust workspace & native build outputs
 /rust/target/
 /packages/react-native-saddle-ssh/android/.cxx/

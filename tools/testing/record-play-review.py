@@ -30,6 +30,7 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parents[1]
 ARTIFACTS = ROOT / "artifacts"
 STAGING = ARTIFACTS / "play-review"
+MARKETING = ROOT / "marketing"
 RELEASE = "com.gauravmanek.saddle"
 ARCHIVE = "Terrain.bin"
 START = "Start background monitoring"
@@ -265,15 +266,6 @@ def worker(package: str) -> None:
         subprocess.run([emulator, "stop"], check=True)
 
 
-def release_directory() -> Path:
-    app = ROOT / "apps/saddle"
-    version = json.loads((app / "package.json").read_text())["version"]
-    code = re.search(r"(?m)^\s*versionCode\s*=\s*(\d+)\s*$", (app / "android/app/build.gradle").read_text())
-    if not code or not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        raise ValueError("Invalid Android release version")
-    return output_root(output_root(ARTIFACTS / "google-play") / f"{version}-{code[1]}")
-
-
 def apk_digest(apk: Path) -> str:
     with apk.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -291,7 +283,7 @@ def release_inputs(apk: Path) -> tuple[str, str]:
 def save_release(ui: str) -> None:
     # Prepare the full set before replacing anything. Roll back each rename
     # if another file can't be installed, including the provenance stamp.
-    videos = output_root(release_directory() / "review-videos")
+    videos = output_root(output_root(MARKETING) / "review-videos")
     shots = output_root(ARTIFACTS / "journeys-play-live")
     videos.mkdir(parents=True, exist_ok=True)
     shots.mkdir(exist_ok=True)

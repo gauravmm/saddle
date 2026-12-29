@@ -32,7 +32,7 @@ class PlayReviewTest(unittest.TestCase):
             root = Path(work)
             stage = root / "incoming"
             stage.mkdir()
-            videos = root / "release" / "review-videos"
+            videos = root / "marketing" / "review-videos"
             shots = root / "journeys-play-live"
             videos.mkdir(parents=True)
             shots.mkdir()
@@ -52,7 +52,7 @@ class PlayReviewTest(unittest.TestCase):
             with (
                 patch.object(review, "ARTIFACTS", root),
                 patch.object(review, "STAGING", stage),
-                patch.object(review, "release_directory", return_value=videos.parent),
+                patch.object(review, "MARKETING", videos.parent),
                 patch.object(Path, "replace", fail_stamp),
                 self.assertRaisesRegex(OSError, "out of space"),
             ):

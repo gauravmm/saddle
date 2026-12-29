@@ -25,7 +25,7 @@ npm run verify:android-play
 SADDLE_E2E_HOST=fervir bash tools/testing/smoke-play.sh
 ```
 
-The build uses R8 and resource shrinking. It signs outside Gradle and writes `artifacts/google-play/<version>-<code>/`. The verifier checks the signature on each payload entry, artifact checksums, bundle structure, package, version, release flags, foreground service types, unwanted permissions, R8 map and 16 KB compatibility. The temporary APK uses a disposable test certificate. The emulator smoke test checks the actual kernel page size and starts that APK.
+The build uses R8 and resource shrinking. It signs outside Gradle and writes `dist/google-play/<version>-<code>/`. The verifier checks the signature on each payload entry, artifact checksums, bundle structure, package, version, release flags, foreground service types, unwanted permissions, R8 map and 16 KB compatibility. The temporary APK uses a disposable test certificate. The emulator smoke test checks the actual kernel page size and starts that APK.
 
 Upload **only saddle.aab** in the App bundles field. Archive the mapping file, native symbols, manifest, source revision and checksums privately. Confirm that App Bundle Explorer has the deobfuscation file and debug symbols. Verify the package and device catalog before starting the internal test.
 
@@ -36,15 +36,18 @@ The [1.0.0 marketing gallery](https://artifacts.manek.sg/cd0144e7-a03c-40a3-a718
 Run one emulator capture at a time per suite. The live review job owns the keyboard emulator, starts with a fresh device and uses the disposable SSH fixture. The marketing capture uses a separate journey emulator. Run from a stable checkout.
 
 ```sh
+source tools/builds/play-config.sh
 export SADDLE_E2E_HOST=fervir
 npm run store:capture
-npm run store:videos -- --release-apk artifacts/google-play/1.0.0-2/universal.apk
+npm run store:videos -- --release-apk "$release/universal.apk"
 node tools/marketing/google-play.ts --hashes
 npm run store:generate
 npm run store:validate
 ```
 
-Inspect changed frames before replacing [approved image hashes](../store/google-play/reviewed.json). Only use the sample projects and clean emulator status bars. Review both MP4s for legibility and absence of personal data. Publish the marketing directory separately from any review-only recordings. Keep the [privacy policy](privacy/index.html) at its existing verified URL.
+The listing goes to `marketing/listing/` and the recordings to `marketing/review-videos/`. Both are gitignored.
+
+Inspect changed frames before replacing [approved image hashes](../store/google-play/reviewed.json). Only use the sample projects and clean emulator status bars. Review both MP4s for legibility and absence of personal data. Publish `marketing/listing/` without the review recordings. Keep the [privacy policy](privacy/index.html) at its existing verified URL.
 
 ## Play Console sequence
 

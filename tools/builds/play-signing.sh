@@ -7,6 +7,8 @@ umask 077
 cd "$(dirname "$0")/../.."
 dir="$HOME/.config/saddle/play"
 pin=store/google-play/upload-cert.sha256
+# Shells without the Windows PATH still need PowerShell for DPAPI.
+PATH="$PATH:/mnt/c/Windows/System32/WindowsPowerShell/v1.0"
 powershell=(powershell.exe -NoProfile -NonInteractive -Command)
 case "${1:-}" in
   init)

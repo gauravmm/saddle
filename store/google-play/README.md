@@ -24,7 +24,7 @@ npm run store:generate
 npm run store:validate
 ```
 
-Open `artifacts/google-play/<version>-<code>/marketing/index.html` to review the listing and download individual assets. Keep this directory separate from release binaries, credentials and reviewer instructions. Validation regenerates the files in memory and checks every byte and filename, including the offline gallery. It rejects stale recording metadata, incorrect Android controls, unreviewed screenshots and invalid dimensions.
+Open `marketing/listing/index.html` to review the listing and download individual assets. Keep this directory separate from release binaries, credentials and reviewer instructions. Validation regenerates the files in memory and checks every byte and filename, including the offline gallery. It rejects stale recording metadata, incorrect Android controls, unreviewed screenshots and invalid dimensions.
 
 The phone artwork places a full 1080 × 2400 capture on a 1080 × 1920 canvas without stretching or cropping. Foldable images retain their native dimensions. Check [Play’s preview asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) before changing formats.
 

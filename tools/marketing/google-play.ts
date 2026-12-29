@@ -133,18 +133,13 @@ async function verifyAsset({ data, name, width, height, alt }: Asset) {
 }
 
 export function emit(
-  artifacts: string,
-  release: string,
+  output: string,
   files: Map<string, Buffer>,
   check: boolean,
 ) {
-  assert.equal(
-    realpathSync(artifacts),
-    artifacts,
-    'Invalid artifacts directory',
-  );
-  let dir = artifacts;
-  for (const part of ['google-play', release, 'marketing']) {
+  assert.equal(realpathSync(output), output, 'Invalid output directory');
+  let dir = output;
+  for (const part of ['marketing', 'listing']) {
     dir = join(dir, part);
     if (!check && !existsSync(dir)) mkdirSync(dir);
     assert(lstatSync(dir).isDirectory(), `Invalid output directory: ${dir}`);
@@ -282,7 +277,7 @@ async function main() {
     Buffer.from(images.map(({ name, alt }) => `${name}\n${alt}\n`).join('\n')),
   );
   files.set('index.html', Buffer.from(gallery(release, images, fields)));
-  emit(join(root, 'artifacts'), release, files, args[0] === '--check');
+  emit(root, files, args[0] === '--check');
 }
 
 if (import.meta.main) {

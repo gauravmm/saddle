@@ -4,7 +4,7 @@ export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
 name=$(node tools/builds/app-version.cjs)
 code=$(awk '$1 == "versionCode" && $2 == "=" {print $3}' apps/saddle/android/app/build.gradle)
 [[ "$code" =~ ^[1-9][0-9]*$ ]] || exit 1
-release="$PWD/artifacts/google-play/$name-$code"
+release="$PWD/dist/google-play/$name-$code"
 bundle="$release/saddle.aab"
 jar="${BUNDLETOOL_JAR:-$PWD/artifacts/play-tools/bundletool.jar}"
 if [[ ! -f "$jar" ]]; then

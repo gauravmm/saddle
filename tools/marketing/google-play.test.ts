@@ -96,18 +96,15 @@ await test('only current, reviewed Android captures at native proportions enter 
 await test('the public gallery refuses stale files, extra files and linked destinations', t => {
   const dir = sandbox(t);
   const files = new Map([['index.html', Buffer.from('public')]]);
-  const output = join(dir, 'google-play', '1-1', 'marketing');
-  const verify = () => emit(dir, '1-1', files, true);
-  emit(dir, '1-1', files, false);
+  const output = join(dir, 'marketing', 'listing');
+  const verify = () => emit(dir, files, true);
+  emit(dir, files, false);
   verify();
   writeFileSync(join(output, 'index.html'), 'stale');
   assert.throws(verify, /Stale output/);
   writeFileSync(join(output, 'review.txt'), 'private');
   assert.throws(verify, /Unexpected marketing file/);
-  const redirect = join(dir, 'google-play', '2-1');
-  symlinkSync(output, redirect, 'dir');
-  assert.throws(
-    () => emit(dir, '2-1', files, false),
-    /Invalid output directory/,
-  );
+  const linked = sandbox(t);
+  symlinkSync(join(dir, 'marketing'), join(linked, 'marketing'), 'dir');
+  assert.throws(() => emit(linked, files, false), /Invalid output directory/);
 });
