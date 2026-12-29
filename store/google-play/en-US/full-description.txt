@@ -19,3 +19,7 @@ What you’ll need
 Use an SSH account on a reachable machine. Connect with a password or private key and check the host’s fingerprint the first time. If your server is behind a bastion, add a jump host.
 
 The agent feed requires Herdr Core. Install and configure your coding tools on the remote machine.
+
+Open source
+
+Saddle is free software under the AGPL. Read the code, report a problem or suggest a change on GitHub: https://github.com/gauravmm/saddle
