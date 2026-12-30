@@ -99,7 +99,8 @@
     {"kind": "kotlin", "class": "expo.modules.whipterminalinput.TerminalInputConnectionTest", "method": "closeAndFocusLossRejectInputAndQueries", "guards": "A closed or unfocused IME connection cannot inject terminal input."},
     {"kind": "kotlin", "class": "expo.modules.whipterminalinput.TerminalInputConnectionTest", "method": "staleImeCallsAfterTabHistoryCtrlCOrPasteCannotDeleteOrReinsertText", "guards": "Stale IME calls cannot delete or reinsert terminal text."},
     {"kind": "kotlin", "class": "expo.modules.whipterminalinput.WhipTerminalInputViewTest", "method": "disabledAndBlurredEditorsCannotAcceptLateImeInput", "guards": "Disabled or blurred terminal editors reject late IME input."},
-    {"kind": "kotlin", "class": "expo.modules.whipterminalinput.WhipTerminalInputViewTest", "method": "editorRecreationAndWindowFocusLossInvalidateTheOldConnection", "guards": "An old IME connection is invalidated when the editor is recreated."},
+    {"kind": "kotlin", "class": "expo.modules.whipterminalinput.WhipTerminalInputViewTest", "method": "closingAnEditorAndWindowFocusLossInvalidateTheOldConnection", "guards": "An IME connection rejects input once it is closed or the window loses focus."},
+    {"kind": "kotlin", "class": "expo.modules.whipterminalinput.WhipTerminalInputViewTest", "method": "connectionThatAndroidRequestsAndDiscardsLeavesTheOneInUseAlive", "guards": "The IME connection in use survives a second request, and an editor reset invalidates it."},
     {"kind": "kotlin", "class": "expo.modules.whipterminalinput.TerminalKeyEncoderTest", "method": "systemKeysAndKeyUpDoNotGenerateTerminalText", "guards": "System keys and key-up events never become terminal input."}
   ]
 }
