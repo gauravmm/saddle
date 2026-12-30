@@ -791,6 +791,44 @@ impl Manager {
         }
         Ok(())
     }
+    /// Records the end of a native transfer. Returns false if the report is stale.
+    fn finish_transfer(
+        &mut self,
+        id: &str,
+        generation: u64,
+        source: Option<String>,
+        error: Option<String>,
+    ) -> Result<bool> {
+        let Some(job) = self.ledger.jobs.iter_mut().find(|job| {
+            job.id == id
+                && job.operation.generation == generation
+                && job.operation.step == Step::Transfer
+        }) else {
+            return Ok(false);
+        };
+        job.clear_rate();
+        if job.phase != Phase::Downloading || job.cancel_requested {
+            job.schedule(Step::End);
+        } else if let Some(error) = error {
+            job.phase = Phase::Failed;
+            job.failed_phase = Some(Phase::Downloading);
+            job.error = Some(error);
+            job.schedule(Step::End);
+        } else if let Some(source) = source {
+            if let Ok(metadata) = std::fs::metadata(&source)
+                && metadata.is_file()
+            {
+                job.bytes_transferred = metadata.len();
+                job.total_bytes = Some(metadata.len());
+            }
+            job.operation.source = Some(source);
+            job.phase = Phase::Saving;
+            job.schedule(Step::Save);
+        } else {
+            return Err(invalid("Native transfer returned no local path"));
+        }
+        Ok(true)
+    }
     fn apply(&mut self, command: Command) -> Result<(Response, Vec<Action>, bool)> {
         let mut actions = Vec::new();
         let mut accepted = true;
@@ -974,37 +1012,7 @@ impl Manager {
                 generation,
                 source,
                 error,
-            } => {
-                if let Some(job) = self.ledger.jobs.iter_mut().find(|job| {
-                    job.id == id
-                        && job.operation.generation == generation
-                        && job.operation.step == Step::Transfer
-                }) {
-                    job.clear_rate();
-                    if job.phase != Phase::Downloading || job.cancel_requested {
-                        job.schedule(Step::End);
-                    } else if let Some(error) = error {
-                        job.phase = Phase::Failed;
-                        job.failed_phase = Some(Phase::Downloading);
-                        job.error = Some(error);
-                        job.schedule(Step::End);
-                    } else if let Some(source) = source {
-                        if let Ok(metadata) = std::fs::metadata(&source)
-                            && metadata.is_file()
-                        {
-                            job.bytes_transferred = metadata.len();
-                            job.total_bytes = Some(metadata.len());
-                        }
-                        job.operation.source = Some(source);
-                        job.phase = Phase::Saving;
-                        job.schedule(Step::Save);
-                    } else {
-                        return Err(invalid("Native transfer returned no local path"));
-                    }
-                } else {
-                    accepted = false;
-                }
-            }
+            } => accepted = self.finish_transfer(&id, generation, source, error)?,
         }
         if check_history && self.ledger.retention_days > 0 {
             let age = u64::from(self.ledger.retention_days) * 86_400_000;

@@ -856,6 +856,7 @@ fn missing_retention_defaults_to_a_week_but_explicit_never_survives_restart() {
         assert_eq!(response.retention_days, 7);
         assert!(response.items.is_empty());
         transact(&mut store, Command::SetRetentionDays { days: 0 }).unwrap();
+        drop(store);
     }
     let mut reopened = Store::open(&path, crate::runtime().unwrap()).unwrap();
     let (response, _) = transact(&mut reopened, Command::Snapshot).unwrap();
