@@ -61,7 +61,7 @@ owns_root() {
 # fetch URL SHA256 FILE
 fetch() {
   echo "Downloading $1"
-  curl -fsSL --retry 3 -o "$3" "$1"
+  curl -fsSL --retry 3 --connect-timeout 15 --speed-limit 10000 --speed-time 30 -o "$3" "$1"
   echo "$2  $3" | shasum -a 256 -c -
 }
 

@@ -15,7 +15,9 @@ RUN set -eu; \
     aarch64) arch=aarch64 sha=b6573137d70baff24fb346c957a9879af6bdc4c641188cdf9e47a7b2a677bc92 ;; \
     *) echo "unsupported machine" >&2; exit 1 ;; \
   esac; \
-  curl --fail --silent --show-error --location --retry 3 --output /tmp/hc.tar.gz \
+  curl --fail --silent --show-error --location --retry 3 \
+    --connect-timeout 15 --speed-limit 10000 --speed-time 30 \
+    --output /tmp/hc.tar.gz \
     "https://releases.herdr.dev/core/$HC_VERSION/herdr-core-linux-$arch.tar.gz"; \
   echo "$sha  /tmp/hc.tar.gz" | sha256sum --check --strict; \
   tar -xzf /tmp/hc.tar.gz -C /usr/local/bin herdr-core; \
